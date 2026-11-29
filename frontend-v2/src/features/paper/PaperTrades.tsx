@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { getCurrentUser } from '@/lib/auth'
 import { usePaperTrades } from '@/lib/queries'
 import { QueryState } from '@/shared/ui/States'
 import { Card } from '@/shared/ui/Card'
@@ -6,29 +6,22 @@ import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
 import { Stat } from '@/shared/ui/Stat'
 import { PaperWritePanels } from './PaperWritePanels'
 
-const INPUT_CLS =
-  'mt-1 bg-sf-bg border border-sf-line text-sf-ink rounded px-2 py-1.5 outline-none focus:border-sf-accent'
-
-/** 42 模拟交易：按用户拉取 paper_<user>.json 账本（持仓 / 成交 / 权益曲线点）。 */
+/** 42 模拟交易：账本归属当前登录用户（JWT 用户隔离，authz 修复）——持仓 / 成交 / 权益曲线。 */
 export function PaperTrades() {
-  const [user, setUser] = useState('admin')
-  const q = usePaperTrades(user)
+  const q = usePaperTrades()
   const p = q.data
+  // 当前登录用户名仅作展示（后端按 JWT 隔离账本，?user= 自报已废弃）
+  const me = getCurrentUser()
 
   return (
     <div className="space-y-4">
       <h2 className="text-lg font-semibold">模拟交易账本</h2>
       <Card>
-        <label htmlFor="paper-user" className="text-xs text-sf-ink-2">
-          用户
-        </label>
-        <input
-          id="paper-user"
-          className={`${INPUT_CLS} ml-2 w-48`}
-          value={user}
-          onChange={(e) => setUser(e.target.value)}
-          placeholder="用户名"
-        />
+        <span className="text-xs text-sf-ink-2">当前账本：</span>
+        <span className="text-body text-sf-ink">{me?.username ?? '未登录'}</span>
+        <span className="ml-2 text-xs text-sf-ink-3">
+          账本归属登录用户（模拟数据非实盘），不支持查看他人账本
+        </span>
       </Card>
 
       <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} isEmpty={!p}>

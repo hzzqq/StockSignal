@@ -10,6 +10,11 @@ vi.mock('@/api/read', () => ({
 import { getPaperTrades } from '@/api/read'
 const mocked = vi.mocked(getPaperTrades)
 
+// authz 修复：页面从 JWT 登录态读取用户名展示，账本归属登录用户
+vi.mock('@/lib/auth', () => ({
+  getCurrentUser: vi.fn(() => ({ username: 'demo', role: 'user' })),
+}))
+
 function renderWithClient(ui: ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: 0 } },
@@ -74,5 +79,17 @@ describe('PaperTrades 四态', () => {
     mocked.mockResolvedValue(null as unknown as object)
     renderWithClient(<PaperTrades />)
     await expect(screen.findByText('暂无数据')).resolves.toBeTruthy()
+  })
+
+  it('authz 隔离：显示当前登录用户名，且不再提供手输他人用户名的入口', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<PaperTrades />)
+    expect(await screen.findByText('demo')).toBeTruthy()
+    expect(screen.getByText(/账本归属登录用户/)).toBeTruthy()
+    // 旧交互（手输 ?user= 查他人账本）必须已移除
+    expect(screen.queryByPlaceholderText('用户名')).toBeNull()
+    expect(screen.queryByLabelText('用户')).toBeNull()
+    // 取数不再携带 user 参数（无参读自身账本）
+    expect(mocked).toHaveBeenCalledWith()
   })
 })

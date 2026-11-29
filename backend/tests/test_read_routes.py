@@ -299,6 +299,8 @@ def client(app, tmp_path_factory, request):
     )
 
     (data / "paper_demo.json").write_text(json.dumps({"cash": 100000}), encoding="utf-8")
+    # rwuser 是本测试模块的 JWT 登录用户（token fixture）——自有账本用于隔离断言
+    (data / "paper_rwuser.json").write_text(json.dumps({"cash": 200000}), encoding="utf-8")
     (data / "review_notes_2026-08-31.md").write_text("# 复盘\n今日缩量。\n", encoding="utf-8")
 
     wa = webapps / "foo"
@@ -385,8 +387,12 @@ def test_existing_files_return_ok_envelope(client, token):
     obj = client.get("/api/v2/read/snapshot/2026-08-31", headers=_auth(token)).get_json()
     assert obj["status"] == "ok" and obj["data"]["date"] == "2026-08-31", obj
 
+    # 模拟账本用户隔离（authz 修复 2026-11-29）：无参读自身账本；?user= 自报他人一律 403。
+    # 旧断言（rwuser token + ?user=demo 读到 demo 账本）本身就是跨用户泄漏行为，已翻转。
+    obj = client.get("/api/v2/read/paper-trades", headers=_auth(token)).get_json()
+    assert obj["status"] == "ok" and obj["data"]["cash"] == 200000, obj
     obj = client.get("/api/v2/read/paper-trades?user=demo", headers=_auth(token)).get_json()
-    assert obj["status"] == "ok" and obj["data"]["cash"] == 100000, obj
+    assert obj["status"] == "error" and obj["code"] == "forbidden", obj
 
     obj = client.get("/api/v2/read/review-notes?date=2026-08-31",
                      headers=_auth(token)).get_json()
@@ -488,9 +494,10 @@ def test_w3_endpoints_fields_and_sensitive_stripping(client, token):
 
 def test_missing_files_graceful_error(client, token):
     """文件缺失 -> 200 + status=error（优雅，不 500）。"""
+    # paper-trades 已用户隔离：?user=nobody 属自报他人 -> 403 forbidden（见
+    # test_paper_ledger_user_isolation），不再落入本 not_found 循环。
     for ep in (
         "/api/v2/read/snapshot/2099-01-01",
-        "/api/v2/read/paper-trades?user=nobody",
         "/api/v2/read/review-notes?date=2099-01-01",
     ):
         resp = client.get(ep, headers=_auth(token))
@@ -510,6 +517,26 @@ def test_invalid_params_validation_error(client, token):
         assert resp.status_code == 400, f"{ep} 应 400: {resp.status_code} {resp.text[:120]}"
         obj = resp.get_json()
         assert obj["code"] == "validation_error", f"{ep}: {obj}"
+
+
+def test_paper_ledger_user_isolation(client, token):
+    """authz 修复守卫：模拟账本读端点用户隔离（/paper-trades 与 /trading-account 同款）。
+
+    - ?user= 自报自己（与 JWT 同名）-> 放行（兼容显式调用方）；
+    - ?user= 自报他人 -> 403 forbidden（哪怕对方账本文件真实存在）；
+    - trading-account 同款：?user=admin 必 403，绝不吐 admin 账本。
+    """
+    obj = client.get("/api/v2/read/paper-trades?user=rwuser", headers=_auth(token)).get_json()
+    assert obj["status"] == "ok" and obj["data"]["cash"] == 200000, obj
+
+    resp = client.get("/api/v2/read/paper-trades?user=demo", headers=_auth(token))
+    assert resp.status_code == 403, f"自报他人应 403: {resp.status_code} {resp.text[:200]}"
+    j = resp.get_json()
+    assert j["code"] == "forbidden", j
+
+    resp = client.get("/api/v2/read/trading-account?user=admin", headers=_auth(token))
+    assert resp.status_code == 403, f"trading-account 自报他人应 403: {resp.status_code} {resp.text[:200]}"
+    assert resp.get_json()["code"] == "forbidden"
 
 
 def test_openapi_covers_read_routes(client):
@@ -1542,12 +1569,13 @@ def test_trading_account_endpoint(client, token, tmp_path, monkeypatch):
         ],
         "equity": [["2026-09-09 12:10", 1000000.0]],
     }
-    ledger_path = tmp_path / "paper_admin.json"
+    # 用户隔离（authz 修复）：账本文件名 = JWT 用户名（rwuser），无参读取
+    ledger_path = tmp_path / "paper_rwuser.json"
     ledger_path.write_text(json.dumps(ledger, ensure_ascii=False), encoding="utf-8")
     monkeypatch.setattr(rr, "_DATA_DIR", tmp_path.resolve())
 
     # 1) 充分账本 -> ok 信封 + account/positions/orders 三块齐备
-    resp = client.get("/api/v2/read/trading-account?user=admin", headers={"Authorization": f"Bearer {token}"})
+    resp = client.get("/api/v2/read/trading-account", headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 200, resp.get_data(as_text=True)
     body = resp.get_json()
     assert body["status"] == "ok", body
@@ -1564,8 +1592,9 @@ def test_trading_account_endpoint(client, token, tmp_path, monkeypatch):
     assert d["orders"][0]["side"] == "买"
     assert d["orders"][0]["amount"] == pytest.approx(129056.0)
 
-    # 2) 无账本（目录里没有该 user）-> 仍 200、available=False + 空数据（诚实降级）
-    resp2 = client.get("/api/v2/read/trading-account?user=nobody", headers={"Authorization": f"Bearer {token}"})
+    # 2) 无账本（删除自有账本文件后）-> 仍 200、available=False + 空数据（诚实降级）
+    ledger_path.unlink()
+    resp2 = client.get("/api/v2/read/trading-account", headers={"Authorization": f"Bearer {token}"})
     assert resp2.status_code == 200
     body2 = resp2.get_json()
     assert body2["status"] == "ok"
@@ -1573,7 +1602,7 @@ def test_trading_account_endpoint(client, token, tmp_path, monkeypatch):
     assert body2["data"]["positions"] == []
     assert body2["data"]["orders"] == []
 
-    # 3) user 非法 -> 400
+    # 3) user 格式非法 -> 400（格式校验先于归属校验，防穿越不变）
     resp3 = client.get("/api/v2/read/trading-account?user=../etc", headers={"Authorization": f"Bearer {token}"})
     assert resp3.status_code == 400
 

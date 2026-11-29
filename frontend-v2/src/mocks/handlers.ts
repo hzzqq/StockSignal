@@ -174,15 +174,9 @@ export const handlers = [
   http.get('/api/v2/read/p1-signals', () => ok(fixtures.p1Signals)),
   http.get('/api/v2/read/daily-recommendation', () => ok(fixtures.recommendation)),
   http.get('/api/v2/read/virtual-users-sim', () => ok(fixtures.virtualSim)),
-  // 真后端缺 user 即 400；未知用户如实 not_found，不回退 admin 账本。
-  http.get('/api/v2/read/paper-trades', ({ request }) => {
-    const user = new URL(request.url).searchParams.get('user') ?? ''
-    if (!/^[A-Za-z0-9_]{1,64}$/.test(user)) {
-      return badRequest('user 非法（仅允许字母/数字/下划线，≤64）')
-    }
-    const book = fixtures.paperTrades[user]
-    return book ? ok(book) : notFound(`paper_${user}.json`)
-  }),
+  // 用户隔离（authz 修复）：账本归属当前 JWT 用户，前端不再传 ?user=，
+  // mock 直接返回单一账本夹具（演示数值非真实行情）。
+  http.get('/api/v2/read/paper-trades', () => ok(fixtures.paperTrades.admin)),
   // 以下数据源在本仓当前缺失 → 返回 not_found（前端诚实渲染「无数据」）；
   // review-notes 缺 date 时按真后端返回 400 validation_error。
   http.get('/api/v2/read/review-notes', ({ request }) => {

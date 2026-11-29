@@ -120,10 +120,11 @@ export function useVirtualUsersSim(): UseQueryResult<VirtualUsersSim> {
   })
 }
 
-export function usePaperTrades(user: string): UseQueryResult<PaperTrade> {
+/** 账本归属当前 JWT 用户（authz 修复）：不再按 ?user= 参数缓存多份账本。 */
+export function usePaperTrades(): UseQueryResult<PaperTrade> {
   return useQuery({
-    queryKey: ['read', 'paper-trades', user],
-    queryFn: () => api.getPaperTrades(user),
+    queryKey: ['read', 'paper-trades'],
+    queryFn: () => api.getPaperTrades(),
     staleTime: THIRTY_MIN,
   })
 }

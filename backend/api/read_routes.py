@@ -42,7 +42,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from flask import Blueprint, request
+from flask import Blueprint, g, request
 
 from ..auth.decorators import jwt_required
 from ..utils.response import fail, ok
@@ -127,6 +127,28 @@ def _read_text(path: Path):
 def _not_found(label: str):
     # 文件缺失/空：返回 200 + status=error 信封（优雅降级，绝不 500）
     return fail(message=f"数据文件缺失或为空：{label}", code="not_found", http_status=200)
+
+
+def _paper_user_param_or_jwt():
+    """模拟账本用户隔离真理源（authz 修复 2026-11-29）。
+
+    返回 (user, err)：err 非 None 时调用方必须原样 return err。
+    - 无 ?user=：取当前 JWT 用户名（账本归属登录用户，与写端点同源）；
+    - 有 ?user=：先格式校验（400 validation_error），再归属校验——
+      必须等于 JWT 用户名，跨用户读取 403 forbidden；
+    - JWT 用户名非法：400（防御性，正常登录链路不会出现）。
+    """
+    cu = getattr(g, "current_user", None)
+    username = getattr(cu, "username", "") if cu is not None else ""
+    if not _USER_RE.fullmatch(username):
+        return None, fail(message="当前用户标识非法", code="validation_error", http_status=400)
+    user = (request.args.get("user") or "").strip()
+    if user:
+        if not _USER_RE.fullmatch(user):
+            return None, fail(message="user 非法（仅允许字母/数字/下划线，≤64）", code="validation_error", http_status=400)
+        if user != username:
+            return None, fail(message="模拟账本归属当前登录用户，禁止跨用户读取", code="forbidden", http_status=403)
+    return username, None
 
 
 def _serve_whitelist_json(key: str, label: str):
@@ -577,10 +599,16 @@ def snapshot_by_date(date: str):
 @bp.get("/paper-trades")
 @jwt_required
 def paper_trades():
-    """指定用户模拟账本（data/paper_<user>.json）—— 42 页按用户持久化账本。"""
-    user = (request.args.get("user") or "").strip()
-    if not _USER_RE.fullmatch(user):
-        return fail(message="user 非法（仅允许字母/数字/下划线，≤64）", code="validation_error", http_status=400)
+    """当前用户模拟账本（data/paper_<user>.json）—— 42 页按用户持久化账本。
+
+    用户隔离（authz 修复 2026-11-29）：账本归属当前 JWT 用户，与写端点
+    paper_write_routes._current_user 同一真理源。无 ?user= 取 JWT 用户名；
+    显式 ?user= 仅接受与 JWT 相同的用户名（兼容自报自己的调用方），
+    自报他人一律 403 forbidden，绝不读他人账本文件。
+    """
+    user, err = _paper_user_param_or_jwt()
+    if err is not None:
+        return err
     path = _safe_file(_DATA_DIR, f"paper_{user}.json")
     if path is None:
         return fail(message="非法路径", code="validation_error", http_status=400)
@@ -4085,12 +4113,14 @@ _TRADE_NOTE = (
 def trading_account():
     """实盘交易只读概览（43 页 V2 化）。聚合本地模拟账本，四态诚实降级。
 
-    GET /api/v2/read/trading-account?user=<uid>
+    GET /api/v2/read/trading-account
     返回 account / positions / orders 三块；无账本则 available=False + 空数据。
+    用户隔离（authz 修复 2026-11-29）：与 /paper-trades 同款——账本归属当前
+    JWT 用户（旧实现缺省硬编码 admin，任何登录用户都能看到 admin 账本）。
     """
-    user = (request.args.get("user") or "admin").strip()
-    if not _USER_RE.fullmatch(user):
-        return fail(message="user 非法（仅允许字母/数字/下划线，≤64）", code="validation_error", http_status=400)
+    user, err = _paper_user_param_or_jwt()
+    if err is not None:
+        return err
     path = _safe_file(_DATA_DIR, f"paper_{user}.json")
     if path is None:
         return fail(message="非法路径", code="validation_error", http_status=400)

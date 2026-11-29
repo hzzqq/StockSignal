@@ -28,8 +28,8 @@ function firstError(e: unknown): string | null {
 }
 
 export function PaperWritePanels() {
-  const [user] = useState('admin') // 只读展示当前查看的账本；写操作的用户由 JWT 决定
-  const q = usePaperTrades(user)
+  // 账本归属当前 JWT 用户（authz 修复）：读与写同一真理源，不再有查看用户名概念
+  const q = usePaperTrades()
   const addM = useAddPaperTrade()
   const delM = useDeletePaperTrade()
   const resetM = useResetPaperBook()

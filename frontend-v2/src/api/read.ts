@@ -172,9 +172,12 @@ export function getVirtualUsersSim(): Promise<VirtualUsersSim> {
   return readValidated('virtual-users-sim', VirtualUsersSimSchema)
 }
 
-/** GET /api/v2/read/paper-trades?user=<user> —— 指定用户模拟账本（42 页） */
-export function getPaperTrades(user: string): Promise<PaperTrade> {
-  return readValidated(`paper-trades?user=${encodeURIComponent(user)}`, PaperTradeSchema)
+/**
+ * GET /api/v2/read/paper-trades —— 当前用户模拟账本（42 页）。
+ * 用户隔离（authz 修复）：账本归属当前 JWT 用户，后端忽略/拒绝 ?user= 自报。
+ */
+export function getPaperTrades(): Promise<PaperTrade> {
+  return readValidated('paper-trades', PaperTradeSchema)
 }
 
 /** GET /api/v2/read/review-notes?date=<date> —— 指定日期复盘笔记（51 页复盘段） */

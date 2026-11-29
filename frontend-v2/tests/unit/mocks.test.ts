@@ -44,27 +44,12 @@ describe('MSW handlers 数量与基础形态', () => {
 })
 
 describe('缺参端点必须对齐真后端的 400 / not_found', () => {
-  it('paper-trades 缺 user → 400 validation_error（不得默认 admin）', async () => {
+  // authz 修复（2026-11-29）：账本归属当前 JWT 用户，端点无必填 query，MSW 返回单一夹具。
+  it('paper-trades 无参（JWT 用户隔离）→ 单一账本夹具，不再有 ?user= 参数语义', async () => {
     const { status, body } = await read('/api/v2/read/paper-trades')
-    expect(status).toBe(400)
-    expect(body.code).toBe('validation_error')
-  })
-
-  it('paper-trades 合法 user → 真实账本；未知 user → not_found 而非回退 admin', async () => {
-    const known = await read('/api/v2/read/paper-trades?user=admin')
-    expect(known.status).toBe(200)
-    expect(known.body.status).toBe('ok')
-    expect(known.body.data.init_cash).toBe(1000000)
-
-    const unknown = await read('/api/v2/read/paper-trades?user=ghost')
-    expect(unknown.status).toBe(200)
-    expect(unknown.body.status).toBe('error')
-    expect(unknown.body.code).toBe('not_found')
-  })
-
-  it('paper-trades 非法 user → 400', async () => {
-    const { status } = await read('/api/v2/read/paper-trades?user=bad-user!')
-    expect(status).toBe(400)
+    expect(status).toBe(200)
+    expect(body.status).toBe('ok')
+    expect(body.data.init_cash).toBe(1000000)
   })
 
   it('review-notes 缺 date / 假日期 → 400；合法日期但无文件 → not_found', async () => {
