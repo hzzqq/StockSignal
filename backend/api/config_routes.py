@@ -225,8 +225,11 @@ def remove_watchlist_batch():
     """
     DELETE /api/watchlist/batch
     body: {"ids": [1,2,3]} 优先；或 {"codes": ["600519",...]}
-    严格越权：归属他人项进 forbidden 绝不删除；不存在进 not_found。
-    响应 data: {deleted:[...], forbidden:[{code,reason}], not_found:[...]}
+    严格越权：归属他人项绝不删除。
+    反枚举（2026-11-29）：不存在 / 归属他人 / 非法 id 统一进 not_deleted，
+    只回显调用方自己的输入——不区分「不存在」与「无权限」、不反查他人条目，
+    杜绝通过响应探测他人自选的存在性与内容。
+    响应 data: {deleted:[...], not_deleted:[...]}
     """
     data = json_body()
     ids = data.get("ids")
@@ -234,7 +237,7 @@ def remove_watchlist_batch():
     if not isinstance(ids, list) and not isinstance(codes, list):
         raise ValidationError("ids 或 codes 至少提供一个数组")
 
-    deleted, forbidden, not_found = [], [], []
+    deleted, not_deleted = [], []
 
     def _classify_by_id(item_id) -> None:
         own = db.session.execute(
@@ -247,14 +250,8 @@ def remove_watchlist_batch():
             deleted.append(own.stock_code)
             db.session.delete(own)
             return
-        # 查是否存在的他人项，以区分 forbidden / not_found
-        other = db.session.execute(
-            select(Watchlist).where(Watchlist.id == item_id)
-        ).scalar_one_or_none()
-        if other is not None:
-            forbidden.append({"code": other.stock_code, "reason": "无权限访问"})
-        else:
-            not_found.append(str(item_id))
+        # 反枚举：不区分「不存在」与「归属他人」，只回显调用方输入
+        not_deleted.append(str(item_id))
 
     def _classify_by_code(code) -> None:
         own = db.session.execute(
@@ -267,13 +264,7 @@ def remove_watchlist_batch():
             deleted.append(code)
             db.session.delete(own)
             return
-        other = db.session.execute(
-            select(Watchlist).where(Watchlist.stock_code == code)
-        ).scalar_one_or_none()
-        if other is not None:
-            forbidden.append({"code": code, "reason": "无权限访问"})
-        else:
-            not_found.append(code)
+        not_deleted.append(code)
 
     if isinstance(ids, list) and ids:
         for item_id in ids:
@@ -290,6 +281,6 @@ def remove_watchlist_batch():
 
     db.session.commit()
     return ok(
-        data={"deleted": deleted, "forbidden": forbidden, "not_found": not_found},
+        data={"deleted": deleted, "not_deleted": not_deleted},
         message="批量删除完成",
     )

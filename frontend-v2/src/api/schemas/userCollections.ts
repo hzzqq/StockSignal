@@ -55,11 +55,12 @@ export const AddItemResultSchema = z.object({
 })
 export type AddItemResult = z.infer<typeof AddItemResultSchema>
 
-/** DELETE /api/watchlist/batch 的 data：{deleted, forbidden, not_found} */
+/** DELETE /api/watchlist/batch 的 data：{deleted, not_deleted}
+ *  反枚举口径（2026-11-29）：不存在/归属他人/非法 id 统一进 not_deleted，
+ *  只回显调用方自己的输入——不区分「不存在」与「无权限」。 */
 export const WatchlistBatchDeleteResultSchema = z.object({
   deleted: z.array(z.string()),
-  forbidden: z.array(z.object({ code: z.string(), reason: z.string() })),
-  not_found: z.array(z.string()),
+  not_deleted: z.array(z.string()),
 })
 export type WatchlistBatchDeleteResult = z.infer<typeof WatchlistBatchDeleteResultSchema>
 

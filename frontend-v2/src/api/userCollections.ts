@@ -73,7 +73,7 @@ export async function addWatchlistBatch(input: WatchlistBatchAddInput): Promise<
   return apiMutate<BatchResult>('/watchlist/batch', 'POST', body, BatchResultSchema)
 }
 
-/** DELETE /api/watchlist/batch —— {deleted, forbidden, not_found} */
+/** DELETE /api/watchlist/batch —— {deleted, not_deleted}（反枚举：不区分不存在/无权限） */
 export async function deleteWatchlistBatch(
   input: WatchlistBatchDeleteInput,
 ): Promise<WatchlistBatchDeleteResult> {

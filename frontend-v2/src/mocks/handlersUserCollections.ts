@@ -125,14 +125,13 @@ export const userCollectionsHandlers = [
       return writeBadRequest('ids 或 codes 至少提供一个数组')
     }
     const deleted: string[] = []
-    // 单用户演示态无「他人项」，forbidden 恒为空数组（如实，不臆造越权结果）
-    const forbidden: Array<{ code: string; reason: string }> = []
-    const notFound: string[] = []
+    // 反枚举口径：不存在/归属他人统一进 not_deleted，只回显调用方输入
+    const notDeleted: string[] = []
     if (ids !== null && ids.length > 0) {
       for (const itemId of ids) {
         const idx = state.watchlist.findIndex((w) => w.id === Number(itemId))
         if (idx === -1) {
-          notFound.push(String(itemId))
+          notDeleted.push(String(itemId))
           continue
         }
         deleted.push(state.watchlist[idx].stock_code)
@@ -144,14 +143,14 @@ export const userCollectionsHandlers = [
         if (!code) continue
         const idx = state.watchlist.findIndex((w) => w.stock_code === code)
         if (idx === -1) {
-          notFound.push(code)
+          notDeleted.push(code)
           continue
         }
         deleted.push(code)
         state.watchlist.splice(idx, 1)
       }
     }
-    return writeOk({ deleted, forbidden, not_found: notFound }, '批量删除完成')
+    return writeOk({ deleted, not_deleted: notDeleted }, '批量删除完成')
   }),
 
   http.delete('/api/watchlist/:id', ({ params }) => {

@@ -201,7 +201,7 @@ function WatchlistPanel() {
     }
     delBatch.mutate({ ids }, {
       onSuccess: (data) => {
-        setNotice(`已删除 ${data.deleted.length} 只，无权 ${data.forbidden.length} 只，不存在 ${data.not_found.length} 只`)
+        setNotice(`已删除 ${data.deleted.length} 只，未删除 ${data.not_deleted.length} 只`)
         setIdText('')
         setConfirmingBatchDelete(false)
       },

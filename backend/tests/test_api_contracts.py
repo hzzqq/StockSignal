@@ -6,7 +6,8 @@ backend/tests/test_api_contracts.py
   P1-A 认证限流   ：/api/auth/login、/api/auth/register 滑动窗口 60s/5 次，
                    超限 HTTP 429 + 统一信封；提供测试接缝可关闭/重置/读计数。
   P1-C 自选批量   ：POST/DELETE /api/watchlist/batch，严格越权
-                   （他人项进 forbidden、deleted 绝不含他人项）。
+                   （他人项绝不进 deleted；反枚举——不区分
+                   「不存在」与「归属他人」，响应不回显他人条目内容）。
   P1-B asset_type ：/search、/list、/<code> 返回含 asset_type（默认 "stock"）；
                    /stats 增量新增 asset_type_counts(dict)。
 
@@ -237,7 +238,7 @@ class TestWatchlistBatch:
         obj = r.get_json()
         assert r.status_code == 200
         assert "600519" in obj["data"]["deleted"]
-        assert obj["data"]["forbidden"] == []
+        assert obj["data"]["not_deleted"] == []
         # 数据库层面确实删除
         with client.application.app_context():
             from backend.extensions import db as _db
@@ -252,33 +253,47 @@ class TestWatchlistBatch:
         obj = r.get_json()
         assert "000001" in obj["data"]["deleted"]
 
-    def test_delete_strict_ownership_forbidden(self, client):
-        """严格越权：alice 尝试删除 demo 的自选股 -> forbidden，绝不进 deleted。"""
+    def test_delete_strict_ownership_anti_enumeration(self, client):
+        """反枚举越权：alice 删 demo 的项 -> 绝不删除，且响应与「删不存在项」不可区分。
+
+        旧实现区分 forbidden/not_found 并回显他人条目的 stock_code，
+        攻击者可枚举 id/code 探测他人自选的存在性与内容——已封死。
+        """
         demo_token = _token(client, "demo")
         alice_token = _token(client, "alice")
         # demo 持有 600519
         demo_id = self._own(client, demo_token, "600519")
 
-        # alice 用 id 删 demo 的项
+        # alice 用 id 删 demo 的项：只回显 id 原样，不泄露条目内容
         r = client.delete("/api/watchlist/batch", json={"ids": [demo_id]},
                          headers=_auth_headers(alice_token))
         obj = r.get_json()
         assert r.status_code == 200
         assert obj["data"]["deleted"] == [], "越权项绝不应出现在 deleted"
-        assert any(
-            f.get("code") == "600519" and f.get("reason") == "无权限访问"
-            for f in obj["data"]["forbidden"]
-        ), obj["data"]["forbidden"]
+        assert obj["data"]["not_deleted"] == [str(demo_id)]
+        assert "600519" not in obj["data"]["not_deleted"], \
+            "响应不得回显他人条目的 stock_code"
+        assert "forbidden" not in obj["data"], "不得区分 forbidden（存在性泄露）"
+        assert "not_found" not in obj["data"], "不得区分 not_found（存在性泄露）"
 
-        # alice 用 code 删 demo 的项（同样应 forbidden）
+        # alice 用 code 删 demo 的项：与删不存在 code 的响应形状完全一致
         r2 = client.delete("/api/watchlist/batch", json={"codes": ["600519"]},
                           headers=_auth_headers(alice_token))
         obj2 = r2.get_json()
         assert obj2["data"]["deleted"] == []
-        assert any(
-            f.get("code") == "600519" and f.get("reason") == "无权限访问"
-            for f in obj2["data"]["forbidden"]
-        )
+        assert obj2["data"]["not_deleted"] == ["600519"]
+
+        # 对照组：删除一个真正不存在的 id，键集与越权场景不可区分
+        r3 = client.delete("/api/watchlist/batch", json={"ids": [99999]},
+                          headers=_auth_headers(alice_token))
+        obj3 = r3.get_json()
+        assert set(obj3["data"].keys()) == set(obj["data"].keys()) == {"deleted", "not_deleted"}
+        assert obj3["data"]["deleted"] == obj["data"]["deleted"] == []
+
+        # demo 自己仍持有 600519（未被越权删除，条目仍在）
+        r4 = client.delete("/api/watchlist/batch", json={"codes": ["600519"]},
+                          headers=_auth_headers(demo_token))
+        assert "600519" in r4.get_json()["data"]["deleted"]
 
     def test_delete_not_found_by_id(self, client):
         token = _token(client, "demo")
@@ -287,9 +302,8 @@ class TestWatchlistBatch:
                          headers=_auth_headers(token))
         obj = _get_json(r, "delete_not_found_id")
         assert r.status_code == 200
-        assert "99999" in obj["data"]["not_found"]
+        assert "99999" in obj["data"]["not_deleted"]
         assert obj["data"]["deleted"] == []
-        assert obj["data"]["forbidden"] == []
 
     def test_delete_not_found_by_code(self, client):
         token = _token(client, "demo")
@@ -297,9 +311,8 @@ class TestWatchlistBatch:
                          headers=_auth_headers(token))
         obj = _get_json(r, "delete_not_found_code")
         assert r.status_code == 200
-        assert "888888" in obj["data"]["not_found"]
+        assert "888888" in obj["data"]["not_deleted"]
         assert obj["data"]["deleted"] == []
-        assert obj["data"]["forbidden"] == []
 
 
 # ================================================================ P1-B asset_type

@@ -48,8 +48,7 @@ export const batchResultFixture: BatchResult = {
 
 export const watchlistBatchDeleteFixture: WatchlistBatchDeleteResult = {
   deleted: ['600519'],
-  forbidden: [{ code: '000001', reason: '无权限访问' }],
-  not_found: ['999999'],
+  not_deleted: ['999999'],
 }
 
 export const junkBatchDeleteFixture: JunkBatchDeleteResult = { deleted: [11] }
