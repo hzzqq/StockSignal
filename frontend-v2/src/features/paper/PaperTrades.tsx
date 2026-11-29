@@ -19,8 +19,11 @@ export function PaperTrades() {
     <div className="space-y-4">
       <h2 className="text-lg font-semibold">模拟交易账本</h2>
       <Card>
-        <label className="text-xs text-sf-ink-2">用户</label>
+        <label htmlFor="paper-user" className="text-xs text-sf-ink-2">
+          用户
+        </label>
         <input
+          id="paper-user"
           className={`${INPUT_CLS} ml-2 w-48`}
           value={user}
           onChange={(e) => setUser(e.target.value)}

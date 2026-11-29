@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+// 路由薄 mock：useRouterState 从外部可变路径读取，便于验证「pathname 变化 → main 获焦」。
+let currentPath = '/'
+vi.mock('@tanstack/react-router', () => ({
+  useRouterState: ({ select }: { select?: (st: unknown) => unknown }) =>
+    select ? select({ location: { pathname: currentPath } }) : null,
+  useNavigate: () => () => {},
+  Link: (props: { to: string; children?: ReactNode }) => (
+    <a href={props.to}>{props.children}</a>
+  ),
+  Outlet: () => <div data-testid="outlet-stub" />,
+}))
+
+import { AppShell } from './AppShell'
+
+function renderShell() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <AppShell />
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  cleanup()
+  currentPath = '/'
+})
+
+describe('AppShell 焦点可达性（F3 批次）', () => {
+  it('main 带 id="main-content" 且 tabIndex=-1 可编程聚焦', () => {
+    renderShell()
+    const main = document.querySelector('main')
+    expect(main?.id).toBe('main-content')
+    expect(main?.getAttribute('tabindex')).toBe('-1')
+  })
+
+  it('存在「跳到主内容」skip link，指向 #main-content', () => {
+    renderShell()
+    const skip = screen.getByText('跳到主内容')
+    expect(skip.tagName).toBe('A')
+    expect(skip.getAttribute('href')).toBe('#main-content')
+    // sr-only：默认视觉隐藏，键盘聚焦时恢复可见
+    expect(skip.className).toContain('sr-only')
+    expect(skip.className).toContain('focus:not-sr-only')
+  })
+
+  it('pathname 变化后焦点移入 main；首次挂载不抢焦点', () => {
+    const { rerender } = renderShell()
+    const main = document.querySelector('main')
+    // 首挂载：焦点不在 main（不抢初始焦点）
+    expect(document.activeElement).not.toBe(main)
+
+    // 模拟路由跳转：更新 mock 路径后重渲染
+    currentPath = '/breadth'
+    rerender(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <AppShell />
+      </QueryClientProvider>,
+    )
+    expect(document.activeElement).toBe(main)
+  })
+})

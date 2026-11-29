@@ -67,3 +67,11 @@ TTL_TIERS = {
     "sentiment": 300,     # 情绪/资金/P1 信号（5 分钟，对齐 P1SignalLoader ttl）
     "fundamental": 1800,  # 基本面/宏观（30 分钟，日频数据）
 }
+
+# backend 端点缓存时效具名常量（2026-11-29 迁移：守卫只拦裸数字字面量，算式/常量引用合法）。
+# public_top_sectors 的 30min 为产品刻意分层（登录页行业资金流容忍 30min），非漏网。
+PUBLIC_INDEX_TTL = TTL_TIERS["sentiment"]
+PUBLIC_TOP_SECTORS_TTL = 1800
+W4B_FINANCIAL_TTL = 3 * 3600
+SP_CORE_TTL = 3600
+FUNDFLOW_ENDPOINT_TTL = 600

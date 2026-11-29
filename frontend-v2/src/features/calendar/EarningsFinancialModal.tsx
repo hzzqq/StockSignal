@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FundamentalsPerf } from '@/api/schemas/stock'
 import { useFundamentals, useFinancialsReport } from '@/lib/queries'
+import { useModalFocus } from '@/shared/ui/modalFocus'
 import { fmtNum } from '@/lib/format'
 import { classifyDomain, inkForCell } from '@/lib/domainColor'
 import { QueryState } from '@/shared/ui/States'
@@ -66,14 +67,8 @@ export function EarningsFinancialModal({ open, onClose, code, name }: EarningsFi
   const fund = useFundamentals(code ?? '')
   const fin = useFinancialsReport(code ?? '', report)
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  // 焦点可达性统一由共享 hook 管理：移焦入弹窗 / Tab trap / Esc / 关闭回归（F1 批次）。
+  const { dialogRef } = useModalFocus(open, onClose)
 
   if (!open || !code) return null
 
@@ -90,6 +85,8 @@ export function EarningsFinancialModal({ open, onClose, code, name }: EarningsFi
       role="presentation"
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={`${title} 财报详情`}

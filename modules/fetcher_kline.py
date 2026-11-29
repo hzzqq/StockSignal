@@ -494,7 +494,7 @@ class KlineMixin:
         conn = self._get_conn()
         try:
             today_str = now_cst_str("%Y-%m-%d")
-            max_age_hours = 6 if end == today_str else None
+            max_age_hours = DAILY_TTL_HOURS_TODAY if end == today_str else None
             cached = self._read_cache(conn, "daily_cache", cache_key, max_age_hours=max_age_hours)
             if cached is not None:
                 return cached

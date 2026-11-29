@@ -4,12 +4,18 @@ import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DragonTiger } from './DragonTiger'
 import type { DragonTiger as DragonTigerData } from '@/api/schemas/read'
+import { CHART } from '@/shared/charts/palette'
+
+const { chartOptions } = vi.hoisted(() => ({ chartOptions: [] as unknown[] }))
 
 vi.mock('@/api/read', () => ({
   getDragonTiger: vi.fn(),
 }))
 vi.mock('@/shared/charts/EChart', () => ({
-  EChart: () => null,
+  EChart: ({ option }: { option?: unknown }) => {
+    chartOptions.push(option)
+    return null
+  },
 }))
 
 import { getDragonTiger } from '@/api/read'
@@ -43,6 +49,7 @@ const okData: DragonTigerData = {
 
 beforeEach(() => {
   mocked.mockReset()
+  chartOptions.length = 0
 })
 
 
@@ -123,5 +130,30 @@ describe('DragonTiger 三态 + 排名渲染 + 诚实降级', () => {
     })
     renderWithClient(<DragonTiger />)
     expect(await screen.findByText('龙虎榜暂不可用')).toBeTruthy()
+  })
+
+  it('分歧图：net_yi=null 的席位柱值为 null（不渲染），有值席位柱值与正负色正确', async () => {
+    mocked.mockResolvedValue({
+      ...okData,
+      buy_top: [
+        { code: '600519', name: '贵州茅台', net_yi: 2.5 },
+        { code: '300750', name: '宁德时代', net_yi: null },
+      ],
+      sell_top: [{ code: '000001', name: '平安银行', net_yi: -1.2 }],
+    })
+    renderWithClient(<DragonTiger />)
+    expect(await screen.findByText('上榜家数')).toBeTruthy()
+    expect(chartOptions.length).toBeGreaterThan(0)
+    const option = chartOptions[chartOptions.length - 1] as {
+      yAxis: { data: string[] }
+      series: [{ data: { value: number | null; itemStyle: { color: string } }[] }]
+    }
+    expect(option.yAxis.data).toEqual(['贵州茅台', '宁德时代', '平安银行'])
+    const data = option.series[0].data
+    // 缺失净买额 → null（ECharts 对 null 不画柱），绝不补 0 画 0 亿柱
+    expect(data[1].value).toBeNull()
+    // 有值席位：柱值正确、正负色正确
+    expect(data[0]).toEqual({ value: 2.5, itemStyle: { color: CHART.up } })
+    expect(data[2]).toEqual({ value: 1.2, itemStyle: { color: CHART.down } })
   })
 })

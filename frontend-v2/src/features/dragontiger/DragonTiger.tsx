@@ -42,26 +42,25 @@ function netText(v: unknown): string {
   return '—'
 }
 
-/** 仅用于图表坐标：缺失值→0 高度柱（不显示伪造数值，表格侧仍显示「—」）。 */
-function nz(v: unknown): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : 0
-}
-
 function buildBarOption(buy: DragonTigerRow[], sell: DragonTigerRow[]): EChartsOption {
   // 取前 10：净买入为正（红）、净卖出为负（绿），合成一张分歧条形图。
+  // 缺失净买额存 null：ECharts 对 null 不画柱——缺失即不渲染，绝不画 0 亿柱（表格侧仍显「—」）。
   const topBuy = buy.slice(0, 10)
   const topSell = sell.slice(0, 10)
   const cats: string[] = []
-  const vals: { value: number; itemStyle: { color: string } }[] = []
+  const vals: { value: number | null; itemStyle: { color: string } }[] = []
   for (const r of topBuy) {
     const label = r.name ?? r.code ?? '—'
     cats.push(label)
-    vals.push({ value: nz(r.net_yi), itemStyle: { color: CHART.up } })
+    vals.push({ value: r.net_yi ?? null, itemStyle: { color: CHART.up } })
   }
   for (const r of topSell) {
     const label = r.name ?? r.code ?? '—'
     cats.push(label)
-    vals.push({ value: -nz(r.net_yi), itemStyle: { color: CHART.down } })
+    vals.push({
+      value: typeof r.net_yi === 'number' && Number.isFinite(r.net_yi) ? -r.net_yi : null,
+      itemStyle: { color: CHART.down },
+    })
   }
   return {
     backgroundColor: 'transparent',

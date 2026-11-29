@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
 import { useStockKline, useIndexKline } from '@/lib/queries'
+import { useModalFocus } from '@/shared/ui/modalFocus'
 import { KLineChart } from './KLineChart'
 import { QueryState } from '@/shared/ui/States'
 import type { PriceDomain } from './common'
@@ -34,14 +34,8 @@ export function KLineModal({ open, onClose, code, name, priceDomain }: KLineModa
   const q = isIndex ? indexQ : stockQ
   const rows = (q.data?.rows ?? []) as Record<string, unknown>[]
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  // 焦点可达性统一由共享 hook 管理：移焦入弹窗 / Tab trap / Esc / 关闭回归（F1 批次）。
+  const { dialogRef } = useModalFocus(open, onClose)
 
   if (!open || !code) return null
 
@@ -55,6 +49,8 @@ export function KLineModal({ open, onClose, code, name, priceDomain }: KLineModa
       role="presentation"
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={`${title} K 线详情`}

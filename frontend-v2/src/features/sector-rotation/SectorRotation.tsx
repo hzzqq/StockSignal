@@ -96,9 +96,10 @@ function buildTreemapOption(items: SectorItem[]): EChartsOption {
 
 // 排行榜：横向条形（涨跌幅 %）。ascending=true 取跌幅 TOP（从下往上），否则涨幅 TOP。
 function buildRankBarOption(items: SectorItem[], ascending: boolean): EChartsOption {
+  // 涨跌幅缺失的板块在排序前真正剔除：不进 TOP10、不画 0% 柱（nz(null)=0 会让 filter 恒真）。
   const sorted = [...items]
-    .filter((it) => Number.isFinite(nz(it.chg_pct)))
-    .sort((a, b) => nz(a.chg_pct) - nz(b.chg_pct))
+    .filter((it): it is SectorItem & { chg_pct: number } => typeof it.chg_pct === 'number' && Number.isFinite(it.chg_pct))
+    .sort((a, b) => a.chg_pct - b.chg_pct)
   const top = (ascending ? sorted.slice(0, 10) : sorted.slice(-10)).reverse()
   return {
     backgroundColor: 'transparent',
@@ -115,7 +116,7 @@ function buildRankBarOption(items: SectorItem[], ascending: boolean): EChartsOpt
       {
         type: 'bar',
         data: top.map((it) => ({
-          value: nz(it.chg_pct),
+          value: it.chg_pct,
           itemStyle: { color: chgColor(it.chg_pct) },
         })),
       },
@@ -143,10 +144,16 @@ export function SectorRotation() {
   const topNet = [...valid].filter((it) => Number.isFinite(nz(it.net))).sort((a, b) => nz(b.net) - nz(a.net)).slice(0, 3)
   const leadGain = sorted[0] ?? null
 
-  // 轮动判断
-  const avg = valid.length ? valid.reduce((s, it) => s + nz(it.chg_pct), 0) / valid.length : 0
-  const inflowCnt = valid.filter((it) => nz(it.net) > 0).length
-  const inflowRatio = valid.length ? inflowCnt / valid.length : 0
+  // 轮动判断：只对有效样本计算（涨跌幅/净额缺失的板块不进均值与占比，缺失≠0）。
+  const chgValid = valid.filter(
+    (it): it is SectorItem & { chg_pct: number } => typeof it.chg_pct === 'number' && Number.isFinite(it.chg_pct),
+  )
+  const netValid = valid.filter(
+    (it): it is SectorItem & { net: number } => typeof it.net === 'number' && Number.isFinite(it.net),
+  )
+  const avg = chgValid.length ? chgValid.reduce((s, it) => s + it.chg_pct, 0) / chgValid.length : null
+  const inflowCnt = netValid.filter((it) => it.net > 0).length
+  const inflowRatio = netValid.length ? inflowCnt / netValid.length : null
 
   // 强弱象限坐标范围
   const xs = valid.map((it) => nz(it.chg_pct))
@@ -315,9 +322,9 @@ export function SectorRotation() {
                 </div>
               </div>
               <div className="mt-2 text-xs">
-                {avg > 0.5 && inflowRatio > 0.6 ? (
+                {avg != null && inflowRatio != null && avg > 0.5 && inflowRatio > 0.6 ? (
                   <div className="text-sf-ink-3">📈 <b>偏强轮动</b>：多数板块上涨且资金净流入，市场情绪偏多，关注领涨主线持续性。</div>
-                ) : avg < -0.5 && inflowRatio < 0.4 ? (
+                ) : avg != null && inflowRatio != null && avg < -0.5 && inflowRatio < 0.4 ? (
                   <div className="text-sf-ink-3">📉 <b>偏弱轮动</b>：多数板块下跌且资金净流出，注意风险控制，等待企稳信号。</div>
                 ) : (
                   <div className="text-sf-ink-3">⚖️ <b>震荡分化</b>：板块涨跌互现、资金方向不一，结构性行情为主，关注个别强势板块机会。</div>

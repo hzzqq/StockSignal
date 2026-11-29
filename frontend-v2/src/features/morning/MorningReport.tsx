@@ -19,8 +19,11 @@ export function MorningReport() {
     <div className="space-y-4">
       <SectionTitle as="h2">每日晨报 · 复盘笔记</SectionTitle>
       <Card>
-        <label className="text-xs text-sf-ink-2">日期（复盘笔记按日期归档，请手动选择）</label>
+        <label htmlFor="morning-report-date" className="text-xs text-sf-ink-2">
+          日期（复盘笔记按日期归档，请手动选择）
+        </label>
         <input
+          id="morning-report-date"
           type="date"
           className={INPUT_CLS}
           value={date}

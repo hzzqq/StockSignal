@@ -92,7 +92,8 @@ export function useDeletePost(): UseMutationResult<void, Error, number> {
     path: (id) => `/forum/posts/${id}`,
     method: 'DELETE',
     schema: null,
-    invalidateKeys: [['community', 'posts']],
+    // 详情读键是 ['community','post',id]（前缀失效需含 'post'），'posts' 前缀匹配不到 'post'
+    invalidateKeys: [['community', 'post'], ['community', 'posts']],
   })
 }
 

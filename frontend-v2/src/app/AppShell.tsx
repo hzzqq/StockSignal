@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { applyPreferences, getZen, setZen } from '@/lib/preferences'
 import { clearAuth } from '@/app/guards'
@@ -160,6 +160,17 @@ export function AppShell() {
   }
   useEffect(() => applyPreferences(), [])
 
+  // 路由焦点管理（F3 批次）：pathname 变化时把焦点移入 <main>，
+  // 键盘 / 读屏用户切页后不必从顶栏重新 Tab 遍历；首次挂载跳过（初始焦点交给浏览器默认行为）。
+  const mainFocusedOnce = useRef(false)
+  useEffect(() => {
+    if (!mainFocusedOnce.current) {
+      mainFocusedOnce.current = true
+      return
+    }
+    document.getElementById('main-content')?.focus()
+  }, [pathname])
+
   // 专注 / Zen 模式：状态由 localStorage 单一真理源驱动，写入 html[data-zen]。
   const [zen, setZenState] = useState<boolean>(() => getZen())
   const toggleZen = useCallback(() => {
@@ -264,6 +275,13 @@ export function AppShell() {
 
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <header className="app-header h-12 shrink-0 border-b border-sf-line flex items-center justify-between px-4 md:px-6">
+          {/* Skip link：仅键盘聚焦时可见，跳过侧栏导航直达主内容（F3 批次）。 */}
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-sf-surface-2 focus:px-2 focus:py-1 focus:text-sf-ink"
+          >
+            跳到主内容
+          </a>
           <span className="text-label text-sf-ink-3">决策中枢 · 只读视图</span>
           <div className="flex items-center gap-3">
             <SearchCluster />
@@ -279,7 +297,7 @@ export function AppShell() {
             </button>
           </div>
         </header>
-        <main className="app-main flex-1 min-h-0 overflow-auto p-4 md:p-6">
+        <main id="main-content" tabIndex={-1} className="app-main flex-1 min-h-0 overflow-auto p-4 md:p-6">
           <MockBanner />
           {/* 决策闭环停摆告警：安全信息，Zen 折叠顶栏/侧栏时仍随 <main> 可见 */}
           <DecisionLoopAlarm />

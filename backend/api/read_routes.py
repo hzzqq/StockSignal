@@ -252,10 +252,10 @@ def public_index_intraday():
     取不到 -> date=null / prev_close=null / rows=[]，前端诚实显「暂无分时数据」。
     进程级 TTL 5min 缓存（skip_empty=False：空态也缓存，避免登录页每次加载都打新浪）。
     """
-    from modules.cache_utils import cached_ttl
+    from modules.cache_utils import PUBLIC_INDEX_TTL, cached_ttl
 
     data = cached_ttl(
-        300, "public_index_intraday_sh000001",
+        PUBLIC_INDEX_TTL, "public_index_intraday_sh000001",
         _public_index_intraday_build,
         skip_empty=False,
     )
@@ -434,7 +434,8 @@ def _public_top_sectors() -> list[dict]:
         scored.sort(key=lambda x: x[0], reverse=True)
         return [item for _, item in scored[:3]]
 
-    return cached_ttl(1800, "public_top_sectors", _build, skip_empty=True)
+    from modules.cache_utils import PUBLIC_TOP_SECTORS_TTL, cached_ttl
+    return cached_ttl(PUBLIC_TOP_SECTORS_TTL, "public_top_sectors", _build, skip_empty=True)
 
 
 @bp.get("/daily-recommendation")
@@ -1870,9 +1871,9 @@ def _w4b_financial(code, report_type):
     fundamentals/financials/research-deep 三端点共用的最慢源。季报数据日频更新，
     3h 远小于披露节奏；skip_empty=True —— None/空表不缓存，瞬时失败不锁 3h。
     """
-    from modules.cache_utils import cached_ttl
+    from modules.cache_utils import W4B_FINANCIAL_TTL, cached_ttl
     return cached_ttl(
-        3 * 3600, f"w4b_financial_{code}_{report_type}",
+        W4B_FINANCIAL_TTL, f"w4b_financial_{code}_{report_type}",
         lambda: _w4b_financial_fetch(code, report_type),
         skip_empty=True,
     )
@@ -2603,7 +2604,8 @@ def _sp_core_business(code):
         # '' 与 None 同为「取不到」：统一成 None 走 skip_empty（不缓存），透传语义等价
         return v if isinstance(v, str) and v.strip() else None
 
-    return cached_ttl(3600, f"sp_core_business_{code}", _fetch, skip_empty=True)
+    from modules.cache_utils import SP_CORE_TTL, cached_ttl
+    return cached_ttl(SP_CORE_TTL, f"sp_core_business_{code}", _fetch, skip_empty=True)
 
 
 def _sp_fund_date(fund):
@@ -3694,14 +3696,14 @@ def fund_flow():
         )
         from modules.margin_trading import get_margin_trading_data, get_latest_margin_summary
         from modules.fetch_parallel import fetch_many
-        from modules.cache_utils import cached_ttl
+        from modules.cache_utils import FUNDFLOW_ENDPOINT_TTL, cached_ttl
 
         def _ff_cached(key, fn):
             """每块成功结果 TTL 10min 缓存（2026-11-22 修复：akshare 重试叠加 +
             5 任务并发竞争下，timeout=14s 内四块全超时 → 页面永远「暂不可用」。
             现成功结果缓存——深夜/弱网首次取到后 10 分钟内秒开；
             失败不缓存（skip_empty=True），下次请求重试。"""
-            return cached_ttl(600, f"fundflow_{key}", fn, skip_empty=True)
+            return cached_ttl(FUNDFLOW_ENDPOINT_TTL, f"fundflow_{key}", fn, skip_empty=True)
 
         tasks = [
             ("northbound", lambda: _ff_cached("northbound", get_northbound_fund_flow)),

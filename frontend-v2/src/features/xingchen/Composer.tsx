@@ -116,6 +116,7 @@ export function Composer({
           onKeyDown={onKeyDown}
           onFocus={() => setQuickOpen(true)}
           rows={2}
+          aria-label="向星辰 AI 提问"
           placeholder="问点什么？Enter 发送，Shift+Enter 换行"
           className="flex-1 [&_textarea]:resize-none [&_textarea]:min-h-[2.5rem]"
         />

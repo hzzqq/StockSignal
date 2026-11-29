@@ -9,6 +9,7 @@ import { Button } from '@/shared/ui/Button'
 import { useToast } from '@/shared/ui/Toast'
 import { Select } from '@/shared/ui/Field'
 import { getCurrentUser } from '@/lib/auth'
+import { useModalFocus } from '@/shared/ui/modalFocus'
 
 /**
  * 用户管理（/users）—— 对应 v1「92 用户管理」的 v2 等价实现。
@@ -538,7 +539,10 @@ function LogsTab() {
 }
 
 // ───────────────────────── 轻量模态（无第三方依赖）
+// 仅在打开时挂载（父组件条件渲染），故 hook 以常开 open=true 接入：
+// 挂载即移焦 + Esc 关闭 + Tab trap，卸载时焦点回归触发元素（F1 批次）。
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const { dialogRef } = useModalFocus(true, onClose)
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -548,6 +552,8 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="w-full max-w-md rounded-card bg-sf-surface border border-sf-line p-5"
         onClick={(e) => e.stopPropagation()}
       >
