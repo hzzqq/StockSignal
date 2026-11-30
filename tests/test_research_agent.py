@@ -1136,3 +1136,47 @@ def test_followup_question_inherits_history_code_for_gate():
     assert _GateSynthLLM.calls == [], "纯追问的历史标的取数失败时不得放行 LLM 合成"
     for bad in ("25/50/25", "PMI 49.3", "[S1]"):
         assert bad not in r["answer"], f"降级回答不得含编造痕迹: {bad}"
+
+
+def test_available_false_subject_not_counted_as_real_data():
+    """扮演用户实证缺陷：标的工具返回 {"available": False}（ok=True, step=ok），
+    不得被当成「被问标的有真实数据」放行 LLM——否则 LLM 按研报模板编造伪研报
+    （红盘率 5.7% / PMI 49.3 / [S1][S2] / 25-50-25）。与 ai_engine 的
+    res=None 仍进 ctx_map 是同源缺陷。"""
+    _GateSynthLLM.calls = []
+    tools = dict(FAKE_TOOLS)
+    # B 类失败：工具「调用成功」但业务无数据（gateway 原样透传 available=False）
+    tools["get_realtime_quote"] = _ok({"available": False, "reason": "网络受限"})
+    tools["analyze_technical"] = _ok({"available": False, "reason": "网络受限"})
+    tools["stock_news"] = _ok({"available": False, "reason": "网络受限"})
+    r = ra.run_research(
+        "长电科技 600584 后市研判",
+        tools=tools,
+        planner=lambda q, avail: [
+            {"tool": "get_realtime_quote", "args": {"code": "600584"}, "why": "test"},
+            {"tool": "get_market_sentiment", "args": {}, "why": "test"},
+        ],
+        use_llm=_GateSynthLLM,
+    )
+    assert _GateSynthLLM.calls == [], "available=False 的标的不算有数据，不得放行 LLM 合成"
+    # 只禁伪研报特有的编造数字；规则合成器对真有数据的旁支工具带 [S#] 溯源是诚实行为，
+    # 不算编造（本例 get_market_sentiment 真有数据，[S1] 合法）。
+    for bad in ("25/50/25", "PMI 49.3", "概率 25%"):
+        assert bad not in r["answer"], f"降级回答不得含编造痕迹: {bad}"
+
+
+def test_available_true_subject_still_calls_llm():
+    """反向守卫：标的工具 available=True（真有数据）→ 正常放行 LLM，不误伤。
+    防止修复把「available 字段」一刀切当失败。"""
+    _GateSynthLLM.calls = []
+    tools = dict(FAKE_TOOLS)
+    tools["get_realtime_quote"] = _ok({"available": True, "current": 10.0, "as_of": "2026-11-30"})
+    r = ra.run_research(
+        "长电科技 600584 后市研判",
+        tools=tools,
+        planner=lambda q, avail: [
+            {"tool": "get_realtime_quote", "args": {"code": "600584"}, "why": "test"},
+        ],
+        use_llm=_GateSynthLLM,
+    )
+    assert _GateSynthLLM.calls, "标的真有数据时不得被闸门误伤"

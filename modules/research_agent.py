@@ -850,9 +850,20 @@ def run_research(
         # 纯追问（「它呢」）当前问题无代码，但历史标的仍是被问对象——复用
         # plan_steps 的 M3 继承口径，否则历史标的取数失败会被旁支数据掩盖。
         requested_codes = _requested_codes(question, norm_history)
+        # 同源闸门（扮演用户实证）：ok_step 只代表工具调用成功，不代表取到了真实数据。
+        # 生产工具（get_lhb/fund_flow 等）存在 {"available": False, "reason": ...} 形态：
+        # gateway 透传为 ok=True → step=ok，但业务无数据。若仅按 args 含代码判有数据，
+        # 会放行 LLM 对被问标的编造研报（5.7%/49.3/[S1][S2]/25-50-25）。
+        # 与 ai_engine 的 res=None 仍进 ctx_map 是同一缺陷族，必须排除 available=False。
+        def _step_has_real_data(s):
+            summary = s.get("summary")
+            if not isinstance(summary, dict):
+                return False
+            return summary.get("available") is not False
+
         has_requested_data = any(
             requested_codes & set(_CODE_RE.findall(json.dumps(s.get("args") or {}, ensure_ascii=False)))
-            for s in ok_steps
+            for s in ok_steps if _step_has_real_data(s)
         )
         if requested_codes and not has_requested_data:
             limitations.append("被问标的取数失败，已按诚实口径降级为规则合成（未调用 LLM）")
