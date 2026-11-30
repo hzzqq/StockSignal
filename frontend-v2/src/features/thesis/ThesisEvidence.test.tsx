@@ -32,7 +32,8 @@ const full = {
       },
       rl_position: {
         title: '#3 RL 仓位决策', verdict: 'negative',
-        sharpe: -0.741, sharpe_baseline_tanh: 1.145, provenance: 'RL 对照',
+        sharpe: -0.741, sharpe_baseline_sign: 0.997, sharpe_baseline_tanh: 1.145,
+        turnover: 0.026, provenance: 'RL 对照',
       },
     },
     asymmetric_finding: {
@@ -83,6 +84,22 @@ describe('ThesisEvidenceView · 毕设证据转向 v2', () => {
     expect(await screen.findAllByText('负向')).toHaveLength(2)
     // 小幅占优也如实标注，不写成碾压
     expect(screen.getByText('小幅占优')).toBeTruthy()
+  })
+
+  it('#3 RL 负向 Sharpe 核心数字真实显示，不被「—」隐藏', async () => {
+    renderWithClient(<ThesisEvidenceView />)
+    expect(await screen.findByText('#3 RL 仓位决策')).toBeTruthy()
+    // Sharpe 列 must 显示 w_rl / w_tanh：负向 -0.741 与正向基线 1.145 同列对照
+    expect(screen.getByText('-0.741 / 1.145')).toBeTruthy()
+    // 表下说明带出 w_sign 基线与平均换手，均来自真理源，不补 0
+    expect(screen.getByText(/w_sign 0\.997/)).toBeTruthy()
+    expect(screen.getByText(/平均换手 0\.026/)).toBeTruthy()
+    // 反舍入：toFixed(2) 会把 0.997 显示成 1.00，等于伪造「完美基线」
+    expect(document.body.textContent).not.toMatch(/w_sign 1\.00|平均换手 0\.03|-0\.74 \/ 1\.15/)
+    // #1/#2 无 sharpe 字段：Sharpe 列必须显示「—」，不得伪造数字
+    const placeholders = screen.getAllByText('—')
+    expect(placeholders.length).toBeGreaterThanOrEqual(2)
+    expect(document.body.textContent).not.toMatch(/NaN|undefined/)
   })
 
   it('口径声明原文展示（实验证据非生产信号）', async () => {

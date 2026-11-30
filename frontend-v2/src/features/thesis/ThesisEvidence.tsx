@@ -7,6 +7,16 @@ import { SectionTitle } from '@/shared/ui/EmphasisText'
 import { fmtNum } from '@/lib/format'
 
 /**
+ * 实验指标原值格式化：Sharpe / 换手是三位小数证据，走 fmtNum 的 toFixed(2)
+ * 会把 -0.741→-0.74、0.997→1.00（伪造「完美基线」）、0.026→0.03，属数字失真。
+ * 这里原值透出，仅 null/undefined → '—'，不补 0、不四舍五入。
+ */
+function fmtMetric(v: unknown): string {
+  if (v === null || v === undefined) return '—'
+  return String(v)
+}
+
+/**
  * 毕设证据页（/thesis）—— v1 冻结不迁，本页是毕设内容在 v2 的唯一出口。
  *
  * 四块内容（数据逻辑层全部复用 modules/experiment_improvements.py，本页只展示）：
@@ -55,6 +65,8 @@ function EvidenceBody({ data }: { data: ThesisEvidence }) {
   const anchor = findings.decision_closure_anchor
   const findingRows = findings.findings ?? {}
   const allFindings = Object.values(findingRows)
+  // #3 RL 是 Sharpe 对照（无方向命中/IC），单独带出其三基线数字，避免负向证据被「—」藏掉
+  const rlFinding = allFindings.find((f) => typeof f.sharpe === 'number')
 
   return (
     <div className="flow">
@@ -98,6 +110,7 @@ function EvidenceBody({ data }: { data: ThesisEvidence }) {
                   <th scope="col" className="text-right py-2 pr-3 font-normal">方向命中</th>
                   <th scope="col" className="text-right py-2 pr-3 font-normal">基线</th>
                   <th scope="col" className="text-right py-2 pr-3 font-normal">IC / ICIR</th>
+                  <th scope="col" className="text-right py-2 pr-3 font-normal">Sharpe（RL）</th>
                   <th scope="col" className="text-left py-2 font-normal">依据</th>
                 </tr>
               </thead>
@@ -108,6 +121,11 @@ function EvidenceBody({ data }: { data: ThesisEvidence }) {
           </div>
         ) : (
           <p className="text-body text-sf-ink-3">无可用对照实验数据，未做任何填充。</p>
+        )}
+        {rlFinding && (
+          <p className="mt-2 text-label text-sf-ink-3">
+            {`#3 RL 对照（Sharpe 列为 w_rl / w_tanh）：w_rl ${fmtMetric(rlFinding.sharpe)}，w_sign ${fmtMetric(rlFinding.sharpe_baseline_sign)}，w_tanh ${fmtMetric(rlFinding.sharpe_baseline_tanh)}，平均换手 ${fmtMetric(rlFinding.turnover)}。负向结果如实保留，不作生产信号。`}
+          </p>
         )}
         <p className="mt-2 text-label text-sf-ink-3">
           负向结果如实保留作方法学边界证据，不进生产决策链；「结论」列为实验判定，非买卖建议。
@@ -212,6 +230,11 @@ function FindingRow({ f }: { f: ThesisFinding }) {
       </td>
       <td className="py-2 pr-3 text-right tabular-nums">
         {f.ic != null || f.icir != null ? `${fmtNum(f.ic)} / ${fmtNum(f.icir)}` : '—'}
+      </td>
+      <td className="py-2 pr-3 text-right tabular-nums">
+        {f.sharpe != null || f.sharpe_baseline_tanh != null
+          ? `${fmtMetric(f.sharpe)} / ${fmtMetric(f.sharpe_baseline_tanh)}`
+          : '—'}
       </td>
       <td className="py-2 text-label text-sf-ink-3">{fmtNum(f.provenance)}</td>
     </tr>
