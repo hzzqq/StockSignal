@@ -1,18 +1,18 @@
 {
   "meta": {
-    "generated_at": "2026-11-30 14:11",
-    "git_head": "2cace93"
+    "generated_at": "2026-11-30 14:40",
+    "git_head": "3b3d4a5"
   },
   "stats": {
     "py_files_total": 1018,
     "py_files_tests": 567,
     "src_files": 363,
-    "src_loc": 112252,
+    "src_loc": 112306,
     "test_files": 562,
-    "test_loc": 86400,
+    "test_loc": 86556,
     "pages": 74,
     "modules": 213,
-    "test_defs_static": 5202,
+    "test_defs_static": 5208,
     "tests_collected": null,
     "guard_files": 112,
     "flask_routes": 179,

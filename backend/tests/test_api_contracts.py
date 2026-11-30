@@ -245,6 +245,20 @@ class TestWatchlistBatch:
             from backend.models import Watchlist as _W
             assert _db.session.get(_W, wid) is None
 
+    def test_delete_batch_non_numeric_ids_do_not_raise(self, client):
+        """非法 id（非数字）须落 not_deleted，不得 NameError 500。
+
+        authz ② 把响应桶从 not_found 改为 not_deleted 时漏改了非法 id 分支，
+        静态守卫 test_f821_undefined_names 抓到；本用例补运行时行为证据。
+        """
+        token = _token(client, "demo")
+        r = client.delete("/api/watchlist/batch", json={"ids": ["abc", "1.5"]},
+                          headers=_auth_headers(token))
+        assert r.status_code == 200, r.text[:200]
+        obj = r.get_json()
+        assert obj["data"]["deleted"] == []
+        assert set(obj["data"]["not_deleted"]) == {"abc", "1.5"}
+
     def test_delete_batch_by_codes(self, client):
         token = _token(client, "demo")
         self._own(client, token, "000001")

@@ -271,7 +271,9 @@ def remove_watchlist_batch():
             try:
                 _classify_by_id(int(item_id))
             except (TypeError, ValueError):
-                not_found.append(str(item_id))
+                # authz ② 反枚举收口后响应桶统一为 not_deleted；
+                # 旧名 not_found 未同步改名会在此抛 NameError（F821，非法 id 触发 500）。
+                not_deleted.append(str(item_id))
     elif isinstance(codes, list) and codes:
         for raw in codes:
             code = (str(raw) if raw is not None else "").strip()
