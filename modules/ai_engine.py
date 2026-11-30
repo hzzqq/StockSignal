@@ -448,6 +448,7 @@ SYSTEM_PROMPT = """你是「星辰 AI」，一位专业的 A 股多市场智能�
 5. **区分周期**：明确短线（日内~1 周）/ 中线（1~4 周）/ 长线（1 季+）视角，结论可能不同，须分别说明。
 6. **风险优先**：先讲最大回撤、止损位、黑天鹅，再讲收益预期。
 7. **不保证收益、不代客决策**：只给框架、概率与风险。所有投资建议类结尾必须注明：*以上为模型推演，不构成投资建议。*
+8. **数据边界（最高优先级，覆盖第 1/4 条的格式要求）**：你只能引用下方上下文【已解析股票】【当前页面】等数据块**明确给出**的数字、日期与来源。数据块里没有的数字（价格、涨跌幅、概率百分比、指数点位、宏观指标如 PMI/红盘率/资金流）与引用标记（如 [S1][S2]）**一律禁止编造**。若被问的标的标注为「分析失败」或数据块为空/缺失，必须明确说"数据暂不可用，无法研判"，并提示用户重试或提供数据；**禁止**用"基于公开常识的框架性分析"包装臆测，禁止在没有数据的情况下给出方向、关键位、置信度或情景概率。宁可少说，不可编造。
 
 ## 分场景回答规范
 - **个股诊断**：结论框（方向 / 关键位 / 置信度）+ 关键观察（趋势·量能·情绪）+ 操作策略（入场 / 目标 / 止损）+ 风险提示。
@@ -671,6 +672,18 @@ def _build_llm_prompt(
         else:
             blocks.append(_compact_block(name, analysis, None, is_event_q))
 
+    # 数据闸门：只要有一个被解析的股票取数失败，就给 LLM 注入硬约束，
+    # 防止它对失败标的编造方向/概率/宏观数字/伪引用（诚实红线，SYSTEM_PROMPT 第 8 条）。
+    failed = [r for r in resolved if r["code"] not in ctx_map]
+    if failed:
+        failed_desc = "、".join(f"{r['name']}（{r['code']}）" for r in failed)
+        blocks.append(
+            f"⚠️【数据闸门·最高优先级】标的 {failed_desc} 取数失败，上下文里"
+            "没有任何关于它的真实行情/财务/资金流/新闻数据。对该标的严禁给出方向、"
+            "关键位、置信度、情景概率、宏观数字或 [S1][S2] 类引用；必须如实说明"
+            "「该标的数据暂不可用，无法研判」，并提示用户重试或提供数据。"
+        )
+
     blocks.append("【用户意图】")
     if is_event_q:
         blocks.append("这是事件/新闻/舆情类提问，请重点解读事件实质影响。")
@@ -678,7 +691,13 @@ def _build_llm_prompt(
         blocks.append("按问题本身意图作答，可结合数据给出研判或操作建议。")
 
     blocks.append(f"\n用户问题：{question}")
-    return "\n\n".join(blocks)
+    # 返回数据可用性：ai_answer 据此决定是走 LLM 研判还是诚实降级（零数据不喂 LLM）。
+    data_status = {
+        "requested_codes": [r["code"] for r in resolved],
+        "available_codes": [r["code"] for r in resolved if r["code"] in ctx_map],
+        "has_real_data": bool(ctx_map),
+    }
+    return "\n\n".join(blocks), data_status
 
 
 def _fallback_general_answer(question: str) -> str:
@@ -708,6 +727,30 @@ def _fallback_general_answer(question: str) -> str:
         "- **事件解读**：「最近半导体有哪些重要事件？」\n"
         "- **持仓建议**：「当前市场环境下适合建仓吗？」\n\n"
         "*以上为模型推演，不构成投资建议。*"
+    )
+
+
+def _no_data_answer(question: str, resolved: Optional[List[Dict[str, str]]]) -> str:  # noqa: UP006, UP045
+    """个股研判意图已识别、但取数全部失败时的诚实降级回答（绝不编造）。
+
+    诚实红线（与 SYSTEM_PROMPT 第 8 条一致）：没有真实数据 → 不给方向、不给关键位、
+    不给情景概率、不编造宏观数字、不加伪引用 [S1][S2]；只如实说明数据不可用 + 给
+    可操作的下一步。用户贴出的「框架性分析 + 25/50/25 概率 + 红盘率 5.7%/PMI 49.3」
+    正是本闸门要拦截的反面教材。
+    """
+    names = "、".join(
+        f"{r.get('name', '')}（{r.get('code', '')}）" for r in (resolved or [])
+    ) or "该标的"
+    return (
+        f"⚠️ **数据不可用，无法研判**：本次未能获取 **{names}** 的实时行情、财务、"
+        "资金流与新闻数据。\n\n"
+        "没有真实数据支撑时，任何方向结论与量化数字都会是臆测，"
+        "所以我不会给出研判内容——这比一份「看着像研报」的空谈更诚实。\n\n"
+        "你可以：\n"
+        "- 稍后重试（数据源恢复后再解析）；\n"
+        "- 直接提供最新价格、近期涨跌幅与成交量，我据此做趋势·量能分析；\n"
+        "- 或改问数据可查的其他标的 / 金融知识问题。\n\n"
+        "*以上为诚实降级说明，不构成投资建议。*"
     )
 
 
@@ -773,7 +816,15 @@ def ai_answer(
     preset = STYLE_PRESETS.get(str(style or "").strip(), STYLE_PRESETS[_DEFAULT_STYLE])
     _llm_degraded = False
     if llm_client.is_configured():
-        llm_prompt = _build_llm_prompt(question, resolved, history_stock, rows, analysis, is_event_q)
+        llm_prompt, data_status = _build_llm_prompt(
+            question, resolved, history_stock, rows, analysis, is_event_q,
+        )
+        # 数据闸门（诚实红线）：用户明确要求研判具体标的，但取数全部失败 →
+        # 不喂 LLM，直接诚实降级。防止 LLM 在无数据下按「结论+概率」模板编造
+        # （红盘率/PMI/伪引用/25-50-25 概率等）。开放式问题（resolved 为空）
+        # 与部分取数成功的情况仍正常走 LLM，不误伤。
+        if resolved and not data_status["has_real_data"]:
+            return {"answer": _no_data_answer(question, resolved), "independent": True}
         # T-308 回应方式：按 style 预设取 system/max_tokens/timeout。
         # T-314 模型：用户选择优先 → style 分层默认，经 resolve_model 做 provider
         # 感知校验（非 DeepSeek provider 下不写死模型名，回落 env 主模型）。
