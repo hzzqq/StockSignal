@@ -136,6 +136,52 @@ def test_zero_data_no_llm(zero_data_env):
     assert out["independent"] is True
 
 
+def test_page_context_cannot_mask_failed_subject(monkeypatch):
+    """被问标的取数全失败时，页面其他股票数据不得掩盖失败 → 仍拒绝喂 LLM。
+
+    1824197 闸门的真实漏洞：原用 bool(ctx_map) 判全局数据可用性，若
+    analysis_result（当前页面个股）取数成功，has_real_data=True 会放行 LLM，
+    让它对被失败的标的编造「结论框 + 25/50/25 概率 + 红盘率/PMI」伪研报。
+    """
+    fake = _FakeLLM()
+    monkeypatch.setattr(ai_engine, "llm_client", fake)
+    monkeypatch.setattr(
+        ai_engine, "_resolve_multiple",
+        lambda q: [{"code": "600584", "name": "长电科技"}],
+    )
+
+    def _fake_gather(code, name):
+        if code == "600584":
+            return None  # 被问标的取数失败
+        return (code, name, {"ticker": code, "current_price": 10.0}, [])  # 页面其他股票成功
+
+    monkeypatch.setattr(ai_engine, "_gather_one_stock", _fake_gather)
+    out = ai_engine.ai_answer(
+        "长电科技（600584）后市研判",
+        context={"analysis_result": {"ticker": "000001", "display_name": "平安银行"}},
+    )
+    assert fake.calls == [], "被问标的失败不得因页面其他数据成功而放行 LLM"
+    assert "数据不可用" in out["answer"]
+    assert "长电科技" in out["answer"]
+
+
+def test_failed_subject_status_not_masked_by_page_data(monkeypatch):
+    """data_status 必须区分「全局有数据」与「被问标的有数据」。"""
+    def _fake_gather(code, name):
+        if code == "600584":
+            return None
+        return (code, name, {"ticker": code, "current_price": 10.0}, [])
+
+    monkeypatch.setattr(ai_engine, "_gather_one_stock", _fake_gather)
+    _, status = ai_engine._build_llm_prompt(
+        "长电科技（600584）后市研判",
+        [{"code": "600584", "name": "长电科技"}],
+        None, None, {"ticker": "000001", "display_name": "平安银行"}, False,
+    )
+    assert status["has_real_data"] is True, "页面其他股票成功 → 全局确实有数据"
+    assert status["has_requested_data"] is False, "但被问标的无数据，硬闸门须据此拦截"
+
+
 def test_zero_data_no_fabrication_even_if_llm_forced(monkeypatch):
     """即使绕过闸门强制 LLM，system 里也必须带数据边界（双保险）。"""
     fake = _FakeLLM()

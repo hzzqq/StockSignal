@@ -1048,3 +1048,61 @@ def test_t308_worker_research_default_style_report(monkeypatch):
     monkeypatch.setattr(ra_mod, "run_research", _fake_run_research_capture(seen))
     w._handle_ai_research({"question": "q", "__task_id__": "tid"})
     assert seen.get("style") == "report"  # 缺省研报结构（mutation：删透传 → 红）
+
+
+# ---------------------------------------------------------------------------
+# 诚实闸门（2026-11-30）：被问标的取数失败，不得被其他无代码工具成功掩盖
+# ---------------------------------------------------------------------------
+class _GateSynthLLM:
+    """捕获型合成 LLM：chat_completion 返回伪研报，用于证明闸门放行与否。"""
+
+    calls = []
+
+    @staticmethod
+    def is_configured():
+        return True
+
+    @staticmethod
+    def chat_completion_json(messages, **kw):
+        return None  # 规划走注入的 planner，不占 LLM
+
+    @staticmethod
+    def chat_completion(messages, **kw):
+        _GateSynthLLM.calls.append(messages[0]["content"])
+        return "伪研报：方向看多、概率 25/50/25、PMI 49.3 [S1]"
+
+
+def test_requested_stock_failure_not_masked_by_other_tools():
+    """被问标的代码工具失败 + 其他工具成功 → 不得放行 LLM 合成伪研报。
+
+    同源缺陷（与 ai_engine 的 has_real_data 污染等价）：本链路虽无页面 analysis_result，
+    但只要 get_data_health 等无代码工具成功，citations 就非空，LLM 合成被放行，
+    对被失败标的编造方向/概率/宏观数字/[S#] 引用。
+    """
+    _GateSynthLLM.calls = []
+    tools = dict(FAKE_TOOLS)
+    tools["get_realtime_quote"] = lambda *a, **kw: {"ok": False, "error": "行情取数失败"}
+    r = ra.run_research(
+        "长电科技 600584 后市研判",
+        tools=tools,
+        planner=lambda q, avail: [
+            {"tool": "get_realtime_quote", "args": {"code": "600584"}, "why": "test"},
+            {"tool": "get_data_health", "args": {}, "why": "test"},
+        ],
+        use_llm=_GateSynthLLM,
+    )
+    assert _GateSynthLLM.calls == [], "被问标的取数失败时不得调用 LLM 合成"
+    for bad in ("25/50/25", "PMI 49.3", "[S1]"):
+        assert bad not in r["answer"], f"降级回答不得含编造痕迹: {bad}"
+
+
+def test_synth_prompt_has_data_boundary_clause():
+    """合成 prompt 必须带 ai_engine 第 8 条同款数据边界硬条款。"""
+    _GateSynthLLM.calls = []
+    ra.run_research("测试", tools=FAKE_TOOLS,
+                    planner=lambda q, avail: _plan("always_ok"),
+                    use_llm=_GateSynthLLM)
+    assert _GateSynthLLM.calls, "开放式问题不应被闸门误伤"
+    p = _GateSynthLLM.calls[0]
+    for kw in ("数据边界", "数据暂不可用", "基于公开常识", "禁止编造"):
+        assert kw in p, f"合成 prompt 缺数据边界条款: {kw}"

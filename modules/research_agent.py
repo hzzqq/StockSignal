@@ -364,10 +364,11 @@ def _synthesize_with_llm(
             )
         _style = str(style or "report").strip().lower()
         sector_req = (
-            "\n\n若用户问的是板块/行业/赛道方向：必须基于行业资金流真实结果给出**倾向性判断**"
-            "（偏强/中性/偏弱 + 依据：行业涨跌/净额排名、相对全市场的位置、市场情绪环境），"
-            "并附 3~5 条可验证的后续观察信号。行业数据缺失时如实说明缺什么、"
-            "并给「需要哪些数据才能判断」的清单，不要只回一句「无法判断」。"
+            "\n\n若用户问的是板块/行业/赛道方向：仅在行业资金流真实结果可用时给出"
+            "**倾向性判断**（偏强/中性/偏弱 + 依据：行业涨跌/净额排名、相对全市场的位置、"
+            "市场情绪环境），并附 3~5 条可验证的后续观察信号。行业资金流 available=False "
+            "或数据缺失时如实说明缺什么、给「需要哪些数据才能判断」的清单，"
+            "不给方向结论——此约束服从下方【数据边界·最高优先级】。"
             if _detect_sector(question) else ""
         )
         structure_req = (
@@ -379,12 +380,23 @@ def _synthesize_with_llm(
             if _style == "report" else
             "\n\n回答简洁直接，每个数据点带 [S#] 引用，数据没覆盖的部分如实说明。"
         )
+        # 数据边界硬条款（与 ai_engine.SYSTEM_PROMPT 第 8 条同口径）：
+        # 研报结构要求（结论先行/多情景/风险清单）在弱数据下会反向施加编造压力，
+        # 本条最高优先级覆盖之——无数据必须说无法研判，禁编造方向/概率/宏观数字/[S#]。
+        data_boundary = (
+            "\n\n【数据边界·最高优先级，覆盖上方一切格式与结构要求】你只能引用上面 "
+            "[S#] 工具数据块明确给出的数字、日期与来源。数据块里没有的数字（价格、涨跌幅、"
+            "概率百分比、指数点位、宏观指标如 PMI/红盘率）与 [S#] 之外的引用标记一律禁止编造。"
+            "若被问标的的工具结果显示取数失败、available=false 或无数据，必须明确说"
+            "「该标的数据暂不可用，无法研判」，禁止用「基于公开常识的框架性分析」包装臆测。"
+        )
         prompt = (
             "你是严谨的 A 股研究员。只依据下列工具返回的真实数据回答用户问题，"
             "每个数据点必须标注 [S#] 引用（S 编号见各条目前缀）；数据没覆盖的部分如实说明，"
             "禁止编造或外推。"
             + structure_req
             + sector_req
+            + data_boundary
             + f"\n\n用户问题：{question}\n\n工具数据：\n" + "\n".join(digest_lines) + history_block
         )
         text = llm.chat_completion(
@@ -815,13 +827,25 @@ def run_research(
             limitations.append(f"注入合成器失败（{e}），已回退规则合成器")
             answer = _rule_synthesize(question, steps, citations, limitations)
     else:
-        answer = (
-            _synthesize_with_llm(
-                question, steps, citations, llm,
-                history=norm_history, style=str(_style),
-            )
-            or _rule_synthesize(question, steps, citations, limitations)
+        # 被问标的硬闸门（与 ai_engine::has_requested_data 同口径）：用户点名 6 位代码时，
+        # 必须该代码自身取到数据才算可研判。其他无代码工具（数据健康/市场情绪/行业资金流）
+        # 成功不足以支撑个股研判——否则 LLM 会拿旁支数据编造方向/概率/宏观数字/[S#] 引用。
+        requested_codes = set(_CODE_RE.findall(str(question)))
+        has_requested_data = any(
+            requested_codes & set(_CODE_RE.findall(json.dumps(s.get("args") or {}, ensure_ascii=False)))
+            for s in ok_steps
         )
+        if requested_codes and not has_requested_data:
+            limitations.append("被问标的取数失败，已按诚实口径降级为规则合成（未调用 LLM）")
+            answer = _rule_synthesize(question, steps, citations, limitations)
+        else:
+            answer = (
+                _synthesize_with_llm(
+                    question, steps, citations, llm,
+                    history=norm_history, style=str(_style),
+                )
+                or _rule_synthesize(question, steps, citations, limitations)
+            )
     if status == "unavailable" and not limitations:
         limitations.append("全部工具调用失败")
 

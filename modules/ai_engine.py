@@ -696,6 +696,10 @@ def _build_llm_prompt(
         "requested_codes": [r["code"] for r in resolved],
         "available_codes": [r["code"] for r in resolved if r["code"] in ctx_map],
         "has_real_data": bool(ctx_map),
+        # 硬闸门只认「被问标的」是否取到数据。不能用 has_real_data：当前页面
+        # analysis_result 里另一只股票取数成功会污染 ctx_map，掩盖被问标的的失败，
+        # 使 ai_answer 放行 LLM 编造研报（1824197 闸门被绕过的真因）。
+        "has_requested_data": any(r["code"] in ctx_map for r in resolved),
     }
     return "\n\n".join(blocks), data_status
 
@@ -819,11 +823,12 @@ def ai_answer(
         llm_prompt, data_status = _build_llm_prompt(
             question, resolved, history_stock, rows, analysis, is_event_q,
         )
-        # 数据闸门（诚实红线）：用户明确要求研判具体标的，但取数全部失败 →
+        # 数据闸门（诚实红线）：用户明确要求研判具体标的，但这些标的取数全部失败 →
         # 不喂 LLM，直接诚实降级。防止 LLM 在无数据下按「结论+概率」模板编造
-        # （红盘率/PMI/伪引用/25-50-25 概率等）。开放式问题（resolved 为空）
-        # 与部分取数成功的情况仍正常走 LLM，不误伤。
-        if resolved and not data_status["has_real_data"]:
+        # （红盘率/PMI/伪引用/25-50-25 概率等）。判据用 has_requested_data（只看被问
+        # 标的），不用 has_real_data——页面其他股票数据成功不得掩盖被问标的的失败。
+        # 开放式问题（resolved 为空）与部分取数成功的情况仍正常走 LLM，不误伤。
+        if resolved and not data_status["has_requested_data"]:
             return {"answer": _no_data_answer(question, resolved), "independent": True}
         # T-308 回应方式：按 style 预设取 system/max_tokens/timeout。
         # T-314 模型：用户选择优先 → style 分层默认，经 resolve_model 做 provider
