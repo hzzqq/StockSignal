@@ -128,6 +128,23 @@ def normalize_history(history: Any) -> List[Dict[str, str]]:  # noqa: UP006
     return cleaned[-_HISTORY_MAX_ITEMS:]
 
 
+def _requested_codes(question: str, history: Any = None) -> set[str]:  # noqa: UP006
+    """提取「被问标的」的 6 位代码，供诚实闸门判定。
+
+    与 plan_steps 的 T-138 M3 代码继承同口径：当前问题有代码则只认当前问题；
+    多轮纯追问（当前无代码）时继承最近 2 条历史里离当前最近的一条代码。
+    不扩张到历史里全部代码——那会把无关旧标的误判为被问标的、误伤正常追问。
+    """
+    codes = set(_CODE_RE.findall(str(question)))
+    if not codes:
+        for item in reversed(normalize_history(history)[-2:]):
+            inherited = _CODE_RE.findall(item["content"])
+            if inherited:
+                codes.add(inherited[0])
+                break
+    return codes
+
+
 # ---------------------------------------------------------------------------
 # 确定性规划器（AC8，纯正则关键词，零 LLM / 零网络）
 # ---------------------------------------------------------------------------
@@ -830,7 +847,9 @@ def run_research(
         # 被问标的硬闸门（与 ai_engine::has_requested_data 同口径）：用户点名 6 位代码时，
         # 必须该代码自身取到数据才算可研判。其他无代码工具（数据健康/市场情绪/行业资金流）
         # 成功不足以支撑个股研判——否则 LLM 会拿旁支数据编造方向/概率/宏观数字/[S#] 引用。
-        requested_codes = set(_CODE_RE.findall(str(question)))
+        # 纯追问（「它呢」）当前问题无代码，但历史标的仍是被问对象——复用
+        # plan_steps 的 M3 继承口径，否则历史标的取数失败会被旁支数据掩盖。
+        requested_codes = _requested_codes(question, norm_history)
         has_requested_data = any(
             requested_codes & set(_CODE_RE.findall(json.dumps(s.get("args") or {}, ensure_ascii=False)))
             for s in ok_steps

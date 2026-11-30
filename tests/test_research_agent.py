@@ -807,8 +807,14 @@ def test_t138_m2_llm_plan_prompt_pins_code_constraint():
 def test_t138_m2_llm_synthesize_prompt_contains_history():
     _CapSynthLLM.prompts = []
     hist = [{"role": "user", "content": "之前问过 600519"}]
+    # 2026-11-30：历史标的继承进诚实闸门后，工具须真取到 600519 数据才放行 LLM。
+    # 旧版用无 code 的 always_ok 验证「prompt 带历史节」，在诚实语义下属于
+    # 「拿旁支数据掩盖被问标的失败」，故改为真实追问场景（工具带 code 且成功）。
     r = ra.run_research("测试", tools=FAKE_TOOLS,
-                        planner=lambda q, avail: _plan("always_ok"),
+                        planner=lambda q, avail: [
+                            {"tool": "get_realtime_quote", "args": {"code": "600519"},
+                             "why": "history followup"},
+                        ],
                         use_llm=_CapSynthLLM, history=hist)
     assert "[S1]" in r["answer"]  # LLM 合成失败 → 规则合成器兜底且引用不丢（AC4/AC6）
     assert _CapSynthLLM.prompts, "LLM 合成未被调用"
@@ -1106,3 +1112,27 @@ def test_synth_prompt_has_data_boundary_clause():
     p = _GateSynthLLM.calls[0]
     for kw in ("数据边界", "数据暂不可用", "基于公开常识", "禁止编造"):
         assert kw in p, f"合成 prompt 缺数据边界条款: {kw}"
+
+
+def test_followup_question_inherits_history_code_for_gate():
+    """多轮纯追问「它呢」：当前问题无代码，但历史标的取数失败 → 仍不得放行 LLM。
+
+    与 plan_steps 的 T-138 M3 代码继承同口径：最近 2 条历史里离当前最近的一条
+    6 位代码即「被问标的」。旁支工具（get_data_health）成功不得掩盖它的失败。
+    """
+    _GateSynthLLM.calls = []
+    tools = dict(FAKE_TOOLS)
+    tools["get_realtime_quote"] = lambda *a, **kw: {"ok": False, "error": "行情取数失败"}
+    r = ra.run_research(
+        "它呢",
+        tools=tools,
+        planner=lambda q, avail: [
+            {"tool": "get_realtime_quote", "args": {"code": "600519"}, "why": "test"},
+            {"tool": "get_data_health", "args": {}, "why": "test"},
+        ],
+        use_llm=_GateSynthLLM,
+        history=[{"role": "user", "content": "600519 怎么样"}],
+    )
+    assert _GateSynthLLM.calls == [], "纯追问的历史标的取数失败时不得放行 LLM 合成"
+    for bad in ("25/50/25", "PMI 49.3", "[S1]"):
+        assert bad not in r["answer"], f"降级回答不得含编造痕迹: {bad}"
