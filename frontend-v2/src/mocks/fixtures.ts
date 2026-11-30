@@ -1323,6 +1323,10 @@ export const diagnosticsEndpoints = [
   // 81 NL 语义解析：缺 query 即 400，与后端 _DIAG_REQUIRED_QUERY 字面一致。
   { path: '/api/v2/read/nl-screen', needs_params: true, probe_path: null, required_query: ['query'], sample_query: 'query=创业板' },
   { path: '/api/v2/read/policy-transmission', needs_params: true, probe_path: null, required_query: ['policy_id'], sample_query: 'policy_id=0123456789abcdef0123456789abcdef' },
+  // 事件因子端点批次新增：event-factor 缺 code 即 400，与后端 _DIAG_REQUIRED_QUERY 字面一致。
+  { path: '/api/v2/read/event-factor', needs_params: true, probe_path: null, required_query: ['code'], sample_query: 'code=600519' },
+  // event-long-list 的 limit 缺省 20，缺参请求照样 200，属可直接探测端点。
+  { path: '/api/v2/read/event-long-list', needs_params: false, probe_path: '/api/v2/read/event-long-list', required_query: [], sample_query: null },
 ]
 
 export const diagnostics = {

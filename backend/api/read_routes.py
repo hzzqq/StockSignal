@@ -5141,13 +5141,17 @@ def _diag_freshness():
 # 早期 _diag_endpoints 只按 "<" 判断参数需求，把它们当成「可直接探测」，
 # 接真实后端时接口检测约 10 个端点假报 HTTP 400、数据浏览器一选就报错。
 # 单一真理源：新增需参端点必须登记在这里（tests/test_diagnostics_endpoint_contract.py 会扫）。
+# paper-trades 已于 authz ①（2026-11-29）改为 JWT 归属、无参可读，不再属于「缺参即 400」；
+# 它归入 tests/test_diagnostics_endpoint_contract.py::_VALIDATION_ONLY_400。
 _DIAG_REQUIRED_QUERY = {
-    "/api/v2/read/paper-trades": {"user": "admin"},
     "/api/v2/read/review-notes": {"date": "2026-09-21"},
     "/api/v2/read/six-dim": {"code": "600519"},
     "/api/v2/read/stock-profile": {"code": "600519"},
     # 个股事件追踪：code 必填，缺参即 400（invalid_param），登记以免诊断探测假报故障。
     "/api/v2/read/stock-events": {"code": "600519"},
+    # 个股事件因子：code 须为 6 位数字，缺参即 400（invalid_param）；
+    # 事件因子端点批次新增，此前未单跑守卫，漏登记 2026-11-30 补齐。
+    "/api/v2/read/event-factor": {"code": "600519"},
     "/api/v2/read/technical-score": {"code": "600519"},
     "/api/v2/read/fundamentals": {"code": "600519"},
     "/api/v2/read/financials": {"code": "600519"},

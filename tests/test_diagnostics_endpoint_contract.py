@@ -79,9 +79,10 @@ def _required_query_map(tree: ast.Module) -> dict[str, dict[str, str]]:
 
 
 # 这些端点的函数体里虽有 http_status=400，但都是「取值/格式/数量违规」类校验，
-# 缺失 query 参数时会回落默认值——factor-analysis 缺 codes 回落演示标的、
-# trading-account 缺 user 回落 admin——因此不会「缺参即 400」，不属于需参集合，
+# 缺失 query 参数时不会「缺参即 400」，不属于需参集合，
 # 哨兵不把它们误报成漏登记。（与 _DIAG_REQUIRED_QUERY 双向契约仍覆盖真正缺参即 400 的端点。）
+# factor-analysis 缺 codes 回落演示标的；trading-account / paper-trades 自 authz ①
+# （2026-11-29）改为 JWT 归属、无参可读，显式自报他人 user 才 403——缺参请求照样 200。
 # breadth-analytics 的 window 是**可选**参数（缺省 250），只有显式传了非法值才 400；
 # 缺参请求照样 200，因此同属 validation-only，不应被接口检测当成需参端点。
 # market-sentiment 的 days 同理（缺省 180，仅显式传非法值才 400），属 validation-only。
@@ -97,6 +98,13 @@ _VALIDATION_ONLY_400 = {
     # sector-map 的 status 同理（可选，仅显式传非 ok|failed|stale 才 400），
     # 缺参请求照样 200，属 validation-only。2026-11-20 漂移补登记。
     "/api/v2/read/sector-map",
+    # event-long-list 的 limit 缺省 20（合法，见 read_routes.py::event_long_list），
+    # 400 只在显式传非法值时触发；缺参请求照样 200，属 validation-only。
+    "/api/v2/read/event-long-list",
+    # paper-trades 已 JWT 化，无 ?user= 读当前登录用户账本（200），仅显式自报他人
+    # user 才 403；函数体 _safe_file 失败分支的 400 是非法路径校验，非缺参 400。
+    # 2026-11-30 diagnostics 契约漂移收口补登记。
+    "/api/v2/read/paper-trades",
 }
 
 
