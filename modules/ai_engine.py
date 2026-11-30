@@ -121,7 +121,10 @@ def _resolve_stock(query: str) -> Optional[Dict[str, str]]:  # noqa: UP006, UP04
                 return {"code": clean, "name": name}
         except Exception as e:
             logger.warning(f"[ai_engine] 未处理异常: {e}")
-            pass
+        # 名称服务不可用（离线 / 数据源黑名单）时，用户明确给出的 6 位代码
+        # 仍是有效标的：用代码兜底解析，绝不能丢弃。否则 resolved=[] 被误判
+        # 为开放式问题放行 LLM，诚实闸门失效（用户伪研报缺陷的深层根因）。
+        return {"code": clean, "name": clean}
     # 名称搜索
     try:
         matches = fetcher.search_stocks(query, limit=5)
@@ -629,6 +632,12 @@ def _build_llm_prompt(
                 continue
             try:
                 _, name, res, news = result
+                # 诚实闸门：res=None 表示底层取数失败（_gather_one_stock 异常时
+                # 仍返回 (code, name, None, []) 四元组，非 None）。此前无条件入表
+                # 会把失败标的误标为「有数据」，令 data_status.has_requested_data
+                # 恒 True、闸门失效——扮演用户真跑 5 类场景全部复现伪研报。
+                if not isinstance(res, dict):
+                    continue
                 ctx_map[code] = (name, res, news)
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"[ai_engine] gather {code} 解包异常: {e}")
@@ -692,14 +701,21 @@ def _build_llm_prompt(
 
     blocks.append(f"\n用户问题：{question}")
     # 返回数据可用性：ai_answer 据此决定是走 LLM 研判还是诚实降级（零数据不喂 LLM）。
+    # 被问标的 = 当前问题解析出的股票；若当前无代码但有历史标的（「它呢」），
+    # 则继承历史标的作为被问对象，与 research_agent::_requested_codes 同口径。
+    requested = [r["code"] for r in resolved] or (
+        [history_stock["code"]] if history_stock else []
+    )
     data_status = {
-        "requested_codes": [r["code"] for r in resolved],
-        "available_codes": [r["code"] for r in resolved if r["code"] in ctx_map],
+        "requested_codes": requested,
+        "available_codes": [c for c in requested if c in ctx_map],
         "has_real_data": bool(ctx_map),
         # 硬闸门只认「被问标的」是否取到数据。不能用 has_real_data：当前页面
         # analysis_result 里另一只股票取数成功会污染 ctx_map，掩盖被问标的的失败，
         # 使 ai_answer 放行 LLM 编造研报（1824197 闸门被绕过的真因）。
-        "has_requested_data": any(r["code"] in ctx_map for r in resolved),
+        # 判据基于 requested（含历史继承）：失败时拦截、历史标的有数据时放行，
+        # 避免把有真实数据的多轮追问误降级（resolved 为空但 history_stock 有数据）。
+        "has_requested_data": any(c in ctx_map for c in requested),
     }
     return "\n\n".join(blocks), data_status
 
@@ -828,8 +844,11 @@ def ai_answer(
         # （红盘率/PMI/伪引用/25-50-25 概率等）。判据用 has_requested_data（只看被问
         # 标的），不用 has_real_data——页面其他股票数据成功不得掩盖被问标的的失败。
         # 开放式问题（resolved 为空）与部分取数成功的情况仍正常走 LLM，不误伤。
-        if resolved and not data_status["has_requested_data"]:
-            return {"answer": _no_data_answer(question, resolved), "independent": True}
+        # 闸门覆盖「当前被问标的」与「历史继承标的」：多轮纯追问当前无代码时，
+        # requested_codes 已由 _build_llm_prompt 纳入 history_stock，此处一并拦截。
+        gate_subjects = resolved or ([history_stock] if history_stock else [])
+        if gate_subjects and not data_status["has_requested_data"]:
+            return {"answer": _no_data_answer(question, gate_subjects), "independent": True}
         # T-308 回应方式：按 style 预设取 system/max_tokens/timeout。
         # T-314 模型：用户选择优先 → style 分层默认，经 resolve_model 做 provider
         # 感知校验（非 DeepSeek provider 下不写死模型名，回落 env 主模型）。
