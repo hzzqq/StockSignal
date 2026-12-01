@@ -26,6 +26,11 @@ export const CHART = {
   danger: '#e06c75',
   ok: '#5bb98c',
   accent: '#9aa6e8',
+
+  // 多系列对比色（s1..s8，个股对比图等多系列区分用；中性色相，不携带涨跌语义。
+  // 与语义色键同走 DARK_TO_LIGHT 自动重映射，light 主题自动切换）。
+  s1: '#7aa2f7', s2: '#f7a35c', s3: '#5bd8a6', s4: '#e06c9a',
+  s5: '#b48ead', s6: '#56c1d6', s7: '#d7d768', s8: '#8fbcbf',
 } as const
 
 // 亮色主题图表配色（与 tokens.css html[data-theme="light"] 逐项对齐）。
@@ -36,6 +41,8 @@ export const CHART_LIGHT = {
   surface: '#ffffff', surface2: '#f6f8fd', line: '#dbe0ec',
   ink2: '#414c6b', ink3: '#5f6a87',
   warn: '#8a5300', danger: '#b02a3a', ok: '#376f54', accent: '#4657c8',
+  s1: '#3b5fc0', s2: '#a35a10', s3: '#1f7a55', s4: '#b03a6e',
+  s5: '#6f4f9e', s6: '#1f7a94', s7: '#8a7d00', s8: '#5f8a8d',
 } as const
 
 export type ChartTheme = 'dark' | 'light'
