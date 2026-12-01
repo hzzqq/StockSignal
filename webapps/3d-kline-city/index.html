@@ -1,20 +1,25 @@
 <!DOCTYPE html>
 <!--
-  3D K线城（StockSignal webapps 示例作品 #3）
+  3D K线城 v2.0（StockSignal webapps）
   ------------------------------------------------
-  · 单文件、零外部依赖：无外链 JS / 无外链字体 / 无图片，纯 HTML+CSS+Canvas+原生 JS，离线可跑。
-  · 概念：把 A 股 K 线「竖」起来——每一根 K 线是一座建筑，
-    楼高 = 当日涨跌幅（|涨跌幅| 越大楼越高），红涨绿跌（A 股口径），
-    整体按透视投影 + 缓慢自转 + 轻微视差漂移交错成 3D 城市天际线。
-  · 交互：鼠标悬停任意楼宇显示其「股票代码 / 涨跌 / 涨跌幅」（示意数据）。
-  · 诚实红线：全部为静态示意数据，页面显著标注「示意数据 · 非实时行情」。
+  · 单文件、零外部依赖：无外链 JS / 无外链字体 / 无图片，纯 HTML+CSS+Canvas+原生 JS。
+  · 数据（v2.0 双模式，诚实切换）：
+      - 实时模式：同源 fetch GET /api/v2/read/strong（全市场强势股快照，Bearer 取
+        localStorage ss_token），每楼 = 一只真实股票，楼高 = |当日涨跌幅|，红涨绿跌；
+        徽标显示来源 src_label 与权威日期。
+      - 示意模式：后端不可用 / 未登录 / 离线时自动降级，固定种子示意数据，
+        徽标恢复「示意数据 · 非实时行情」。绝不把示意数据伪装成实时。
+  · 交互（v2.0）：拖拽旋转 / 滚轮缩放 / 双击复位 / 空格暂停自转；
+    悬停显示个股卡；点击弹出详情（真实行情 + 迷你收盘价曲线 +
+    「在个股研究页打开」链接；示意模式下如实标注不提供真实 K 线）。
+  · 诚实红线：实时数据标注来源与权威日期；取不到实时就明确降级示意，不伪装。
 -->
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="纯 Canvas 的 A 股 K 线城市天际线：每根 K 线是一座楼，红涨绿跌，透视成 3D 城市（示意数据）。">
-<title>3D K线城 · 示意数据</title>
+<meta name="description" content="A 股 3D 城市天际线：真实强势股快照渲染，每楼一只股票，楼高=涨跌幅，支持拖拽旋转、缩放与点击个股详情；离线自动降级示意数据。">
+<title>3D K线城</title>
 <style>
   /* 全部内联样式，不请求任何外部资源 */
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
@@ -24,28 +29,29 @@
     font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  #city { position: absolute; inset: 0; display: block; cursor: crosshair; }
-  /* 左上角作品标题 + 一句描述 */
-  #title {
-    position: absolute; top: 16px; left: 18px; z-index: 2;
-    font-size: 18px; font-weight: 700; color: #a5b4fc;
-    text-shadow: 0 2px 12px rgba(79,70,229,.6); user-select: none; pointer-events: none;
-  }
-  #subtitle {
-    position: absolute; top: 42px; left: 18px; z-index: 2;
-    max-width: min(560px, 86vw); font-size: 12px; line-height: 1.6;
-    color: #b9b9d8; user-select: none; pointer-events: none;
-  }
-  /* 右上角「示意数据」诚实标注：红色描边醒目，常驻 */
-  #badge {
-    position: absolute; top: 16px; right: 16px; z-index: 2;
-    padding: 6px 14px; border-radius: 999px;
-    border: 1px solid rgba(220,38,38,.55);
-    background: rgba(220,38,38,.12);
-    color: #f87171; font-size: 13px; font-weight: 700; letter-spacing: 1px;
+  #city { position: absolute; inset: 0; display: block; cursor: grab; }
+  #city.dragging { cursor: grabbing; }
+
+  /* ── 顶栏 HUD：标题 + 模式徽标 + 市场概览 ── */
+  #hudbar {
+    position: absolute; top: 14px; left: 18px; right: 16px; z-index: 2;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
     user-select: none; pointer-events: none;
   }
-  /* 左下角图例：红涨 / 绿跌 */
+  #title { font-size: 18px; font-weight: 700; color: #a5b4fc;
+    text-shadow: 0 2px 12px rgba(79,70,229,.6); }
+  #badge {
+    padding: 5px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+    letter-spacing: .5px; border: 1px solid; pointer-events: none;
+  }
+  #badge.live   { border-color: rgba(34,197,94,.55);  background: rgba(34,197,94,.12);  color: #4ade80; }
+  #badge.demo   { border-color: rgba(220,38,38,.55);  background: rgba(220,38,38,.12);  color: #f87171; }
+  #badge.load   { border-color: rgba(148,163,184,.4); background: rgba(148,163,184,.1); color: #cbd5e1; }
+  #overview { font-size: 12px; color: #9ca3c8; display: flex; gap: 12px; flex-wrap: wrap; }
+  #overview b { color: #e4e4f4; font-weight: 700; }
+  #overview .up { color: #ff6b6b; } #overview .down { color: #22e08a; }
+
+  /* ── 底栏：图例（左） + 操作提示/按钮（右） ── */
   #legend {
     position: absolute; left: 18px; bottom: 16px; z-index: 2;
     font-size: 13px; font-weight: 700; user-select: none; pointer-events: none;
@@ -54,7 +60,20 @@
   }
   #legend .up   { color: #ff6b6b; }
   #legend .down { color: #22e08a; }
-  /* 悬停信息卡 */
+  #controls {
+    position: absolute; right: 16px; bottom: 16px; z-index: 2;
+    display: flex; align-items: center; gap: 10px; user-select: none;
+  }
+  #hint { font-size: 11px; color: #6f6f93; }
+  #spinBtn {
+    pointer-events: auto; cursor: pointer;
+    padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    color: #c7d2fe; background: rgba(79,70,229,.18);
+    border: 1px solid rgba(129,140,248,.45);
+  }
+  #spinBtn:hover { background: rgba(79,70,229,.3); }
+
+  /* ── 悬停提示卡 ── */
   #tip {
     position: absolute; z-index: 3; pointer-events: none;
     padding: 6px 10px; border-radius: 8px;
@@ -62,21 +81,70 @@
     font-size: 13px; white-space: nowrap;
     box-shadow: 0 6px 24px rgba(0,0,0,.5);
   }
-  /* 右下角状态：自转中 + 楼宇数 */
-  #hud {
-    position: absolute; right: 16px; bottom: 16px; z-index: 2;
-    font-size: 11px; color: #6f6f93; user-select: none; pointer-events: none;
+
+  /* ── 个股详情弹层 ── */
+  #detail {
+    position: absolute; z-index: 5; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(420px, 92vw); max-height: 86vh; overflow: auto;
+    background: rgba(13,13,30,.96); border: 1px solid rgba(129,140,248,.55);
+    border-radius: 14px; padding: 16px 18px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.65);
+  }
+  #detail h3 { margin: 0 0 2px; font-size: 17px; color: #e4e4f4; }
+  #detail .sub { font-size: 12px; color: #9ca3c8; margin-bottom: 10px; }
+  #detail .chg { font-weight: 700; }
+  #detail table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 8px 0 10px; }
+  #detail td { padding: 3px 4px; color: #c9c9e6; border-bottom: 1px solid rgba(255,255,255,.06); }
+  #detail td:last-child { text-align: right; color: #e4e4f4; font-variant-numeric: tabular-nums; }
+  #detail canvas { width: 100%; height: 130px; display: block; border-radius: 8px;
+    background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); }
+  #detail .kline-note { font-size: 11px; color: #8a8ab0; margin-top: 4px; }
+  #detail .actions { margin-top: 12px; display: flex; gap: 10px; }
+  #detail a.open {
+    flex: 1; text-align: center; padding: 8px 10px; border-radius: 9px;
+    font-size: 13px; font-weight: 700; text-decoration: none;
+    color: #0b0b1c; background: #a5b4fc;
+  }
+  #detail a.open:hover { background: #c7d2fe; }
+  #detail button.close {
+    position: absolute; top: 10px; right: 12px; cursor: pointer;
+    background: none; border: none; color: #8a8ab0; font-size: 18px; line-height: 1;
+  }
+  #detail button.close:hover { color: #e4e4f4; }
+  #detail .err { font-size: 12px; color: #f87171; margin-top: 8px; }
+  #mask {
+    position: absolute; inset: 0; z-index: 4; display: none;
+    background: rgba(3,3,10,.45);
   }
 </style>
 </head>
 <body>
 <canvas id="city"></canvas>
-<div id="title">🏙️ 3D K线城</div>
-<div id="subtitle">把 A 股 K 线竖起来：每根 K 线是一座楼，楼高 = 当日涨跌幅，红涨绿跌，透视投影成 3D 城市天际线（示意数据）。</div>
-<div id="badge">示意数据 · 非实时行情</div>
+
+<div id="hudbar">
+  <span id="title">🏙️ 3D K线城</span>
+  <span id="badge" class="load">连接后端中…</span>
+  <span id="overview"></span>
+</div>
+
 <div id="legend"><span class="up">■ 涨</span>&nbsp;&nbsp;<span class="down">■ 跌</span></div>
 <div id="tip" hidden></div>
-<div id="hud">缓慢自转中 · 悬停查看个股</div>
+<div id="controls">
+  <span id="hint">拖拽旋转 · 滚轮缩放 · 双击复位 · 点击个股 · 空格暂停</span>
+  <button id="spinBtn" type="button">⏸ 暂停自转</button>
+</div>
+<div id="mask"></div>
+<div id="detail" hidden>
+  <button class="close" type="button" aria-label="关闭详情">✕</button>
+  <h3 id="d-name"></h3>
+  <div class="sub" id="d-sub"></div>
+  <table id="d-table"></table>
+  <canvas id="d-kline" width="760" height="260"></canvas>
+  <div class="kline-note" id="d-kline-note"></div>
+  <div class="actions"><a id="d-link" class="open" href="#" target="_blank" rel="noreferrer">在个股研究页打开 →</a></div>
+  <div class="err" id="d-err" hidden></div>
+</div>
 
 <script>
 "use strict";
@@ -93,18 +161,23 @@ function resize() {
   canvas.style.width = W + "px"; canvas.style.height = H + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   cx = W / 2;
-  cy = H * 0.56;                 // 地平线略低于中心，给天空留出空间
-  focal = Math.min(W, H) * 0.95; // 焦距随视口缩放，保证城市铺满
+  cy = H * 0.56;
+  focal = Math.min(W, H) * 0.95;
 }
 window.addEventListener("resize", resize);
 resize();
 
 /* =====================================================================
- * 1. 数据层：A 股示意数据集（静态、确定性，绝不伪装实时）
- *    · 网格 COLS×ROWS 共 ~200 栋「楼」，每栋 = 一只股票的当日 K 线示意。
- *    · 涨跌幅 change ∈ [-9.8%, +9.8%]；楼高 = |change| 的线性映射。
- *    · 红涨绿跌（A 股口径）：up → 红，down → 绿。
+ * 1. 数据层：双模式（实时 / 示意），楼高统一编码 |涨跌幅|
+ *    实时 = GET /api/v2/read/strong（同源，Bearer）；示意 = 固定种子，绝不伪装实时。
  * ===================================================================== */
+var COLS = 20, ROWS = 12;       // 240 栋
+var MIN_H = 0.18, MAX_H = 3.2;
+var FP = 0.62;
+var C_UP   = [255, 77, 79];     // 红 = 涨（A 股口径）
+var C_DOWN = [34, 224, 138];    // 绿 = 跌
+var MAX_ABS_CHG = 10;           // 楼高映射把涨跌幅钳到 ±10%（20cm 板不撑爆城市）
+
 function mulberry32(seed) {
   return function () {
     seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
@@ -113,61 +186,150 @@ function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-var rng = mulberry32(20261102); // 固定种子 → 每次打开城市完全相同（示意）
 
-var COLS = 18, ROWS = 11;       // 198 栋，符合「几百根以内」
-var MIN_H = 0.18, MAX_H = 3.2;  // 楼高范围（世界单位）
-var FP = 0.62;                  // 楼体底面边长（留街道间隙）
-
-var C_UP   = [255, 77, 79];     // #ff4d4f 红 = 涨
-var C_DOWN = [34, 224, 138];    // #22e08a 绿 = 跌
-
-function genCode() {
-  // 6 位 A 股代码示意：60/00/30 开头
-  var pre = ["600", "601", "603", "000", "002", "300"][Math.floor(rng() * 6)];
-  var n = Math.floor(rng() * 1000);
-  return pre + ("000" + n).slice(-3);
+function chgToH(chg) {
+  var mag = Math.min(Math.abs(chg), MAX_ABS_CHG) / 10;   // 0..1
+  return MIN_H + mag * (MAX_H - MIN_H);
 }
 
-var buildings = [];
-for (var r = 0; r < ROWS; r++) {
-  for (var c = 0; c < COLS; c++) {
-    var change = (rng() * 2 - 1) * 9.8;          // [-9.8, 9.8]
-    var up = change >= 0;
-    var mag = Math.abs(change) / 10;             // 0..0.98
-    var h = MIN_H + mag * (MAX_H - MIN_H);       // 楼高编码涨跌幅
-    var bodyRatio = 0.32 + rng() * 0.4;          // 实体占比（开-收区间示意）
+/* 网格排布：按 items 顺序蛇形填格（外围到中心视觉均匀） */
+function buildCity(items) {
+  var buildings = [];
+  var n = Math.min(items.length, COLS * ROWS);
+  for (var i = 0; i < n; i++) {
+    var it = items[i];
+    var r = Math.floor(i / COLS), c = i % COLS;
+    var change = (typeof it.chg === "number" && isFinite(it.chg)) ? it.chg : 0;
     buildings.push({
-      code: genCode(),
-      change: change,
-      up: up,
-      gx: (c - (COLS - 1) / 2) * 1.0,            // 世界 X（街道间距 1.0）
-      gz: (r - (ROWS - 1) / 2) * 1.0,            // 世界 Z
-      h: h,
-      bodyRatio: bodyRatio,
-      rgb: up ? C_UP : C_DOWN
+      code: String(it.code || ""),
+      name: it.name ? String(it.name) : null,
+      price: (typeof it.price === "number") ? it.price : null,
+      chg: change,
+      turnover: (typeof it.turnover === "number") ? it.turnover : null,
+      volRatio: (typeof it.vol_ratio === "number") ? it.vol_ratio : null,
+      amount: (typeof it.amount === "number") ? it.amount : null,
+      score: (typeof it.score === "number") ? it.score : null,
+      up: change >= 0,
+      gx: (c - (COLS - 1) / 2) * 1.0,
+      gz: (r - (ROWS - 1) / 2) * 1.0,
+      h: chgToH(change),
+      bodyRatio: 0.32 + (i % 7) * 0.06,   // 确定性实体占比（替代原 rng，楼群更整齐）
+      rgb: change >= 0 ? C_UP : C_DOWN
     });
   }
+  return buildings;
+}
+
+/* 示意数据（固定种子，降级专用） */
+function demoItems() {
+  var rng = mulberry32(20261102);
+  var out = [];
+  var pre = ["600", "601", "603", "000", "002", "300"];
+  for (var i = 0; i < COLS * ROWS; i++) {
+    var change = (rng() * 2 - 1) * 9.8;
+    out.push({
+      code: pre[Math.floor(rng() * 6)] + ("000" + Math.floor(rng() * 1000)).slice(-3),
+      name: null, price: null,
+      chg: change,
+      turnover: +(rng() * 15).toFixed(2),
+      vol_ratio: +(0.4 + rng() * 3).toFixed(2),
+      amount: +(rng() * 30).toFixed(2),
+      score: null
+    });
+  }
+  return out;
+}
+
+/* 统一 fetch：同源 + 超时 + 信封解包；返回 data 或 null（失败降级，不抛） */
+function fetchJSON(path, token, timeoutMs) {
+  return new Promise(function (resolve) {
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, timeoutMs || 8000);
+    var headers = {};
+    if (token) headers["Authorization"] = "Bearer " + token;
+    fetch(path, { headers: headers, signal: ctl.signal })
+      .then(function (r) { return r.json(); })
+      .then(function (env) {
+        clearTimeout(timer);
+        if (env && env.status === "ok" && env.data != null) resolve(env.data);
+        else resolve(null);
+      })
+      .catch(function () { clearTimeout(timer); resolve(null); });
+  });
 }
 
 /* =====================================================================
- * 2. 透视投影 + 相机（绕 Y 轴缓慢自转 + 轻微视差漂移）
- *    世界坐标 (x, y, z)：x 右，y 上，z 远离相机。
- *    投影：先绕 Y 旋转 camAngle，再透视除深度 d = Z + CAM_DIST。
+ * 2. 模式装载：实时优先，降级示意（徽标三态诚实切换）
  * ===================================================================== */
-var CAM_DIST = 16;   // 相机距城市中心
-var CAM_H = 1.6;    // 相机抬高量 → 略俯视
-var camAngle = 0.6;  // 初始视角
-var bob = 0;
+var badge = document.getElementById("badge");
+var overviewEl = document.getElementById("overview");
 
-var LX = -0.40, LZ = -0.60; // 相机空间光照方向（左上前方），用于楼面明暗
-var AMB = 0.35, DIFF = 0.65;
+function setBadge(cls, text) {
+  badge.className = cls;
+  badge.textContent = text;
+}
+
+function fmtOverview(ind) {
+  if (!ind) return "";
+  var parts = [];
+  if (typeof ind.up_count === "number") parts.push('涨 <b class="up">' + ind.up_count + "</b>");
+  if (typeof ind.down_count === "number") parts.push('跌 <b class="down">' + ind.down_count + "</b>");
+  if (typeof ind.limit_up === "number") parts.push("涨停 <b>" + ind.limit_up + "</b>");
+  if (typeof ind.limit_down === "number") parts.push("跌停 <b>" + ind.limit_down + "</b>");
+  if (typeof ind.red_ratio === "number") parts.push('红盘率 <b>' + (ind.red_ratio * 100).toFixed(1) + "%</b>");
+  return parts.join("　");
+}
+
+function loadCity() {
+  setBadge("load", "连接后端中…");
+  var token = null;
+  try { token = localStorage.getItem("ss_token"); } catch (e) { /* file:// 下禁用 */ }
+
+  // 免鉴权市场概览（失败静默，不阻塞主数据）
+  fetchJSON("/api/v2/read/public-overview", null, 6000).then(function (d) {
+    if (d && d.indicators) overviewEl.innerHTML = fmtOverview(d.indicators);
+  });
+
+  if (!token) {
+    buildDemo("未登录 · 展示示意数据");
+    return;
+  }
+  fetchJSON("/api/v2/read/strong", token, 12000).then(function (d) {
+    var items = d && Array.isArray(d.items) ? d.items : null;
+    if (items && items.length >= 60) {
+      buildings = buildCity(items);
+      var src = d.src_label ? String(d.src_label) : "实时快照";
+      var day = d.date ? String(d.date) : "";
+      setBadge("live", "实时快照 · " + src + (day ? " · " + day : "") + " · " + buildings.length + " 只");
+      hudText.textContent = "实时数据 · " + buildings.length + " 栋楼 · 悬停/点击查看个股";
+    } else {
+      buildDemo((d && Array.isArray(d.unavailable) && d.unavailable.length)
+        ? "快照源暂不可用（" + d.unavailable.join("/") + "）· 展示示意数据"
+        : "快照数据不足 · 展示示意数据");
+    }
+  });
+}
+
+function buildDemo(reason) {
+  buildings = buildCity(demoItems());
+  setBadge("demo", "示意数据 · 非实时行情");
+  hudText.textContent = reason ? "示意模式（" + reason + "）" : "示意数据 · 悬停查看个股";
+}
+
+/* =====================================================================
+ * 3. 投影 + 相机（拖拽 / 缩放 / 双击复位 / 空格暂停，全带平滑插值）
+ * ===================================================================== */
+var camAngle = 0.6, targetAngle = 0.6;
+var camDist = 16, targetDist = 16;
+var CAM_H = 1.6, bob = 0;
+var autoRotate = true;
+var LX = -0.40, LZ = -0.60, AMB = 0.35, DIFF = 0.65;
 
 function project(x, y, z) {
   var c = Math.cos(camAngle), s = Math.sin(camAngle);
   var X = x * c + z * s;
   var Z = -x * s + z * c;
-  var d = Z + CAM_DIST;
+  var d = Z + camDist;
   if (d < 0.1) d = 0.1;
   return { x: cx + (focal * X) / d, y: cy - (focal * (y - CAM_H)) / d, d: d };
 }
@@ -176,13 +338,10 @@ function shade(rgb, k) {
   return "rgb(" + Math.round(rgb[0] * k) + "," + Math.round(rgb[1] * k) + "," + Math.round(rgb[2] * k) + ")";
 }
 
-/* 楼顶辉光描边：按颜色分组，每帧只做 2 次 shadowBlur 描边（性能友好） */
 var rimRed = [], rimGreen = [];
 
-/* 画一个轴对齐长方体（绕 Y 投影后）。yLo..yHi 为高度区间。 */
 function drawBox(gx, gz, fp, yLo, yHi, rgb, glow) {
   var hx = fp / 2;
-  // 8 角点（底面 0-3，顶面 4-7）
   var pts = [
     { x: gx - hx, y: yLo, z: gz - hx }, { x: gx + hx, y: yLo, z: gz - hx },
     { x: gx + hx, y: yLo, z: gz + hx }, { x: gx - hx, y: yLo, z: gz + hx },
@@ -190,30 +349,26 @@ function drawBox(gx, gz, fp, yLo, yHi, rgb, glow) {
     { x: gx + hx, y: yHi, z: gz + hx }, { x: gx - hx, y: yHi, z: gz + hx }
   ];
   var P = pts.map(function (p) { return project(p.x, p.y, p.z); });
-
-  // 面定义（侧面先画，顶面最后画压在上层）
   var faces = [
-    { i: [1, 2, 6, 5], n: [1, 0, 0] },   // +X
-    { i: [0, 3, 7, 4], n: [-1, 0, 0] },  // -X
-    { i: [2, 3, 7, 6], n: [0, 0, 1] },   // +Z
-    { i: [0, 1, 5, 4], n: [0, 0, -1] },  // -Z
-    { i: [4, 5, 6, 7], n: [0, 0, 0], top: true } // 顶
+    { i: [1, 2, 6, 5], n: [1, 0, 0] },
+    { i: [0, 3, 7, 4], n: [-1, 0, 0] },
+    { i: [2, 3, 7, 6], n: [0, 0, 1] },
+    { i: [0, 1, 5, 4], n: [0, 0, -1] },
+    { i: [4, 5, 6, 7], n: [0, 0, 0], top: true }
   ];
   for (var f = 0; f < faces.length; f++) {
-    var fc = faces[f];
-    var b;
+    var fc = faces[f], b;
     if (fc.top) {
       b = 1.0;
     } else {
       var n = fc.n;
       var nZ = -n[0] * Math.sin(camAngle) + n[2] * Math.cos(camAngle);
-      if (nZ >= 0) continue; // 背面剔除
+      if (nZ >= 0) continue;
       var nx = n[0] * Math.cos(camAngle) + n[2] * Math.sin(camAngle);
-      var nz = nZ;
-      var dot = nx * LX + nz * LZ;
+      var dot = nx * LX + nZ * LZ;
       b = AMB + DIFF * Math.max(0, dot);
     }
-    if (!glow) b *= 0.5; // 影线（细杆）压暗
+    if (!glow) b *= 0.5;
     var p0 = P[fc.i[0]];
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
@@ -222,28 +377,21 @@ function drawBox(gx, gz, fp, yLo, yHi, rgb, glow) {
     ctx.fillStyle = shade(rgb, b);
     ctx.fill();
     if (fc.top && glow) {
-      (rgb[0] === C_UP[0] && rgb[1] === C_UP[1] ? rimRed : rimGreen).push(
-        [P[4], P[5], P[6], P[7]]
-      );
+      (rgb[0] === C_UP[0] && rgb[1] === C_UP[1] ? rimRed : rimGreen).push([P[4], P[5], P[6], P[7]]);
     }
   }
 }
 
-/* 一次性描出某颜色组的所有楼顶辉光 */
 function strokeRims(arr, color) {
   if (!arr.length) return;
   ctx.save();
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 10;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.3;
+  ctx.shadowColor = color; ctx.shadowBlur = 10;
+  ctx.strokeStyle = color; ctx.lineWidth = 1.3;
   ctx.beginPath();
   for (var i = 0; i < arr.length; i++) {
     var q = arr[i];
-    ctx.moveTo(q[0].x, q[0].y);
-    ctx.lineTo(q[1].x, q[1].y);
-    ctx.lineTo(q[2].x, q[2].y);
-    ctx.lineTo(q[3].x, q[3].y);
+    ctx.moveTo(q[0].x, q[0].y); ctx.lineTo(q[1].x, q[1].y);
+    ctx.lineTo(q[2].x, q[2].y); ctx.lineTo(q[3].x, q[3].y);
     ctx.closePath();
   }
   ctx.stroke();
@@ -251,34 +399,207 @@ function strokeRims(arr, color) {
 }
 
 /* =====================================================================
- * 3. 悬停命中（每帧记录楼顶屏幕坐标，鼠标移动时就近匹配）
+ * 4. 交互：命中（悬停/点击共用）+ 拖拽/缩放/复位/暂停
  * ===================================================================== */
 var hitList = [];
 var tip = document.getElementById("tip");
-window.addEventListener("mousemove", function (e) {
-  var mx = e.clientX, my = e.clientY, best = -1, bd = 28 * 28;
+var detail = document.getElementById("detail");
+var mask = document.getElementById("mask");
+var spinBtn = document.getElementById("spinBtn");
+var hudText = document.getElementById("hint");
+
+function pick(mx, my) {
+  var best = -1, bd = 28 * 28;
   for (var i = 0; i < hitList.length; i++) {
     var dx = hitList[i].x - mx, dy = hitList[i].y - my, d = dx * dx + dy * dy;
     if (d < bd) { bd = d; best = i; }
   }
-  if (best >= 0) {
-    var h = hitList[best];
-    tip.hidden = false;
-    tip.style.left = (mx + 16) + "px";
-    tip.style.top = (my + 16) + "px";
-    var col = h.up ? "#ff6b6b" : "#22e08a";
-    var arrow = h.up ? "▲ +" : "▼ ";
-    tip.innerHTML = "<b>" + h.code + "</b> <span style='color:" + col + "'>" + arrow + h.ch.toFixed(2) + "%</span>";
-  } else {
-    tip.hidden = true;
+  return best >= 0 ? hitList[best] : null;
+}
+
+function fmtNum(v, unit, digits) {
+  if (typeof v !== "number" || !isFinite(v)) return "—";
+  return v.toFixed(digits == null ? 2 : digits) + (unit || "");
+}
+
+function showTip(h, mx, my) {
+  tip.hidden = false;
+  tip.style.left = (mx + 16) + "px";
+  tip.style.top = (my + 16) + "px";
+  var col = h.b.up ? "#ff6b6b" : "#22e08a";
+  var arrow = h.b.up ? "▲ +" : "▼ ";
+  var name = h.b.name ? "<b>" + h.b.name + "</b> " : "<b>" + h.b.code + "</b>（示意） ";
+  tip.innerHTML = name + "<span style='color:" + col + "'>" + arrow + h.b.chg.toFixed(2) + "%</span>" +
+    "<span style='color:#9ca3c8'>　换手 " + fmtNum(h.b.turnover, "%") + " · 量比 " + fmtNum(h.b.volRatio) + "</span>";
+}
+
+window.addEventListener("mousemove", function (e) {
+  if (dragging) { tip.hidden = true; return; }
+  var h = pick(e.clientX, e.clientY);
+  if (h) showTip(h, e.clientX, e.clientY);
+  else tip.hidden = true;
+});
+
+/* 拖拽旋转 + 点击判定（按下→抬起位移 < 5px 视为点击） */
+var dragging = false, lastX = 0, downX = 0, downY = 0, downAngle = 0;
+canvas.addEventListener("mousedown", function (e) {
+  dragging = true; lastX = e.clientX; downX = e.clientX; downY = e.clientY;
+  downAngle = targetAngle;
+  canvas.classList.add("dragging");
+});
+window.addEventListener("mousemove", function (e) {
+  if (!dragging) return;
+  targetAngle = downAngle + (e.clientX - downX) * 0.006;
+});
+window.addEventListener("mouseup", function (e) {
+  if (!dragging) return;
+  dragging = false;
+  canvas.classList.remove("dragging");
+  var moved = Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY);
+  if (moved < 5 && e.target === canvas) {
+    var h = pick(e.clientX, e.clientY);
+    if (h) openDetail(h.b);
+    else closeDetail();
   }
 });
 
+canvas.addEventListener("wheel", function (e) {
+  e.preventDefault();
+  targetDist = Math.max(9, Math.min(30, targetDist + (e.deltaY > 0 ? 1.4 : -1.4)));
+}, { passive: false });
+
+canvas.addEventListener("dblclick", function () {
+  targetAngle = 0.6; targetDist = 16;
+});
+
+window.addEventListener("keydown", function (e) {
+  if (e.code === "Space" && detail.hidden) {
+    e.preventDefault();
+    toggleSpin();
+  }
+  if (e.key === "Escape") closeDetail();
+});
+
+function toggleSpin() {
+  autoRotate = !autoRotate;
+  spinBtn.textContent = autoRotate ? "⏸ 暂停自转" : "▶ 恢复自转";
+}
+spinBtn.addEventListener("click", toggleSpin);
+
 /* =====================================================================
- * 4. 主循环：背景渐变 → 楼（远→近画家算法）→ 楼顶辉光 → 悬停记录
+ * 5. 个股详情弹层：真实行情 + 迷你收盘价曲线 + 跳转链接
+ *    示意模式下如实标注「示意标的，不提供真实行情」。
  * ===================================================================== */
+var dName = document.getElementById("d-name");
+var dSub = document.getElementById("d-sub");
+var dTable = document.getElementById("d-table");
+var dKline = document.getElementById("d-kline");
+var dKlineNote = document.getElementById("d-kline-note");
+var dLink = document.getElementById("d-link");
+var dErr = document.getElementById("d-err");
+var isLiveMode = false;
+var klineSeq = 0;   // 防竞态：连续点击时只渲染最后一次请求
+
+function openDetail(b) {
+  isLiveMode = !!b.name;   // live 楼宇必有真实名称；示意楼宇 name=null
+  dErr.hidden = true;
+  dName.textContent = isLiveMode ? (b.name + "（" + b.code + "）") : ("示意标的 " + b.code);
+  var col = b.up ? "#ff6b6b" : "#22e08a";
+  dSub.innerHTML = isLiveMode
+    ? '<span class="chg" style="color:' + col + '">' + (b.up ? "▲ +" : "▼ ") + b.chg.toFixed(2) + "%</span>"
+      + '<span style="color:#9ca3c8">　价格 ' + fmtNum(b.price) + "</span>"
+    : '<span style="color:#9ca3c8">示意数据 · 非实时行情（未登录或后端不可用）</span>';
+  dTable.innerHTML =
+    "<tr><td>换手率</td><td>" + fmtNum(b.turnover, "%") + "</td></tr>" +
+    "<tr><td>量比</td><td>" + fmtNum(b.volRatio) + "</td></tr>" +
+    "<tr><td>成交额（亿元）</td><td>" + fmtNum(b.amount) + "</td></tr>" +
+    (b.score != null ? "<tr><td>强势评分</td><td>" + b.score.toFixed(2) + "</td></tr>" : "");
+  dLink.href = "/stock/research?code=" + encodeURIComponent(b.code);
+  dLink.hidden = false;
+  mask.style.display = "block";
+  detail.hidden = false;
+  loadMiniKline(b, isLiveMode);
+}
+
+function closeDetail() {
+  detail.hidden = true;
+  mask.style.display = "none";
+  klineSeq++;
+}
+document.querySelector("#detail button.close").addEventListener("click", closeDetail);
+mask.addEventListener("click", closeDetail);
+
+function loadMiniKline(b, live) {
+  var seq = ++klineSeq;
+  var kctx = dKline.getContext("2d");
+  kctx.clearRect(0, 0, dKline.width, dKline.height);
+  dKlineNote.textContent = "";
+  if (!live) {
+    dErr.hidden = false;
+    dErr.textContent = "示意标的（固定种子生成的假代码），不提供真实 K 线——登录后端后城市将切换为实时快照。";
+    dLink.hidden = true;
+    return;
+  }
+  var token = null;
+  try { token = localStorage.getItem("ss_token"); } catch (e) { /* ignore */ }
+  dErr.hidden = false;
+  dErr.textContent = "K 线加载中…";
+  fetchJSON("/api/kline?symbol=" + encodeURIComponent(b.code) + "&period=daily&adjust=qfq&limit=60", token, 10000)
+    .then(function (rows) {
+      if (seq !== klineSeq) return;   // 已切换到别的个股
+      if (!Array.isArray(rows) || rows.length < 2) {
+        dErr.textContent = "K 线取数失败（需登录后端；无数据不伪造）";
+        return;
+      }
+      dErr.hidden = true;
+      var closes = rows.map(function (r) {
+        var v = (r && (typeof r["收盘"] === "number")) ? r["收盘"]
+              : (typeof r.close === "number" ? r.close : null);
+        return v;
+      }).filter(function (v) { return v != null; });
+      drawMiniKline(kctx, closes, b.up);
+      dKlineNote.textContent = "近 " + closes.length + " 个交易日收盘价（前复权）· 来源 StockSignal 行情缓存";
+    });
+}
+
+function drawMiniKline(kctx, closes, up) {
+  var w = dKline.width, h = dKline.height;
+  kctx.clearRect(0, 0, w, h);
+  var pad = 14;
+  var lo = Math.min.apply(null, closes), hi = Math.max.apply(null, closes);
+  if (hi === lo) { hi = lo + 1; }
+  var col = up ? "#ff6b6b" : "#22e08a";
+  // 基线网格
+  kctx.strokeStyle = "rgba(255,255,255,.07)";
+  kctx.lineWidth = 1;
+  for (var g = 1; g <= 3; g++) {
+    var gy = pad + ((h - pad * 2) * g) / 4;
+    kctx.beginPath(); kctx.moveTo(pad, gy); kctx.lineTo(w - pad, gy); kctx.stroke();
+  }
+  // 收盘价折线
+  kctx.beginPath();
+  for (var i = 0; i < closes.length; i++) {
+    var x = pad + ((w - pad * 2) * i) / (closes.length - 1);
+    var y = pad + (h - pad * 2) * (1 - (closes[i] - lo) / (hi - lo));
+    if (i === 0) kctx.moveTo(x, y); else kctx.lineTo(x, y);
+  }
+  kctx.strokeStyle = col;
+  kctx.lineWidth = 2;
+  kctx.stroke();
+  // 首尾标注
+  kctx.fillStyle = "#9ca3c8";
+  kctx.font = "11px sans-serif";
+  kctx.fillText(closes[0].toFixed(2), pad, h - 2);
+  var endTxt = closes[closes.length - 1].toFixed(2);
+  kctx.fillText(endTxt, w - pad - kctx.measureText(endTxt).width, h - 2);
+}
+
+/* =====================================================================
+ * 6. 主循环：背景 → 楼（远→近画家算法）→ 楼顶辉光 → 相机插值
+ * ===================================================================== */
+var buildings = [];
+
 function draw() {
-  // 背景：上深下更深的竖直渐变 + 地平线微光
   var g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0.00, "#0a0a1a");
   g.addColorStop(0.50, "#0d0b22");
@@ -287,7 +608,6 @@ function draw() {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
-  // 按深度排序（远 → 近），保证遮挡正确
   var order = buildings.map(function (b, idx) { return idx; });
   order.sort(function (a, b) {
     var da = project(buildings[a].gx, 0, buildings[a].gz).d;
@@ -301,28 +621,30 @@ function draw() {
   for (var i = 0; i < order.length; i++) {
     var b = buildings[order[i]];
     var bodyH = b.h * b.bodyRatio;
-    var bodyLo = (b.h - bodyH) / 2;        // 实体居中，影线贯穿 0..h
+    var bodyLo = (b.h - bodyH) / 2;
     var bodyHi = bodyLo + bodyH;
-    // 影线（细，暗）
-    drawBox(b.gx, b.gz, FP * 0.22, 0, b.h, b.rgb, false);
-    // 实体（粗，亮 + 楼顶辉光）
-    drawBox(b.gx, b.gz, FP, bodyLo, bodyHi, b.rgb, true);
-    // 悬停命中点 = 楼顶中心
+    drawBox(b.gx, b.gz, FP * 0.22, 0, b.h, b.rgb, false);   // 影线
+    drawBox(b.gx, b.gz, FP, bodyLo, bodyHi, b.rgb, true);   // 实体
     var top = project(b.gx, b.h, b.gz);
-    hitList.push({ x: top.x, y: top.y, code: b.code, up: b.up, ch: b.change });
+    hitList.push({ x: top.x, y: top.y, b: b });
   }
 
-  // 楼顶辉光（仅 2 次 shadowBlur 描边，整体霓虹感）
   strokeRims(rimRed, "rgba(255,90,90,0.95)");
   strokeRims(rimGreen, "rgba(40,235,150,0.95)");
 
-  // 相机缓慢自转 + 轻微视差上下漂
-  camAngle += 0.0026;
+  // 相机平滑插值 + 自转 + 轻微上下漂
+  if (autoRotate && !dragging) targetAngle += 0.0026;
+  camAngle += (targetAngle - camAngle) * 0.085;
+  camDist += (targetDist - camDist) * 0.1;
   bob += 0.012;
   CAM_H = 1.6 + Math.sin(bob) * 0.35;
 
   requestAnimationFrame(draw);
 }
+
+/* 先以示意数据立即出画（避免白屏等待网络），再异步尝试升级实时 */
+buildDemo("");
+loadCity();
 requestAnimationFrame(draw);
 </script>
 </body>

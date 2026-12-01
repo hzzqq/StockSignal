@@ -151,7 +151,7 @@ export const paperTrades: Record<string, unknown> = {
 }
 
 export const webapps = [
-  { dir: '3d-kline-city', title: '3D K线城', desc: '纯 Canvas 的 A 股 K 线城市：每根 K 线是一座建筑，高度编码涨跌、红涨绿跌。', entry: 'index.html', version: '1.0.0', added: '2026-11-02' },
+  { dir: '3d-kline-city', title: '3D K线城', desc: 'A 股 3D 城市天际线：真实强势股快照渲染（楼高=涨跌幅，红涨绿跌），拖拽旋转/滚轮缩放/点击个股查看详情与迷你 K 线；离线自动降级示意数据并显著标注。', entry: 'index.html', version: '2.0.0', added: '2026-11-02' },
   { dir: 'emotion-cycle-clock', title: '情绪周期钟', desc: '把市场情绪周期映射成时钟刻度，直观看当前所处阶段。', entry: 'index.html', version: '1.2.0', added: '2026-11-03' },
   { dir: 'thesis-showcase', title: '毕设展示台', desc: 'StockSignal 毕设成果交互展示页。', entry: 'index.html', version: '0.9.0', added: '2026-11-04' },
 ]
