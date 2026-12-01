@@ -3219,12 +3219,26 @@ def factor_analysis():
         layered_rows.append(rec)
     ls_rows = _series_to_rows(ls_cum) if len(ls_cum) else []
 
+    # 实际分层数以分层收益的真实列数为准：qcut(duplicates="drop") 在样本少于
+    # 请求层数时会自然少分（如 4 只标的配 5 层 → 4 层）。诚实回传，前端显示真实层数。
+    n_layers_used = int(layered.shape[1]) if layered is not None and not layered.empty else 0
+    layer_note = ""
+    if n_layers_used and n_layers_used < n_layers:
+        layer_note = (
+            f"有效标的不足，分层数由请求的 {n_layers} 层按实际数据收敛为 {n_layers_used} 层；"
+            "未伪造不存在的层。"
+        )
+    elif n_layers_used == 0:
+        layer_note = "有效标的不足或截面差异不够，分层/多空结论不可用（不补零、不伪造）。"
+
     data = {
         "codes": codes,
         "days": days,
         "factor": factor,
         "forward": forward,
         "n_layers": n_layers,
+        "n_layers_used": n_layers_used,
+        "layer_note": layer_note,
         "ic_series": ic_rows,
         "ic_summary": summary,
         "layered_cum": layered_rows,

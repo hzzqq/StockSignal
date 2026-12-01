@@ -270,9 +270,18 @@ function FactorBody({ data }: { data: FactorAnalysisData }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-label text-sf-ink-3">
-          因子 {FACTORS[data.factor] ?? data.factor} · 回看 {data.days} 日 · 分层 {data.n_layers} · 持有 {data.forward} 日
+          因子 {FACTORS[data.factor] ?? data.factor} · 回看 {data.days} 日 · 分层{' '}
+          {data.n_layers_used != null && data.n_layers_used !== data.n_layers
+            ? `${data.n_layers_used}（请求 ${data.n_layers}）`
+            : data.n_layers}{' '}
+          · 持有 {data.forward} 日
         </span>
         <span className="text-label text-sf-ink-3">权威数据日 {data.date ?? '—'}</span>
+        {data.layer_note && (
+          <span className="text-label text-sf-warn" data-testid="factor-layer-note">
+            {data.layer_note}
+          </span>
+        )}
       </div>
 
       {/* IC 汇总 Stat 卡 */}
@@ -303,11 +312,24 @@ function FactorBody({ data }: { data: FactorAnalysisData }) {
       </Card>
 
       <Card title="分层累计收益（因子由大到小分层的净值曲线）">
-        <EChart option={layerOption} height={280} ariaLabel="因子分层累计收益折线图，最高因子层为红、最低因子层为绿" />
+        {layerRows.length === 0 ? (
+          <p data-testid="factor-layer-empty" className="text-label text-sf-ink-3 py-8 text-center">
+            分层数据不可用：有效标的不足或截面差异不够，不补零、不伪造曲线。
+            {data.layer_note ? ` ${data.layer_note}` : ''}
+          </p>
+        ) : (
+          <EChart option={layerOption} height={280} ariaLabel="因子分层累计收益折线图，最高因子层为红、最低因子层为绿" />
+        )}
       </Card>
 
       <Card title="多空组合累计净值">
-        <EChart option={lsOption} height={260} ariaLabel="因子多空组合累计净值折线图" />
+        {lsRows.length === 0 ? (
+          <p data-testid="factor-ls-empty" className="text-label text-sf-ink-3 py-8 text-center">
+            多空组合数据不可用：分层不足 2 层时无法构造多空，不补零、不伪造曲线。
+          </p>
+        ) : (
+          <EChart option={lsOption} height={260} ariaLabel="因子多空组合累计净值折线图" />
+        )}
       </Card>
 
       {data.note && (

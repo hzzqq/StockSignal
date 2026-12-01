@@ -132,4 +132,33 @@ describe('FactorAnalysis 三态 + 字段渲染', () => {
     renderWithClient(<FactorAnalysis />)
     expect(await screen.findByText('暂无因子数据')).toBeTruthy()
   })
+
+  it('实际分层数少于请求层数 → 显示真实层数与诚实收敛说明（不伪造层）', async () => {
+    mocked.mockResolvedValue({
+      ...okData,
+      n_layers: 5,
+      n_layers_used: 3,
+      layer_note: '有效标的不足，分层数由请求的 5 层按实际数据收敛为 3 层；未伪造不存在的层。',
+    })
+    renderWithClient(<FactorAnalysis />)
+    expect(await screen.findByText(/分层 3（请求 5）/)).toBeTruthy()
+    expect(screen.getByTestId('factor-layer-note').textContent).toMatch(/收敛为 3 层/)
+  })
+
+  it('IC 有数据但分层/多空为空 → 两图各自给出诚实空态，不留空白图', async () => {
+    mocked.mockResolvedValue({
+      ...okData,
+      layered_cum: [],
+      long_short_cum: [],
+      n_layers_used: 0,
+      layer_note: '有效标的不足或截面差异不够，分层/多空结论不可用（不补零、不伪造）。',
+    })
+    renderWithClient(<FactorAnalysis />)
+    // IC 汇总仍正常显示（IC 只需≥3 标的）
+    expect(await screen.findByText('IC 均值')).toBeTruthy()
+    expect(screen.getByTestId('factor-layer-empty').textContent).toMatch(/不补零、不伪造曲线/)
+    expect(screen.getByTestId('factor-ls-empty').textContent).toMatch(/无法构造多空/)
+    // 外壳标题仍在，不能整块消失
+    expect(screen.getByText('多空组合累计净值')).toBeTruthy()
+  })
 })

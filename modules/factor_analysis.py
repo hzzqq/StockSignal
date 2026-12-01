@@ -66,7 +66,11 @@ def layered_returns(factor_panel: pd.DataFrame, ret_panel: pd.DataFrame,
         f = pd.Series(factor_panel.loc[d])
         r = pd.Series(ret_panel.iloc[j])
         df = pd.concat([f, r], axis=1).dropna()
-        if len(df) < n_layers:
+        # 修复：门槛只需 ≥2（能分出高低两层）。原写死 len(df) < n_layers 会在
+        # 「有效标的 3~4 只 + n_layers=5」时整段跳过 → 分层/多空全空（IC 却正常），
+        # 属过严误伤。qcut(duplicates="drop") 本就能在样本少于层数时自然少分层，
+        # 实际层数由下方 q.nunique() 决定并回传，不伪造不存在的层。
+        if len(df) < 2:
             continue
         try:
             q = pd.qcut(df.iloc[:, 0], n_layers, labels=False, duplicates="drop")

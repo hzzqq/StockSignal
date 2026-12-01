@@ -506,6 +506,9 @@ export const FactorAnalysisSchema = z
     factor: z.string(),
     forward: z.number(),
     n_layers: z.number(),
+    // 实际分层数（qcut duplicates=drop 可能少于请求层数）与收敛说明；旧后端无此字段时为可选。
+    n_layers_used: z.number().optional(),
+    layer_note: z.string().optional(),
     ic_series: z.array(FactorIcPointSchema),
     ic_summary: z
       .object({

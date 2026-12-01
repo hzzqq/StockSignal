@@ -67,6 +67,31 @@ def test_layered_returns_monotonic_and_long_short():
     assert (ls > 0).all(), "多空应恒正"
 
 
+def test_layered_returns_with_fewer_stocks_than_layers():
+    """修复：4 只标的 + n_layers=5 时不再整段跳过——qcut(duplicates=drop) 自然分 4 层。
+    回归截图故障：IC 有 230 期但分层/多空全空。"""
+    dates = pd.date_range("2026-01-01", periods=20)
+    cols = list("ABCD")  # 4 只 < 5 层
+    f = pd.DataFrame({c: np.full(20, i + 1.0) for i, c in enumerate(cols)}, index=dates)
+    r = pd.DataFrame({c: np.full(20, (i + 1) * 0.01) for i, c in enumerate(cols)}, index=dates)
+    lay = layered_returns(f, r, n_layers=5, forward=1)
+    assert not lay.empty, "4 只标的配 5 层应仍能分层，不得整段跳过"
+    assert lay.shape[1] == 4, f"应按实际标的数分 4 层，实得 {lay.shape[1]}"
+    ls = long_short(lay)
+    assert len(ls) > 0 and (ls > 0).all(), "多空组合应有数据且单调递增"
+
+
+def test_layered_returns_three_stocks_five_layers():
+    """3 只标的 + 5 层：分 3 层，多空有效（IC 只需≥3，分层也应可用）。"""
+    dates = pd.date_range("2026-01-01", periods=20)
+    cols = list("ABC")
+    f = pd.DataFrame({c: np.full(20, i + 1.0) for i, c in enumerate(cols)}, index=dates)
+    r = pd.DataFrame({c: np.full(20, (i + 1) * 0.01) for i, c in enumerate(cols)}, index=dates)
+    lay = layered_returns(f, r, n_layers=5, forward=1)
+    assert not lay.empty and lay.shape[1] == 3, f"应分 3 层，实得 shape={lay.shape}"
+    assert len(long_short(lay)) > 0
+
+
 def test_build_panels_insufficient_returns_none():
     def _fetch(code):
         return pd.DataFrame({"日期": pd.date_range("2026-01-01", periods=40),

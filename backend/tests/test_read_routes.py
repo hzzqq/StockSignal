@@ -1143,6 +1143,18 @@ def test_factor_analysis_endpoint(client, token, monkeypatch):
     # 诚实红线：数值缺失应为 null，绝不允许补 0（ic_summary.n 为真实样本数，非 0）
     assert d["ic_summary"]["n"] != 0
 
+    # 1b) 修复回归：4 只标的 + n_layers=5（标的<分层数）-> 仍出分层/多空，且 n_layers_used 为真实层数
+    resp1b = client.get(
+        "/api/v2/read/factor-analysis?codes=600519,000001,300750,000021&days=60&factor=momentum&n_layers=5&forward=1",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp1b.status_code == 200, resp1b.get_data(as_text=True)
+    d1b = resp1b.get_json()["data"]
+    assert d1b["n_layers"] == 5 and d1b["n_layers_used"] <= 4, d1b
+    assert len(d1b["layered_cum"]) >= 1, "4 只标的配 5 层，分层曲线不应为空"
+    assert len(d1b["long_short_cum"]) >= 1, "多空曲线不应为空"
+    assert d1b.get("layer_note"), "实际分层数<请求层数时须诚实说明"
+
     # 2) 不足 3 只标的 -> 诚实 error，不给出因子结论
     resp2 = client.get(
         "/api/v2/read/factor-analysis?codes=600519&days=60",
