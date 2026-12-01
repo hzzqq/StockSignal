@@ -45,6 +45,9 @@ export function NlExecutePanel() {
   }
 
   const d = ex.data
+  // 候选池取不到且报错指向自定义代码为空时，给出可操作引导：灰字是示例，需用户真正键入。
+  const poolHint =
+    !!d && !d.available && /候选池获取失败|未提供或解析后为空/.test(d.reason ?? '')
 
   return (
     <Card title="自然语言选股 · 执行筛选（81 页执行链路，需联网取候选池）">
@@ -77,7 +80,7 @@ export function NlExecutePanel() {
               aria-label="自定义代码池"
               value={customCodes}
               onChange={(e) => setCustomCodes(e.target.value)}
-              placeholder="600519,000001"
+              placeholder="例如：600519,000001（请实际输入）"
               className={INPUT_CLS}
             />
           </label>
@@ -94,6 +97,12 @@ export function NlExecutePanel() {
         <div className="mt-3 space-y-1 rounded-tile border border-sf-line p-3">
           <p className="text-label text-sf-danger">本次执行未产出结果</p>
           <p className="text-label text-sf-ink-2">{d.reason ?? '后端未返回原因'}</p>
+          {poolHint && (
+            <p data-testid="nl-execute-pool-hint" className="text-label text-sf-warn">
+              自定义代码池输入框中的灰字（如 600519,000001）只是示例格式，并非已填代码。
+              请在该框中实际键入 6 位代码（多个用逗号分隔）后重试；或先配置自选股 / 确保联网。
+            </p>
+          )}
           {d.spec && d.spec.unparsed.length > 0 && (
             <p className="text-label text-sf-ink-3">未理解词：{d.spec.unparsed.join('；')}</p>
           )}
