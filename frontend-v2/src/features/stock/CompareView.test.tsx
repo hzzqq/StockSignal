@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CompareView, chunkCodes, fieldLabel, compareStockColors, buildCompareFieldBarOption } from './CompareView'
@@ -149,4 +149,47 @@ describe('CompareView · 中文字段标签 / 股票名称列头 / 多色对比�
     expect(stockColors).toContain(d[0].itemStyle.color)
     expect(stockColors).toContain(d[1].itemStyle.color)
   })
+
+  it('分面字段筛选：默认全部；切「有差异」只显示跨股数值有差异的字段', async () => {
+    mocked.mockImplementation((code: string) =>
+      Promise.resolve(
+        code === '600519'
+          ? { code, name: '贵州茅台', price: 100, revenue_yoy: 5.1, change_pct: 1.2 }
+          : { code, name: '平安银行', price: 200, revenue_yoy: 5.1, change_pct: -0.8 },
+      ),
+    )
+    renderWithClient(<CompareView search={{ codes: ['600519', '000001'] }} />)
+    await screen.findAllByText(/贵州茅台/)
+
+    // 默认「全部」：三个数值字段分面都在
+    expect(screen.getByTestId('facet-title-price')).toBeTruthy()
+    expect(screen.getByTestId('facet-title-revenue_yoy')).toBeTruthy()
+    expect(screen.getByTestId('facet-title-change_pct')).toBeTruthy()
+    expect(screen.getByTestId('facet-filter-status').textContent).toBe('显示 3/3 个字段')
+
+    // 切「有差异」：revenue_yoy 两股完全相同 → 诚实筛掉
+    fireEvent.click(screen.getByTestId('facet-diff'))
+    await waitFor(
+      () => {
+        expect(screen.queryByTestId('facet-title-revenue_yoy')).toBeNull()
+      },
+      { timeout: 5000 },
+    )
+    expect(screen.getByTestId('facet-title-price')).toBeTruthy()
+    expect(screen.getByTestId('facet-title-change_pct')).toBeTruthy()
+    expect(screen.getByTestId('facet-filter-status').textContent).toBe('显示 2/3 个字段')
+    expect(screen.getByTestId('facet-diff').getAttribute('aria-checked')).toBe('true')
+  }, 10000)
+
+  it('分面字段筛选：仅 1 只股票时「有差异」无图可显，诚实提示不空转', async () => {
+    mocked.mockImplementation((code: string) => Promise.resolve({ code, price: 100 }))
+    renderWithClient(<CompareView search={{ codes: ['600519'] }} />)
+    await screen.findAllByText(/600519/)
+    // ⚠️ 单股时 chip 文本就是代码回落，findAllByText 在数据加载前即命中；
+    // 等 CompareChart 渲染出筛选 chips 再点击（加载中 rows 为 null 不出图）。
+    fireEvent.click(await screen.findByTestId('facet-diff'))
+    expect(
+      await screen.findByText('各股数值完全相同（或仅 1 只股票），没有「有差异」的字段可显示'),
+    ).toBeTruthy()
+  }, 10000)
 })

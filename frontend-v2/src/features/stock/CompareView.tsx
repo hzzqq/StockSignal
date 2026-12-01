@@ -441,6 +441,27 @@ export function buildCompareFieldBarOption(
   } as EChartsOption
 }
 
+/**
+ * 「有差异」字段筛选纯函数：字段需在 ≥2 只股票上有有限数值、且取值不全等，
+ * 才算「有差异」。缺失（null/NaN/Inf）不参与比较——只有一只股票有值 = 无法
+ * 证明有差异 = 诚实筛掉，不空转出图。
+ */
+export function diffNumericFields(
+  rows: Record<string, CompareOne | null>,
+  perCode: ComparePerCode[],
+  numericFields: string[],
+): string[] {
+  return numericFields.filter((field) => {
+    const vals: number[] = []
+    for (const p of perCode) {
+      const v = rows[p.code]
+      const val = v ? (v as Record<string, unknown>)[field] : null
+      if (typeof val === 'number' && Number.isFinite(val)) vals.push(val)
+    }
+    return vals.length >= 2 && new Set(vals).size > 1
+  })
+}
+
 function CompareChart({
   rows,
   perCode,
@@ -462,6 +483,15 @@ function CompareChart({
     [fields, rows, perCode],
   )
 
+  // 分面字段筛选：「全部」= numericFields；「有差异」= 只出跨股数值有差异的字段，
+  // 避免几十个字段全画成小图淹没真正值得看的差异。等价数据表始终全量，不跟随筛选。
+  const diffFields = useMemo(
+    () => diffNumericFields(rows, perCode, numericFields),
+    [rows, perCode, numericFields],
+  )
+  const [diffOnly, setDiffOnly] = useState(false)
+  const shownFields = diffOnly ? diffFields : numericFields
+
   if (numericFields.length === 0) return null
 
   const codes = perCode.map((p) => p.code)
@@ -471,19 +501,60 @@ function CompareChart({
       <p className="mb-3 text-label text-sf-ink-3">
         每个字段一张独立坐标小图（量纲不同不混轴）；每只股票固定一种颜色，缺失不画柱不补零。
       </p>
-      {/* 分面小倍数网格：每字段独立 option，2 列（窄屏 1 列）。 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {numericFields.map((field) => (
-          <div key={field} className="rounded-tile border border-sf-line bg-sf-surface-2 p-2">
-            <p className="mb-1 px-1 text-label text-sf-ink-3">{fieldLabel(field)}</p>
-            <EChart
-              option={buildCompareFieldBarOption(rows, perCode, field)}
-              height={170}
-              ariaLabel={`${fieldLabel(field)}各股对比柱状图，缺失的股票不绘制，关键数值见下方等价数据表`}
-            />
-          </div>
-        ))}
+      {/* 字段筛选 chips：全部 / 仅看有差异的字段（样式沿用趋势卡时间范围 radiogroup）。 */}
+      <div role="radiogroup" aria-label="筛选显示字段" className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="text-label text-sf-ink-3">字段筛选</span>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={!diffOnly}
+          data-testid="facet-all"
+          onClick={() => setDiffOnly(false)}
+          className={`rounded-full border px-3 py-1 text-label transition-colors ${
+            diffOnly
+              ? 'border-sf-line text-sf-ink-3 hover:text-sf-ink-2'
+              : 'border-sf-accent text-sf-accent'
+          }`}
+        >
+          全部字段
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={diffOnly}
+          data-testid="facet-diff"
+          onClick={() => setDiffOnly(true)}
+          className={`rounded-full border px-3 py-1 text-label transition-colors ${
+            diffOnly
+              ? 'border-sf-accent text-sf-accent'
+              : 'border-sf-line text-sf-ink-3 hover:text-sf-ink-2'
+          }`}
+        >
+          有差异
+        </button>
+        <span role="status" data-testid="facet-filter-status" className="text-label text-sf-ink-3">
+          {`显示 ${shownFields.length}/${numericFields.length} 个字段`}
+        </span>
       </div>
+      {/* 分面小倍数网格：每字段独立 option，2 列（窄屏 1 列）。 */}
+      {shownFields.length === 0 ? (
+        <div role="status" className="py-6 text-center text-body text-sf-ink-2">
+          各股数值完全相同（或仅 1 只股票），没有「有差异」的字段可显示
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {shownFields.map((field) => (
+            <div key={field} className="rounded-tile border border-sf-line bg-sf-surface-2 p-2">
+              <p data-testid={`facet-title-${field}`} className="mb-1 px-1 text-label text-sf-ink-3">{fieldLabel(field)}</p>
+              <EChart
+                option={buildCompareFieldBarOption(rows, perCode, field)}
+                height={170}
+                ariaLabel={`${fieldLabel(field)}各股对比柱状图，缺失的股票不绘制，关键数值见下方等价数据表`}
+              />
+            </div>
+          ))}
+        </div>
+      )}
       {/* 等价数据表：图形不是唯一信息载体 */}
       <div className="overflow-x-auto mt-3">
         <table className="w-full text-body border-collapse">
