@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { setupServer } from 'msw/node'
 import { http, HttpResponse } from 'msw'
 import { handlers } from '@/mocks/handlers'
@@ -27,8 +27,11 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 // 页面新增「历史业绩趋势」图后，jsdom 无 canvas 会让真实 EChart 初始化抛错；
 // 与 w4b-pages 等兄弟测试一致换轻量替身，不改变本文件任何取数/降级断言。
+// v2.1 起页面含 1 主图 + 8 迷你图，mock 透出 data-aria 供按语义定位。
 vi.mock('@/shared/charts/EChart', () => ({
-  EChart: ({ height }: { height?: number }) => <div data-testid="echart" style={{ height }} />,
+  EChart: ({ height, ariaLabel }: { height?: number; ariaLabel?: string }) => (
+    <div data-testid="echart" data-aria={ariaLabel ?? null} style={{ height }} />
+  ),
 }))
 
 const calls = vi.hoisted(() => ({ list: [] as string[] }))
@@ -133,7 +136,50 @@ describe('FundamentalsView · 已有 E2E 未覆盖的独立源/归一化边界',
     }
     // fixture 已扩列：切换「每股收益」有真实数值 → 图表渲染而非空态
     fireEvent.click(within(group).getByTestId('metric-每股收益'))
-    expect(await screen.findByTestId('echart', {}, FIND)).toBeTruthy()
+    // 页面含 1 主图 + 8 迷你图，按主图 aria 语义断言（waitFor 轮询等待切换生效）
+    await waitFor(
+      () => {
+        expect(
+          screen
+            .getAllByTestId('echart')
+            .some((el) => el.getAttribute('data-aria')?.includes('历史每股收益柱状图与同比折线')),
+        ).toBe(true)
+      },
+      { timeout: 5000 },
+    )
     expect(screen.queryByText(/无有效数值/)).toBeNull()
-  })
+  }, 10000)
+
+  it('八指标总览对比：默认渲染 8 个小倍数格；某指标全缺 → 该格空态不画空图', async () => {
+    recordFundamentals()
+    const first = renderView()
+
+    await screen.findByText('权威数据日：2026-11-06', {}, FIND)
+    // fixture 8 指标全有值 → 8 格标题全渲染、无空态
+    for (const m of ['营业总收入', '归母净利润', '扣非净利润', '每股收益', '净资产收益率', '销售净利率', '销售毛利率', '每股经营现金流']) {
+      expect(screen.getByTestId(`mini-title-${m}`)).toBeTruthy()
+    }
+    expect(screen.queryAllByText('无有效数值').length).toBe(0)
+    first.unmount()
+
+    // rows 缺新指标列 → 对应格诚实空态，其余格照常
+    server.use(
+      http.get('/api/v2/read/financials', () =>
+        ok({
+          ...financialsFull,
+          rows: financialsFull.rows.map((r: Record<string, unknown>) => {
+            const slim: Record<string, unknown> = {}
+            for (const k of Object.keys(r)) {
+              if (!['扣非净利润', '每股收益', '销售净利率', '销售毛利率', '每股经营现金流'].includes(k)) slim[k] = r[k]
+            }
+            return slim
+          }),
+        }),
+      ),
+    )
+    renderView()
+    await screen.findByText('权威数据日：2026-11-06', {}, FIND)
+    expect(screen.getAllByText('无有效数值').length).toBe(5)
+    expect(screen.getByTestId('mini-title-营业总收入')).toBeTruthy()
+  }, 10000)
 })

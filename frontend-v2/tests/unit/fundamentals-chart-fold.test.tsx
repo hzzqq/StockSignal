@@ -130,17 +130,27 @@ describe('buildFinancialTrendOption · option 构造', () => {
 
 // ───────── 页面级：趋势卡 / metric 切换 / 折叠 ─────────
 
+// 页面自 v2.1 起含 1 主趋势图 + 8 迷你总览图，data-testid="echart" 有多个；
+// 统一按 data-aria 语义定位，主图 aria 含「同比折线」，迷你图含「迷你趋势柱状图」。
+function findChartByAria(needle: string): HTMLElement {
+  const hit = screen
+    .getAllByTestId('echart')
+    .find((el) => el.getAttribute('data-aria')?.includes(needle))
+  expect(hit, `data-aria 含「${needle}」的图表应存在`).toBeTruthy()
+  return hit as HTMLElement
+}
+
 describe('FundamentalsView · 历史业绩趋势卡与财报表折叠', () => {
   it('默认画营业总收入；切换归母净利润后图随受控 state 更新', async () => {
     renderView()
     expect(await screen.findByText('历史业绩趋势', {}, FIND)).toBeTruthy()
-    expect(screen.getByTestId('echart').getAttribute('data-aria')).toContain('营业总收入')
+    expect(findChartByAria('历史营业总收入柱状图与同比折线')).toBeTruthy()
     expect(screen.getByRole('radio', { name: '营业总收入' }).getAttribute('aria-checked')).toBe('true')
 
     fireEvent.click(screen.getByRole('radio', { name: '归母净利润' }))
     expect(screen.getByRole('radio', { name: '归母净利润' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('radio', { name: '营业总收入' }).getAttribute('aria-checked')).toBe('false')
-    expect(screen.getByTestId('echart').getAttribute('data-aria')).toContain('归母净利润')
+    expect(findChartByAria('历史归母净利润柱状图与同比折线')).toBeTruthy()
   })
 
   it('指标无 _同比 列 → 如实提示「无同比序列」，不虚构折线（净资产收益率）', async () => {
@@ -175,7 +185,7 @@ describe('FundamentalsView · 历史业绩趋势卡与财报表折叠', () => {
         FIND,
       ),
     ).toBeTruthy()
-    expect(screen.getByTestId('echart').getAttribute('data-aria')).toContain('净资产收益率')
+    expect(findChartByAria('历史净资产收益率柱状图与同比折线')).toBeTruthy()
   })
 
   it('metric 在 rows 中全缺失 → 空态诚实提示，不渲染图', async () => {
@@ -201,7 +211,11 @@ describe('FundamentalsView · 历史业绩趋势卡与财报表折叠', () => {
     expect(
       await screen.findByText('「净资产收益率」在当前财报 rows 中无有效数值', {}, FIND),
     ).toBeTruthy()
-    expect(screen.queryByTestId('echart')).toBeNull()
+    // 主趋势图（aria 含「同比折线」）不渲染；页面上仅剩迷你总览图（aria 含「迷你趋势柱状图」）
+    const mainCharts = screen
+      .queryAllByTestId('echart')
+      .filter((el) => el.getAttribute('data-aria')?.includes('同比折线'))
+    expect(mainCharts.length).toBe(0)
   })
 
   it('折叠态：summary 可见、表格（含表头）不渲染（mutation 反证：children 折叠时渲染则本用例红）；展开后表格可见', async () => {

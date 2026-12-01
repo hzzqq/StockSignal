@@ -11,6 +11,7 @@ import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
 import { fmtNum } from '@/lib/format'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { FinancialTrendChart, hasFinite } from './FinancialTrendChart'
+import { FinancialMiniGrid } from './FinancialMiniGrid'
 
 /**
  * W4-B · 基本面分析页（/stock/fundamentals，旧 22 页）。
@@ -234,6 +235,13 @@ function FundamentalsBody({
                 {`该指标无同比序列（当前财报未提供「${metric}_同比」），仅绘制柱体，不补零`}
               </p>
             )}
+            {/* 八指标小倍数总览：各指标独立坐标横向对比趋势形状，不做归一化混轴。 */}
+            <div className="mt-4 border-t border-sf-line pt-3">
+              <p className="mb-2 text-label text-sf-ink-3">
+                八指标总览对比 · 各指标独立坐标，对比趋势形状（非同量纲绝对值）
+              </p>
+              <FinancialMiniGrid rows={finRows} metrics={TREND_METRICS} />
+            </div>
           </Card>
 
           <CollapsibleCard
@@ -268,6 +276,7 @@ function FundamentalsBody({
           <li>权威数据日与行情快照日均为数据自带时间戳，可能来自过期缓存（旧交易日），不标注「今日」。</li>
           <li>营收 / 净利变化率（revenue_yoy、profit_yoy）为「与上一报告期比」的相邻期口径，非同比或去年同期。</li>
           <li>历史业绩趋势图的同比为后端 _compute_yoy 算出的真实同比（「_同比」字段），与上方相邻期口径不同；缺失的报告期不绘图、不补零。</li>
+          <li>八指标总览为小倍数图：每指标独立 y 轴、同报告期对齐，横向对比趋势形状；不做归一化混轴（量纲不同，归一化会误导）。</li>
         </ul>
       </Card>
     </div>
