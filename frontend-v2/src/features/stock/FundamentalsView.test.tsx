@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { setupServer } from 'msw/node'
 import { http, HttpResponse } from 'msw'
 import { handlers } from '@/mocks/handlers'
@@ -117,5 +117,23 @@ describe('FundamentalsView · 已有 E2E 未覆盖的独立源/归一化边界',
     expect(screen.getByText('rows 为空数组，未做填充')).toBeTruthy()
     expect(screen.getByText('权威数据日：2026-11-06')).toBeTruthy()
     expect(screen.getByTestId('perf-roe').textContent).not.toBe('缺失')
+  })
+
+  it('历史业绩趋势卡渲染 8 个可选指标（后端 numeric_cols 全集），切换新指标出图', async () => {
+    recordFundamentals()
+    renderView()
+
+    await screen.findByText('权威数据日：2026-11-06', {}, FIND)
+    const group = screen.getByRole('radiogroup', { name: '选择业绩指标' })
+    const radios = within(group).getAllByRole('radio')
+    expect(radios.length).toBe(8)
+    // 新增的 5 个指标 tab 全部渲染
+    for (const m of ['扣非净利润', '每股收益', '净资产收益率', '销售净利率', '销售毛利率', '每股经营现金流']) {
+      expect(screen.getByTestId(`metric-${m}`)).toBeTruthy()
+    }
+    // fixture 已扩列：切换「每股收益」有真实数值 → 图表渲染而非空态
+    fireEvent.click(within(group).getByTestId('metric-每股收益'))
+    expect(await screen.findByTestId('echart', {}, FIND)).toBeTruthy()
+    expect(screen.queryByText(/无有效数值/)).toBeNull()
   })
 })

@@ -144,6 +144,27 @@ describe('FundamentalsView · 历史业绩趋势卡与财报表折叠', () => {
   })
 
   it('指标无 _同比 列 → 如实提示「无同比序列」，不虚构折线（净资产收益率）', async () => {
+    // fixture 已对齐后端 numeric_cols 全集（ROE 也带 _同比，真实口径本就有同比）；
+    // 本契约守的是「rows 缺该列」的诚实降级路径，用局部覆盖造缺失，不依赖 fixture 不完整。
+    server.use(
+      http.get('/api/v2/read/financials', () =>
+        HttpResponse.json({
+          status: 'ok',
+          code: 'ok',
+          message: 'ok',
+          data: {
+            code: '600519',
+            report: 'income',
+            rows: [
+              { 报告期: '2025-09-30', 净资产收益率: 24.6 },
+              { 报告期: '2025-06-30', 净资产收益率: 18.2 },
+            ],
+            date: '2025-09-30',
+            note: null,
+          },
+        }),
+      ),
+    )
     renderView()
     await screen.findByText('历史业绩趋势', {}, FIND)
     fireEvent.click(screen.getByTestId('metric-净资产收益率'))

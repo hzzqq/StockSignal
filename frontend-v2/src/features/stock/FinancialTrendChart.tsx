@@ -7,7 +7,7 @@ import { CHART } from '@/shared/charts/palette'
  * 历史业绩趋势图（基本面分析页 /stock/fundamentals）。
  *
  * 数据源：/financials rows（中文动态列名 list[dict]，后端按报告期**倒序**返回）。
- * - 柱 = metric 值（亿元，主轴）；线 = `${metric}_同比`（%，副轴 yAxisIndex:1）。
+ * - 柱 = metric 值（主轴，单位按 metricUnit 映射：金额亿元 / 比率% / 每股元）；线 = `${metric}_同比`（%，副轴 yAxisIndex:1）。
  *   「_同比」由后端 _compute_yoy 计算的真实同比，tooltip/图例直接写「同比%」。
  * - 诚实红线：metric 缺失（null/undefined/NaN）的报告期**整期剔除**，不画柱不画点、
  *   不补 0；同比缺失的报告期只断线（null，connectNulls=false），同样不补零。
@@ -34,6 +34,26 @@ function isFiniteNum(v: unknown): v is number {
 /** rows 中是否存在 key 列的至少一个有限数值（用于诚实降级判断）。 */
 export function hasFinite(rows: FinancialRow[], key: string): boolean {
   return rows.some((r) => isFiniteNum(r[key]))
+}
+
+/**
+ * 指标单位映射（与后端 _w4b_financial_rows 的数值口径一一对应）：
+ * 金额类已由后端 /1e8 折亿元；比率类是 %；每股类是元。未知指标返回空串
+ * （y 轴名只显指标名，不臆造单位）。修复旧版「净资产收益率(亿元)」单位错误。
+ */
+const METRIC_UNITS: Record<string, string> = {
+  营业总收入: '亿元',
+  归母净利润: '亿元',
+  扣非净利润: '亿元',
+  净资产收益率: '%',
+  销售净利率: '%',
+  销售毛利率: '%',
+  每股收益: '元',
+  每股经营现金流: '元',
+}
+
+export function metricUnit(metric: string): string {
+  return METRIC_UNITS[metric] ?? ''
 }
 
 /**
@@ -66,10 +86,11 @@ export function buildFinancialTrendOption(rows: FinancialRow[], metric: string):
     },
   ]
 
+  const unit = metricUnit(metric)
   const yAxis: Array<Record<string, unknown>> = [
     {
       type: 'value',
-      name: `${metric}(亿元)`,
+      name: unit ? `${metric}(${unit})` : metric,
       scale: true,
       nameTextStyle: { color: CHART.ink3 },
       axisLabel: { color: CHART.ink2 },

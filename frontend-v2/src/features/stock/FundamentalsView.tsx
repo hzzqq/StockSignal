@@ -46,11 +46,21 @@ export const PERF_LABELS: Record<keyof FundamentalsPerf, string> = {
 const PERF_KEYS = Object.keys(PERF_LABELS) as (keyof FundamentalsPerf)[]
 
 /**
- * 历史业绩趋势可选指标（三选一，均为 income 合并表列名）。
- * 同比取后端 `_compute_yoy` 算出的真实同比「_同比」列（仅 income 报表提供）；
+ * 历史业绩趋势可选指标（八选一 = 后端 income 合并表 numeric_cols 全集，
+ * 全部带 _compute_yoy 算出的真实「_同比」列）。
+ * 单位由 FinancialTrendChart.metricUnit 映射（金额亿元 / 比率% / 每股元）；
  * 若 rows 中该指标无 `_同比` 列，图内只画柱并如实提示，不虚构序列。
  */
-const TREND_METRICS = ['营业总收入', '归母净利润', '净资产收益率'] as const
+const TREND_METRICS = [
+  '营业总收入',
+  '归母净利润',
+  '扣非净利润',
+  '每股收益',
+  '净资产收益率',
+  '销售净利率',
+  '销售毛利率',
+  '每股经营现金流',
+] as const
 type TrendMetric = (typeof TREND_METRICS)[number]
 
 export interface FundamentalsViewProps {
