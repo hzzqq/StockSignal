@@ -9,6 +9,8 @@
  * 的问题；三枚点缀色沿用 v1 固定值，属能力标签语义，不误用 A 股涨跌色。
  */
 
+import { Link } from '@tanstack/react-router'
+
 const BRAND = 'var(--color-brand-1)'
 
 const PAINS = [
@@ -38,6 +40,7 @@ const CAPS = [
     icon: '🌡️',
     title: '情绪温度计',
     tag: '每日盘后',
+    to: '/market-sentiment',
     desc: '牧羊人 17 项市场指标 → 情绪周期定位 + 次日方向与建议仓位，透明推导可解释。',
   },
   {
@@ -45,6 +48,7 @@ const CAPS = [
     icon: '📰',
     title: '事件驱动信号',
     tag: '三源聚合',
+    to: '/events',
     desc: '产业事件 / 价格信号 / 宏观数据三类催化，自动追踪评分，快速识别行情主线。',
   },
   {
@@ -52,6 +56,7 @@ const CAPS = [
     icon: '🧪',
     title: '决策闭环回测',
     tag: '历史验证',
+    to: '/decision',
     desc: '决策建议逐日归档，与次日真实走势对照回填，命中率与偏差全部如实呈现。',
   },
 ] as const
@@ -130,9 +135,12 @@ export function ProjectIntro() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {CAPS.map((c) => (
-          <div
+          <Link
             key={c.title}
-            className="rounded-card border p-4"
+            to={c.to}
+            aria-label={`${c.title}（${c.tag}），点击进入对应页面`}
+            data-testid={`intro-cap-${c.to.slice(1)}`}
+            className="rounded-card border p-4 transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sf-accent"
             style={{
               background: `color-mix(in srgb, ${c.color} 7%, var(--color-sf-surface))`,
               borderColor: `color-mix(in srgb, ${c.color} 30%, var(--color-sf-line))`,
@@ -151,7 +159,7 @@ export function ProjectIntro() {
             <small className="block text-label text-sf-ink-2" style={{ lineHeight: 1.6 }}>
               {c.desc}
             </small>
-          </div>
+          </Link>
         ))}
       </div>
     </section>
