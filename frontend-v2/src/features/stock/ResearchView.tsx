@@ -7,7 +7,7 @@ import type { StockKline, ResearchDeep, SixDim, StockProfile, TechnicalScore, Di
 import { DIM_KEYS } from '@/api/schemas/stock'
 import type { ResearchView as ViewMode, ResearchRouteSearch } from '@/lib/deeplink'
 import { useStockIntraday, useStockKline, useSixDim, useStockProfile, useTechnicalScore } from '@/lib/queries'
-import { getResearchDeep } from '@/api/stock'
+import { getResearchDeep, type KlinePeriod, type KlineParams } from '@/api/stock'
 import { Card } from '@/shared/ui/Card'
 import { QueryState } from '@/shared/ui/States'
 import { Stat } from '@/shared/ui/Stat'
@@ -40,6 +40,17 @@ import { submitAnalysisTask, useCompositeTask } from './scoreTask'
 const CODE_RE = /^\d{6}$/
 const DEFAULT_CODE = '600519'
 
+/** K 线周期切换项：daily/weekly/monthly 为底层原生周期，yearly 由真实日线聚合（非伪造）。 */
+const KLINE_PERIOD_OPTIONS: ReadonlyArray<{ value: KlinePeriod; label: string }> = [
+  { value: 'daily', label: '日 K' },
+  { value: 'weekly', label: '周 K' },
+  { value: 'monthly', label: '月 K' },
+  { value: 'yearly', label: '年 K' },
+]
+
+/** 起止日期输入：仅 YYYY-MM-DD 合法值才透传给后端，空串视为未指定（不臆造默认日期）。 */
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/
+
 export interface ResearchViewProps {
   /** 来自 validateSearch 的 {view?, code?}；全 optional，E2E 可直接传字面量。 */
   search?: ResearchRouteSearch
@@ -54,11 +65,34 @@ export function ResearchView({ search }: ResearchViewProps) {
   const [input, setInput] = useState(initialCode)
   // 选中项名称（来自搜索结果 item），仅用于回显；未匹配到名称（直接按代码查询）时如实只显代码。
   const [codeName, setCodeName] = useState<string | null>(null)
+  // K 线周期与起止日期（蓝圈控件）：默认日 K + 无日期边界，与改造前行为一致。
+  const [period, setPeriod] = useState<KlinePeriod>('daily')
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
 
   const valid = CODE_RE.test(input)
-  const kline = useStockKline(input)
+  // 前端只做快速失败：日期须为 YYYY-MM-DD 且 start<=end；非法区间不发给后端，
+  // 退化为只按周期取数并显式提示，绝不把非法日期拼进 query 让后端 400。
+  const startOk = start === '' || YMD_RE.test(start)
+  const endOk = end === '' || YMD_RE.test(end)
+  const dateInvalid = !startOk || !endOk || (start !== '' && end !== '' && start > end)
+  // 非法区间：只按周期取数，绝不把非法 start/end 拼进 query。前端快速失败，
+  // 不让 API 层抛错把整块 K 线拖进 error 态（诚实提示 + 真实日 K 数据都要在）。
+  const klineParams: KlineParams = dateInvalid
+    ? { period }
+    : {
+        period,
+        ...(start !== '' ? { start } : {}),
+        ...(end !== '' ? { end } : {}),
+      }
+  const kline = useStockKline(input, klineParams)
   // 反向出边携带当前有效代码（非法输入时回落到初始预选值），不把非法 code 写进 URL。
   const linkCode = valid ? input : initialCode
+  // 当前标的是否有真实名称：先取 profile（深链/默认代码也有），再退本次搜索选中项；
+  // 两者都没有就只显代码，不臆造。注意 ProfileCard 也调 useStockProfile(linkCode)，
+  // 同 queryKey 共享缓存，这里不产生额外请求。
+  const profileName = useStockProfile(linkCode).data?.name ?? null
+  const resolvedName = profileName ?? codeName
 
   return (
     <div className="flow">
@@ -120,13 +154,24 @@ export function ResearchView({ search }: ResearchViewProps) {
             }}
           />
         </div>
-        <span className="text-label text-sf-ink-3">
-          {`当前标的：${codeName ? `${codeName}（${linkCode}）` : linkCode}`}
+        <span data-testid="current-stock-name" className="text-label text-sf-ink-3">
+          {`当前标的：${resolvedName ? `${resolvedName}（${linkCode}）` : linkCode}`}
         </span>
       </div>
 
       {view === 'quick' ? (
-        <QuickView kline={kline} valid={valid} code={input} />
+        <QuickView
+          kline={kline}
+          valid={valid}
+          code={input}
+          period={period}
+          start={start}
+          end={end}
+          dateInvalid={dateInvalid}
+          onPeriodChange={setPeriod}
+          onStartChange={setStart}
+          onEndChange={setEnd}
+        />
       ) : (
         <DeepView code={linkCode} />
       )}
@@ -186,10 +231,24 @@ function QuickView({
   kline,
   valid,
   code,
+  period,
+  start,
+  end,
+  dateInvalid,
+  onPeriodChange,
+  onStartChange,
+  onEndChange,
 }: {
   kline: ReturnType<typeof useStockKline>
   valid: boolean
   code: string
+  period: KlinePeriod
+  start: string
+  end: string
+  dateInvalid: boolean
+  onPeriodChange: (p: KlinePeriod) => void
+  onStartChange: (v: string) => void
+  onEndChange: (v: string) => void
 }) {
   const intraday = useStockIntraday(code)
   if (!valid) {
@@ -207,7 +266,59 @@ function QuickView({
   const tableSummary = `最新收盘 ${lastClose} · 权威数据日 ${dateTxt} · ${rows.length} 根`
   return (
     <>
-      <Card title="K 线图表（daily）">
+      <Card title={`K 线图表（${period}）`}>
+        {/* 蓝圈：周期 + 起止日期。控件与数据请求同源，切换即重新取数；
+            values 来自真实用户输入，不发非法 query、不臆造边界日期。 */}
+        <div className="flex flex-wrap items-center gap-2 mb-3" data-testid="kline-controls">
+          <div role="radiogroup" aria-label="K 线周期" className="flex flex-wrap gap-1">
+            {KLINE_PERIOD_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={period === opt.value}
+                onClick={() => onPeriodChange(opt.value)}
+                className={`rounded-tile border px-3 py-1 text-label ${
+                  period === opt.value
+                    ? 'border-sf-line bg-sf-surface-2 text-sf-ink'
+                    : 'border-sf-line bg-sf-surface text-sf-ink-3'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <label htmlFor="kline-start" className="text-label text-sf-ink-3">起始</label>
+          <input
+            id="kline-start"
+            type="date"
+            value={start}
+            onChange={(e) => onStartChange(e.target.value)}
+            className="rounded-tile border border-sf-line bg-sf-surface px-2 py-1 text-label text-sf-ink"
+          />
+          <label htmlFor="kline-end" className="text-label text-sf-ink-3">终止</label>
+          <input
+            id="kline-end"
+            type="date"
+            value={end}
+            onChange={(e) => onEndChange(e.target.value)}
+            className="rounded-tile border border-sf-line bg-sf-surface px-2 py-1 text-label text-sf-ink"
+          />
+          {(start !== '' || end !== '') && (
+            <button
+              type="button"
+              onClick={() => { onStartChange(''); onEndChange('') }}
+              className="rounded-tile border border-sf-line bg-sf-surface px-2 py-1 text-label text-sf-ink-3 hover:text-sf-accent"
+            >
+              清除日期
+            </button>
+          )}
+        </div>
+        {dateInvalid && (
+          <p role="status" className="text-label text-sf-warn mb-3">
+            {`日期范围无效（须为 YYYY-MM-DD 且起始≤终止），已按未指定日期取数`}
+          </p>
+        )}
         {/* date 为权威数据日：为 null 时如实显示，禁止今天日期兜底。 */}
         {kline.data && (
           <div className="flex flex-wrap items-center gap-3 text-body mb-3">
@@ -260,7 +371,7 @@ function QuickView({
           /* 超长 OHLC 表折叠：折叠态只留摘要行，children（整张表）不渲染；
              加载/错误/空态仍在折叠卡之外独立可见，不被折叠藏住。 */
           <CollapsibleCard
-            title="K 线 OHLC 数据表（daily）"
+            title={`K 线 OHLC 数据表（${period}）`}
             summary={tableSummary}
             defaultOpen={false}
           >

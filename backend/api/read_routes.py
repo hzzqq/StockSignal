@@ -1815,6 +1815,8 @@ _W4B_NOTE = "逐字段独立取数、独立降级；缺失为 null 且不补 0"
 _W4B_PRICE_DOMAIN = "market"  # 22 页全页交易屏红涨绿跌口径
 _W4B_REPORTS = ("income", "balance", "cash")
 _W4B_PERIODS = ("daily", "weekly", "monthly")
+# stock-kline 专属：新增 yearly（真实日线 YE 聚合）；compare-one 仍用 _W4B_PERIODS 不变。
+_STOCK_KLINE_PERIODS = ("daily", "weekly", "monthly", "yearly")
 _W4B_PERF_KEYS = (
     "revenue_yi", "revenue_yoy", "net_profit_yi", "profit_yoy",
     "gross_margin", "roe", "alr", "current_ratio", "equity_ratio",
@@ -1875,12 +1877,17 @@ def _w4b_spot(code):
         return None
 
 
-def _w4b_kline(code, period="daily"):
-    """get_kline(code, start, None, period, 'qfq') -> DataFrame | None（异常/空降级）。"""
+def _w4b_kline(code, period="daily", start=None, end=None):
+    """get_kline(code, start, end, period, 'qfq') -> DataFrame | None（异常/空降级）。
+
+    start/end 缺省时仍用 now()-400d 作查询窗口（仅框定范围，非数据日）、end 传 None
+    由底层补今天；旧两参数调用形态保持不变（大量测试 monkeypatch 依赖该签名）。
+    """
     try:
         from ..api.market_routes import get_fetcher
-        start = (datetime.now() - timedelta(days=400)).strftime("%Y-%m-%d")  # 仅查询窗口
-        df = get_fetcher().get_kline(code, start, None, period, "qfq")
+        if start is None:
+            start = (datetime.now() - timedelta(days=400)).strftime("%Y-%m-%d")  # 仅查询窗口
+        df = get_fetcher().get_kline(code, start, end, period, "qfq")
     except Exception:  # noqa: BLE001
         # ui_audit_exempt: 已知静默降级 — 取数或转换失败返回空值，上层按空态处理，不伪造结果
         return None
@@ -2088,18 +2095,28 @@ def _w4b_financial_rows(inc, bal, cash):
         return []
 
 
-def _w4b_kline_rows(df, limit):
-    """K 线 rows：按 date 升序、tail(limit)，英文列原样透出；返回 (rows, date)。
-    rows 的 date 统一 'YYYY-MM-DD'；date = 最后一根权威数据日，空则 None（绝不 now()）。"""
+def _w4b_kline_rows(df, limit, start=None, end=None):
+    """K 线 rows：按 date 升序、可选 [start, end] 闭区间过滤、tail(limit)，英文列原样透出。
+
+    返回 (rows, date)。rows 的 date 统一 'YYYY-MM-DD'；date = 过滤后最后一根权威数据日，
+    空则 None（绝不 now()）。start/end 缺省时行为与旧两参数版本逐字节一致。
+    """
     if df is None or not hasattr(df, "columns") or len(df) == 0:
         return [], None
     if "date" not in df.columns:
         return [], None
     try:
-        d = df.copy().sort_values("date")
+        d = df.copy()
+        d["date"] = d["date"].apply(lambda x: str(x)[:10])
+        if start is not None:
+            d = d[d["date"] >= start]
+        if end is not None:
+            d = d[d["date"] <= end]
+        d = d.sort_values("date")
+        if len(d) == 0:
+            return [], None
         last = str(d["date"].iloc[-1])[:10] or None
         d = d.tail(limit).copy()
-        d["date"] = d["date"].apply(lambda x: str(x)[:10])
         return d.to_dict(orient="records"), last
     except Exception:  # noqa: BLE001
         return [], None
@@ -2269,30 +2286,71 @@ def earnings_calendar():
     return ok(data=_sanitize(data), message="earnings-calendar")
 
 
+def _parse_stock_kline_date(raw):
+    """严格解析 stock-kline 的 start/end：必须是 YYYY-MM-DD 且为真实日期（拒 2026-02-30）。
+
+    合法 -> date 对象；未提供（None）-> None；非法 -> None（调用方据此 400，不静默忽略）。
+    """
+    if not isinstance(raw, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw):
+        return None
+    try:
+        return datetime.strptime(raw, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
 @bp.get("/stock-kline")
 @jwt_required
 def stock_kline():
     """个股 K 线（过 _sanitize 修复 /api/kline 的 NaN 裸奔风险），英文列原样透出。
 
-    GET /api/v2/read/stock-kline?code=600519&period=daily&limit=120。
-    rows 按 date 升序、tail(limit)；date = 最后一根权威数据日，空则 null（绝不 now()）。
+    GET /api/v2/read/stock-kline?code=600519&period=daily&limit=120
+        &start=2026-01-01&end=2026-12-31（start/end 可选，闭区间过滤）。
+    period 支持 daily/weekly/monthly/yearly（yearly 为真实日线 YE 聚合）。
+    rows 按 date 升序、tail(limit)；date = 过滤后最后一根权威数据日，空则 null（绝不 now()）。
+    无 start/end 时仍以两参数调用 _w4b_kline(code, period)，兼容既有 monkeypatch。
     """
     code = request.args.get("code", "")
     if not re.fullmatch(r"\d{6}", code or ""):
         return fail(message="code 非法（须为 6 位数字股票代码）",
                     code="invalid_param", http_status=400)
     period = (request.args.get("period") or "daily").strip().lower()
-    if period not in _W4B_PERIODS:
-        return fail(message="period 非法（须为 daily/weekly/monthly）",
+    if period not in _STOCK_KLINE_PERIODS:
+        return fail(message="period 非法（须为 daily/weekly/monthly/yearly）",
                     code="invalid_param", http_status=400)
+
+    # 日期参数：提供即严格校验；非法 400，绝不静默忽略；两者都有且 start>end 亦 400。
+    start_raw = request.args.get("start")
+    end_raw = request.args.get("end")
+    start_date = end_date = None
+    if start_raw is not None:
+        start_date = _parse_stock_kline_date(start_raw)
+        if start_date is None:
+            return fail(message="start 日期非法（须为 YYYY-MM-DD 的真实日期）",
+                        code="invalid_param", http_status=400)
+    if end_raw is not None:
+        end_date = _parse_stock_kline_date(end_raw)
+        if end_date is None:
+            return fail(message="end 日期非法（须为 YYYY-MM-DD 的真实日期）",
+                        code="invalid_param", http_status=400)
+    if start_date is not None and end_date is not None and start_date > end_date:
+        return fail(message="start 不得晚于 end", code="invalid_param", http_status=400)
+    start = start_date.isoformat() if start_date is not None else None
+    end = end_date.isoformat() if end_date is not None else None
+
     limit = _w4b_limit(120)
     try:
         from modules.fetch_parallel import fetch_many
-        res = fetch_many([("kline", lambda: _w4b_kline(code, period))])
+        # 兼容性硬约束：无日期参数保持两参数调用形态，避免破坏既有 monkeypatch。
+        if start is None and end is None:
+            res = fetch_many([("kline", lambda: _w4b_kline(code, period))])
+        else:
+            res = fetch_many([("kline", lambda: _w4b_kline(code, period, start, end))])
     except Exception:  # noqa: BLE001
         res = {}
-    rows, date = _w4b_kline_rows(res.get("kline"), limit)
-    data = {"code": code, "period": period, "rows": rows, "date": date, "note": _W4B_NOTE}
+    rows, date = _w4b_kline_rows(res.get("kline"), limit, start, end)
+    data = {"code": code, "period": period, "start": start, "end": end,
+            "rows": rows, "date": date, "note": _W4B_NOTE}
     return ok(data=_sanitize(data), message="stock-kline")
 
 

@@ -168,3 +168,127 @@ describe('ResearchView · 分时数据不得静默省略（诚实红线）', () 
     expect(screen.getAllByTestId('echart').length).toBeGreaterThanOrEqual(1)
   })
 })
+
+// ───────── 红圈名称回显 / 蓝圈 K 线周期 + 起止日期 ─────────
+function mockProfile(name: string | null) {
+  server.use(
+    http.get('/api/v2/read/stock-profile', () =>
+      ok({
+        code: '600519',
+        name,
+        industry: null,
+        board: null,
+        core_business: null,
+        price: null,
+        market_cap: null,
+        date: null,
+        note: 'test profile',
+      }),
+    ),
+  )
+}
+
+/** 捕获 K 线请求 URL，断言前端真的把 period/start/end 拼进了 query。 */
+function spyKlineUrls(urls: string[]) {
+  server.use(
+    http.get('/api/v2/read/stock-kline', ({ request }) => {
+      urls.push(request.url)
+      return ok({ code: '600519', period: 'daily', rows: KLINE_ROWS, date: '2026-11-06', note: 'kline note' })
+    }),
+  )
+}
+
+describe('ResearchView · 当前标的名称（红圈）', () => {
+  it('深链/默认代码未手动搜索 → 名称来自真实 profile，显示「名称（代码）」', async () => {
+    mockProfile('贵州茅台')
+    renderView()
+    expect(await screen.findByTestId('current-stock-name', {}, FIND)).toBeTruthy()
+    await waitFor(() =>
+      expect(screen.getByTestId('current-stock-name').textContent).toBe('当前标的：贵州茅台（600519）'),
+    )
+  })
+
+  it('profile 也取不到名称 → 只显示代码，绝不臆造名称', async () => {
+    mockProfile(null)
+    renderView()
+    await waitFor(() =>
+      expect(screen.getByTestId('current-stock-name').textContent).toBe('当前标的：600519'),
+    )
+  })
+})
+
+describe('ResearchView · K 线周期/起止日期（蓝圈）', () => {
+  it('默认日 K + 无日期 → 请求不带 period/start/end 之外的臆造参数', async () => {
+    const urls: string[] = []
+    spyKlineUrls(urls)
+    renderView()
+    await waitFor(() => expect(urls.length).toBeGreaterThan(0))
+    expect(urls[0]).toContain('code=600519')
+    expect(urls[0]).toContain('period=daily')
+    expect(urls[0]).not.toMatch(/[?&]start=/)
+    expect(urls[0]).not.toMatch(/[?&]end=/)
+  })
+
+  it('点「年 K」→ 重新取数且 period=yearly，标题同步', async () => {
+    const urls: string[] = []
+    spyKlineUrls(urls)
+    renderView()
+    await waitFor(() => expect(urls.length).toBeGreaterThan(0))
+
+    fireEvent.click(screen.getByRole('radio', { name: '年 K' }))
+    await waitFor(() => expect(urls.some((u) => u.includes('period=yearly'))).toBe(true))
+    expect(screen.getByText('K 线图表（yearly）')).toBeTruthy()
+  })
+
+  it('填起止日期 → 请求带真实 start/end（YYYY-MM-DD），区间由后端过滤', async () => {
+    const urls: string[] = []
+    spyKlineUrls(urls)
+    renderView()
+    await waitFor(() => expect(urls.length).toBeGreaterThan(0))
+
+    fireEvent.change(screen.getByLabelText('起始'), { target: { value: '2026-01-01' } })
+    fireEvent.change(screen.getByLabelText('终止'), { target: { value: '2026-06-30' } })
+    await waitFor(() =>
+      expect(
+        urls.some((u) => u.includes('start=2026-01-01') && u.includes('end=2026-06-30')),
+      ).toBe(true),
+    )
+  })
+
+  it('起始>终止 → 显式提示且不把非法区间拼进请求', async () => {
+    const urls: string[] = []
+    spyKlineUrls(urls)
+    renderView()
+    await waitFor(() => expect(urls.length).toBeGreaterThan(0))
+
+    fireEvent.change(screen.getByLabelText('起始'), { target: { value: '2026-07-01' } })
+    fireEvent.change(screen.getByLabelText('终止'), { target: { value: '2026-01-01' } })
+    expect(await screen.findByText(/日期范围无效/, {}, FIND)).toBeTruthy()
+    // 起>止的非法组合绝不整组发给后端；退化为只按周期取数（存在一条不含日期的请求）。
+    expect(
+      urls.some((u) => u.includes('start=2026-07-01') && u.includes('end=2026-01-01')),
+    ).toBe(false)
+    await waitFor(() =>
+      expect(urls.some((u) => !/[?&]start=/.test(u) && !/[?&]end=/.test(u))).toBe(true),
+    )
+  })
+
+  it('「清除日期」→ 回到无边界，不再拼 start/end', async () => {
+    const urls: string[] = []
+    spyKlineUrls(urls)
+    renderView()
+    await waitFor(() => expect(urls.length).toBeGreaterThan(0))
+
+    fireEvent.change(screen.getByLabelText('起始'), { target: { value: '2026-01-01' } })
+    await waitFor(() => expect(urls.some((u) => u.includes('start=2026-01-01'))).toBe(true))
+    const countAtClear = urls.length
+    fireEvent.click(screen.getByRole('button', { name: '清除日期' }))
+    await waitFor(() =>
+      expect((screen.getByLabelText('起始') as HTMLInputElement).value).toBe(''),
+    )
+    // 清除动作之后发出的请求一律不带日期边界（缓存命中则零新请求，同样满足）。
+    expect(
+      urls.slice(countAtClear).some((u) => /[?&]start=/.test(u) || /[?&]end=/.test(u)),
+    ).toBe(false)
+  })
+})

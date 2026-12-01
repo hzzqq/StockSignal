@@ -190,15 +190,16 @@ def _get_stock_industry_keywords(stock_name, industry_map):
 
 
 def _resample_kline(daily_df, period):
-    """将日线数据聚合为周线或月线。
+    """将日线数据聚合为周线 / 月线 / 年线。
 
     :param daily_df: 日线 DataFrame（含 date/open/close/high/low/volume）
-    :param period: "weekly"（W-FRI 聚合）或 "monthly"（自然月 ME 聚合）
+    :param period: "weekly"（W-FRI 聚合）/"monthly"（自然月 ME 聚合）/
+        "yearly"（自然年 YE 聚合，由真实日线聚合而来，非伪造/复制日线）
     """
     daily = daily_df.copy()
     daily["date"] = pd.to_datetime(daily["date"])
     daily = daily.set_index("date").sort_index()
-    rule = "W-FRI" if period == "weekly" else "ME"
+    rule = {"weekly": "W-FRI", "monthly": "ME", "yearly": "YE"}.get(period, "ME")
     agg = {
         "open": "first",
         "high": "max",

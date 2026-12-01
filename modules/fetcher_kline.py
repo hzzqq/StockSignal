@@ -478,13 +478,14 @@ class KlineMixin:
 
     def get_kline(self, symbol, start="2024-01-01", end=None, period="daily", adjust="qfq"):
         """
-        获取个股日/周/月 K 线。
-        period: daily | weekly | monthly
+        获取个股日/周/月/年 K 线。
+        period: daily | weekly | monthly | yearly
         降级链：优先 akshare 真实周期；失败时由日线聚合。
+        yearly 无 akshare 原生周期，直接走 L2 真实日线聚合（YE），绝不伪造/复制日线。
         """
         period = (period or "daily").lower()
-        if period not in ("daily", "weekly", "monthly"):
-            raise ValueError("period 必须是 daily/weekly/monthly 之一")
+        if period not in ("daily", "weekly", "monthly", "yearly"):
+            raise ValueError("period 必须是 daily/weekly/monthly/yearly 之一")
         if end is None:
             end = now_cst_str("%Y-%m-%d")
         if period == "daily":
@@ -501,8 +502,8 @@ class KlineMixin:
 
             df = None
             errors = []
-            # L1: akshare 真实周期
-            if _fetcher_mod._AK_OK:
+            # L1: akshare 真实周期（yearly 无原生 period，跳过 L1 直接走 L2 日线聚合）
+            if _fetcher_mod._AK_OK and period != "yearly":
                 import akshare as ak  # 局部导入：与 _AK_OK 同源
                 try:
                     df = _retry_request(

@@ -118,13 +118,21 @@ export const FinancialsSchema = z.object({
 })
 export type Financials = z.infer<typeof FinancialsSchema>
 
-/** GET /api/v2/read/stock-kline?code=<6位>&period=...&limit=... 的 data。 */
+/**
+ * GET /api/v2/read/stock-kline?code=<6位>&period=...&start=...&end=...&limit=... 的 data。
+ *
+ * start / end 为后端回显的请求起止日期：**可选 + 可空** —— 旧响应没有这两个字段，
+ * 新响应在未提供日期时回显 null。二者不得伪造默认日期（未提供即不回显/为 null），
+ * 前端据此如实展示，禁止拿 rows 首末日期冒充请求边界。
+ */
 export const StockKlineSchema = z.object({
   code: z.string(),
   period: z.string(),
   rows: z.array(RowSchema),
   date: NullableString,
   note: NullableString,
+  start: NullableString.optional(),
+  end: NullableString.optional(),
 })
 export type StockKline = z.infer<typeof StockKlineSchema>
 

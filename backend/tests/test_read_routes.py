@@ -2246,3 +2246,126 @@ def test_index_daily_v8_isolation(app, monkeypatch):
     read_routes._INDEX_DAILY_CACHE.clear()
 
 
+# ───────────── stock-kline 年线周期 + 起止日期范围（kline-backend-impl）─────────────
+
+def _fake_kline_5():
+    """5 根日期递增日线，供闭区间过滤断言。"""
+    import pandas as pd
+    return pd.DataFrame({
+        "date": ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"],
+        "open": [1.0, 2.0, 3.0, 4.0, 5.0],
+        "close": [1.1, 2.1, 3.1, 4.1, 5.1],
+        "high": [1.2, 2.2, 3.2, 4.2, 5.2],
+        "low": [0.9, 1.9, 2.9, 3.9, 4.9],
+        "volume": [100, 200, 300, 400, 500],
+    })
+
+
+def test_stock_kline_yearly_period_echo(client, token, monkeypatch):
+    """period=yearly -> 200 + 回显 yearly；底层 fetcher 收到的 period 必须是 yearly。"""
+    seen = {}
+
+    def fake(code, period="daily", start=None, end=None):
+        seen.update(code=code, period=period, start=start, end=end)
+        return _w4b_fake_kline()
+
+    monkeypatch.setattr(rr, "_w4b_kline", fake)
+    resp = client.get("/api/v2/read/stock-kline?code=600519&period=yearly",
+                      headers=_auth(token))
+    assert resp.status_code == 200, resp.get_data(as_text=True)[:200]
+    d = resp.get_json()["data"]
+    assert d["period"] == "yearly"
+    assert d["start"] is None and d["end"] is None
+    assert seen["code"] == "600519" and seen["period"] == "yearly"
+    assert seen["start"] is None and seen["end"] is None, seen
+    assert len(d["rows"]) == 3
+
+
+def test_stock_kline_date_range_passthrough_and_closed_filter(client, token, monkeypatch):
+    """合法 start/end -> 透传底层 + rows 闭区间过滤 + date 取过滤后末根。"""
+    seen = {}
+
+    def fake(code, period="daily", start=None, end=None):
+        seen.update(start=start, end=end)
+        return _fake_kline_5()
+
+    monkeypatch.setattr(rr, "_w4b_kline", fake)
+    resp = client.get(
+        "/api/v2/read/stock-kline?code=600519&start=2026-11-02&end=2026-11-04",
+        headers=_auth(token))
+    assert resp.status_code == 200, resp.get_data(as_text=True)[:200]
+    d = resp.get_json()["data"]
+    assert seen == {"start": "2026-11-02", "end": "2026-11-04"}, seen
+    assert d["start"] == "2026-11-02" and d["end"] == "2026-11-04"
+    assert [r["date"] for r in d["rows"]] == ["2026-11-02", "2026-11-03", "2026-11-04"]
+    assert d["date"] == "2026-11-04"  # 权威数据日 = 过滤后末根，非全量末根 2026-11-05
+
+
+def test_stock_kline_invalid_dates_400(client, token):
+    """日期格式非法（20260101 / 2026-02-30）-> 400 invalid_param，不静默忽略。"""
+    for qs in ("&start=20260101", "&start=2026-02-30", "&start=2026-1-1",
+               "&end=20260101", "&end=2026-02-30"):
+        resp = client.get(f"/api/v2/read/stock-kline?code=600519{qs}",
+                          headers=_auth(token))
+        assert resp.status_code == 400, f"{qs}: {resp.status_code}"
+        assert resp.get_json()["code"] == "invalid_param", qs
+
+
+def test_stock_kline_start_after_end_400(client, token):
+    """start>end -> 400 invalid_param。"""
+    resp = client.get(
+        "/api/v2/read/stock-kline?code=600519&start=2026-11-05&end=2026-11-01",
+        headers=_auth(token))
+    assert resp.status_code == 400
+    assert resp.get_json()["code"] == "invalid_param"
+
+
+def test_stock_kline_single_date_param_ok(client, token, monkeypatch):
+    """只给 start 或只给 end -> 200，缺失端回显 None，单边过滤生效。"""
+    seen = []
+
+    def fake(code, period="daily", start=None, end=None):
+        seen.append((start, end))
+        return _fake_kline_5()
+
+    monkeypatch.setattr(rr, "_w4b_kline", fake)
+    d1 = client.get("/api/v2/read/stock-kline?code=600519&start=2026-11-03",
+                    headers=_auth(token)).get_json()["data"]
+    assert [r["date"] for r in d1["rows"]] == ["2026-11-03", "2026-11-04", "2026-11-05"]
+    assert d1["start"] == "2026-11-03" and d1["end"] is None
+    d2 = client.get("/api/v2/read/stock-kline?code=600519&end=2026-11-02",
+                    headers=_auth(token)).get_json()["data"]
+    assert [r["date"] for r in d2["rows"]] == ["2026-11-01", "2026-11-02"]
+    assert d2["start"] is None and d2["end"] == "2026-11-02"
+    assert seen == [("2026-11-03", None), (None, "2026-11-02")], seen
+
+
+def test_stock_kline_no_date_keeps_two_arg_monkeypatch(client, token, monkeypatch):
+    """回归守卫：无 start/end 时旧 lambda code, period='daily' 两参数 monkeypatch 仍工作。"""
+    monkeypatch.setattr(rr, "_w4b_kline",
+                        lambda code, period="daily": _w4b_fake_kline())
+    resp = client.get("/api/v2/read/stock-kline?code=600519&period=weekly",
+                      headers=_auth(token))
+    assert resp.status_code == 200, resp.get_data(as_text=True)[:200]
+    d = resp.get_json()["data"]
+    assert [r["date"] for r in d["rows"]] == ["2026-11-05", "2026-11-06", "2026-11-07"]
+    assert d["start"] is None and d["end"] is None
+
+
+def test_stock_kline_yearly_fail_honest(client, token, monkeypatch):
+    """yearly 取数失败 -> rows=[]、date=null、status ok（绝不 now()、不 500、不伪造）。"""
+    monkeypatch.setattr(rr, "_w4b_kline",
+                        lambda code, period="daily", start=None, end=None: None)
+    obj = client.get("/api/v2/read/stock-kline?code=600519&period=yearly",
+                     headers=_auth(token)).get_json()
+    assert obj["status"] == "ok" and obj["code"] == "ok", obj
+    assert obj["data"]["rows"] == [] and obj["data"]["date"] is None, obj["data"]
+
+
+def test_compare_one_still_rejects_yearly(client, token):
+    """compare_one 继续用 _W4B_PERIODS：yearly 仍 400（与 stock-kline 隔离不外溢）。"""
+    resp = client.get("/api/v2/read/compare-one?code=600519&period=yearly",
+                      headers=_auth(token))
+    assert resp.status_code == 400 and resp.get_json()["code"] == "invalid_param", resp.get_json()
+
+

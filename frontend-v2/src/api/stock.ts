@@ -73,11 +73,50 @@ export async function getFinancials(
   return FinancialsSchema.parse(data)
 }
 
-export async function getStockKline(code: string): Promise<StockKline> {
+/** K 线周期白名单：日 / 周 / 月 / 年线，与后端 stock-kline 端点一致。 */
+export type KlinePeriod = 'daily' | 'weekly' | 'monthly' | 'yearly'
+
+/** K 线可选请求参数；start / end 未提供时不拼 query，绝不伪造默认日期。 */
+export interface KlineParams {
+  period?: KlinePeriod
+  start?: string
+  end?: string
+}
+
+const KLINE_PERIODS: readonly KlinePeriod[] = ['daily', 'weekly', 'monthly', 'yearly']
+
+/** 严格 YYYY-MM-DD：格式 + UTC 日期往返校验（拒 2026-02-30 这类溢出日）。 */
+function isStrictDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const d = new Date(`${value}T00:00:00.000Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value
+}
+
+export async function getStockKline(code: string, params: KlineParams = {}): Promise<StockKline> {
   if (!/^\d{6}$/.test(code)) {
     throw new Error('股票代码须为 6 位数字')
   }
-  const data = await apiFetch<unknown>(`/v2/read/stock-kline?code=${encodeURIComponent(code)}`)
+  if (params.period !== undefined && !KLINE_PERIODS.includes(params.period)) {
+    throw new Error('period 须为 daily / weekly / monthly / yearly')
+  }
+  if (params.start !== undefined && !isStrictDate(params.start)) {
+    throw new Error('start 须为有效的 YYYY-MM-DD 日期')
+  }
+  if (params.end !== undefined && !isStrictDate(params.end)) {
+    throw new Error('end 须为有效的 YYYY-MM-DD 日期')
+  }
+  // 两端都给出时才校验先后；零填充 ISO 字符串可直接字典序比较。
+  if (params.start !== undefined && params.end !== undefined && params.start > params.end) {
+    throw new Error('start 不得晚于 end')
+  }
+
+  const query = new URLSearchParams()
+  query.set('code', code)
+  if (params.period !== undefined) query.set('period', params.period)
+  if (params.start !== undefined) query.set('start', params.start)
+  if (params.end !== undefined) query.set('end', params.end)
+
+  const data = await apiFetch<unknown>(`/v2/read/stock-kline?${query.toString()}`)
   return StockKlineSchema.parse(data)
 }
 

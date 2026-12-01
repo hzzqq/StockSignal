@@ -3,7 +3,7 @@ import { HEALTH_REFETCH_INTERVAL_MS } from '@/lib/health'
 import * as api from '@/api/read'
 import type { FactorAnalysisParams, BacktestParams, MarketPanoramaParams, PortfolioParams, EventBacktestParams } from '@/api/read'
 import { getSixDim, getFundamentals, getFinancials, getStockKline, getStockIntraday, getIndexQuotes, getIndexKline, getStockProfile, getTechnicalScore } from '@/api/stock'
-import type { FinancialReport } from '@/api/stock'
+import type { FinancialReport, KlineParams } from '@/api/stock'
 import { getDiagnostics } from '@/api/diagnostics'
 import { getStockSearch } from '@/api/stockSearch'
 import type { StockSearchResult } from '@/api/schemas/stockSearch'
@@ -495,10 +495,18 @@ export function useFinancialsReport(
   })
 }
 
-export function useStockKline(code: string): UseQueryResult<StockKline> {
+/** 周期 / 起止日期变更即换 queryKey，触发重新取数；未提供时归一为 daily/null。 */
+export function useStockKline(code: string, params: KlineParams = {}): UseQueryResult<StockKline> {
   return useQuery({
-    queryKey: ['read', 'stock-kline', code],
-    queryFn: () => getStockKline(code),
+    queryKey: [
+      'read',
+      'stock-kline',
+      code,
+      params.period ?? 'daily',
+      params.start ?? null,
+      params.end ?? null,
+    ],
+    queryFn: () => getStockKline(code, params),
     enabled: /^\d{6}$/.test(code),
     staleTime: FIVE_MIN,
   })
