@@ -2299,6 +2299,23 @@ def _parse_stock_kline_date(raw):
         return None
 
 
+def _w4b_kline_limit(start_date, end_date):
+    """K 线返回根数：无日期区间保持默认 120（兼容既有调用/monkeypatch）；
+    有区间时按区间自然日跨度放大缺省 limit（自然日 >= A股交易日，保证区间内 K 线一根不漏），
+    上限 2000（约 8 年）防超大响应。客户端显式 ?limit= 始终优先，仍钳 1~2000。
+    """
+    if start_date is None and end_date is None:
+        return _w4b_limit(120)
+    if start_date is not None and end_date is not None:
+        span = (end_date - start_date).days + 1
+    elif start_date is not None:
+        span = (datetime.now().date() - start_date).days + 1
+    else:  # 仅 end：底层 start 缺省 now()-400d，跨度上限即 400 天
+        span = 400
+    from ..utils.params import parse_limit_param
+    return parse_limit_param("limit", default=min(max(span, 120), 2000), hi=2000)
+
+
 @bp.get("/stock-kline")
 @jwt_required
 def stock_kline():
@@ -2338,7 +2355,7 @@ def stock_kline():
     start = start_date.isoformat() if start_date is not None else None
     end = end_date.isoformat() if end_date is not None else None
 
-    limit = _w4b_limit(120)
+    limit = _w4b_kline_limit(start_date, end_date)
     try:
         from modules.fetch_parallel import fetch_many
         # 兼容性硬约束：无日期参数保持两参数调用形态，避免破坏既有 monkeypatch。

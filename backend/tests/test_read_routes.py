@@ -2362,6 +2362,46 @@ def test_stock_kline_yearly_fail_honest(client, token, monkeypatch):
     assert obj["data"]["rows"] == [] and obj["data"]["date"] is None, obj["data"]
 
 
+def _fake_kline_n(n=150):
+    """n 根日期递增日线（工作日跨度），供长区间 limit 守卫。"""
+    import pandas as pd
+    dates = pd.bdate_range("2026-01-05", periods=n)
+    return pd.DataFrame({
+        "date": [d.strftime("%Y-%m-%d") for d in dates],
+        "open": [float(i + 1) for i in range(n)],
+        "close": [float(i + 1.1) for i in range(n)],
+        "high": [float(i + 1.2) for i in range(n)],
+        "low": [float(i + 0.9) for i in range(n)],
+        "volume": [100 + i for i in range(n)],
+    })
+
+
+def test_stock_kline_wide_range_not_truncated_by_120(client, token, monkeypatch):
+    """回归守卫：显式宽区间（150 交易日）不得被默认 limit=120 截断——
+    date 取区间末根，rows 覆盖整段真实 K 线。"""
+    monkeypatch.setattr(rr, "_w4b_kline",
+                        lambda code, period="daily", start=None, end=None: _fake_kline_n(150))
+    resp = client.get(
+        "/api/v2/read/stock-kline?code=600519&start=2026-01-01&end=2026-12-31",
+        headers=_auth(token))
+    assert resp.status_code == 200, resp.get_data(as_text=True)[:200]
+    d = resp.get_json()["data"]
+    assert len(d["rows"]) == 150, f"宽区间被截断为 {len(d['rows'])} 根"
+    assert d["rows"][0]["date"] == "2026-01-05" and d["rows"][-1]["date"] == d["date"]
+    # 150 工作日末根约 2026-08 中旬；末根 date 为权威数据日非 now()
+    assert d["date"].startswith("2026-"), d["date"]
+
+
+def test_stock_kline_explicit_limit_wins_over_range_span(client, token, monkeypatch):
+    """显式 ?limit= 始终优先于区间跨度放大值，仍钳 1~2000。"""
+    monkeypatch.setattr(rr, "_w4b_kline",
+                        lambda code, period="daily", start=None, end=None: _fake_kline_n(150))
+    d = client.get(
+        "/api/v2/read/stock-kline?code=600519&start=2026-01-01&end=2026-12-31&limit=5",
+        headers=_auth(token)).get_json()["data"]
+    assert len(d["rows"]) == 5
+
+
 def test_compare_one_still_rejects_yearly(client, token):
     """compare_one 继续用 _W4B_PERIODS：yearly 仍 400（与 stock-kline 隔离不外溢）。"""
     resp = client.get("/api/v2/read/compare-one?code=600519&period=yearly",
