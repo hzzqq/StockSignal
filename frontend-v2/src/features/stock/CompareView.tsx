@@ -23,9 +23,10 @@ import type { CompareRouteSearch } from '@/lib/deeplink'
  *    未映射字段原样回落）；每格按 domainInk/inkForCell 域级双色（价格域红涨绿跌、
  *    报告体绿涨红跌，负值翻转到该域下挫墨色；未知域中性）。颜色仅作域区分/
  *    强弱信号，不篡改为「红绿即涨跌」越权语义。
- *  - 多股序列对比图：**多色**（palette s1..s8 循环）+ 不同 symbol/线型 + 图例 +
- *    等价数据表。历史决策「禁 palette 多色」已按老板指示（2026-12-01）作废——
- *    单色 + 形状区分可读性差，改为多色 + 形状/线型双通道区分。
+ *  - 多股数值对比图：**按字段分面**（每字段独立 y 轴小图，量纲不同不混轴）+
+ *    每股固定一色（s1..s8 按股票索引循环，同股同色跨分面一致）+ 等价数据表。
+ *    历史决策演进：「禁 palette 多色」→ 老板 2026-12-01 改多色多系列折线 →
+ *    同日再改按字段分面柱状图（混轴折线可读性差）。
  *  - 逐股 4 态诚实降级：loading/error/empty/ok 分别渲染，error 不谎报为数据。
  */
 
@@ -186,14 +187,17 @@ function displayNameOf(rows: Record<string, CompareOne | null>, code: string): s
   return typeof name === 'string' && name.trim() ? name : code
 }
 
-// 多系列图：**多色**（s1..s8 循环，与 symbol/线型双通道区分；旧「单色禁多色」
-// 决策按老板 2026-12-01 指示作废）。s1..s8 在 CHART/CHART_LIGHT 成对定义，
-// 经 EChart 的 remapChartColors 随主题自动重映射。
-const SERIES_SYMBOLS = ['circle', 'rect', 'triangle', 'diamond', 'pin', 'arrow'] as const
-const SERIES_LINETYPES = ['solid', 'dashed', 'dotted'] as const
+// 多股对比图：**按字段分面**（每字段一张独立 y 轴小图，解决不同量纲字段混轴
+// 不可读的问题）+ 每只股票固定一种颜色（s1..s8 按股票索引循环，跨分面同股同色）。
+// s1..s8 在 CHART/CHART_LIGHT 成对定义，经 EChart 的 remapChartColors 随主题重映射。
 const COMPARE_SERIES_COLORS = [
   CHART.s1, CHART.s2, CHART.s3, CHART.s4, CHART.s5, CHART.s6, CHART.s7, CHART.s8,
 ] as const
+
+/** 股票 → 固定颜色的映射（按其在对比列表中的索引循环取 s1..s8，跨分面一致）。 */
+export function compareStockColors(codes: string[]): string[] {
+  return codes.map((_, i) => COMPARE_SERIES_COLORS[i % COMPARE_SERIES_COLORS.length])
+}
 
 export interface CompareViewProps {
   /** 来自 resolveCompareSearch 的 {codes?, period?}；全 optional，E2E 可直接传字面量。 */
@@ -389,60 +393,51 @@ function CompareTable({
 }
 
 /**
- * 多股序列对比图 option 纯函数（便于单测）：取数值型字段，x=股票代码、每字段一条
- * series——**多色**（s1..s8 循环）+ 不同 symbol/线型双通道区分 + 图例（中文标签）。
- * 下方附等价数据表（图非唯一信息载体，满足无障碍）。无任何数值字段时不渲染图。
+ * 单字段分面柱状图 option 纯函数（便于单测）：x=股票名称（缺失回落代码）、
+ * 单 bar 系列、每根柱按股票固定颜色（同股同色跨分面一致）；该字段缺失的股票
+ * 不画柱（data 项 null，绝不补 0）。y 轴 scale 独立缩放——分面的核心价值。
  */
-export function buildCompareChartOption(
+export function buildCompareFieldBarOption(
   rows: Record<string, CompareOne | null>,
   perCode: ComparePerCode[],
-  numericFields: string[],
+  field: string,
 ): EChartsOption {
   const codes = perCode.map((p) => p.code)
-  const series = numericFields.map((field, i) => {
-    const color = COMPARE_SERIES_COLORS[i % COMPARE_SERIES_COLORS.length]
-    return {
-      name: fieldLabel(field),
-      type: 'line' as const,
-      symbol: SERIES_SYMBOLS[i % SERIES_SYMBOLS.length],
-      symbolSize: 8,
-      itemStyle: { color },
-      lineStyle: {
-        color,
-        type: SERIES_LINETYPES[i % SERIES_LINETYPES.length],
-        width: 2,
-      },
-      data: codes.map((code) => {
-        const v = rows[code]
-        const val = v ? (v as Record<string, unknown>)[field] : null
-        return typeof val === 'number' ? val : null
-      }),
-    }
+  const stockColors = compareStockColors(codes)
+  const data = codes.map((code, i) => {
+    const v = rows[code]
+    const val = v ? (v as Record<string, unknown>)[field] : null
+    return typeof val === 'number'
+      ? { value: val, itemStyle: { color: stockColors[i] } }
+      : null
   })
   // ⚠️ ECharts 是 canvas，吃不到 CSS 变量，颜色一律用 CHART hex 常量（经 EChart 的
-  // remapChartColors 在 light 主题自动重映射）。s1..s8 在 CHART/CHART_LIGHT 成对定义。
+  // remapChartColors 在 light 主题自动重映射）。
   return {
     backgroundColor: 'transparent',
-    color: [...COMPARE_SERIES_COLORS],
     tooltip: { trigger: 'axis' as const },
-    legend: {
-      data: series.map((s) => s.name),
-      textStyle: { color: CHART.ink2 },
-    },
-    grid: { left: 48, right: 24, top: 36, bottom: 36 },
+    grid: { left: 56, right: 12, top: 20, bottom: 44 },
     xAxis: {
       type: 'category' as const,
-      data: codes,
+      data: codes.map((c) => displayNameOf(rows, c)),
+      axisLabel: { color: CHART.ink3, hideOverlap: true, interval: 0 },
       axisLine: { lineStyle: { color: CHART.line } },
-      axisLabel: { color: CHART.ink3 },
     },
     yAxis: {
       type: 'value' as const,
+      scale: true,
       axisLine: { lineStyle: { color: CHART.line } },
       axisLabel: { color: CHART.ink3 },
       splitLine: { lineStyle: { color: CHART.line } },
     },
-    series,
+    series: [
+      {
+        name: fieldLabel(field),
+        type: 'bar' as const,
+        data,
+        barMaxWidth: 26,
+      },
+    ],
   } as EChartsOption
 }
 
@@ -470,11 +465,25 @@ function CompareChart({
   if (numericFields.length === 0) return null
 
   const codes = perCode.map((p) => p.code)
-  const option = buildCompareChartOption(rows, perCode, numericFields)
 
   return (
-    <Card title="多股数值对比图（多色 + 形状/线型区分）">
-      <EChart option={option} height={280} ariaLabel="多股数值字段对比折线图，各系列以不同颜色与形状区分，关键数值见下方等价数据表" />
+    <Card title="多股数值对比图（按字段分面 · 各字段独立坐标 · 同股同色）">
+      <p className="mb-3 text-label text-sf-ink-3">
+        每个字段一张独立坐标小图（量纲不同不混轴）；每只股票固定一种颜色，缺失不画柱不补零。
+      </p>
+      {/* 分面小倍数网格：每字段独立 option，2 列（窄屏 1 列）。 */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {numericFields.map((field) => (
+          <div key={field} className="rounded-tile border border-sf-line bg-sf-surface-2 p-2">
+            <p className="mb-1 px-1 text-label text-sf-ink-3">{fieldLabel(field)}</p>
+            <EChart
+              option={buildCompareFieldBarOption(rows, perCode, field)}
+              height={170}
+              ariaLabel={`${fieldLabel(field)}各股对比柱状图，缺失的股票不绘制，关键数值见下方等价数据表`}
+            />
+          </div>
+        ))}
+      </div>
       {/* 等价数据表：图形不是唯一信息载体 */}
       <div className="overflow-x-auto mt-3">
         <table className="w-full text-body border-collapse">

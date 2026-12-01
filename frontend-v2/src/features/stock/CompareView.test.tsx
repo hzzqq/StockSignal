@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { CompareView, chunkCodes, fieldLabel, buildCompareChartOption } from './CompareView'
+import { CompareView, chunkCodes, fieldLabel, compareStockColors, buildCompareFieldBarOption } from './CompareView'
 import { getCompareOne } from '@/api/stock'
 import type { EChartsOption } from 'echarts'
 
@@ -48,8 +48,8 @@ describe('CompareView 逐股 4 态降级 + 字段数', () => {
 
     renderWithClient(<CompareView search={{ codes: ['600519', '000002', '000003', '000009'] }} />)
 
-    // ok：字段头渲染（主对比表 + 等价数据表各一次）；已映射字段显示中文标签
-    expect(await screen.findAllByText('price')).toHaveLength(2)  // 未映射字段原样回落
+    // ok：字段头渲染（主对比表 + 等价数据表 + 分面图标题各一次）；已映射字段显示中文标签
+    expect(await screen.findAllByText('price')).toHaveLength(3)  // 未映射字段原样回落
     expect(screen.getAllByText('涨跌幅(%)').length).toBeGreaterThan(0)  // change_pct 中文化
     expect(screen.getAllByText('revenue_yoy').length).toBeGreaterThan(0)  // 未映射字段原样回落
 
@@ -113,32 +113,40 @@ describe('CompareView · 中文字段标签 / 股票名称列头 / 多色对比�
     expect(screen.getAllByText(/贵州茅台/).length).toBeGreaterThanOrEqual(3)
   }, 10000)
 
-  it('多股对比图多色区分：系列按 s1..s8 循环取色且互不相同，图例/系列名用中文标签', () => {
+  it('多股对比图按字段分面：每字段独立 option（x=股票名称、柱按股票固定取色互不相同、缺失不画）', () => {
     const rows = {
-      '600519': { code: '600519', current_price: 1, prev_close: 2, change_pct: 3 },
+      '600519': { code: '600519', name: '贵州茅台', current_price: 1, prev_close: 2, change_pct: null },
       '000001': { code: '000001', current_price: 4, prev_close: 5, change_pct: 6 },
     }
     const perCode = [
       { code: '600519', isLoading: false, isError: false, error: null },
       { code: '000001', isLoading: false, isError: false, error: null },
     ]
-    const option = buildCompareChartOption(rows, perCode, [
-      'current_price', 'prev_close', 'change_pct',
-    ]) as EChartsOption & { color: string[]; series: Array<{ name: string; itemStyle: { color: string }; lineStyle: { color: string } }> }
-    const series = option.series as Array<{ name: string; itemStyle: { color: string }; lineStyle: { color: string } }>
-    expect(series.length).toBe(3)
-    // 系列名用中文标签
-    expect(series[0].name).toBe('现价')
-    expect(series[1].name).toBe('昨收(K线)')
-    expect(series[2].name).toBe('涨跌幅(%)')
-    // 多色：三个系列颜色互不相同
-    const colors = series.map((s) => s.itemStyle.color)
-    expect(new Set(colors).size).toBe(3)
-    // 线色与点色一致
-    const lineColors = series.map((s) => s.lineStyle.color)
-    expect(lineColors).toEqual(colors)
-    // option.color 调色板与系列色同源（图例标记同色）
-    expect(option.color).toContain(colors[0])
-    expect(new Set(option.color).size).toBeGreaterThanOrEqual(8)
+    // 每只股票的固定颜色按其索引在 s1..s8 循环，跨分面一致（同股同色）
+    const stockColors = compareStockColors(['600519', '000001'])
+    expect(new Set(stockColors).size).toBe(2)
+
+    const opt = buildCompareFieldBarOption(rows, perCode, 'current_price') as EChartsOption & {
+      xAxis: { data: string[] }
+      series: Array<{ name: string; type: string; data: Array<{ value: number; itemStyle: { color: string } } | null> }>
+    }
+    // x 轴 = 股票名称（缺失回落代码）
+    expect(opt.xAxis.data).toEqual(['贵州茅台', '000001'])
+    // 单柱系列、系列名中文
+    expect(opt.series.length).toBe(1)
+    expect(opt.series[0].name).toBe('现价')
+    expect(opt.series[0].type).toBe('bar')
+    // 柱按股票取色、互不相同；缺失值（change_pct null）诚实不画（data 项为 null）
+    const optChange = buildCompareFieldBarOption(rows, perCode, 'change_pct') as EChartsOption & {
+      series: Array<{ data: Array<unknown> }>
+    }
+    expect(optChange.series[0].data[0]).toBeNull()
+    expect(optChange.series[0].data[1]).not.toBeNull()
+    const d = opt.series[0].data as Array<{ value: number; itemStyle: { color: string } }>
+    expect(d[0].value).toBe(1)
+    expect(d[1].value).toBe(4)
+    expect(new Set(d.map((x) => x.itemStyle.color)).size).toBe(2)
+    expect(stockColors).toContain(d[0].itemStyle.color)
+    expect(stockColors).toContain(d[1].itemStyle.color)
   })
 })
