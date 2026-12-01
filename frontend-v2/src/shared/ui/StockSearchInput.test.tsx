@@ -54,6 +54,53 @@ describe('StockSearchInput · 代码/名称/首字母 + 匹配结果', () => {
     expect((input as HTMLInputElement).value).toBe('600519')
   })
 
+  it('搜索完成（选中候选）后显示股票名称', () => {
+    render(<StockSearchInput onSelect={() => {}} />)
+    fireEvent.focus(screen.getByRole('combobox'))
+    fireEvent.click(screen.getByRole('option', { name: /贵州茅台/ }))
+    const badge = screen.getByTestId('stock-selected-name')
+    expect(badge.textContent).toContain('贵州茅台')
+    expect(badge.textContent).toContain('600519')
+  })
+
+  it('键盘 Enter 选中候选后同样显示名称', () => {
+    render(<StockSearchInput onSelect={() => {}} />)
+    const input = screen.getByRole('combobox')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: '600519' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(screen.getByTestId('stock-selected-name').textContent).toContain('贵州茅台')
+  })
+
+  it('手动改文本后清掉旧名称，不让代码与名称错配', () => {
+    render(<StockSearchInput onSelect={() => {}} />)
+    const input = screen.getByRole('combobox')
+    fireEvent.focus(input)
+    fireEvent.click(screen.getByRole('option', { name: /贵州茅台/ }))
+    expect(screen.getByTestId('stock-selected-name').textContent).toContain('贵州茅台')
+    fireEvent.change(input, { target: { value: '000001' } })
+    expect(screen.queryByTestId('stock-selected-name')).toBeNull()
+  })
+
+  it('纯代码回车（item=null）不臆造名称，不显示名称徽标', () => {
+    setResults([])
+    render(<StockSearchInput onSelect={() => {}} />)
+    const input = screen.getByRole('combobox')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: '688999' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(screen.queryByTestId('stock-selected-name')).toBeNull()
+  })
+
+  it('外部 value 变更到另一代码时清掉旧名称徽标', () => {
+    const { rerender } = render(<StockSearchInput value="600519" onSelect={() => {}} />)
+    fireEvent.focus(screen.getByRole('combobox'))
+    fireEvent.click(screen.getByRole('option', { name: /贵州茅台/ }))
+    expect(screen.getByTestId('stock-selected-name').textContent).toContain('贵州茅台')
+    rerender(<StockSearchInput value="000001" onSelect={() => {}} />)
+    expect(screen.queryByTestId('stock-selected-name')).toBeNull()
+  })
+
   it('键盘 ↓ + Enter 选中高亮项', () => {
     const onSelect = vi.fn()
     render(<StockSearchInput onSelect={onSelect} />)

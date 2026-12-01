@@ -52,8 +52,18 @@ export function StockSearchInput({
   const [text, setText] = useState(value)
   const [open, setOpen] = useState(false)
   const [cursor, setCursor] = useState(0)
+  /**
+   * 搜索完成（选中候选）后的名称回显：只记「代码 + 真实名称」。
+   * 纯代码回车（item=null）不写入 → 不臆造名称；文本/外部 value 改成别的代码即清空，
+   * 避免「代码已变、名称还是旧的」错配。名称来自后端 /api/stocks/search，非合成。
+   */
+  const [selected, setSelected] = useState<{ code: string; name: string } | null>(null)
   const listId = useId()
-  useEffect(() => setText(value), [value])
+  useEffect(() => {
+    setText(value)
+    // 外部把代码换成别的标的时，旧名称必须清掉（选中回写代码时 code 相同，不清）
+    setSelected((s) => (s && s.code !== value ? null : s))
+  }, [value])
 
   const trimmed = text.trim()
   const debounced = useDebounced(trimmed)
@@ -65,6 +75,7 @@ export function StockSearchInput({
 
   function pick(item: StockSearchItem) {
     setText(item.code)
+    setSelected({ code: item.code, name: item.name })
     setOpen(false)
     setCursor(0)
     onSelect(item.code, item)
@@ -72,6 +83,7 @@ export function StockSearchInput({
 
   function pickRaw() {
     const code = text.trim()
+    setSelected(null) // 未匹配到名称：如实不显示，不臆造
     setOpen(false)
     onSelect(code, null)
   }
@@ -116,8 +128,11 @@ export function StockSearchInput({
         value={text}
         placeholder={placeholder}
         onChange={(e) => {
-          setText(e.target.value)
-          onTextChange?.(e.target.value)
+          const next = e.target.value
+          setText(next)
+          // 手动改成别的文本 → 旧名称不再对应，立即清掉
+          setSelected((s) => (s && s.code !== next.trim() ? null : s))
+          onTextChange?.(next)
           setOpen(true)
           setCursor(0)
         }}
@@ -125,6 +140,15 @@ export function StockSearchInput({
         onKeyDown={onKeyDown}
         className="w-full rounded-tile border border-sf-line bg-sf-surface px-2.5 py-1.5 text-body text-sf-ink outline-none focus:border-sf-accent"
       />
+
+      {/* 搜索完成后的名称回显：只在选中真实候选后出现，纯代码查询不臆造名称 */}
+      {selected && text.trim() === selected.code && (
+        <p data-testid="stock-selected-name" className="mt-1 flex items-center gap-1 text-label text-sf-ink-2">
+          <span aria-hidden="true" className="text-sf-accent">✓</span>
+          <span className="font-medium">{selected.name}</span>
+          <span className="font-mono text-sf-ink-3">{selected.code}</span>
+        </p>
+      )}
 
       {open && (
         <div
