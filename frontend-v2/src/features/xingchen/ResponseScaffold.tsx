@@ -44,7 +44,9 @@ export function ResponseScaffold({
   /** 流式进度 0..1（done 时由调用方传 1）。 */
   ratio: number
 }) {
-  const phase = completed ? 2 : streaming ? (ratio > 0.02 ? 1 : 0) : 1
+  // completed 须让全部阶段为 done（phase === PHASES.length）：此前写死 2，
+  // 第三个「结论生成」恒为 active 空心点，与底部「✓ 分析完成」自相矛盾。
+  const phase = completed ? PHASES.length : streaming ? (ratio > 0.02 ? 1 : 0) : 1
   const n = meta.dimensions.length || 1
   const title = meta.topic ? `${meta.topic} · ${meta.styleLabel}` : `综合研判 · ${meta.styleLabel}`
 
