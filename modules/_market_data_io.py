@@ -445,7 +445,7 @@ def fetch_commodity_price(fetcher, name="煤炭"):
         conn.close()
 
 
-def fetch_financial(fetcher, symbol="600519", report_type="income"):
+def fetch_financial(fetcher, symbol="600519", report_type="income", limit=8):
     if not _ak_available():
         raise RuntimeError("akshare 未安装")
     import akshare as ak  # 局部导入：与 _AK_OK 同源
@@ -456,4 +456,4 @@ def fetch_financial(fetcher, symbol="600519", report_type="income"):
     }
     report_map = {"income": "利润表", "balance": "资产负债表", "cash": "现金流量表"}
     df = func_map[report_type](stock=f"sh{symbol}", symbol=report_map[report_type])
-    return df.head(8)
+    return df.head(limit)

@@ -1812,6 +1812,9 @@ def six_dim():
 #     now()-400d 仅用于框定 K 线查询窗口（与 _six_dim_hist 一致），不是数据日。
 #   · 测试环境 monkeypatch 下列 _w4b_* 取数源，绝不真调 akshare / 新浪 / 东财 / BaoStock。
 _W4B_NOTE = "逐字段独立取数、独立降级；缺失为 null 且不补 0"
+# w4b 财报取数深度：默认展示 8 期 + 同比需去年同期（8 期窗口前 4 期必缺），
+# 20 期保证近 16 期同比/环比全齐，前端趋势折线在默认窗口内不再断线。
+_W4B_FIN_DEPTH = 20
 _W4B_PRICE_DOMAIN = "market"  # 22 页全页交易屏红涨绿跌口径
 _W4B_REPORTS = ("income", "balance", "cash")
 _W4B_PERIODS = ("daily", "weekly", "monthly")
@@ -1898,8 +1901,10 @@ def _w4b_kline(code, period="daily", start=None, end=None):
 
 def _w4b_financial(code, report_type):
     """get_financial(code, report_type) -> DataFrame | None（异常/空降级）。
-    已核实（_market_data_io.py:448-459）= ak.stock_financial_report_sina(...).head(8)，
+    已核实（_market_data_io.py fetch_financial）= ak.stock_financial_report_sina(...).head(limit)，
     「行=报告期、列=中文科目」wide DataFrame，与旧页 22 财报口径同源同列名。
+    取数深度 _W4B_FIN_DEPTH=20：默认展示 8 期 + 同比需去年同期（8 期窗口前 4 期
+    必缺去年同期），20 期保证近 16 期同比全齐，前端折线不再断线。
 
     进程级 TTL 3h 缓存（键 code+report，仿 modules/fundflow._cached 范式，经
     cache_utils.cached_ttl 收口）：财报三表原为零缓存 akshare 直连，是
@@ -1914,10 +1919,12 @@ def _w4b_financial(code, report_type):
     )
 
 
-def _w4b_financial_fetch(code, report_type):
+def _w4b_financial_fetch(code, report_type, limit=None):
     try:
         from ..api.market_routes import get_fetcher
-        df = get_fetcher().get_financial(code, report_type)
+        if limit is None:
+            limit = _W4B_FIN_DEPTH
+        df = get_fetcher().get_financial(code, report_type, limit)
     except Exception:  # noqa: BLE001
         # ui_audit_exempt: 已知静默降级 — 取数或转换失败返回空值，上层按空态处理，不伪造结果
         return None

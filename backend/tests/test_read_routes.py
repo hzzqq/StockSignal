@@ -1069,6 +1069,59 @@ def test_w4b_rows_income_ded_column_preferred():
     assert by_period["2026-09-30"]["扣非净利润"] == 580.0, by_period["2026-09-30"]
 
 
+def _w4b_fake_fin_tables_12():
+    """12 期 fake 三表（倒序 2023-12-31..2026-09-30），供同比窗口契约测试。"""
+    import pandas as pd
+    periods = ["2026-09-30", "2026-06-30", "2026-03-31", "2025-12-31", "2025-09-30",
+               "2025-06-30", "2025-03-31", "2024-12-31", "2024-09-30", "2024-06-30",
+               "2024-03-31", "2023-12-31"]
+    n = len(periods)
+    inc = pd.DataFrame({
+        "报告期": periods,
+        "营业总收入": [1.0e11 + i * 5e9 for i in range(n)],
+        "净利润": [5.0e10 + i * 2e9 for i in range(n)],
+        "营业成本": [0.9e10] * n,
+        "基本每股收益": [40.0] * n,
+        "扣除非经常性损益后的净利润": [4.8e10 + i * 1e9 for i in range(n)],
+    })
+    bal = pd.DataFrame({
+        "报告期": periods,
+        "资产总计": [2.5e11] * n,
+        "负债合计": [5.0e10] * n,
+        "所有者权益合计": [2.0e11] * n,
+        "流动资产合计": [1.5e11] * n,
+        "流动负债合计": [4.5e10] * n,
+        "实收资本(或股本)": [1.256e9] * n,
+    })
+    cash = pd.DataFrame({
+        "报告期": periods,
+        "经营活动产生的现金流量净额": [6.5e10] * n,
+        "每股经营活动产生的现金流量净额": [51.7] * n,
+    })
+    return {"income": inc, "balance": bal, "cash": cash}
+
+
+def test_financials_yoy_complete_in_displayed_window(client, token, monkeypatch):
+    """同比折线补齐契约：源 12 期 + 默认展示 8 期 -> 窗口内全部报告期同比非 null。
+
+    真因回归锁：fetch_financial 旧版硬编码 head(8)，8 期窗口前 4 期无去年同期
+    -> _compute_yoy 算不出 -> 同比 NaN -> 前端折线前段断线。深取后 yoy 在
+    截断前按全量期数计算，展示窗口内不再有缺口。
+    """
+    _patch_w4b_all_ok(monkeypatch)
+    t12 = _w4b_fake_fin_tables_12()
+    monkeypatch.setattr(rr, "_w4b_financial", lambda code, rt: t12.get(rt))
+    obj = client.get("/api/v2/read/financials?code=600519", headers=_auth(token)).get_json()
+    assert obj["status"] == "ok", obj
+    rows = obj["data"]["rows"]
+    assert len(rows) == 8, f"默认 limit=8 应截断为 8 期: {len(rows)}"
+    missing = [r["报告期"] for r in rows if r.get("营业总收入_同比") is None]
+    assert missing == [], f"默认 8 期窗口内同比缺口（折线断点）: {missing}"
+    # 环比同样要求窗口内全齐（_compute_qoq 相邻期口径，深取后必然满足）
+    missing_qoq = [r["报告期"] for r in rows if r.get("营业总收入_环比") is None]
+    assert missing_qoq == [], f"默认 8 期窗口内环比缺口: {missing_qoq}"
+
+
 # ───────────── 端点 3：GET /api/v2/read/stock-kline ─────────────
 
 def test_stock_kline_requires_token(client):

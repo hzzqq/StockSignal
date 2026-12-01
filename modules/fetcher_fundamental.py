@@ -265,7 +265,11 @@ class FundamentalMixin:
         """大宗商品（实现见 modules._market_data_io.fetch_commodity_price）。"""
         return _mdi.fetch_commodity_price(self, name)
 
-    def get_financial(self, symbol="600519", report_type="income"):
-        """财务三表（实现见 modules._market_data_io.fetch_financial）。"""
-        return _mdi.fetch_financial(self, symbol, report_type)
+    def get_financial(self, symbol="600519", report_type="income", limit=8):
+        """财务三表（实现见 modules._market_data_io.fetch_financial）。
+
+        limit 截断报告期数，默认 8 与旧口径逐字节一致；深取（如 20）供
+        w4b 读 API 计算同比窗口（同比需去年同期，8 期窗口前 4 期必缺）。
+        """
+        return _mdi.fetch_financial(self, symbol, report_type, limit)
 

@@ -213,7 +213,11 @@ def test_commodity_filter_by_name(tmp_path, monkeypatch):
 # ─────────────────── 7. fetch_financial 映射与截断 ───────────────────
 
 def test_financial_report_type_map_and_head8(tmp_path, monkeypatch):
-    """report_type → 报表名映射 + head(8) 截断（假 akshare 模块离线验证）。"""
+    """report_type → 报表名映射 + head(8) 默认截断 + limit 深取（假 akshare 模块离线验证）。
+
+    limit 参数为 w4b 读 API 深取服务（默认展示 8 期 + 同比需去年同期，20 期保证
+    近 16 期同比全齐）；默认 8 保持全部既有调用方行为逐字节不变。
+    """
     fake_ak = types.ModuleType("akshare")
     calls = {}
 
@@ -228,4 +232,6 @@ def test_financial_report_type_map_and_head8(tmp_path, monkeypatch):
 
     out = fetcher.get_financial("600519", "income")
     assert calls.get("symbol") == "利润表", f"report_type 映射错误: {calls.get('symbol')}"
-    assert len(out) == 8, f"head(8) 未生效: {len(out)}"
+    assert len(out) == 8, f"head(8) 默认未生效: {len(out)}"
+    out12 = fetcher.get_financial("600519", "income", limit=12)
+    assert len(out12) == 12, f"limit=12 深取未生效: {len(out12)}"

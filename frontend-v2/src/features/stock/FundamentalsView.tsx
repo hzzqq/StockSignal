@@ -64,6 +64,17 @@ const TREND_METRICS = [
 ] as const
 type TrendMetric = (typeof TREND_METRICS)[number]
 
+/**
+ * 时间范围档位（n=0 表示全部）。取数一次（limit=20 深取）在前端切片，
+ * 切档秒切不重复请求；行数少于档位时如实显示实际期数，不虚报。
+ */
+const TREND_RANGES = [
+  { key: '8', label: '近8期', n: 8 },
+  { key: '12', label: '近12期', n: 12 },
+  { key: 'all', label: '全部', n: 0 },
+] as const
+type TrendRangeKey = (typeof TREND_RANGES)[number]['key']
+
 export interface FundamentalsViewProps {
   /** 来自 validateSearch 的 ?code=；缺/非法时默认 600519（与 W4-A SixDimView / 旧 search_ui.py:235 一致）。 */
   search?: { code?: string }
@@ -130,9 +141,13 @@ function FundamentalsBody({
   const perf = data.perf
   const degraded = data.date === null || perf === null
   const [metric, setMetric] = useState<TrendMetric>('营业总收入')
+  const [rangeKey, setRangeKey] = useState<TrendRangeKey>('8')
   const finRows = fin.data?.rows ?? []
   const hasFinRows = finRows.length > 0
   const latest = finRows[0] ?? {}
+  // 时间切片只作用于图表（趋势图 + 八指标总览）；明细表始终展示全部期数。
+  const rangeCfg = TREND_RANGES.find((r) => r.key === rangeKey) ?? TREND_RANGES[0]
+  const shownRows = rangeCfg.n > 0 ? finRows.slice(0, rangeCfg.n) : finRows
 
   return (
     <div className="flow">
@@ -222,15 +237,43 @@ function FundamentalsBody({
                 </button>
               ))}
             </div>
-            {hasFinite(finRows, metric) ? (
-              <FinancialTrendChart rows={finRows} metric={metric} />
+            {/* 时间范围：一次深取（limit=20）前端切片，切档秒切；行数少于档位如实显示。 */}
+            <div
+              role="radiogroup"
+              aria-label="选择时间范围"
+              className="mb-3 flex flex-wrap items-center gap-2"
+            >
+              <span className="text-label text-sf-ink-3">时间范围</span>
+              {TREND_RANGES.map((r) => (
+                <button
+                  key={r.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={rangeKey === r.key}
+                  data-testid={`range-${r.key}`}
+                  onClick={() => setRangeKey(r.key)}
+                  className={`rounded-full border px-3 py-1 text-label transition-colors ${
+                    rangeKey === r.key
+                      ? 'border-sf-accent text-sf-accent'
+                      : 'border-sf-line text-sf-ink-3 hover:text-sf-ink-2'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+              <span data-testid="trend-range-status" className="text-label text-sf-ink-3">
+                {`图表范围：${rangeCfg.label}（显示 ${shownRows.length}/${finRows.length} 期）`}
+              </span>
+            </div>
+            {hasFinite(shownRows, metric) ? (
+              <FinancialTrendChart rows={shownRows} metric={metric} />
             ) : (
               <EmptyStateModern
                 title={`「${metric}」在当前财报 rows 中无有效数值`}
                 description="null / 缺失期不绘图、不补零"
               />
             )}
-            {!hasFinite(finRows, `${metric}_同比`) && (
+            {!hasFinite(shownRows, `${metric}_同比`) && (
               <p role="status" className="mt-2 text-label text-sf-ink-3">
                 {`该指标无同比序列（当前财报未提供「${metric}_同比」），仅绘制柱体，不补零`}
               </p>
@@ -240,7 +283,7 @@ function FundamentalsBody({
               <p className="mb-2 text-label text-sf-ink-3">
                 八指标总览对比 · 各指标独立坐标，对比趋势形状（非同量纲绝对值）
               </p>
-              <FinancialMiniGrid rows={finRows} metrics={TREND_METRICS} />
+              <FinancialMiniGrid rows={shownRows} metrics={TREND_METRICS} />
             </div>
           </Card>
 
@@ -276,6 +319,7 @@ function FundamentalsBody({
           <li>权威数据日与行情快照日均为数据自带时间戳，可能来自过期缓存（旧交易日），不标注「今日」。</li>
           <li>营收 / 净利变化率（revenue_yoy、profit_yoy）为「与上一报告期比」的相邻期口径，非同比或去年同期。</li>
           <li>历史业绩趋势图的同比为后端 _compute_yoy 算出的真实同比（「_同比」字段），与上方相邻期口径不同；缺失的报告期不绘图、不补零。</li>
+          <li>时间范围（近8期 / 近12期 / 全部）只作用于趋势图与八指标总览，下方明细表始终展示全部期数；同比需要去年同期数据，最早几期若无去年同期则同比断线（缺失不补零）。</li>
           <li>八指标总览为小倍数图：每指标独立 y 轴、同报告期对齐，横向对比趋势形状；不做归一化混轴（量纲不同，归一化会误导）。</li>
         </ul>
       </Card>

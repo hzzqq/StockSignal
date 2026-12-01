@@ -183,3 +183,78 @@ describe('FundamentalsView · 已有 E2E 未覆盖的独立源/归一化边界',
     expect(screen.getByTestId('mini-title-营业总收入')).toBeTruthy()
   }, 10000)
 })
+
+describe('FundamentalsView · 时间选择器（近8期 / 近12期 / 全部）', () => {
+  const PERIODS12 = [
+    '2026-09-30', '2026-06-30', '2026-03-31', '2025-12-31', '2025-09-30', '2025-06-30',
+    '2025-03-31', '2024-12-31', '2024-09-30', '2024-06-30', '2024-03-31', '2023-12-31',
+  ]
+
+  function makeRows(n: number): Record<string, unknown>[] {
+    // 后端倒序口径；值齐全便于聚焦「期数切片」而非诚实空态
+    return PERIODS12.slice(0, n).map((p, i) => ({
+      报告期: p,
+      标签: p,
+      营业总收入: 1000 + i * 10,
+      营业总收入_同比: 1 + i,
+    }))
+  }
+
+  function recordFinancials(rows: Record<string, unknown>[]) {
+    recordFundamentals()
+    server.use(http.get('/api/v2/read/financials', () => ok({ ...financialsFull, rows })))
+  }
+
+  it('渲染 3 档范围单选（默认近8期），12 期源默认只显示 8 期', async () => {
+    recordFinancials(makeRows(12))
+    renderView()
+
+    await screen.findByText('权威数据日：2026-11-06', {}, FIND)
+    const group = screen.getByRole('radiogroup', { name: '选择时间范围' })
+    const radios = within(group).getAllByRole('radio')
+    expect(radios.length).toBe(3)
+    for (const key of ['8', '12', 'all']) {
+      expect(screen.getByTestId(`range-${key}`)).toBeTruthy()
+    }
+    expect(screen.getByTestId('range-8').getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByTestId('trend-range-status').textContent).toBe(
+      '图表范围：近8期（显示 8/12 期）',
+    )
+  }, 10000)
+
+  it('切换「全部」→ 显示 12/12 期；切换回「近12期」→ 12/12；行数少于档位时如实显示 2/2', async () => {
+    recordFinancials(makeRows(12))
+    renderView()
+    await screen.findByText('权威数据日：2026-11-06', {}, FIND)
+
+    fireEvent.click(screen.getByTestId('range-all'))
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('trend-range-status').textContent).toBe(
+          '图表范围：全部（显示 12/12 期）',
+        )
+      },
+      { timeout: 5000 },
+    )
+    expect(screen.getByTestId('range-all').getAttribute('aria-checked')).toBe('true')
+
+    fireEvent.click(screen.getByTestId('range-12'))
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('trend-range-status').textContent).toBe(
+          '图表范围：近12期（显示 12/12 期）',
+        )
+      },
+      { timeout: 5000 },
+    )
+  }, 10000)
+
+  it('源仅 2 期 → 默认近8期档如实显示 2/2（行数少于档位不虚报）', async () => {
+    recordFundamentals() // financials 走默认 fixture（2 期）
+    renderView()
+    await screen.findByText('权威数据日：2026-11-06', {}, FIND)
+    expect(screen.getByTestId('trend-range-status').textContent).toBe(
+      '图表范围：近8期（显示 2/2 期）',
+    )
+  }, 10000)
+})
