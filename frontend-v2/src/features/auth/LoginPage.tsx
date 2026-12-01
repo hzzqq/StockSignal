@@ -99,8 +99,14 @@ export function LoginPage() {
   const isRegister = mode === 'register'
 
   return (
-    <div className="min-h-screen overflow-y-auto flex items-center justify-center bg-sf-bg px-6 py-10 text-sf-ink">
-      <div className="w-full max-w-[980px] grid grid-cols-1 md:grid-cols-[0.46fr_0.54fr] gap-8">
+    // ⚠️ 滚动容器必须是自己：tokens.css 全局 html/body overflow:hidden，全站滚动只走
+    // app-main（AppShell 内），而 /login 挂 rootRoute 没有 app-main。此前 min-h-screen
+    // 的 div 会随内容撑高、自身永不滚动 → 视口外内容（表单下方）永远看不到。
+    // h-screen 固定 100vh + overflow-y-auto 才是真正的滚动边界。
+    // 居中用 m-auto 而非 items-center：内容高于视口时 margin-auto 归零贴顶，
+    // 完整可滚（flex 居中溢出会把顶部裁进不可达区）。
+    <div className="h-screen overflow-y-auto flex bg-sf-bg px-6 py-10 text-sf-ink">
+      <div className="m-auto w-full max-w-[980px] grid grid-cols-1 md:grid-cols-[0.46fr_0.54fr] gap-8">
         {/* ── 左栏：合并行情台（品牌 + 温度 + 市场 + 上证分时 + 今日推荐） ── */}
         <MarketBriefing />
 

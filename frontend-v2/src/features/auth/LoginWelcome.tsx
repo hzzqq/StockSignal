@@ -28,7 +28,11 @@ function GradText({ children }: { children: ReactNode }) {
 
 export function LoginWelcome({ onLogin }: { onLogin: () => void }) {
   return (
-    <div className="min-h-screen overflow-y-auto flex flex-col items-center justify-center bg-sf-bg px-6 py-10 text-sf-ink">
+    // ⚠️ 滚动容器必须是自己（同 LoginPage）：全局 html/body overflow:hidden，本页
+    // 不在 AppShell 内没有 app-main；min-h-screen 自身不滚动 + justify-center 溢出
+    // 裁切顶部 → 改 h-screen + overflow-y-auto + 子内容 my-auto（无空间时贴顶可滚）。
+    <div className="h-screen overflow-y-auto flex flex-col items-center bg-sf-bg px-6 py-10 text-sf-ink">
+      <div className="my-auto w-full flex flex-col items-center">
       {/* Hero：渐变强调 + 数据副标题（v1 同款） */}
       <div className="text-center mb-6">
         <h1 className="text-[2.2rem] font-black leading-tight mb-1.5">
@@ -131,6 +135,7 @@ export function LoginWelcome({ onLogin }: { onLogin: () => void }) {
 
       <div className="text-center text-[0.75rem] text-sf-ink-2 mt-8">
         StockSignal · 仅供学习与研究所用，不构成投资建议
+      </div>
       </div>
     </div>
   )
