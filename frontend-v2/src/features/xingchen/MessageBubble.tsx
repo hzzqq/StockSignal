@@ -81,13 +81,23 @@ export function MessageBubble({
   // 客户端流式揭示：fresh 消息一次性拿到全量 content，本地逐段展开「一点一点生成」
   useEffect(() => {
     if (!fresh) return
-    // 启动即登记：卸载后重挂载据此跳过动画（进度可恢复）
-    revealStartedIds.add(msg.id)
+    // 关键①：assistant 占位（streaming、content=''、fresh 未设）首次挂载时 useState
+    // 定格在 revealDone=true / revealed=0；后端回填 content+fresh 是同一组件实例，
+    // useState 不会因 props 变化重新初始化。不显式重置 → 正文被 slice(0,0) 截成空串，
+    // 只剩「分析完成」空壳（用户截图事故现场：后端 answer 实为 1132 字符）。
+    // 关键②：此处不能提前把 msg.id 记入 revealStartedIds——那会让本实例下一渲染
+    // fresh 变 false、revealing 恒 false。登记只在动画完成 / 卸载时进行（见下）。
+    startRef.current = Date.now()
+    setRevealed(0)
+    setRevealDone(false)
     const start = startRef.current
     const DURATION = Math.min(4000, Math.max(1200, total * 12))
     let handle = 0
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / DURATION)
+    const tick = () => {
+      // 关键③：rAF 回调的 now 是 performance.now() 相对时钟，start 来自 Date.now()
+      // 绝对时钟；两者相减是巨大负数 → t 恒<0 → revealed 恒负 → slice(0,负数) 恒空、
+      // 动画永不收敛。统一用 Date.now() 取时，raf 仅作调度器。
+      const t = Math.min(1, (Date.now() - start) / DURATION)
       ratioRef.current = t
       setRevealed(Math.floor(t * total))
       if (t < 1) {

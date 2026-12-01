@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MessageBubble } from './MessageBubble'
 import type { ChatMessage } from '@/api/schemas/chat'
 
@@ -93,5 +93,24 @@ describe('MessageBubble 判别渲染', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('assistant 占位 streaming → done+fresh（同实例）→ 正文必须显现，不得空壳完成态', async () => {
+    const id = 'edge-stream-done-' + Date.now()
+    const { rerender } = render(
+      <MessageBubble msg={msg({ id, content: '', status: 'streaming' })} />,
+    )
+    expect(screen.queryByText('正文必须显现')).toBeNull()
+
+    rerender(
+      <MessageBubble msg={msg({ id, content: '正文必须显现', status: 'done', fresh: true })} />,
+    )
+    // 状态边沿必须进入揭示态。修复前 revealDone 停留在 streaming 期的 true，
+    // 直接显示「分析完成」且正文被 slice(0,0) 截空——即用户截图事故现场。
+    expect(screen.getByText('正在生成结论…')).toBeTruthy()
+    expect(screen.queryByText('分析完成')).toBeNull()
+
+    await waitFor(() => expect(screen.getByText('正文必须显现')).toBeTruthy(), { timeout: 3000 })
+    expect(screen.getByText('分析完成')).toBeTruthy()
   })
 })
