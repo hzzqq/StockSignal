@@ -1926,6 +1926,74 @@ def _w4b_financial_fetch(code, report_type):
     return df
 
 
+def _w4b_abstract_ded_fetch(code):
+    """新浪财务摘要 -> 扣非净利润 Series（报告期升序，索引 Timestamp）| None。
+
+    利润表主表（stock_financial_report_sina，83 列）不含扣非科目（定期报告披露项
+    不在主表），摘要表 ak.stock_financial_abstract 有「选项=常用指标 / 指标=扣非
+    净利润」行、YYYYMMDD 宽列、单位元。真机核实（600519）：20260930=6.432e10。
+    异常 / 无该行 / 无有效数值列 -> None（诚实降级，绝不编造）。
+    """
+    try:
+        import akshare as ak
+        import pandas as pd
+        df = ak.stock_financial_abstract(symbol=code)
+    except Exception:  # noqa: BLE001
+        # ui_audit_exempt: 已知静默降级 — 取数或转换失败返回空值，上层按空态处理，不伪造结果
+        return None
+    if df is None or not hasattr(df, "columns") or len(df) == 0:
+        return None
+    try:
+        mask = pd.Series(False, index=df.index)
+        hit = False
+        for col in ("指标", "选项"):
+            if col in df.columns:
+                mask = mask | df[col].astype(str).str.strip().eq("扣非净利润")
+                hit = True
+        if not hit or not mask.any():
+            return None
+        cand = df[mask]
+        if "选项" in cand.columns:  # 多组命中时优先「常用指标」组
+            pref = cand[cand["选项"].astype(str).str.strip().eq("常用指标")]
+            if len(pref):
+                cand = pref
+        row = cand.iloc[0]
+        pairs = {}
+        for c in df.columns:
+            if c in ("选项", "指标"):
+                continue
+            try:
+                ts = pd.Timestamp(str(c).strip())  # YYYYMMDD 宽列；非日期列解析失败即跳过
+            except Exception:  # noqa: BLE001
+                continue
+            try:
+                f = float(row[c])
+            except (TypeError, ValueError):
+                continue
+            if f != f or f in (float("inf"), float("-inf")):  # NaN / Inf 诚实剔除
+                continue
+            pairs[ts] = f
+        if not pairs:
+            return None
+        return pd.Series(pairs).sort_index()
+    except Exception:  # noqa: BLE001
+        # ui_audit_exempt: 已知静默降级 — 取数或转换失败返回空值，上层按空态处理，不伪造结果
+        return None
+
+
+def _w4b_abstract_ded(code):
+    """扣非净利润摘要补充源（进程级 TTL 3h 缓存，与 _w4b_financial 同范式收口）。
+
+    skip_empty=True —— None（失败/无行）不缓存，瞬时失败不锁 3h、下次重试。
+    """
+    from modules.cache_utils import W4B_FINANCIAL_TTL, cached_ttl
+    return cached_ttl(
+        W4B_FINANCIAL_TTL, f"w4b_abstract_ded_{code}",
+        lambda: _w4b_abstract_ded_fetch(code),
+        skip_empty=True,
+    )
+
+
 def _w4b_spot_date(spot):
     """实时 quote datetime -> 'YYYY-MM-DD' | None（权威数据日，取不到不兜底）。"""
     if not isinstance(spot, dict):
@@ -2015,7 +2083,7 @@ def _w4b_compute_perf(inc_df, bal_df):
     return out
 
 
-def _w4b_financial_rows(inc, bal, cash):
+def _w4b_financial_rows(inc, bal, cash, ded_series=None):
     """多期财报 rows（复用旧页 pages/22 _build_financial_df :466-529 口径）。
 
     三表（income/balance/cash）合并为统一 DataFrame，列：报告期/标签/营业总收入/
@@ -2023,6 +2091,10 @@ def _w4b_financial_rows(inc, bal, cash):
     每股经营现金流 + 各 _同比/_环比。纯逻辑，仅依赖 fundamental_helpers 纯函数
     （pandas/numpy，不联网）。任一表 None -> 对应衍生列为 None（诚实逐字段降级，
     绝不补 0 / 造演示行）。返回按「报告期」倒序的 list[dict]；无法构造 -> []。
+
+    ded_series：摘要源（stock_financial_abstract）扣非净利润 Series 兜底，仅在
+    利润表提不出扣非列时启用；按其余序列的报告期取交集——行主轴以三表为准，
+    摘要独有报告期不造行；利润表自带扣非列时 ded_series 不顶替（主表优先）。
     """
     try:
         import pandas as pd
@@ -2042,6 +2114,18 @@ def _w4b_financial_rows(inc, bal, cash):
         share_cap = fh._extract_metric_series(bal, ["实收资本(或股本)", "股本", "实收资本"])
         ops_cf_ps = fh._extract_metric_series(cash, ["每股经营活动产生的现金流量净额",
                                                       "每股经营现金流量"])
+        # 扣非兜底：利润表提不出扣非科目（新浪主表 83 列不含）且调用方给了摘要
+        # Series 时启用。先按其余序列的报告期取交集——行主轴以三表为准，摘要
+        # 独有报告期不造行；交集为空则不启用（诚实 None，不硬凑）。
+        if np_ded is None and ded_series is not None and hasattr(ded_series, "index") \
+                and len(ded_series) > 0:
+            other_idx = set()
+            for s in (rev, np_, eps, cost, equity, asset, liab, ops_cf, share_cap):
+                if s is not None:
+                    other_idx.update(s.index)
+            np_ded = ded_series[ded_series.index.isin(other_idx)].sort_index()
+            if len(np_ded) == 0:
+                np_ded = None
         all_idx = set()
         for s in (rev, np_, np_ded, eps, cost, equity, asset, liab, ops_cf, share_cap):
             if s is not None:
@@ -2193,9 +2277,20 @@ def financials():
         ])
     except Exception:  # noqa: BLE001
         res = {}
-    rows = _w4b_financial_rows(res.get("income"), res.get("balance"), res.get("cash"))[:limit]
+    inc_df = res.get("income")
+    inc_has_ded = (inc_df is not None and hasattr(inc_df, "columns")
+                   and any("扣非" in str(c) for c in inc_df.columns))
+    # 利润表主表无扣非科目时才调摘要补充源（cached_ttl 3h）；主表有则零多余请求。
+    ded_series = None if inc_has_ded else _w4b_abstract_ded(code)
+    rows = _w4b_financial_rows(inc_df, res.get("balance"), res.get("cash"),
+                               ded_series=ded_series)[:limit]
     date = rows[0]["报告期"] if rows else None
-    data = {"code": code, "report": report, "rows": rows, "date": date, "note": _W4B_NOTE}
+    note = _W4B_NOTE
+    if not inc_has_ded and ded_series is not None and any(
+            (v := r.get("扣非净利润")) is not None and v == v for r in rows):
+        # v == v 过滤 to_numeric 产生的 NaN（NaN != NaN）——只在扣非真用上时标来源
+        note = note + "；扣非净利润取自新浪财务摘要(stock_financial_abstract，利润表主表无此科目)"
+    data = {"code": code, "report": report, "rows": rows, "date": date, "note": note}
     return ok(data=_sanitize(data), message="financials")
 
 

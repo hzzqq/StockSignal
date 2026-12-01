@@ -791,6 +791,7 @@ def _patch_w4b_all_ok(monkeypatch):
     monkeypatch.setattr(rr, "_w4b_kline", lambda code, period="daily": _w4b_fake_kline())
     _tables = _w4b_fake_fin_tables()
     monkeypatch.setattr(rr, "_w4b_financial", lambda code, rt: _tables.get(rt))
+    monkeypatch.setattr(rr, "_w4b_abstract_ded", lambda code: None)  # 防端点真联网调摘要源
 
 
 def _patch_w4b_all_fail(monkeypatch):
@@ -799,6 +800,7 @@ def _patch_w4b_all_fail(monkeypatch):
     monkeypatch.setattr(rr, "_w4b_spot", lambda code: None)
     monkeypatch.setattr(rr, "_w4b_kline", lambda code, period="daily": None)
     monkeypatch.setattr(rr, "_w4b_financial", lambda code, rt: None)
+    monkeypatch.setattr(rr, "_w4b_abstract_ded", lambda code: None)  # 防端点真联网调摘要源
 
 
 # ───────────── 端点 1：GET /api/v2/read/fundamentals ─────────────
@@ -977,7 +979,7 @@ def test_financials_all_sources_fail_honest(client, token, monkeypatch):
 def test_financials_nan_inf_sanitized(client, token, monkeypatch):
     """rows 含原生 NaN/Inf -> _sanitize 洗成 null，body 不含裸字面量。"""
     _patch_w4b_all_ok(monkeypatch)
-    monkeypatch.setattr(rr, "_w4b_financial_rows", lambda inc, bal, cash: [
+    monkeypatch.setattr(rr, "_w4b_financial_rows", lambda inc, bal, cash, ded_series=None: [
         {"报告期": "2026-09-30", "营业总收入": float("nan"),
          "归母净利润": float("inf"), "资产负债率": 20.0},
     ])
@@ -996,6 +998,75 @@ def test_financials_limit_truncates(client, token, monkeypatch):
                    headers=_auth(token)).get_json()["data"]
     assert len(d["rows"]) == 1 and d["rows"][0]["报告期"] == "2026-09-30", d
     assert d["date"] == "2026-09-30", d
+
+
+# ───────────── 端点 2 补充：扣非净利润摘要源兜底 ─────────────
+
+def test_financials_ded_abstract_fallback(client, token, monkeypatch):
+    """利润表无扣非科目 -> 摘要补充源兜底：rows 扣非真值 + note 标注真实来源（不冒充主表）。"""
+    import pandas as pd
+    _patch_w4b_all_ok(monkeypatch)
+    tables = _w4b_fake_fin_tables()
+    inc_no_ded = tables["income"].drop(columns=["扣除非经常性损益后的净利润"])
+    monkeypatch.setattr(rr, "_w4b_financial",
+                        lambda code, rt: {**tables, "income": inc_no_ded}.get(rt))
+    ded = pd.Series({pd.Timestamp("2026-09-30"): 5.9e10,
+                     pd.Timestamp("2025-09-30"): 4.9e10})
+    monkeypatch.setattr(rr, "_w4b_abstract_ded", lambda code: ded)
+    obj = client.get("/api/v2/read/financials?code=600519", headers=_auth(token)).get_json()
+    assert obj["status"] == "ok" and obj["code"] == "ok", obj
+    d = obj["data"]
+    rows = d["rows"]
+    assert rows and rows[0]["报告期"] == "2026-09-30", d
+    assert rows[0]["扣非净利润"] == 590.0, rows[0]  # 5.9e10 / 1e8，真值非编造
+    assert rows[0]["扣非净利润_同比"] == 20.41, rows[0]  # (5.9-4.9)/4.9 真实计算
+    assert "新浪财务摘要" in d["note"] and "利润表主表无此科目" in d["note"], d["note"]
+
+
+def test_financials_ded_absent_honest(client, token, monkeypatch):
+    """补充源也拿不到 -> 扣非净利润 None（诚实 null，不补 0）、note 不标注摘要来源。"""
+    _patch_w4b_all_ok(monkeypatch)
+    tables = _w4b_fake_fin_tables()
+    inc_no_ded = tables["income"].drop(columns=["扣除非经常性损益后的净利润"])
+    monkeypatch.setattr(rr, "_w4b_financial",
+                        lambda code, rt: {**tables, "income": inc_no_ded}.get(rt))
+    monkeypatch.setattr(rr, "_w4b_abstract_ded", lambda code: None)
+    d = client.get("/api/v2/read/financials?code=600519",
+                   headers=_auth(token)).get_json()["data"]
+    rows = d["rows"]
+    assert rows and rows[0]["扣非净利润"] is None, rows[0]
+    assert "新浪财务摘要" not in d["note"], d["note"]
+
+
+def test_w4b_rows_ded_fallback_no_extra_periods():
+    """纯函数级：利润表无扣非列 + ded 兜底生效；摘要独有报告期禁止造行（行主轴以三表为准）。"""
+    import pandas as pd
+    tables = _w4b_fake_fin_tables()
+    inc = tables["income"].drop(columns=["扣除非经常性损益后的净利润"])
+    ded = pd.Series({
+        pd.Timestamp("2026-09-30"): 5.9e10,
+        pd.Timestamp("2025-09-30"): 4.9e10,
+        pd.Timestamp("2026-06-30"): 3.9e10,  # 摘要独有报告期，禁止为其造行
+    })
+    rows = rr._w4b_financial_rows(inc, tables["balance"], tables["cash"], ded_series=ded)
+    periods = [r["报告期"] for r in rows]
+    assert "2026-06-30" not in periods, periods
+    assert len(rows) == 2, periods
+    by_period = {r["报告期"]: r for r in rows}
+    assert by_period["2026-09-30"]["扣非净利润"] == 590.0, by_period["2026-09-30"]
+    assert by_period["2025-09-30"]["扣非净利润"] == 490.0, by_period["2025-09-30"]
+
+
+def test_w4b_rows_income_ded_column_preferred():
+    """纯函数级：利润表自带扣非列 -> 优先利润表真值，ded_series 不顶替。"""
+    import pandas as pd
+    tables = _w4b_fake_fin_tables()
+    ded = pd.Series({pd.Timestamp("2026-09-30"): 9.9e10})
+    rows = rr._w4b_financial_rows(tables["income"], tables["balance"], tables["cash"],
+                                  ded_series=ded)
+    by_period = {r["报告期"]: r for r in rows}
+    # 利润表 5.8e10 -> 580.0 亿；摘要 9.9e10 不得顶替
+    assert by_period["2026-09-30"]["扣非净利润"] == 580.0, by_period["2026-09-30"]
 
 
 # ───────────── 端点 3：GET /api/v2/read/stock-kline ─────────────
