@@ -1,7 +1,7 @@
 import { StockSearchInput } from '@/shared/ui/StockSearchInput'
 import { useState } from 'react'
 import type { FinancialReport } from '@/api/stock'
-import { useFinancialsReport } from '@/lib/queries'
+import { useFinancialsReport, useStockProfile } from '@/lib/queries'
 import type { Financials } from '@/api/schemas/stock'
 import { Card } from '@/shared/ui/Card'
 import { QueryState } from '@/shared/ui/States'
@@ -41,7 +41,11 @@ export function FinancialHunter({ search }: FinancialHunterProps) {
     search?.code && CODE_RE.test(search.code) ? search.code : DEFAULT_CODE,
   )
   const [report, setReport] = useState<FinancialReport>('income')
+  // 名称回显：搜索命中候选的 name 即时显示；trust 后端 profile 为准（同源个股研究页）。
+  // 手动输入/深链无候选时 selectedName=null → 由 profile 名称兜底，仍拿不到就只显代码（不臆造）。
+  const [selectedName, setSelectedName] = useState<string | null>(null)
   const q = useFinancialsReport(applied, report)
+  const profile = useStockProfile(applied)
 
   return (
     <div className="flow">
@@ -56,7 +60,11 @@ export function FinancialHunter({ search }: FinancialHunterProps) {
           <StockSearchInput
             value={codeInput}
             label="搜索股票（代码 / 名称 / 首字母）"
-            onSelect={(code) => { setCodeInput(code); setApplied(code) }}
+            onSelect={(code, item) => {
+              setCodeInput(code)
+              setApplied(code)
+              setSelectedName(item?.name ?? null)
+            }}
           />
         </div>
 
@@ -88,13 +96,32 @@ export function FinancialHunter({ search }: FinancialHunterProps) {
         emptyLabel="暂无财报数据"
         emptyHint="rows 为空数组，未做填充"
       >
-        {q.data ? <HunterBody data={q.data} code={applied} /> : null}
+        {q.data ? (
+          <HunterBody
+            data={q.data}
+            code={applied}
+            selectedName={selectedName}
+            profileName={profile.data?.name ?? null}
+          />
+        ) : null}
       </QueryState>
     </div>
   )
 }
 
-function HunterBody({ data, code }: { data: Financials; code: string }) {
+function HunterBody({
+  data,
+  code,
+  selectedName,
+  profileName,
+}: {
+  data: Financials
+  code: string
+  selectedName: string | null
+  profileName: string | null
+}) {
+  // 名称：后端 profile 为准（真实取数），搜索候选名即时补充；都没有就只显代码，不臆造。
+  const name = profileName || selectedName || null
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3 text-body">
@@ -107,6 +134,11 @@ function HunterBody({ data, code }: { data: Financials; code: string }) {
           <span className="text-sf-ink tabular-nums">{`权威数据日：${data.date}`}</span>
         )}
         <span className="text-label text-sf-ink-3">{`代码 ${code}`}</span>
+        {name && (
+          <span data-testid="financial-hunter-name" className="text-body font-medium text-sf-ink">
+            {name}
+          </span>
+        )}
         <span className="text-label text-sf-ink-3">{`报表 ${data.report}`}</span>
       </div>
 

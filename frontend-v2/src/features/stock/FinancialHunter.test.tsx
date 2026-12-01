@@ -89,6 +89,22 @@ describe('FinancialHunter · 已有 E2E 未覆盖的交互/错误边界', () => 
     expect(calls.list.at(-1)?.code).toBe('000001')
   })
 
+  it('默认 600519 → 信息栏显示真实股票名称「贵州茅台」（后端 profile 取数）', async () => {
+    recordCalls()
+    renderView()
+    expect(await screen.findByTestId('financial-hunter-name', {}, FIND)).toBeTruthy()
+    expect(screen.getByTestId('financial-hunter-name').textContent).toBe('贵州茅台')
+    expect(screen.getByText('代码 600519')).toBeTruthy() // 代码仍在，不替换
+  })
+
+  it('深链无 profile 名称（000001 nameless）→ 不臆造名称，只显代码', async () => {
+    recordCalls()
+    renderView({ code: '000001' })
+    await screen.findByText('代码 000001', {}, FIND)
+    await new Promise((r) => setTimeout(r, 100))
+    expect(screen.queryByTestId('financial-hunter-name')).toBeNull()
+  })
+
   it('深链 search.code 预选：首帧即按该 code 查询，不回落默认 600519', async () => {
     recordCalls()
     renderView({ code: '000002' })
