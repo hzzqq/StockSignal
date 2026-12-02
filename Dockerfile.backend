@@ -9,13 +9,16 @@ FROM python:3.11-slim
 # 禁止 Python 写 __pycache__、缓冲 stdout，便于日志落盘与容器日志采集
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONIOENCODING=utf-8
+    PYTHONIOENCODING=utf-8 \
+    TZ=Asia/Shanghai
 
 WORKDIR /app
 
 # 编译期依赖：akshare/pandas 等部分 wheel 需要 gcc
+# tzdata：python:3.11-slim 不带系统时区库，没有它容器内 TZ=Asia/Shanghai 不生效
+#        （调度器/荐股链的本地时间会落在 UTC，北京时间 0~8 点日切错一天）
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends gcc g++ \
+    && apt-get install -y --no-install-recommends gcc g++ tzdata \
     && rm -rf /var/lib/apt/lists/*
 
 # 先装依赖（利用层缓存）

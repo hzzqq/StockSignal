@@ -35,6 +35,8 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
+from modules.atomic_io import atomic_json_dump  # noqa: E402
+
 
 class TaskStatus(str, Enum):  # noqa: UP042
     PENDING = "pending"
@@ -59,6 +61,8 @@ _TASK_STORE_DIR = _PROJECT_ROOT / "data"
 _TASK_STORE_FILE = _TASK_STORE_DIR / "background_tasks.json"
 _TASK_TTL_SECONDS = 24 * 3600
 _MAX_WORKERS = 4
+# P2-3 IO 放大治理：logs 落盘只保留最近 N 条（内存态不截断，仅截落盘内容）
+_PERSIST_LOGS_MAX = 200
 
 
 class Task:
@@ -247,9 +251,16 @@ class TaskWorker:
                 for tid in expired:
                     del self._tasks[tid]
                 data = [t.to_dict() for t in self._tasks.values()]
-            with open(_TASK_STORE_FILE, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, default=str)
+            # P2-3：每任务 logs 截断到最近 _PERSIST_LOGS_MAX 条再落盘，并诚实标注
+            for item in data:
+                logs = item.get("logs")
+                if isinstance(logs, list) and len(logs) > _PERSIST_LOGS_MAX:
+                    item["logs"] = logs[-_PERSIST_LOGS_MAX:]
+                    item["logs_truncated"] = True
+            # 原子写收口（E1）：tmp + os.replace，杜绝并发读读到半份 JSON
+            atomic_json_dump(data, str(_TASK_STORE_FILE), default=str)
         except Exception as e:
+            logger.warning("Task persistence failed: %s", e)
             warnings.warn(f"Task persistence failed: {e}")  # noqa: B028
 
     def _load_from_disk(self) -> None:

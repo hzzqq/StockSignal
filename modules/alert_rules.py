@@ -20,6 +20,8 @@ import json
 import logging
 import os
 
+from modules.atomic_io import atomic_json_dump
+
 logger = logging.getLogger(__name__)
 
 OPS = {
@@ -68,9 +70,8 @@ def load_rules(path: str | None = None) -> list:
 def save_rules(rules: list, path: str | None = None) -> bool:
     p = path or _RULES_PATH
     try:
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump({"rules": rules}, f, ensure_ascii=False, indent=2)
+        # 原子写收口（E1）：unique tmp + os.replace，杜绝并发读读到半份规则文件
+        atomic_json_dump({"rules": rules}, p)
         return True
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[alert] 保存规则失败: {e}")

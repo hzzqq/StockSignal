@@ -42,10 +42,12 @@ from datetime import datetime, timedelta
 import numpy as np
 import pandas as pd
 
+from modules.atomic_io import atomic_json_dump
 from modules.stock_risk import DIMENSIONS, RISK_HIGH, RISK_MEDIUM  # noqa: F401
 from modules.risk_gate import apply_risk_gate  # T-245：六维排雷二道闸上提为通用模块（行为一致）
 from modules.technical import detect_bullish_divergence  # R7/T-333：MACD 底背离确认
 from modules.decision import FRESH_STALE_DAYS, FRESH_WARN_DAYS  # D2：新鲜度阈值单一真理源（decision 不 import 本模块，无环）
+from modules.time_utils import now_cst_naive, today_cst_str  # P1-3：数据日/日期窗统一 CST 时源
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +104,8 @@ def _normalize_reasons(raw):
 # ══════════════════════════════════════════════════════
 def engine_fetch_params() -> tuple:
     """荐股引擎日线取数参数 (start, end, adjust)：260 天窗口 + 今日 + 前复权。"""
-    now = datetime.now()
+    # P1-3 时区收口：取数日期窗以中国标准时间为准
+    now = now_cst_naive()
     start = (now - timedelta(days=260)).strftime("%Y-%m-%d")
     return start, now.strftime("%Y-%m-%d"), "qfq"
 
@@ -237,7 +240,9 @@ def fusion_score(algo_scores: dict, weights: dict = None) -> tuple:
 # 持久化（抄 daily_snapshot 双文件范式，data_dir 可注入便于测试）
 # ══════════════════════════════════════════════════════
 def _today_str() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+    # P1-3 时区收口：归档文件名/数据日以中国标准时间为准（裸 datetime.now() 在
+    # 非 CST 时区部署机上凌晨会取到错误的一天）
+    return today_cst_str()
 
 
 def rec_paths(data_dir: str = None) -> tuple:
@@ -250,11 +255,10 @@ def save_recommendation(rec: dict, data_dir: str = None) -> tuple:
     """写入当日归档 + 最新两份 JSON。返回 (archive_path, latest_path)。"""
     archive, latest = rec_paths(data_dir)
     os.makedirs(os.path.dirname(archive), exist_ok=True)
+    # 原子写收口（E1）：atomic_json_dump 内部用唯一 tmp，调度线程与手动触发
+    # 并发双写不再互踩固定 .tmp 名
     for p in (archive, latest):
-        tmp = p + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(rec, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, p)
+        atomic_json_dump(rec, p, indent=1)
     return archive, latest
 
 
@@ -271,7 +275,8 @@ def assess_data_staleness(data_as_of_list, today=None,
     :return: {latest, lag_days, stale, freshness, note}；freshness 取
              ok / warn / stale / unknown（无任何日期）；stale 布尔兼容旧消费者
     """
-    today = today or datetime.now().date()
+    # P1-3 时区收口：滞后天数以中国标准时间「今天」为基准
+    today = today or now_cst_naive().date()
     if hasattr(today, "strftime"):
         today = today.strftime("%Y-%m-%d")
     dates = sorted({str(d)[:10] for d in (data_as_of_list or []) if d}, reverse=True)

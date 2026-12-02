@@ -17,6 +17,7 @@ SS_CACHE_WARM=0 可关；预热失败不阻断生成（荐股侧有 T-248 诚实
 """
 from __future__ import annotations
 
+import concurrent.futures
 import logging
 import os
 import re
@@ -24,15 +25,28 @@ import threading
 import time
 from datetime import date, datetime, timedelta
 
+from modules import time_utils
+
 logger = logging.getLogger(__name__)
 
 _SCHEDULER_STARTED = False
 _SCAN_INTERVAL_MINUTES = 20
+# P2-5 看门狗：单轮生成防挂上限（秒）。内部抓取挂死时超时放弃本轮，调度线程继续活着。
+RECOMMEND_GENERATE_TIMEOUT_S = 900
+
+# 生成专用单线程池：超时后线程仍在跑，靠「上一轮 future 未 done 则跳过」防并发写同一产物
+_generator_executor: concurrent.futures.ThreadPoolExecutor | None = None
+_last_generate_future: concurrent.futures.Future | None = None
+_generate_gate = threading.Lock()
 
 
 def _after_close_cst(now: datetime | None = None) -> bool:
-    """北京时间工作日 15:30 之后（含周末不生成）。"""
-    now = now or datetime.now()
+    """北京时间工作日 15:30 之后（含周末不生成）。
+
+    时区真理源：默认取 modules.time_utils.now_cst_naive()（CST naive），
+    部署机在 UTC 容器内也不会在 0~8 点误判交易日。``now`` 形参保留可注入以便测试。
+    """
+    now = now or time_utils.now_cst_naive()
     if now.weekday() >= 5:
         return False
     return now.hour > 15 or (now.hour == 15 and now.minute >= 30)
@@ -63,7 +77,7 @@ def assess_recommend_health(now: datetime | None = None, data_dir: str | None = 
     - latest == 基准的前一个工作日（只缺最近一轮）→ warn
     - 更旧 / 目录为空 → dead
     """
-    now = now or datetime.now()
+    now = now or time_utils.now_cst_naive()
     try:
         from modules.recommend_engine import rec_paths
 
@@ -155,6 +169,47 @@ def _generate_once() -> dict | None:
     return rec
 
 
+def _maybe_push_timeout_notice() -> None:
+    """P2-5：生成超时后可选推送提示（复用 T-237 推送开关；失败留痕不阻断）。"""
+    if os.environ.get("STOCKSIGNAL_RECOMMEND_PUSH", "0") != "1":
+        return
+    try:
+        from modules.push_channel import push_text
+
+        res = push_text("⚠️ 每日荐股：生成超时已跳过本轮（下一调度窗口自动重试）；不构成投资建议。")
+        ok = bool(res.get("sent")) if isinstance(res, dict) else False
+        logger.info("[recommend_scheduler] 超时推送%s: %s", "成功" if ok else "未成功", res)
+    except Exception as e:  # noqa: BLE001 — 超时提示推送失败同样只留痕
+        logger.warning("[recommend_scheduler] 超时推送异常: %s", e)
+
+
+def _run_generate_with_watchdog() -> None:
+    """P2-5：把 ``_generate_once`` 放进带超时的看门狗执行。
+
+    - 单轮生成超过 ``RECOMMEND_GENERATE_TIMEOUT_S`` 放弃等待：打 warning +
+      （推送开关开启时）推送提示，调度线程继续下一轮，不再被内部抓取挂死拖死；
+    - 超时后生成线程仍在跑：下一轮提交前检查上一轮 future 未 ``done()`` 则
+      跳过本轮并 warning，防两个线程并发写同一份当日产物。
+    """
+    global _generator_executor, _last_generate_future
+    with _generate_gate:
+        prev = _last_generate_future
+        if prev is not None and not prev.done():
+            logger.warning("[recommend_scheduler] 上一轮生成仍在运行，跳过本轮（防并发写产物）")
+            return
+        if _generator_executor is None:
+            _generator_executor = concurrent.futures.ThreadPoolExecutor(
+                max_workers=1, thread_name_prefix="recommend-generate")
+        fut = _generator_executor.submit(_generate_once)
+        _last_generate_future = fut
+    try:
+        fut.result(timeout=RECOMMEND_GENERATE_TIMEOUT_S)
+    except concurrent.futures.TimeoutError:
+        logger.warning("[recommend_scheduler] 荐股生成超时（>%ss），已跳过本轮（下一调度窗口自动重试）",
+                       RECOMMEND_GENERATE_TIMEOUT_S)
+        _maybe_push_timeout_notice()
+
+
 def start_recommend_scheduler(app, *, interval_minutes: int = _SCAN_INTERVAL_MINUTES) -> None:
     """启动荐股守护线程（测试/禁用环境自动跳过）。"""
     global _SCHEDULER_STARTED
@@ -175,7 +230,7 @@ def start_recommend_scheduler(app, *, interval_minutes: int = _SCAN_INTERVAL_MIN
             try:
                 if _after_close_cst() and not os.environ.get("STOCKSIGNAL_RECOMMEND_FORCE_OFF"):
                     _warm_once()
-                    _generate_once()
+                    _run_generate_with_watchdog()
             except Exception as e:  # noqa: BLE001 — 调度循环永不中断
                 logger.warning("[recommend_scheduler] 生成失败（下轮重试）: %s", e)
             time.sleep(max(5, interval_minutes) * 60)

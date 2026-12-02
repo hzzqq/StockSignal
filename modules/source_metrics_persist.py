@@ -22,6 +22,8 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from modules.atomic_io import atomic_json_dump
+
 logger = logging.getLogger(__name__)
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -61,9 +63,8 @@ def snapshot_metrics_to_disk() -> dict:
     }
     p = _snapshot_path()
     try:
-        tmp = p.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, p)
+        # 原子写收口（E1）：unique tmp + os.replace（固定 tmp 名双写者会互踩）
+        atomic_json_dump(payload, str(p), indent=1)
         return {"ok": True, "path": str(p),
                 "note": f"快照已落盘（{len(src)} 源 / {len(cache)} 缓存层）"}
     except OSError as e:

@@ -26,6 +26,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from modules.atomic_io import unique_tmp_path
 from modules.p1_signal import discover_source_dirs
 from modules.p1_signal_quality import check_file, extract_model_key
 
@@ -236,7 +237,18 @@ def apply_plan(plan: dict, dry_run: bool = False) -> dict:
                 continue
             try:
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src, dst)
+                # 原子写收口（E1）：直写覆盖会让并发读者读到半份 ~11MB JSON。
+                # 先 copy 到同目录唯一临时文件，再 os.replace 原子提交。
+                tmp = Path(unique_tmp_path(str(dst)))
+                try:
+                    shutil.copy2(src, tmp)
+                    os.replace(tmp, dst)
+                except OSError:
+                    try:
+                        tmp.unlink(missing_ok=True)
+                    except OSError:
+                        pass  # ui_audit_exempt: 临时文件清理兜底，不得掩盖原始写入异常
+                    raise
                 written.append(str(dst))
             except OSError as e:
                 errors.append(f"{it.get('model_key')}: 写入失败 {type(e).__name__}: {e}")

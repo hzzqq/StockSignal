@@ -30,7 +30,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from modules import p1_sync
+from modules import p1_sync, time_utils
 from modules.atomic_io import atomic_json_dump
 from modules.p1_signal_quality import summarize
 
@@ -224,7 +224,9 @@ def run_sync_cycle(source_dirs: list[str] | None = None,
                    interval_minutes: int = DEFAULT_INTERVAL_MINUTES,
                    now: datetime | None = None) -> dict[str, Any]:
     """跑一轮：同步 → 体检 → 落档。返回本轮快照（与写盘内容一致，dry_run 不写盘）。"""
-    now = now or datetime.now()
+    # 时区真理源：默认取 CST naive 时间，UTC 容器内 0~8 点也不会把「今天」判错一天；
+    # ``now`` 形参保留可注入以便测试。
+    now = now or time_utils.now_cst_naive()
     tgt = Path(target_dir) if target_dir is not None else p1_sync.default_target_dir()
     spath = Path(status_file) if status_file is not None else status_path(tgt)
     prev = _read_status(spath)

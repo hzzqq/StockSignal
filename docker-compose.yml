@@ -34,6 +34,9 @@ services:
     volumes:
       # 持久化用户库（含 admin/demo 账号与股票列表）
       - ./backend/data:/app/backend/data
+      # 仓库根 data/（荐股归档、background_tasks.json、p1 副本等运行数据）
+      # 修复：容器内缺该目录导致 v2 只读端点 not_found、任务台账不可持久
+      - ./data:/app/data
       # 后端日志
       - ./logs/backend:/app/logs
     restart: unless-stopped

@@ -20,7 +20,7 @@ SCAN_DIRS = ["modules", "pages"]
 ALLOWLIST = {
     # ── modules/ 精确行号豁免（真正高危，一轮一缺陷分批清理）──
     ("modules/cache_maintenance.py", 91),
-    ("modules/source_metrics_persist.py", 76),
+    ("modules/source_metrics_persist.py", 77),  # E1 原子写收口加 import 后行号 +1（76→77），代码未变
     ("modules/stock_research.py", 235),
     ("modules/stock_research.py", 250),
     ("modules/stock_research.py", 268),
