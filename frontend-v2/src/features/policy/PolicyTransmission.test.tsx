@@ -55,6 +55,10 @@ const baseDoc: PolicyDocument = {
   content_hash: 'c'.repeat(32),
   crawled_at: null,
   body_excerpt: '推动半导体产业高质量发展。',
+  sectors_hit: [
+    { name: '半导体', matched_by: 'name', derived: true },
+    { name: '芯片', matched_by: 'keyword', derived: true },
+  ],
   is_fresh: false,
 }
 
@@ -256,5 +260,35 @@ describe('PolicyTransmission · 三态与诚实红线', () => {
     expect(screen.getByText('映射总数').parentElement?.textContent).toContain('10')
     expect(screen.getByText('精编行业').parentElement?.textContent).toContain('30')
     expect(screen.getByText(/rule_l0 \/ rule_l1/)).toBeTruthy()
+  })
+
+  it('列表卡片标注影响方面 chips（sectors_hit 本地派生 + derived 说明）', () => {
+    docsOverride.current = { isLoading: false, isError: false, error: null, data: docsData }
+    renderWithClient(<PolicyTransmission />)
+    expect(screen.getAllByText(/影响方面/).length).toBeGreaterThan(0)
+    const chip = screen.getByText('半导体')
+    expect(chip.getAttribute('title') ?? '').toContain('derived')
+    expect(chip.getAttribute('title') ?? '').toContain('name')
+    expect(screen.getByText('芯片')).toBeTruthy()
+    expect(screen.getAllByText(/本地关键词派生，非收益预测/).length).toBeGreaterThan(0)
+  })
+
+  it('sectors_hit 为空数组时诚实显示无命中，不编造行业', () => {
+    docsOverride.current = {
+      isLoading: false, isError: false, error: null,
+      data: { ...docsData, items: [{ ...baseDoc, sectors_hit: [] }] },
+    }
+    renderWithClient(<PolicyTransmission />)
+    expect(screen.getByText(/无本地行业命中/).textContent).toContain('未编造')
+  })
+
+  it('sectors_hit 字段缺失（旧后端）时不渲染影响方面行，不谎称无命中', () => {
+    const { sectors_hit: _omit, ...docWithout } = baseDoc
+    docsOverride.current = {
+      isLoading: false, isError: false, error: null,
+      data: { ...docsData, items: [docWithout as PolicyDocument] },
+    }
+    renderWithClient(<PolicyTransmission />)
+    expect(screen.queryByText(/影响方面/)).toBeNull()
   })
 })

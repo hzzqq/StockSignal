@@ -185,6 +185,61 @@ def test_policy_documents_exception_still_200(client, token, monkeypatch):
     assert "policy_store_error" in resp.get_json()["data"]["unavailable"]
 
 
+# ───────────── policy-documents · sectors_hit 影响方面标注 ─────────────
+
+def test_policy_documents_sectors_hit_title_name_and_keyword(client, token, monkeypatch):
+    """列表层直接标注每条政策的影响方面（标题命中 name / keyword）。"""
+    monkeypatch.setattr(rr.policy_store, "read_recent", lambda limit=20: [_doc()])
+    monkeypatch.setattr(rr.policy_store, "policy_store_stats", lambda: _stats())
+    monkeypatch.setattr(
+        rr.sector_map, "list_sectors",
+        lambda status=None: [_sector(), _sector(board_name="芯片", board_code="BK002", keywords="芯片,晶圆")],
+    )
+    resp = client.get("/api/v2/read/policy-documents", headers=_auth(token))
+    assert resp.status_code == 200
+    item = resp.get_json()["data"]["items"][0]
+    hits = item["sectors_hit"]
+    by_name = {h["name"]: h for h in hits}
+    # 标题含「半导体」→ name 命中；含「半导体产业」不含「芯片」二字？标题是
+    # 「关于促进半导体产业高质量发展的若干政策」→「芯片」不在其中 → 只 name 命中。
+    assert by_name["半导体"]["matched_by"] == "name"
+    # 关键词「芯片」长度 ≥2 才参与；本标题无「芯片」→ 芯片行业不命中
+    assert "芯片" not in by_name
+    assert all(h["derived"] is True for h in hits)
+    # note 显式说明 sectors_hit 派生口径
+    assert "sectors_hit" in resp.get_json()["data"]["note"]
+
+
+def test_policy_documents_sectors_hit_body_supplement(client, token, monkeypatch):
+    """标题零命中 → 正文前 3000 字补充匹配，matched_by 标注 body_name/body_keyword。"""
+    doc = _doc(title="总体平稳、向新优化——透视国民经济运行态势", body_text="养老与半导体产业被反复提及。" * 20)
+    monkeypatch.setattr(rr.policy_store, "read_recent", lambda limit=20: [doc])
+    monkeypatch.setattr(rr.policy_store, "policy_store_stats", lambda: _stats())
+    monkeypatch.setattr(rr.sector_map, "list_sectors", lambda status=None: [_sector()])
+    resp = client.get("/api/v2/read/policy-documents", headers=_auth(token))
+    assert resp.status_code == 200
+    hits = resp.get_json()["data"]["items"][0]["sectors_hit"]
+    assert len(hits) == 1
+    assert hits[0]["name"] == "半导体"
+    # 正文补充匹配先查 name（"半导体" in body）再查 keyword → body_name
+    assert hits[0]["matched_by"] == "body_name"
+    assert hits[0]["derived"] is True
+
+
+def test_policy_documents_sectors_hit_empty_honest(client, token, monkeypatch):
+    """标题正文均无行业词 → sectors_hit=[]，不编造行业。"""
+    doc = _doc(title="中共中央印发《中国共产党地方委员会工作条例》", body_text="党建工作要求。" * 20)
+    monkeypatch.setattr(rr.policy_store, "read_recent", lambda limit=20: [doc])
+    monkeypatch.setattr(rr.policy_store, "policy_store_stats", lambda: _stats())
+    monkeypatch.setattr(rr.sector_map, "list_sectors", lambda status=None: [_sector()])
+    resp = client.get("/api/v2/read/policy-documents", headers=_auth(token))
+    assert resp.status_code == 200
+    item = resp.get_json()["data"]["items"][0]
+    assert item["sectors_hit"] == []
+    # 缺失字段口径不变：publish_date 等原样
+    assert item["publish_date"] == "2026-11-10"
+
+
 # ───────────── policy-transmission ─────────────
 
 def test_policy_transmission_invalid_id_400(client, token):

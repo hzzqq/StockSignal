@@ -4798,13 +4798,51 @@ def theme_transmission():
 
 
 # ───────────────────────── 政策事件传导工作台（只读三层）─────────────────────────
+def _policy_sector_name_hits(title: str, body: str) -> list[dict]:
+    """本地关键词命中政策「影响方面」（行业名），供列表层直接标注。
+
+    匹配语义与 /policy-transmission 完全一致：标题优先（name → keyword），
+    标题零命中时用正文（调用方截前 3000 字）补充（body_name → body_keyword）。
+    纯本地、不触网、不 resolve_sector 展开成分股（列表层保持轻量）；
+    全部 derived=True 标注，零命中返回 []，不编造行业。
+    """
+    hits: list[dict] = []
+    for s in (sector_map.list_sectors() or []):
+        if not isinstance(s, dict):
+            continue
+        name = str(s.get("board_name") or "").strip()
+        if not name:
+            continue
+        keywords = [k.strip() for k in str(s.get("keywords") or "").split(",")]
+        matched_by = None
+        if name in title:
+            matched_by = "name"
+        else:
+            for kw in keywords:
+                if len(kw) >= 2 and kw in title:
+                    matched_by = "keyword"
+                    break
+        if not matched_by and body:
+            if name in body:
+                matched_by = "body_name"
+            else:
+                for kw in keywords:
+                    if len(kw) >= 2 and kw in body:
+                        matched_by = "body_keyword"
+                        break
+        if matched_by:
+            hits.append({"name": name, "matched_by": matched_by, "derived": True})
+    return hits
+
+
 @bp.get("/policy-documents")
 @jwt_required
 def policy_documents():
     """政策原文清单（data/policy.db）。列表**不返回完整 body_text**，只给派生 200 字摘录。
 
     诚实红线：publish_date 原样透出（缺失为 None，绝不 now()/crawled_at 兜底）；
-    is_fresh 按数据原文日期判定（派生）；空库 items=[] + unavailable=['policy_db_empty']，不 500。
+    is_fresh 按数据原文日期判定（派生）；sectors_hit 为本地关键词命中派生的影响方面
+    （行业名列表，纯本地不触网）；空库 items=[] + unavailable=['policy_db_empty']，不 500。
     """
     try:
         from ..utils.params import parse_limit_param
@@ -4818,6 +4856,9 @@ def policy_documents():
                 continue
             body = d.get("body_text")
             excerpt = body[:200] if isinstance(body, str) else ""
+            t = d.get("title")
+            title = t.strip() if isinstance(t, str) else ""
+            body_for_match = body[:3000] if isinstance(body, str) else ""
             items.append({
                 "policy_id": d.get("policy_id"),
                 "title": d.get("title"),
@@ -4830,6 +4871,7 @@ def policy_documents():
                 "content_hash": d.get("content_hash"),
                 "crawled_at": d.get("crawled_at"),
                 "body_excerpt": excerpt,
+                "sectors_hit": _policy_sector_name_hits(title, body_for_match),
                 "is_fresh": bool(policy_store.is_fresh(d.get("publish_date"))),
             })
         unavailable = []
@@ -4839,8 +4881,10 @@ def policy_documents():
             "items": items,
             "stats": stats if isinstance(stats, dict) else {},
             "unavailable": unavailable,
-            "note": "body_excerpt 为正文前 200 字截断（派生，非完整原文）；is_fresh 为按数据原文 publish_date "
-                    "判定的派生布尔值，与 crawled_at 抓取时间语义分离；列表不返回完整 body_text。",
+            "note": "body_excerpt 为正文前 200 字截断（派生，非完整原文）；sectors_hit 为政策标题与正文前 3000 字"
+                    "对本地行业映射 name/keywords 关键词命中派生的影响方面列表（纯本地、未触网、未编造行业，"
+                    "matched_by 标注命中来源）；is_fresh 为按数据原文 publish_date 判定的派生布尔值，"
+                    "与 crawled_at 抓取时间语义分离；列表不返回完整 body_text。",
         }
         return ok(data=_sanitize(data), message="policy-documents")
     except Exception as e:  # noqa: BLE001 - 读库异常仍 200 降级，不 500

@@ -19,8 +19,8 @@ import { CHART } from '@/shared/charts/palette'
 /**
  * 政策事件传导工作台（只读）。
  *
- * 数据：policy-documents（政策原文清单）/ policy-transmission（单条本地传导链）/
- * sector-map（行业映射覆盖）。后端纯本地计算，不触网、不编造。
+ * 数据：policy-documents（政策原文清单，含 sectors_hit 本地关键词命中派生的影响方面标注）/
+ * policy-transmission（单条本地传导链）/ sector-map（行业映射覆盖）。后端纯本地计算，不触网、不编造。
  *
  * 诚实红线：
  *  - publish_date 原样透出（缺失显「—」，绝不 now()/crawled_at 兜底）；
@@ -117,6 +117,30 @@ export function PolicyTransmission() {
                       查看传导
                     </button>
                   </div>
+                  {/* 影响方面标注：后端本地关键词命中派生（sectors_hit），零命中诚实显示，不编造 */}
+                  {d.sectors_hit != null &&
+                    (d.sectors_hit.length > 0 ? (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <span className="text-label text-sf-ink-3">影响方面：</span>
+                        {d.sectors_hit.slice(0, 8).map((s, si) => (
+                          <span
+                            key={`${s.name ?? 'na'}-${si}`}
+                            title={`本地行业映射命中（${txt(s.matched_by)}，derived，非 LLM 判定、非受益承诺）`}
+                            className="rounded-tile border border-sf-line px-1.5 py-0.5 text-label text-sf-ink-2"
+                          >
+                            {txt(s.name)}
+                          </span>
+                        ))}
+                        {d.sectors_hit.length > 8 && (
+                          <span className="text-label text-sf-ink-3">+{d.sectors_hit.length - 8} 个</span>
+                        )}
+                        <span className="text-label text-sf-ink-3">（本地关键词派生，非收益预测）</span>
+                      </div>
+                    ) : (
+                      <div className="mt-1.5 text-label text-sf-ink-3">
+                        影响方面：无本地行业命中（标题与正文关键词派生，未编造）
+                      </div>
+                    ))}
                 </div>
               ))}
             </div>

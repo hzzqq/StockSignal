@@ -1134,6 +1134,19 @@ export const PolicyDocumentSchema = z
     crawled_at: z.string().nullable().optional(),
     body_excerpt: z.string().nullable().optional(),
     body_text: z.string().nullable().optional(),
+    // 列表层影响方面标注：后端本地关键词命中派生（matched_by: name/keyword/body_name/body_keyword）
+    sectors_hit: z
+      .array(
+        z
+          .object({
+            name: z.string().nullable().optional(),
+            matched_by: z.string().nullable().optional(),
+            derived: z.boolean().nullable().optional(),
+          })
+          .catchall(z.unknown()),
+      )
+      .nullable()
+      .optional(),
     is_fresh: z.boolean().nullable().optional(),
   })
   .catchall(z.unknown())

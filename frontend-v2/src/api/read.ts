@@ -437,7 +437,7 @@ export function getThemeTransmission(limit = 60): Promise<ThemeTransmission> {
   return readValidated(`theme-transmission?limit=${encodeURIComponent(String(limit))}`, ThemeTransmissionSchema)
 }
 
-/** GET /api/v2/read/policy-documents?limit=N —— 政策原文清单（列表不含完整正文，仅派生摘录） */
+/** GET /api/v2/read/policy-documents?limit=N —— 政策原文清单（列表不含完整正文，仅派生摘录；sectors_hit 为本地关键词命中派生的影响方面标注） */
 export function getPolicyDocuments(limit = 30): Promise<PolicyDocuments> {
   return readValidated(`policy-documents?limit=${encodeURIComponent(String(limit))}`, PolicyDocumentsSchema)
 }
