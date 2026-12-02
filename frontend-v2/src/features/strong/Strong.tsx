@@ -47,14 +47,20 @@ function scoreColor(score: unknown): string {
 }
 const MEDALS = ['🥇', '🥈', '🥉']
 
-function ScoreBar({ label, value, color }: { label: string; value: number; color: string }) {
-  const pct = Math.max(0, Math.min(100, nz(value)))
+function ScoreBar({ label, value, color }: { label: string; value: number | null; color: string }) {
+  // 对齐 shared/ui/ScoreBar 契约：value=null 诚实显「—」，不渲染填充条，绝不补 0。
+  const hasValue = value != null && Number.isFinite(value)
+  const pct = hasValue ? Math.max(0, Math.min(100, value as number)) : 0
   return (
     <div className="flex items-center gap-2 text-[11px]">
       <span className="w-10 opacity-70">{label}</span>
-      <span className="flex-1 h-1.5 rounded-full bg-sf-line/40 overflow-hidden">
-        <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
-      </span>
+      {hasValue ? (
+        <span className="flex-1 h-1.5 rounded-full bg-sf-line/40 overflow-hidden">
+          <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+        </span>
+      ) : (
+        <span className="flex-1 opacity-60">—</span>
+      )}
     </div>
   )
 }
@@ -78,10 +84,10 @@ function Row({ it, idx }: { it: StrongItem; idx: number }) {
         </div>
       </div>
       <div className="mt-2 space-y-1">
-        <ScoreBar label="涨幅" value={nz(it.s_chg)} color="#dc2626" />
-        <ScoreBar label="量比" value={nz(it.s_vr)} color="#f97316" />
-        <ScoreBar label="换手" value={nz(it.s_to)} color="#8b5cf6" />
-        <ScoreBar label="成交额" value={nz(it.s_amt)} color="#0ea5e9" />
+        <ScoreBar label="涨幅" value={it.s_chg ?? null} color="#dc2626" />
+        <ScoreBar label="量比" value={it.s_vr ?? null} color="#f97316" />
+        <ScoreBar label="换手" value={it.s_to ?? null} color="#8b5cf6" />
+        <ScoreBar label="成交额" value={it.s_amt ?? null} color="#0ea5e9" />
       </div>
     </div>
   )

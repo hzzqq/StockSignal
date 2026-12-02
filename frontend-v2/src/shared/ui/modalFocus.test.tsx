@@ -88,6 +88,28 @@ describe('useModalFocus 焦点可达性', () => {
     expect(document.activeElement).toBe(opener)
   })
 
+  it('⑥ 父组件重渲染（onClose 引用变化）不抖动焦点，Escape 仍调最新 onClose', () => {
+    const onClose1 = vi.fn()
+    const { rerender } = render(<Host open onClose={onClose1} />)
+    const dialog = screen.getByTestId('dialog')
+    expect(document.activeElement).toBe(dialog)
+    const btnA = screen.getByRole('button', { name: '按钮 A' })
+    btnA.focus()
+
+    // 父组件重渲染：传入新的内联 onClose（引用变化，模拟调用方真实用法）
+    const onClose2 = vi.fn()
+    rerender(<Host open onClose={onClose2} />)
+
+    // 焦点仍停留在 dialog 内原元素——不因 effect teardown 把焦点拉回触发元素
+    expect(document.activeElement).toBe(btnA)
+    expect(dialog.contains(document.activeElement)).toBe(true)
+
+    // Escape 仍生效，且调用的是最新 onClose
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose2).toHaveBeenCalledTimes(1)
+    expect(onClose1).not.toHaveBeenCalled()
+  })
+
   it('⑤ 无可聚焦元素时 Tab 被 preventDefault 防逃逸', () => {
     render(
       <div>

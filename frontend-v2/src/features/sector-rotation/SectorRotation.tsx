@@ -60,14 +60,17 @@ function tileColor(chg: unknown): string {
 
 // 热力图：treemap 块大小=|净额|(亿)、颜色=涨跌幅（红涨绿跌）。
 function buildTreemapOption(items: SectorItem[]): EChartsOption {
-  const data = items.map((it) => ({
-    name: it.name ?? '—',
-    value: Math.abs(nz(it.net)) + 1, // +1 保底，避免 0 尺寸不渲染
-    itemStyle: { color: tileColor(it.chg_pct) },
-    // 存原始值（缺失存 null）：tooltip 经 fmtPct/fmtYi 显「—」，不再把 null 补成 0。
-    _chg: typeof it.chg_pct === 'number' && Number.isFinite(it.chg_pct) ? it.chg_pct : null,
-    _net: typeof it.net === 'number' && Number.isFinite(it.net) ? it.net : null,
-  }))
+  // 诚实红线：净额缺失的板块不绘制——不画「最小面积块」冒充极小净流入。
+  const data = items
+    .filter((it): it is SectorItem & { net: number } => typeof it.net === 'number' && Number.isFinite(it.net))
+    .map((it) => ({
+      name: it.name ?? '—',
+      value: Math.abs(it.net) + 1, // +1 保底，避免 0 尺寸不渲染
+      itemStyle: { color: tileColor(it.chg_pct) },
+      // 存原始值（缺失存 null）：tooltip 经 fmtPct/fmtYi 显「—」，不再把 null 补成 0。
+      _chg: typeof it.chg_pct === 'number' && Number.isFinite(it.chg_pct) ? it.chg_pct : null,
+      _net: it.net,
+    }))
   return {
     backgroundColor: 'transparent',
     tooltip: {
@@ -155,9 +158,17 @@ export function SectorRotation() {
   const inflowCnt = netValid.filter((it) => it.net > 0).length
   const inflowRatio = netValid.length ? inflowCnt / netValid.length : null
 
-  // 强弱象限坐标范围
-  const xs = valid.map((it) => nz(it.chg_pct))
-  const ys = valid.map((it) => nz(it.net))
+  // 强弱象限坐标范围（只基于有完整坐标的板块，缺失≠0）
+  const isFiniteNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+  // 热力图只需净额；象限散点涨跌幅与净额缺一不可，缺失的板块不渲染（不落到十字准线原点冒充 (0,0)）。
+  const treemapItems = valid.filter((it): it is SectorItem & { net: number } => isFiniteNum(it.net))
+  const quadItems = valid.filter(
+    (it): it is SectorItem & { net: number; chg_pct: number } => isFiniteNum(it.net) && isFiniteNum(it.chg_pct),
+  )
+  const netMissingCnt = valid.length - treemapItems.length
+  const quadMissingCnt = valid.length - quadItems.length
+  const xs = quadItems.map((it) => it.chg_pct)
+  const ys = quadItems.map((it) => it.net)
   const xMin = Math.min(0, ...(xs.length ? xs : [0]))
   const xMax = Math.max(0, ...(xs.length ? xs : [0]))
   const yMin = Math.min(0, ...(ys.length ? ys : [0]))
@@ -220,7 +231,12 @@ export function SectorRotation() {
             {tab === '🔥 热力图' && (
               <Card title="🔥 热力图（块大小=资金净流入，颜色=涨跌幅）">
                 {valid.length > 0 ? (
-                  <EChart option={buildTreemapOption(valid)} height={460} ariaLabel="行业板块 treemap 热力图，块大小代表资金净流入，颜色代表涨跌幅" />
+                  <>
+                    <EChart option={buildTreemapOption(treemapItems)} height={460} ariaLabel="行业板块 treemap 热力图，块大小代表资金净流入，颜色代表涨跌幅" />
+                    {netMissingCnt > 0 && (
+                      <div className="mt-2 text-[11px] text-sf-ink-3">{netMissingCnt} 个板块资金流数据缺失，未绘制</div>
+                    )}
+                  </>
                 ) : (
                   <div className="text-xs text-sf-ink-3">暂无板块数据。</div>
                 )}
@@ -258,9 +274,9 @@ export function SectorRotation() {
                     <span className="absolute left-2 bottom-1 text-[11px] opacity-60">左下：价量齐跌（弱势板块）</span>
                     <span className="absolute left-2 top-1 text-[11px] opacity-60">左上：涨但流出</span>
                     <span className="absolute right-2 bottom-1 text-[11px] opacity-60">右下：跌但流入</span>
-                    {valid.map((it, i) => {
-                      const left = ((nz(it.chg_pct) - xMin) / xSpan) * 100
-                      const top = 100 - ((nz(it.net) - yMin) / ySpan) * 100
+                    {quadItems.map((it, i) => {
+                      const left = ((it.chg_pct - xMin) / xSpan) * 100
+                      const top = 100 - ((it.net - yMin) / ySpan) * 100
                       return (
                         <div
                           key={it.name ?? i}
@@ -279,6 +295,9 @@ export function SectorRotation() {
                   </div>
                 ) : (
                   <div className="text-xs text-sf-ink-3">暂无板块数据。</div>
+                )}
+                {quadMissingCnt > 0 && (
+                  <div className="mt-2 text-[11px] text-sf-ink-3">{quadMissingCnt} 个板块涨跌幅/资金净额数据缺失，未绘制</div>
                 )}
                 <div className="mt-2 text-[11px] opacity-70">
                   右上象限＝价量齐升的领涨主线；左下象限＝价量齐跌的弱势板块。资金从绿（净流出）板块流向红（净流入）板块即为轮动。

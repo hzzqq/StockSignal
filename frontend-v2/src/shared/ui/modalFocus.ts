@@ -35,6 +35,13 @@ export interface ModalFocusResult {
 export function useModalFocus(open: boolean, onClose: () => void): ModalFocusResult {
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const prevActiveRef = useRef<HTMLElement | null>(null)
+  // onClose 经 ref 持有：调用方（EarningsCalendar / UserManagement 等）常传内联箭头，
+  // 父组件重渲染即换引用；若进依赖数组，effect 会 teardown/重挂，焦点在触发元素与
+  // 弹窗间抖动。最新引用通过每次渲染同步进 ref，Escape 时取 ref.current 调用。
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
 
   useEffect(() => {
     if (!open) return
@@ -46,7 +53,7 @@ export function useModalFocus(open: boolean, onClose: () => void): ModalFocusRes
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        onClose()
+        onCloseRef.current()
         return
       }
       if (e.key !== 'Tab') return
@@ -84,7 +91,7 @@ export function useModalFocus(open: boolean, onClose: () => void): ModalFocusRes
       }
       prevActiveRef.current = null
     }
-  }, [open, onClose])
+  }, [open])
 
   return { dialogRef }
 }

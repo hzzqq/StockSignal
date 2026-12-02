@@ -137,6 +137,59 @@ describe('SectorRotation 三态 + KPI + 轮动解读 + 视图切换', () => {
     }
   })
 
+  it('热力图：net 缺失的板块不进 treemap data，且显真实缺失说明（缺失≠最小面积块）', async () => {
+    mocked.mockResolvedValue({
+      items: [
+        { name: '半导体', chg_pct: 3.52, net: 18.6 },
+        { name: '白酒', chg_pct: -1.24, net: -5.3 },
+        { name: '银行', chg_pct: 0.81, net: 12.4 },
+        { name: '缺额板块', chg_pct: 1.2, net: null },
+      ],
+      src_label: '行业资金流(akshare)',
+      unavailable: [],
+      date: null,
+    })
+    renderWithClient(<SectorRotation />)
+    await screen.findByText('板块数量')
+    // 诚实说明：N 为真实统计（1 个）
+    expect(screen.getByText('1 个板块资金流数据缺失，未绘制')).toBeTruthy()
+    // treemap series data 不含净额缺失的板块
+    type TreemapOption = { series: [{ data: { name: string }[] }] }
+    const treemapOpt = chartOptions[0] as TreemapOption
+    const names = treemapOpt.series[0].data.map((d) => d.name)
+    expect(names).not.toContain('缺额板块')
+    expect(names).toEqual(['半导体', '白酒', '银行'])
+  })
+
+  it('强弱象限：缺任一坐标的板块不渲染散点，且显真实缺失说明（缺失≠原点）', async () => {
+    mocked.mockResolvedValue({
+      items: [
+        { name: '半导体', chg_pct: 2.0, net: 10 },
+        { name: '白酒', chg_pct: 1.5, net: 8 },
+        { name: '银行', chg_pct: 0.8, net: 6 },
+        { name: '地产', chg_pct: -2.0, net: -8 },
+        { name: '钢铁', chg_pct: -1.5, net: -6 },
+        { name: '煤炭', chg_pct: -1.0, net: -4 },
+        { name: '缺涨板块', chg_pct: null, net: 4 },
+        { name: '缺额板块', chg_pct: 0.3, net: null },
+      ],
+      src_label: '行业资金流(akshare)',
+      unavailable: [],
+      date: null,
+    })
+    renderWithClient(<SectorRotation />)
+    await screen.findByText('板块数量')
+    fireEvent.click(screen.getByText('🔄 强弱象限'))
+    expect(await screen.findByText('🔄 强弱象限（涨跌幅 × 资金净额）')).toBeTruthy()
+    // 诚实说明：N 为真实统计（2 个）
+    expect(screen.getByText('2 个板块涨跌幅/资金净额数据缺失，未绘制')).toBeTruthy()
+    // 缺坐标的板块不渲染散点（标签不出现）
+    expect(screen.queryByText('缺涨板块')).toBeNull()
+    expect(screen.queryByText('缺额板块')).toBeNull()
+    // 有完整数据的板块正常渲染散点
+    expect(screen.getAllByText('半导体').length).toBeGreaterThan(0)
+  })
+
   it('轮动解读：avg/inflowRatio 只对有效样本计算（缺失不按 0 摊薄）', async () => {
     const items = [
       ...Array.from({ length: 6 }, (_, i) => ({ name: `强板块${i + 1}`, chg_pct: 2.0, net: 5.0 })),

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Strong } from './Strong'
@@ -115,6 +115,30 @@ describe('Strong 三态 + 榜单 + 仅看上涨过滤', () => {
     expect(smStrong.tagName).toBe('STRONG')
     expect(smStrong.textContent).toBe(SM_PHRASE)
     expect(smStrong.style.color).toContain('var(--color-brand-1)')
+  })
+
+  it('子评分缺失：ScoreBar 收 null 显「—」不渲染填充条（不补 0）', async () => {
+    mocked.mockResolvedValue({
+      items: [
+        { rank: 1, code: '688256', name: '寒武纪', price: 95.0, chg: 5.6, amount: 2e9, turnover: 8.0, vol_ratio: 2.1, score: 88.3, s_chg: null, s_vr: null, s_to: null, s_amt: null },
+        { rank: 2, code: '300750', name: '宁德时代', price: 210.0, chg: 2.1, amount: 4e9, turnover: 3.0, vol_ratio: 1.5, score: 71.4, s_chg: 80.0, s_vr: 70.0, s_to: 60.0, s_amt: 95.0 },
+      ],
+      src_label: '东财实时快照（直连）',
+      kicked: [],
+      unavailable: [],
+      date: null,
+    })
+    renderWithClient(<Strong />)
+    await screen.findByText('榜单标的')
+
+    // 四处子评分均缺失的行：显 4 个「—」，无任何填充条（宽度样式 span）
+    const missingRow = screen.getByText('寒武纪').closest('div.border') as HTMLElement
+    expect(within(missingRow).getAllByText('—').length).toBe(4)
+    expect(missingRow.querySelectorAll('span[style*="width"]').length).toBe(0)
+
+    // 对照：子评分齐全的行渲染 4 条填充条
+    const okRow = screen.getByText('宁德时代').closest('div.border') as HTMLElement
+    expect(okRow.querySelectorAll('span[style*="width"]').length).toBe(4)
   })
 
   it('分节标题 SectionTitle：实时强势榜 h2 带 brand-2 左条', async () => {
