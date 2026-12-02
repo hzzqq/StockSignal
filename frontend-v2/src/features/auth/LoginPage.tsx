@@ -122,12 +122,14 @@ export function LoginPage() {
             'radial-gradient(600px 420px at 12% 8%, color-mix(in srgb, var(--color-brand-1) 9%, transparent) 0%, transparent 70%), radial-gradient(560px 400px at 88% 92%, color-mix(in srgb, var(--color-brand-2) 8%, transparent) 0%, transparent 70%)',
         }}
       />
-      <div className="relative m-auto w-full max-w-[980px] grid grid-cols-1 md:grid-cols-[0.46fr_0.54fr] gap-8">
+      {/* 宽屏自适应：桌面（lg+）总宽放宽到 1200px，左栏（行情台）占 55% 主导视觉，
+          右栏表单 460px 居中——此前 980px 上限在 1920 宽屏下只占半屏，被老板判「太窄」。 */}
+      <div className="relative m-auto w-full max-w-[1200px] grid grid-cols-1 lg:grid-cols-[0.55fr_0.45fr] gap-8 lg:gap-10">
         {/* ── 左栏：合并行情台（品牌 + 温度 + 市场 + 上证分时 + 今日推荐） ── */}
         <MarketBriefing />
 
         {/* ── 右栏：登录 / 注册表单 ── */}
-        <div className="max-w-[420px] w-full mx-auto">
+        <div className="max-w-[460px] w-full mx-auto">
           <div className="text-center mb-6">
             {/* 品牌 chip：与左栏 hero 卡同款品牌语言，替代原先的 🔑 emoji 前缀 */}
             <span

@@ -167,7 +167,8 @@ export function MarketBriefing() {
       {/* 今日市场 */}
       <div className="rounded-card bg-sf-surface border border-sf-line p-5">
         <CardTitle>今日市场</CardTitle>
-        <div className="grid grid-cols-2 gap-3">
+        {/* 宽屏 4 指标一行（桌面左栏 ~680px 时单行更饱满），窄屏回落 2×2 */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <DeskMetric label="上涨家数" value={up} color="var(--color-ss-up)" dash={dash} />
           <DeskMetric label="下跌家数" value={down} color="var(--color-ss-down)" dash={dash} />
           <DeskMetric label="涨停" value={limitUp} color="var(--color-ss-up)" dash={dash} />
