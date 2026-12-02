@@ -31,6 +31,12 @@ from modules import ai_specialists
 # 事件 / 新闻类提问关键词
 EVENT_KW = ["事件", "新闻", "公告", "消息", "舆情", "资讯", "报道", "利好", "利空", "最近发生", "近期"]
 
+# ai_consult 单标的深取数预算：_gather_one_stock 内含 run_analysis 多源降级重试链，
+# 实测最坏 42.2s（2026-12-02，000021），必须显著大于 CALL_TIMEOUT_CAP(12s)，
+# 否则慢源标的被整批截断成 None → 误触「数据不可用」诚实降级闸门。
+# 90s 与 backend_fastapi/main.py:165 full 模式预算对齐。
+AI_GATHER_TIMEOUT = 90
+
 logger = logging.getLogger(__name__)
 
 
@@ -626,7 +632,9 @@ def _build_llm_prompt(
         # R-03：共享有界线程池 fetch_many（_safe 内部已 catch 异常 → None，等价旧 except pass 语义）
         from modules.fetch_parallel import fetch_many
         _tasks = [(c, lambda c=c, n=n: _gather_one_stock(c, n)) for c, n in uniq]
-        _raw = fetch_many(_tasks, max_workers=min(6, len(uniq)))
+        # timeout 必须显式放宽：默认 CALL_TIMEOUT_CAP(12s) < 慢源标的实测最坏 42.2s，
+        # 会把「慢但真实」的深取数截断成 None → 误触诚实降级闸门（数据闸门本身不动）。
+        _raw = fetch_many(_tasks, max_workers=min(6, len(uniq)), timeout=AI_GATHER_TIMEOUT)
         for code, result in _raw.items():
             if result is None:
                 continue

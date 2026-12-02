@@ -36,11 +36,12 @@ const POLL_INTERVAL = 1500
 /**
  * 前端轮询等待上限按任务类型分级（B 修复：此前统一 30s，对分钟级 ai_research/
  * quant_research 会「假超时」——后端仍在跑，前端却报错）。
- *  - ai_consult：短任务，30s；
+ *  - ai_consult：后端单标的深取数预算 AI_GATHER_TIMEOUT=90s（含 run_analysis
+ *    多源降级重试链，慢源标的实测最坏 ~42s），前端 95s = 90s + 轮询间隔余量；
  *  - ai_research / quant_research 及其他未知类型（保守放宽）：600s。
  * 超时 ≠ 后端失败：停止轮询并如实提示「任务仍在后台运行」，保留重新提问入口。
  */
-const POLL_TIMEOUT_CONSULT = 30000
+const POLL_TIMEOUT_CONSULT = 95000
 const POLL_TIMEOUT_RESEARCH = 600000
 
 function pollTimeoutFor(taskType: string | undefined, mode: 'quick' | 'research'): number {
