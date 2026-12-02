@@ -116,8 +116,11 @@ export function MarketBriefing() {
         </div>
       )}
 
-      {/* 资金温度 */}
-      <div className="rounded-card bg-sf-surface border border-sf-line p-5">
+      {/* ── Bento 双列（老板 2026-12-02 定案）：温度｜市场 / 分时｜推荐，
+          窄屏自动回落单列堆叠；items-start 保持各卡自然高度不互相拉伸 ── */}
+      <div className="grid gap-4 sm:grid-cols-2 items-start">
+        {/* 资金温度 */}
+        <div className="rounded-card bg-sf-surface border border-sf-line p-5">
         <CardTitle
           right={
             <span
@@ -167,8 +170,8 @@ export function MarketBriefing() {
       {/* 今日市场 */}
       <div className="rounded-card bg-sf-surface border border-sf-line p-5">
         <CardTitle>今日市场</CardTitle>
-        {/* 宽屏 4 指标一行（桌面左栏 ~680px 时单行更饱满），窄屏回落 2×2 */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {/* 宽屏 Bento 卡内 2×2 指标（双列后卡宽 ~320px，一行四列会挤）；窄屏单列时同样适用 */}
+        <div className="grid grid-cols-2 gap-3">
           <DeskMetric label="上涨家数" value={up} color="var(--color-ss-up)" dash={dash} />
           <DeskMetric label="下跌家数" value={down} color="var(--color-ss-down)" dash={dash} />
           <DeskMetric label="涨停" value={limitUp} color="var(--color-ss-up)" dash={dash} />
@@ -192,6 +195,7 @@ export function MarketBriefing() {
 
       {/* 今日推荐：P1 量化信号 top_long 前 5 + 行业资金流净额前 3 */}
       <PicksCard picks={picks.data ?? null} dash={dash} />
+      </div>
     </div>
   )
 }
