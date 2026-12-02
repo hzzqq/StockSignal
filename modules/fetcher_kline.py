@@ -77,6 +77,7 @@ from modules.fetcher_core import (  # noqa: F401
     _daily_date_str,
     _legacy_daily_cache_key,
     CACHE_NO_EXPIRE_SECONDS,
+    DAILY_FULL_MIN_SLICE_ROWS,
     DAILY_TTL_HOURS_TODAY,
 )
 
@@ -309,14 +310,23 @@ class KlineMixin:
                 as_dataframe=False, max_age_seconds=CACHE_NO_EXPIRE_SECONDS,
             )
             if isinstance(cov, dict) and _daily_interval_covers(cov, start, end):
+                # F 批次 D1（qfq 基准漂移修复）：整行 updated_at 在每次合并时都被
+                # 刷新，无法代表窗口外旧行的真实抓取年龄——前复权除权后新抓窗口内
+                # 是新基准、窗口外是旧基准，混串且永不重取。故此处**不过期**读出
+                # 全量行，改由 _daily_full_slice_fresh 按「请求区间内最老行的
+                # fetched_at」判新鲜；不新鲜则走下方原逻辑回源重取，合并自然替换旧行。
+                full_key = _build_cache_key("daily_full", symbol=symbol, adjust=adjust)
                 cached_full = self._read_cache(
-                    conn, "daily_cache",
-                    _build_cache_key("daily_full", symbol=symbol, adjust=adjust),
-                    max_age_hours=max_age_hours,
+                    conn, "daily_cache", full_key,
+                    max_age_seconds=CACHE_NO_EXPIRE_SECONDS,
                 )
                 if cached_full is not None and not cached_full.empty:
                     sliced = _daily_slice_by_window(cached_full, start, end)
-                    if not sliced.empty:
+                    if (not sliced.empty
+                            and len(sliced) >= DAILY_FULL_MIN_SLICE_ROWS
+                            and self._daily_full_slice_fresh(
+                                conn, full_key, sliced, end, today_str)):
+                        sliced = sliced.drop(columns=["fetched_at"], errors="ignore")
                         observe_cache_hit("L1", True)  # T-272①：L1 SQLite 命中计数
                         _meta("cache", False, sliced)
                         _l0_put(sliced, "cache", False)
@@ -393,7 +403,7 @@ class KlineMixin:
                     if isinstance(stale_full, pd.DataFrame) and not stale_full.empty:
                         stale_sliced = _daily_slice_by_window(stale_full, start, end)
                         if len(stale_sliced) >= 60:
-                            stale = stale_sliced
+                            stale = stale_sliced.drop(columns=["fetched_at"], errors="ignore")
                 if stale is not None:
                     logger.debug(f"[StockFetcher] L5-缓存兜底 OK {symbol}")
                     _fetcher_mod.observe_cache_fallback("L5", True,
@@ -453,10 +463,24 @@ class KlineMixin:
             existing = None
         if existing is not None and not existing.empty and "date" in existing.columns:
             # 诚实并集合并：两边 date 统一为 datetime，避免 str/Timestamp 混排导致 sort_values 报错。
+            # F 批次 D1：新抓行逐行打 fetched_at（本次抓取时刻），供快路径按
+            # 「请求区间内最老行年龄」判新鲜——这是消灭 qfq 基准漂移混串的根基。
+            fetch_ts = now_cst_naive()
             new_norm = new_df.copy()
             new_norm["date"] = pd.to_datetime(new_norm["date"], errors="coerce")
+            new_norm["fetched_at"] = fetch_ts
             existing_norm = existing.copy()
             existing_norm["date"] = pd.to_datetime(existing_norm["date"], errors="coerce")
+            if "fetched_at" in existing_norm.columns:
+                # 既有行保留原始抓取时间（逐行年龄保持真实）；个别缺失行回填本次合并时刻
+                existing_norm["fetched_at"] = existing_norm["fetched_at"].where(
+                    existing_norm["fetched_at"].notna(), fetch_ts
+                )
+            else:
+                # 旧存量行（修复前落盘）无原始抓取时间，统一回填为本次合并时刻——
+                # 诚实说明：这等价于「从本次起重新计时」（一次性成本），之后逐行
+                # 年龄随真实抓取滚动，不再被整行 updated_at 刷新伪装成新鲜。
+                existing_norm["fetched_at"] = fetch_ts
             merged = (
                 pd.concat([existing_norm, new_norm], ignore_index=True)
                 .drop_duplicates(subset=["date"], keep="last")
@@ -466,7 +490,10 @@ class KlineMixin:
         else:
             new_norm = new_df.copy()
             new_norm["date"] = pd.to_datetime(new_norm["date"], errors="coerce")
+            new_norm["fetched_at"] = now_cst_naive()
             merged = new_norm.sort_values("date").reset_index(drop=True)
+        # fetched_at 统一为 datetime64（混合 str/Timestamp 会让 to_json(date_format="iso") 报错）
+        merged["fetched_at"] = pd.to_datetime(merged["fetched_at"], errors="coerce")
         self._write_cache(conn, "daily_cache", full_key, merged)
         dates = pd.to_datetime(merged["date"], errors="coerce").dropna()
         if not dates.empty:
@@ -475,6 +502,39 @@ class KlineMixin:
                 "end": _daily_date_str(dates.max()),
             }
             self._write_cache(conn, "daily_cache", cov_key, cov)
+
+    def _daily_full_slice_fresh(self, conn, full_key, sliced, end, today_str) -> bool:
+        """daily_full 快路径新鲜度判定（F 批次 D1：qfq 基准漂移修复）。
+
+        整行 updated_at 每次合并都会刷新，无法反映窗口外旧行的真实抓取年龄；
+        改按**请求区间内最老行的 fetched_at 年龄**判新鲜：
+
+        - 末端含当日：沿用既有「当日 6h」口径（A股 15:00 收盘后源端才产出当日
+          完整日线，收盘后必须回源取当日新值）；
+        - 纯历史区间：config ``cache_days`` 口径（历史收盘价本身不变，但前复权
+          qfq 基准会随新除权除息回溯调整，超龄重取以免价格口径漂移——与
+          fetcher_core 的 TTL 策略注释同源）；qfq 与非 qfq 统一口径，非 qfq
+          重复抓无害；
+        - 切片无 fetched_at 列（修复前旧存量行）或个别行缺失/损坏：无完整逐行
+          信息 → 按旧行为整行 updated_at 兜底判定（当日 6h / 历史 cache_days），
+          下一轮合并回填 fetched_at 后自动恢复逐行真实年龄。
+        """
+        if "fetched_at" in sliced.columns:
+            ages = pd.to_datetime(sliced["fetched_at"], errors="coerce")
+            if ages.notna().all():
+                if end == today_str:
+                    threshold_seconds = DAILY_TTL_HOURS_TODAY * 3600
+                else:
+                    threshold_seconds = float(getattr(self, "cache_days", 7)) * 86400
+                age_seconds = (
+                    now_cst_naive() - ages.min().to_pydatetime()
+                ).total_seconds()
+                return age_seconds <= threshold_seconds
+            # 个别行 fetched_at 缺失/损坏 → 无完整逐行信息，落整行兜底
+        if end == today_str:
+            return self._read_cache(conn, "daily_cache", full_key,
+                                    max_age_hours=DAILY_TTL_HOURS_TODAY) is not None
+        return self._read_cache(conn, "daily_cache", full_key) is not None
 
     def get_kline(self, symbol, start="2024-01-01", end=None, period="daily", adjust="qfq"):
         """

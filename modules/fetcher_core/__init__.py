@@ -289,6 +289,13 @@ DAILY_FULL_MAX_SPAN_DAYS = 1095
 # 的 max_age 读取它；数据行仍按上面的 TTL 严格判定。
 CACHE_NO_EXPIRE_SECONDS = 10 ** 9
 
+# daily_full 快路径切片行数下限（F 批次 D2 附带）：cov 只记 min/max 边界，无法证明
+# 行连续性——切片行数过少说明全量行残缺（源端截断/手工污染），低于下限一律回源
+# 重取并合并，绝不拿两三行碎片冒充数月区间。
+# 刻意**不采用**「请求窗口天数 > 行数×1.5」的日历比例启发式：A股周末+节假日使
+# 日历天/交易日 ≈ 1.45，长假后极易误伤正常序列，故只取绝对行数下限。
+DAILY_FULL_MIN_SLICE_ROWS = 3
+
 
 def _legacy_daily_cache_key(symbol, start, end, adjust) -> str:
     """兼容反查：由「标的 + 区间 + 复权」拼出**旧形态**日线缓存键。
