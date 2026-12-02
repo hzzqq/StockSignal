@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { EChartsOption } from 'echarts'
 import { getPublicIndexIntraday, getPublicOverview, getPublicPicks } from '@/api/read'
@@ -13,6 +14,12 @@ import { EChart } from '@/shared/charts/EChart'
  *   2. 「AI 信号」改为「今日推荐」：P1 量化信号 top_long 前 5（带信号数据日）
  *      + 行业资金流净额前 3 板块（public-picks 端点）——比孤零零的「看多 20 只」
  *      更贴近股民口味，且每条数据都有真实出处与数据日标注。
+ *
+ * 排版重设计（2026-12-01 老板需求「要美观、好看」）：
+ *   - 品牌区改 hero 卡（品牌渐变背景 + 顶部品牌渐变条 + logo tile）；
+ *   - 五卡标题统一 `CardTitle`（左 accent 竖条 + 可选右侧插槽），视觉层次一致；
+ *   - 分时图 yAxis splitNumber:4 + axisLabel.hideOverlap 治标签挤压；
+ *   - 推荐两列表改 divide-y 分隔线 + py-1.5 收紧行距。
  *
  * 诚实红线（与 public-overview 一致）：
  *   - 全部无鉴权脱敏只读端点；缺失字段显「—」，不补 0、不编造；
@@ -59,12 +66,33 @@ export function MarketBriefing() {
 
   return (
     <div className="space-y-4">
-      {/* 品牌区 */}
-      <div className="rounded-card bg-sf-surface border border-sf-line p-5">
-        <div className="flex items-center gap-3 mb-2">
-          <span className="text-3xl" aria-hidden="true">📊</span>
+      {/* 品牌区（hero）：与右栏渐变按钮同款品牌语言，制造视觉锚点 */}
+      <div
+        className="rounded-card border p-5 relative overflow-hidden"
+        style={{
+          background:
+            'linear-gradient(145deg, color-mix(in srgb, var(--color-brand-1) 10%, var(--color-sf-surface)) 0%, var(--color-sf-surface) 100%)',
+          borderColor: 'color-mix(in srgb, var(--color-brand-1) 30%, var(--color-sf-line))',
+        }}
+      >
+        <div
+          aria-hidden="true"
+          className="absolute top-0 left-0 right-0 h-1"
+          style={{
+            background:
+              'linear-gradient(90deg, var(--color-brand-1) 0%, var(--color-brand-2) 50%, var(--color-brand-1) 100%)',
+          }}
+        />
+        <div className="flex items-center gap-3 mb-2.5">
+          <span
+            aria-hidden="true"
+            className="inline-flex items-center justify-center w-11 h-11 rounded-tile text-2xl shrink-0"
+            style={{ background: 'color-mix(in srgb, var(--color-brand-1) 14%, transparent)' }}
+          >
+            📊
+          </span>
           <div>
-            <div className="text-[1.25rem] font-extrabold text-sf-ink">StockSignal</div>
+            <div className="text-[1.3rem] font-extrabold text-sf-ink leading-tight">StockSignal</div>
             <div className="text-label text-sf-ink-3">A股事件驱动投资分析平台</div>
           </div>
         </div>
@@ -90,19 +118,22 @@ export function MarketBriefing() {
 
       {/* 资金温度 */}
       <div className="rounded-card bg-sf-surface border border-sf-line p-5">
-        <div className="flex items-center gap-2 mb-3">
-          <span className="text-title font-medium text-sf-ink-2">资金温度</span>
-          <span
-            className="text-label font-semibold rounded-full px-2 py-0.5"
-            style={{
-              background: 'color-mix(in srgb, var(--color-brand-1) 12%, transparent)',
-              color: 'var(--color-brand-1)',
-              border: '1px solid color-mix(in srgb, var(--color-brand-1) 30%, transparent)',
-            }}
-          >
-            {data?.cycle ?? '快照'}
-          </span>
-        </div>
+        <CardTitle
+          right={
+            <span
+              className="text-label font-semibold rounded-full px-2 py-0.5 shrink-0"
+              style={{
+                background: 'color-mix(in srgb, var(--color-brand-1) 12%, transparent)',
+                color: 'var(--color-brand-1)',
+                border: '1px solid color-mix(in srgb, var(--color-brand-1) 30%, transparent)',
+              }}
+            >
+              {data?.cycle ?? '快照'}
+            </span>
+          }
+        >
+          资金温度
+        </CardTitle>
         <div className="flex items-center gap-3">
           <div
             className="text-[2rem] font-black tabular-nums min-w-[62px] text-center"
@@ -135,7 +166,7 @@ export function MarketBriefing() {
 
       {/* 今日市场 */}
       <div className="rounded-card bg-sf-surface border border-sf-line p-5">
-        <div className="text-title font-medium text-sf-ink-2 mb-3">今日市场</div>
+        <CardTitle>今日市场</CardTitle>
         <div className="grid grid-cols-2 gap-3">
           <DeskMetric label="上涨家数" value={up} color="var(--color-ss-up)" dash={dash} />
           <DeskMetric label="下跌家数" value={down} color="var(--color-ss-down)" dash={dash} />
@@ -160,6 +191,29 @@ export function MarketBriefing() {
 
       {/* 今日推荐：P1 量化信号 top_long 前 5 + 行业资金流净额前 3 */}
       <PicksCard picks={picks.data ?? null} dash={dash} />
+    </div>
+  )
+}
+
+/** 统一卡片标题：左 accent 竖条 + 标题 + 可选右侧插槽（chip / 日期涨跌），五卡样式一致。 */
+function CardTitle({
+  children,
+  accent = 'var(--color-brand-1)',
+  right,
+}: {
+  children: ReactNode
+  accent?: string
+  right?: ReactNode
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 mb-3">
+      <span
+        className="text-title font-medium text-sf-ink-2 border-l-[3px] pl-2"
+        style={{ borderColor: accent }}
+      >
+        {children}
+      </span>
+      {right != null ? <div className="flex items-center min-w-0">{right}</div> : null}
     </div>
   )
 }
@@ -195,7 +249,9 @@ function IndexIntradayCard({
     yAxis: {
       type: 'value',
       scale: true,
-      axisLabel: { fontSize: 10 },
+      // splitNumber 固定 4 段 + hideOverlap：治窄幅行情下 y 轴标签互相挤压重叠
+      splitNumber: 4,
+      axisLabel: { fontSize: 10, hideOverlap: true },
       splitLine: { lineStyle: { opacity: 0.25 } },
     },
     series: [
@@ -211,23 +267,21 @@ function IndexIntradayCard({
 
   return (
     <div className="rounded-card bg-sf-surface border border-sf-line p-5">
-      <div className="flex items-baseline justify-between mb-2">
-        <span
-          className="text-title font-medium text-sf-ink-2 border-l-[3px] pl-2"
-          style={{ borderColor: 'var(--color-brand-1)' }}
-        >
-          上证分时
-        </span>
-        <span className="text-label text-sf-ink-3 tabular-nums">
-          {date ?? '—'}
-          {pct != null ? (
-            <b style={{ color: lineColor }} className="ml-1.5">
-              {pct >= 0 ? '+' : ''}
-              {pct.toFixed(2)}%
-            </b>
-          ) : null}
-        </span>
-      </div>
+      <CardTitle
+        right={
+          <span className="text-label text-sf-ink-3 tabular-nums">
+            {date ?? '—'}
+            {pct != null ? (
+              <b style={{ color: lineColor }} className="ml-1.5">
+                {pct >= 0 ? '+' : ''}
+                {pct.toFixed(2)}%
+              </b>
+            ) : null}
+          </span>
+        }
+      >
+        上证分时
+      </CardTitle>
       {rows.length ? (
         <EChart
           option={option}
@@ -253,12 +307,7 @@ function PicksCard({ picks, dash }: { picks: PublicPicksView | null; dash: strin
 
   return (
     <div className="rounded-card bg-sf-surface border border-sf-line p-5">
-      <div
-        className="text-title font-medium text-sf-ink-2 mb-2 border-l-[3px] pl-2"
-        style={{ borderColor: 'var(--color-brand-2)' }}
-      >
-        今日推荐
-      </div>
+      <CardTitle accent="var(--color-brand-2)">今日推荐</CardTitle>
 
       {/* 股票（P1 量化信号 top_long 前 5） */}
       <div className="text-label text-sf-ink-3 mb-1">
@@ -266,9 +315,9 @@ function PicksCard({ picks, dash }: { picks: PublicPicksView | null; dash: strin
         {picks?.stocks_as_of ? ` · 信号数据日 ${picks.stocks_as_of}` : ''}
       </div>
       {stocks.length ? (
-        <ul className="m-0 p-0 list-none space-y-1 mb-3">
+        <ul className="m-0 p-0 list-none divide-y divide-sf-line/40 mb-3">
           {stocks.map((s) => (
-            <li key={s.code} className="flex items-center justify-between text-[0.86rem]">
+            <li key={s.code} className="flex items-center justify-between text-[0.86rem] py-1.5">
               <span className="text-sf-ink">
                 {s.name ?? dash}
                 <span className="text-sf-ink-3 text-label ml-1.5">{s.code}</span>
@@ -286,12 +335,12 @@ function PicksCard({ picks, dash }: { picks: PublicPicksView | null; dash: strin
       {/* 板块（行业资金流净额前 3） */}
       <div className="text-label text-sf-ink-3 mb-1">活跃板块（行业资金净流入领先）</div>
       {sectors.length ? (
-        <ul className="m-0 p-0 list-none space-y-1">
+        <ul className="m-0 p-0 list-none divide-y divide-sf-line/40">
           {sectors.map((s) => {
             // 净额为文本（后端补「亿」单位）；'-' 前缀 = 净流出 → 绿（交易屏语义）
             const netOut = typeof s.net === 'string' && s.net.trim().startsWith('-')
             return (
-              <li key={s.industry} className="flex items-center justify-between text-[0.86rem]">
+              <li key={s.industry} className="flex items-center justify-between text-[0.86rem] py-1.5">
                 <span className="text-sf-ink font-medium">{s.industry}</span>
                 <span className="tabular-nums font-semibold" style={{ color: netOut ? 'var(--color-ss-down)' : 'var(--color-ss-up)' }}>
                   {s.net ?? dash}

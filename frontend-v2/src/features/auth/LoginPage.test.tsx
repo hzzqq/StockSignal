@@ -94,7 +94,11 @@ describe('LoginPage · 登录页 · 双态 + 端到端登录 + 行情台', () =>
     renderLP()
     expect(screen.getByText(/放心交给 StockSignal/)).toBeTruthy()
     fireEvent.click(screen.getByText(/去登录/))
-    expect(screen.getByText('🔑 登录 StockSignal')).toBeTruthy()
+    // 2026-12-01 排版重设计：h1 改一行式「登录 + 渐变字 StockSignal」（🔑 emoji 由品牌 chip 取代）。
+    // StockSignal 包在渐变字 span 里，getByText 只匹配直接文本节点 → 用 heading role 断言整体。
+    const h1 = screen.getByRole('heading', { level: 1 })
+    expect(h1.textContent).toContain('登录')
+    expect(h1.textContent).toContain('StockSignal')
   })
 
   it('表单态：一键填演示账号 → 用户名/密码预填', () => {

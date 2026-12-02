@@ -21,6 +21,12 @@ import { Button } from '@/shared/ui/Button'
  *      右栏 = 登录/注册双模式表单（2026-11-21 接入开放注册，后端
  *      POST /api/auth/register 早已存在）+ 演示账号一键填充。
  *
+ * 排版重设计（2026-12-01 老板需求「要美观、好看」）：
+ *   - 环境光晕装饰层（品牌色 radial 渐变，aria-hidden 不进读屏）；
+ *   - 标题区改「品牌 chip + 一行式 h1（StockSignal 走 brand-grad-text 渐变字）」；
+ *   - form p-7 space-y-5、inputs px-3.5 py-2.5 提升呼吸感；
+ *   - 演示账号三按钮改 grid-cols-3 等宽单行，脚注收紧 mt-7。
+ *
  * 注册语义（诚实红线）：
  *   - 注册成功**不自动登录**（后端不发 token）——回填用户名并提示「请登录」；
  *   - 角色固定 user（后端 register_user 硬编码，前端无提权入口）；
@@ -105,18 +111,39 @@ export function LoginPage() {
     // h-screen 固定 100vh + overflow-y-auto 才是真正的滚动边界。
     // 居中用 m-auto 而非 items-center：内容高于视口时 margin-auto 归零贴顶，
     // 完整可滚（flex 居中溢出会把顶部裁进不可达区）。
-    <div className="h-screen overflow-y-auto flex bg-sf-bg px-6 py-10 text-sf-ink">
-      <div className="m-auto w-full max-w-[980px] grid grid-cols-1 md:grid-cols-[0.46fr_0.54fr] gap-8">
+    <div className="relative h-screen overflow-y-auto flex bg-sf-bg px-6 py-10 text-sf-ink">
+      {/* 环境光晕（纯装饰）：两块品牌色 radial 渐变营造氛围层次；fixed 定位不随滚动
+          移动、pointer-events-none 不挡交互、aria-hidden 不进读屏。 */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(600px 420px at 12% 8%, color-mix(in srgb, var(--color-brand-1) 9%, transparent) 0%, transparent 70%), radial-gradient(560px 400px at 88% 92%, color-mix(in srgb, var(--color-brand-2) 8%, transparent) 0%, transparent 70%)',
+        }}
+      />
+      <div className="relative m-auto w-full max-w-[980px] grid grid-cols-1 md:grid-cols-[0.46fr_0.54fr] gap-8">
         {/* ── 左栏：合并行情台（品牌 + 温度 + 市场 + 上证分时 + 今日推荐） ── */}
         <MarketBriefing />
 
         {/* ── 右栏：登录 / 注册表单 ── */}
         <div className="max-w-[420px] w-full mx-auto">
           <div className="text-center mb-6">
-            <h1 className="text-[2.2rem] font-black leading-tight mb-1.5">
-              🔑 {isRegister ? '注册 StockSignal' : '登录 StockSignal'}
+            {/* 品牌 chip：与左栏 hero 卡同款品牌语言，替代原先的 🔑 emoji 前缀 */}
+            <span
+              className="inline-flex items-center gap-1.5 text-label font-semibold rounded-full px-3 py-1 mb-3"
+              style={{
+                background: 'color-mix(in srgb, var(--color-brand-1) 12%, transparent)',
+                color: 'var(--color-brand-1)',
+                border: '1px solid color-mix(in srgb, var(--color-brand-1) 30%, transparent)',
+              }}
+            >
+              📊 A股事件驱动投资分析平台
+            </span>
+            <h1 className="text-[2rem] font-black leading-tight mb-1.5">
+              {isRegister ? '注册' : '登录'} <span className="brand-grad-text">StockSignal</span>
             </h1>
-            <p className="text-[0.95rem] text-sf-ink-2 m-0">
+            <p className="text-[0.92rem] text-sf-ink-2 m-0 leading-relaxed">
               {isRegister
                 ? '注册后使用新账号登录；新账号为普通用户角色'
                 : '登录后解锁行情看板、个股分析、形态选股等全部功能'}
@@ -158,7 +185,7 @@ export function LoginPage() {
 
           <form
             onSubmit={onSubmit}
-            className="rounded-card bg-sf-surface border border-sf-line p-6 space-y-4"
+            className="rounded-card bg-sf-surface border border-sf-line p-7 space-y-5"
           >
             <div>
               <label htmlFor="login-username" className="block text-label text-sf-ink-2 mb-1.5">
@@ -168,7 +195,7 @@ export function LoginPage() {
                 id="login-username"
                 name="username"
                 autoComplete="username"
-                className="w-full px-3 py-2 rounded-tile bg-sf-surface-2 border border-sf-line outline-none focus:border-sf-accent"
+                className="w-full px-3.5 py-2.5 rounded-tile bg-sf-surface-2 border border-sf-line outline-none focus:border-sf-accent"
                 placeholder={isRegister ? '2-32 位：字母/数字/下划线/中文' : '请输入用户名'}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -186,7 +213,7 @@ export function LoginPage() {
                 name="password"
                 type="password"
                 autoComplete={isRegister ? 'new-password' : 'current-password'}
-                className="w-full px-3 py-2 rounded-tile bg-sf-surface-2 border border-sf-line outline-none focus:border-sf-accent"
+                className="w-full px-3.5 py-2.5 rounded-tile bg-sf-surface-2 border border-sf-line outline-none focus:border-sf-accent"
                 placeholder={isRegister ? '至少 8 位' : '请输入密码'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -205,7 +232,7 @@ export function LoginPage() {
                   name="confirm"
                   type="password"
                   autoComplete="new-password"
-                  className="w-full px-3 py-2 rounded-tile bg-sf-surface-2 border border-sf-line outline-none focus:border-sf-accent"
+                  className="w-full px-3.5 py-2.5 rounded-tile bg-sf-surface-2 border border-sf-line outline-none focus:border-sf-accent"
                   placeholder="再输入一次密码"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
@@ -239,9 +266,9 @@ export function LoginPage() {
             </Button>
           </form>
 
-          {/* 演示账号一键填充（登录模式专用） */}
+          {/* 演示账号一键填充（登录模式专用）：三按钮等宽单行，视觉更整齐 */}
           {!isRegister && (
-            <div className="flex gap-2 flex-wrap mt-3.5">
+            <div className="grid grid-cols-3 gap-2 mt-3.5">
               <Button
                 variant="secondary"
                 size="sm"
@@ -284,7 +311,7 @@ export function LoginPage() {
             </div>
           )}
 
-          <div className="text-center text-[0.75rem] text-sf-ink-2 mt-8">
+          <div className="text-center text-[0.75rem] text-sf-ink-2 mt-7">
             StockSignal · 仅供学习与研究所用，不构成投资建议
           </div>
         </div>
