@@ -3,10 +3,13 @@ import { LoginData, parseEnvelope, type LoginResult } from '@/api/schema'
 
 /**
  * 登录契约回归：从真实 schema.ts import（不复制粘贴 schema，避免自证）。
- * 覆盖真后端 data.token / MSW data.access_token 双字段名，以及「两字段都缺必抛错」
- * 的诚实红线（禁止 ?? '' / 默认值兜底）。纯本地单测，不依赖网络 / DOM。
+ *
+ * 2026-12-04 契约单一化：真后端与 MSW 统一返回 `data.token`，
+ * 前端内部的 `access_token` 只是 transform 归一结果，不再兼容旧别名
+ * （MSW 曾返回 data.access_token，已对齐真后端）。
+ * 诚实红线：缺 token / 空串 token 必须抛错，禁止 `?? ''` 兜底。
  */
-describe('LoginData — 双字段名兼容 + 无静默兜底', () => {
+describe('LoginData — 单一 token 字段 + 无静默兜底', () => {
   it('真后端形状（完整信封 data.token + user）→ parseEnvelope + LoginData 归一成功', () => {
     const raw = {
       status: 'ok',
@@ -32,20 +35,11 @@ describe('LoginData — 双字段名兼容 + 无静默兜底', () => {
     expect(parsed.access_token).toBe('real-jwt-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig')
   })
 
-  it('MSW 形状（data.access_token + refresh/token_type/expires_in）→ 解析成功', () => {
-    const parsed = LoginData.parse({
-      access_token: 'mock-access-token',
-      refresh_token: 'mock-refresh-token',
-      token_type: 'Bearer',
-      expires_in: 3600,
-    })
-    expect(parsed.access_token).toBe('mock-access-token')
-    expect(parsed.refresh_token).toBe('mock-refresh-token')
-    expect(parsed.token_type).toBe('Bearer')
-    expect(parsed.expires_in).toBe(3600)
+  it('旧别名 access_token 不再被接受（契约单一化，MSW 已对齐真后端）', () => {
+    expect(() => LoginData.parse({ access_token: 'legacy' })).toThrow()
   })
 
-  it('两个 token 字段都缺 → 必须抛错（无静默兜底）', () => {
+  it('缺 token → 必须抛错（无静默兜底）', () => {
     expect(() => LoginData.parse({})).toThrow()
     // 即便 user 合法，缺 token 也必须抛错（诚实红线：禁止 ?? '' 兜底）
     expect(() =>
@@ -57,7 +51,6 @@ describe('LoginData — 双字段名兼容 + 无静默兜底', () => {
   })
 
   it('空串 token 也应被拒（z.string().min(1) 不放行）', () => {
-    expect(() => LoginData.parse({ access_token: '' })).toThrow()
     expect(() => LoginData.parse({ token: '' })).toThrow()
   })
 

@@ -90,7 +90,7 @@ describe('apiFetch · 正常与业务错误通道不回退', () => {
     const fetchMock = vi.fn(async (url: string) => {
       calls.push(String(url))
       if (calls.length === 1) return new Response('', { status: 401 })
-      if (calls.length === 2) return jsonResponse(200, envelope('ok', 'ok', 'ok', { access_token: 'new-token' }))
+      if (calls.length === 2) return jsonResponse(200, envelope('ok', 'ok', 'ok', { token: 'new-token' }))
       return jsonResponse(200, envelope('ok', 'ok', 'ok', { hit: true }))
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -107,5 +107,27 @@ describe('ApiError 形态', () => {
     expect(e.name).toBe('ApiError')
     expect(e.code).toBe('unauthorized')
     expect(e.reason).toBe('请重新登录')
+  })
+})
+
+describe('apiFetch · Content-Type 只随 body 注入（P2-3）', () => {
+  it('GET 不注入 Content-Type（避免跨域直连时触发 OPTIONS 预检）', async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(jsonResponse(200, envelope('ok', 'ok', 'ok', { x: 1 }))),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await apiFetch('/x')
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit
+    expect(new Headers(init.headers).get('Content-Type')).toBeNull()
+  })
+
+  it('带 body 的 POST 仍注入 application/json', async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(jsonResponse(200, envelope('ok', 'ok', 'ok', { x: 1 }))),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    await apiFetch('/x', { method: 'POST', body: JSON.stringify({ a: 1 }) })
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json')
   })
 })

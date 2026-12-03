@@ -86,7 +86,7 @@ export const handlers = [
     const body = (await request.json().catch(() => ({}))) as { username?: string }
     const role = body.username === 'admin' ? 'admin' : 'user'
     return ok({
-      access_token: 'mock-access-token',
+      token: 'mock-access-token',
       refresh_token: 'mock-refresh-token',
       token_type: 'Bearer',
       expires_in: 3600,
@@ -102,7 +102,7 @@ export const handlers = [
     })
   }),
   http.post('/api/auth/refresh', () =>
-    ok({ access_token: 'mock-access-token', token_type: 'Bearer' }),
+    ok({ token: 'mock-access-token', token_type: 'Bearer' }),
   ),
   // 开放注册（2026-11-21 前端接入；对齐真后端 register_user 校验语义）：
   // 用户名重复 -> 409 conflict；密码 <8 位 / 两次不一致 -> 422；成功 -> 201 + to_public（无 token）。

@@ -39,29 +39,24 @@ export type LoginRequestType = z.infer<typeof LoginRequest>
  */
 export const LoginData = z
   .object({
-    access_token: z.string().min(1).optional(),
-    token: z.string().min(1).optional(),
+    // 真后端 auth/routes.py::login / refresh 统一返回 data.token；
+    // 前端内部仍归一为 access_token（下游 client.ts / LoginPage 零改动），
+    // 但只接受唯一字段名——不再兼容 MSW 旧别名 access_token（mock 已对齐真后端）。
+    token: z.string().min(1),
     refresh_token: z.string().min(1).optional(),
     token_type: z.string().default('Bearer'),
     expires_in: z.number().int().positive().optional(),
     // 真后端 auth/routes.py::login 返回 data.user（User.to_public）；
-    // MSW 登录 handler 可能省略（mock 不强制），故可选。缺 user 时前端回落为无角色信息。
+    // 注册/刷新等场景可能省略，故可选。缺 user 时前端回落为无角色信息。
     user: PublicUserSchema.optional(),
   })
-  .transform((d, ctx) => {
-    const token = d.access_token ?? d.token
-    if (!token) {
-      ctx.addIssue({ code: 'custom', message: '登录响应缺少 access_token 或 token' })
-      return z.NEVER
-    }
-    return {
-      access_token: token,
-      refresh_token: d.refresh_token,
-      token_type: d.token_type,
-      expires_in: d.expires_in,
-      user: d.user as PublicUser | undefined,
-    }
-  })
+  .transform((d) => ({
+    access_token: d.token,
+    refresh_token: d.refresh_token,
+    token_type: d.token_type,
+    expires_in: d.expires_in,
+    user: d.user as PublicUser | undefined,
+  }))
 export type LoginResult = z.infer<typeof LoginData>
 
 /** 严格解析信封：失败即抛，不兜底 */

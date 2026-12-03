@@ -50,9 +50,9 @@ describe('EnvelopeResponse — 严格校验，缺字段即抛错（禁止 ?? 0 �
 })
 
 describe('LoginData — 登录响应结构校验', () => {
-  it('解析合法登录数据', () => {
+  it('解析合法登录数据（真后端唯一字段 data.token）', () => {
     const d = LoginData.parse({
-      access_token: 'abc',
+      token: 'abc',
       refresh_token: 'ref',
       token_type: 'Bearer',
       expires_in: 3600,
@@ -61,12 +61,12 @@ describe('LoginData — 登录响应结构校验', () => {
     expect(d.token_type).toBe('Bearer')
   })
 
-  it('缺失 access_token 即抛错', () => {
+  it('缺失 token 即抛错', () => {
     expect(() => LoginData.parse({ refresh_token: 'ref' })).toThrow()
   })
 
   it('缺 refresh_token 仍可解析（optional）', () => {
-    const d = LoginData.parse({ access_token: 'abc' })
+    const d = LoginData.parse({ token: 'abc' })
     expect(d.token_type).toBe('Bearer')
     expect(d.refresh_token).toBeUndefined()
   })

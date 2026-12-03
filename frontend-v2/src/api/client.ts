@@ -105,9 +105,11 @@ async function doRefresh(): Promise<boolean> {
 async function run<T>(path: string, init: RequestInit, retried: boolean): Promise<T> {
   const store = tokenStore()
   const headers = new Headers(init.headers)
-  // multipart（FormData）的 Content-Type 必须由浏览器自动生成（含 boundary），
-  // 强制注入 application/json 会破坏 multipart 解析，故 FormData 请求跳过注入。
-  if (!(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
+  // 只有带 body 的请求才默认 JSON；GET/HEAD 不注入 Content-Type——
+  // 同源代理下无害，但跨域直连会让每个 GET 触发不必要的 OPTIONS 预检。
+  // multipart（FormData）的 Content-Type 必须由浏览器自动生成（含 boundary）。
+  const hasBody = init.body !== undefined && init.body !== null
+  if (hasBody && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
   if (store.access) headers.set('Authorization', `Bearer ${store.access}`)
 
   const res = await fetch(`${BASE}${path}`, {
