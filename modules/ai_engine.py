@@ -1003,8 +1003,13 @@ def ai_answer(
         # 感知校验（非 DeepSeek provider 下不写死模型名，回落 env 主模型）。
         # 咨询场景超时：单模型上限由 llm_client 钳制（≤90s），LLM 失败/超时
         # 快速回退规则模板（瞬时），回退回答头部如实标注降级（诚实语义）。
+        # 大盘问题不向 LLM 透传对话历史：history 里含上一轮个股文本
+        # （如「深科技(000021)怎么样」），即便 prompt 数据块已清洗，模型仍可能
+        # 从历史文本里捞出个股、跑题回「基于我给的信息」。大盘回答只应基于
+        # 【大盘全景·真实数据】块；个股/多轮追问场景 history 照常透传，行为不变。
+        llm_history = [] if is_market else history
         answer = llm_client.answer_with_llm(
-            preset["system"], llm_prompt, history=history,
+            preset["system"], llm_prompt, history=llm_history,
             max_tokens=preset["max_tokens"], timeout=preset["timeout"],
             model=llm_client.resolve_model(model, preset.get("model")),
         )

@@ -254,6 +254,9 @@ def test_history_stock_blocked_and_market_block_in_prompt(monkeypatch, tmp_path)
     out = ai_engine.ai_answer("今日大盘怎么看", context=context)
 
     assert len(fake.calls) == 1, "有真实大盘数据时应正常走 LLM，不得降级"
+    # 第三层：对话历史也不得透传给 LLM（history 里有上一轮 000021，防止模型跑题）
+    passed_history = fake.calls[0]["history"]
+    assert passed_history == [], f"大盘问题不得向 LLM 透传历史个股文本，实际={passed_history}"
     prompt = fake.calls[0]["prompt"]
     assert "【大盘全景·真实数据】" in prompt
     assert "数据日：2026-12-03" in prompt
