@@ -13,6 +13,7 @@ export type XcStyle = 'quick' | 'report' | 'debate' | 'teach'
 export type XcIntentKind =
   | 'analyze'
   | 'compare'
+  | 'market'
   | 'explain'
   | 'debate'
   | 'data'
@@ -31,6 +32,12 @@ export interface XcIntent {
   paramPrompts: string[]
 }
 
+/** 市场级关键词（仅用于意图分类；不改 hasEntity / extractTopic 的既有语义） */
+const MARKET_KEYWORDS = [
+  '大盘', '大势', '指数', '上证', '深证', '创业板', '沪深', '两市',
+  '全市场', '涨跌家数', '成交额', '市场情绪', '市场温度', '大盘情绪',
+]
+
 const ENTITY_KEYWORDS = [
   '股票', '个股', '指数', '板块', '大盘', '基金', 'ETF', '标的', '行情', '市场',
   'A股', '行业', '公司', '企业', '龙头', '茅台', '宁德', '比亚迪', '贵州', '腾讯',
@@ -42,6 +49,7 @@ const ENTITY_KEYWORDS = [
 const KIND_LABELS: Record<XcIntentKind, string> = {
   analyze: '个股/标的研判',
   compare: '标的对比',
+  market: '大盘/市场行情',
   explain: '概念/逻辑解释',
   debate: '多空辩论',
   data: '数据/财务拆解',
@@ -76,6 +84,12 @@ export const DIMENSIONS: Record<XcIntentKind, { label: string; desc: string }[]>
     { label: '资金对比', desc: '主力净流入' },
     { label: '基本面', desc: '盈利质量' },
     { label: '风险对比', desc: '波动 / 回撤' },
+  ],
+  market: [
+    { label: '指数点位', desc: '上证 / 深证收盘' },
+    { label: '涨跌家数', desc: '红盘率 / 涨停跌停' },
+    { label: '量能', desc: '全A成交额' },
+    { label: '温度周期', desc: '市场温度 / 情绪周期' },
   ],
   explain: [
     { label: '概念界定', desc: '边界 / 定义' },
@@ -173,6 +187,12 @@ const PROCESS_STEPS: Record<XcIntentKind, string[]> = {
     '逐维对比并给出相对强弱',
     '汇总结论与适用场景',
   ],
+  market: [
+    '解析市场级提问范围',
+    '读取本地大盘真实快照（非实时·数据日标注）',
+    '按温度 / 涨跌家数 / 成交额 / 指数点位组织研判',
+    '标注三情景触发条件，缺失字段不填数字',
+  ],
   explain: [
     '定位问题概念与知识边界',
     '拆解因果链与关键变量',
@@ -201,6 +221,7 @@ const PROCESS_STEPS: Record<XcIntentKind, string[]> = {
 const CHIPS: Record<XcIntentKind, string[]> = {
   analyze: ['技术面怎么看？', '现在能上车吗？', '主要风险有哪些？'],
   compare: ['哪个更值得配置？', '估值差多少？', '资金面谁更强？'],
+  market: ['市场温度怎么解读？', '成交额说明了什么？', '三情景触发条件是什么？'],
   explain: ['用小白能懂的话讲', '有哪些数据支撑？', '和普通认知有什么不同？'],
   debate: ['看多方逻辑是什么？', '看空方逻辑是什么？', '概率更偏向哪边？'],
   data: ['近三年趋势如何？', '同业对比怎样？', '未来催化有哪些？'],
@@ -240,6 +261,12 @@ function detectKind(q: string): XcIntentKind {
   }
   if (/数据|财务|业绩|营收|利润|估值|pe|pb|roe|毛利率|负债|现金流|分红/.test(t)) {
     return 'data'
+  }
+  // 大盘/市场行情：市场级关键词 + 无 6 位代码（带代码的走个股链路，如「600519 属于什么指数」）。
+  // 必须放在 analyze/explain 之前，否则「今日大盘怎么看」会被「怎么」归为 explain。
+  // 仅喂 analysisMeta/展示层，不改请求体；后端靠自己的 _is_market_query 识别。
+  if (MARKET_KEYWORDS.some((k) => q.includes(k)) && !hasCode(q)) {
+    return 'market'
   }
   if (/分析|研判|怎么样|如何看|值得|能买|机会|风险|投资|操作|持仓|止损/.test(q)) {
     return 'analyze'

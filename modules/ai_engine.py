@@ -12,11 +12,14 @@ v2 变更：
 from __future__ import annotations  # noqa: I001
 
 import ast
+import json
 import logging
 import operator
 import re
 import time
 import threading
+from pathlib import Path
+
 import pandas as pd
 from typing import Any, Dict, List, Optional  # noqa: UP035
 from concurrent.futures import ThreadPoolExecutor, as_completed  # noqa: F401
@@ -157,6 +160,114 @@ def _resolve_multiple(question: str) -> List[Dict[str, str]]:  # noqa: UP006
             resolved.append(r)
             seen.add(r["code"])
     return resolved
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  大盘 / 市场级提问：识别 + 本地真实快照数据块（零新增数据源、零编造）
+# ═══════════════════════════════════════════════════════════════════════════
+
+# 只收市场级语义词；带具体个股的问题由下方 resolved 判据挡回个股链路，
+# 例如「600519 属于什么指数」「贵州茅台属于哪个指数」绝不当大盘问题处理。
+MARKET_QUERY_KW = (
+    "大盘", "大势", "指数", "上证", "深证", "创业板", "沪深", "两市",
+    "全市场", "涨跌家数", "成交额", "市场情绪", "市场温度", "大盘情绪",
+)
+_MARKET_SNAPSHOT_PATH = Path(__file__).resolve().parent.parent / "data" / "daily_snapshot.json"
+# 指数日线可能走网络（akshare/BaoStock/东财降级链），整批硬边界后即写暂无数据，
+# 绝不让指数失败卡住或阻断整段大盘回答（也不重试）。
+_MARKET_INDEX_TIMEOUT = 5
+
+
+def _is_market_query(
+    question: str,
+    resolved: Optional[List[Dict[str, str]]] = None,  # noqa: UP006, UP045
+) -> bool:
+    """是否市场级提问：命中大盘关键词，且本轮没有可解析的具体个股。
+
+    调用方可传入已解析的 ``resolved``（ai_answer 里已有，避免重复解析/网络）；
+    单独调用时自行解析一次。诚实口径：宁可漏判为个股链路，也不把带代码的问题
+    当大盘问题处理。
+    """
+    q = str(question or "")
+    if not any(k in q for k in MARKET_QUERY_KW):
+        return False
+    subjects = resolved if resolved is not None else _resolve_multiple(q)
+    return not subjects
+
+
+def _fmt_market_value(v: Any) -> str:
+    """快照字段格式化：缺失一律「暂无数据」，整数浮点去 .0，不补 0、不兜底当前时间。"""
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return "暂无数据"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def _market_index_line(reference_date: str = "") -> str:
+    """上证指数最新真实收盘行；任一环节失败只写「暂无数据」，不阻断、不编造。
+
+    get_index 自带 index_cache 陈旧缓存兜底；缓存行只有真实数据日、没有「今天」语义，
+    故点位日期早于快照数据日时显式标注「缓存数据」，绝不把陈旧点位标成当日。
+    """
+    try:
+        from modules.fetch_parallel import fetch_many
+
+        out = fetch_many(
+            [("sh000001", lambda: get_fetcher().get_index("000001", "2024-01-01", None))],
+            max_workers=1, timeout=_MARKET_INDEX_TIMEOUT,
+        )
+        df = out.get("sh000001")
+        if df is None or bool(getattr(df, "empty", True)):
+            return "- 上证指数：暂无数据"
+        last = df.iloc[-1]
+        raw_date = last.get("date") if hasattr(last, "get") else None
+        date_s = (
+            pd.to_datetime(raw_date).strftime("%Y-%m-%d")
+            if raw_date is not None and str(raw_date) != "NaT" else "未知"
+        )
+        close = last.get("close") if hasattr(last, "get") else None
+        point = _fmt_market_value(close)
+        # 指数数据日早于快照数据日 → 只能是 index_cache 陈旧缓存兜底（不是当日点位），
+        # 必须连同缓存自带的真实数据日一起标注；同日则只标真实数据日。
+        ref = str(reference_date or "")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", ref) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_s) \
+                and date_s < ref:
+            return f"- 上证指数：{point}（缓存数据，数据日 {date_s}；非实时）"
+        return f"- 上证指数：{point}（{date_s}）"
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[ai_engine] 上证指数取数失败: {e}")
+        return "- 上证指数：暂无数据"
+
+
+def _market_snapshot_block() -> str:
+    """从本地真实快照组装【大盘全景·真实数据】块；读不到返回空串（由调用方诚实降级）。"""
+    try:
+        with _MARKET_SNAPSHOT_PATH.open("r", encoding="utf-8") as f:
+            snap = json.load(f)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[ai_engine] 大盘快照读取失败: {e}")
+        return ""
+    if not isinstance(snap, dict):
+        return ""
+
+    ind = snap.get("indicators")
+    if not isinstance(ind, dict):
+        ind = {}
+    date = snap.get("date") or snap.get("as_of") or "未知"
+    lines = [
+        "【大盘全景·真实数据】",
+        f"- 数据日：{_fmt_market_value(date)}（非实时·截至该日）",
+        f"- 市场温度：{_fmt_market_value(snap.get('temperature'))}；周期：{_fmt_market_value(snap.get('cycle'))}",
+        f"- 涨跌家数：上涨 {_fmt_market_value(ind.get('up_count'))} / "
+        f"下跌 {_fmt_market_value(ind.get('down_count'))}；"
+        f"涨停 {_fmt_market_value(ind.get('limit_up'))} / 跌停 {_fmt_market_value(ind.get('limit_down'))}",
+        f"- 红盘率：{_fmt_market_value(ind.get('red_ratio'))}；"
+        f"涨跌幅中位数：{_fmt_market_value(ind.get('median_chg'))}",
+        f"- 全A成交额：{_fmt_market_value(ind.get('turnover_amt'))} 亿元",
+        _market_index_line(date),
+    ]
+    return "\n".join(lines)
 
 
 def _safe_eval(expr: str) -> Optional[float]:  # noqa: UP045
@@ -463,6 +574,7 @@ SYSTEM_PROMPT = """你是「星辰 AI」，一位专业的 A 股多市场智能�
 - **个股诊断**：结论框（方向 / 关键位 / 置信度）+ 关键观察（趋势·量能·情绪）+ 操作策略（入场 / 目标 / 止损）+ 风险提示。
 - **多股对比**：排序 + 关键差异 + 综合建议；复杂结论用表格呈现。
 - **事件 / 新闻**：先列要闻（带日期与来源），再区分「实质催化」与「情绪扰动」。
+- **大盘 / 市场行情**：基于【大盘全景·真实数据】块给出指数点位、涨跌家数、成交额、温度与周期，可给乐观/中性/悲观三情景但须标注触发条件；块中标「暂无数据」的字段不得填充数字。
 - **开放式 / 非股票问题**：友好、简洁回答，可解释你能做什么。
 - **无法解析的标的**：说明情况并给出可替代的分析对象。
 
@@ -611,6 +723,7 @@ def _build_llm_prompt(
     rows: Optional[List[Dict[str, Any]]],  # noqa: UP006, UP045
     analysis: Optional[Dict[str, Any]],  # noqa: UP006, UP045
     is_event_q: bool,
+    market_block: str = "",
 ) -> str:
     """把本地数据汇总成一段给 LLM 的上下文（并发取数 + 精简指标，省 token）。"""
     # 1) 收集所有需要取数的股票，去重
@@ -653,6 +766,11 @@ def _build_llm_prompt(
     blocks = []
 
     # 3) 组装上下文（用精简块，不用规则引擎散文）
+    # 大盘问题：本地真实快照作为独立数据块注入；个股判据（failed/data_status）
+    # 完全不参与——大盘没有「被问个股」，不应触发个股数据闸门。
+    if market_block:
+        blocks.append(market_block.strip())
+
     if resolved:
         blocks.append("【已解析股票】")
         for r in resolved:
@@ -820,15 +938,36 @@ def ai_answer(
     # 1) 从用户问题里提取股票（最高优先级）
     resolved = _resolve_multiple(question)
 
+    # 大盘/市场级提问（市场级关键词 + 本轮无可解析个股）。必须在历史回退之前算出，
+    # 否则「今日大盘怎么看」会被回放成上一轮的 000021，prompt 里只剩个股数据。
+    is_market = _is_market_query(question, resolved)
+
     # 2) 从对话历史里尝试找上一只股票（用于追问「那风险在哪？」这种）
+    # 大盘问题禁止继承历史个股，避免在个股数据之上编造/拒答大盘。
     history_stock = None
-    if not resolved and history:
+    if not resolved and history and not is_market:
         for h in reversed(history):
             if h.get("role") == "user":
                 resolved_hist = _resolve_multiple(h.get("content", ""))
                 if resolved_hist:
                     history_stock = resolved_hist[0]
                     break
+
+    # 2b) 大盘问题只走本地真实快照；快照读不到就诚实降级，绝不喂 LLM 编造
+    # 指数点位 / 红盘率 / 成交额（SYSTEM_PROMPT 第 8 条数据边界，一字未放宽）。
+    market_block = _market_snapshot_block() if is_market else ""
+    if is_market and not market_block:
+        return {
+            "answer": (
+                "⚠️ **大盘数据暂不可用，无法研判**：本地大盘快照读取失败，"
+                "本次没有可用的真实涨跌家数、成交额、市场温度与周期数据。\n\n"
+                "没有真实数据支撑时，任何指数点位、红盘率或成交额数字都会是臆测，"
+                "所以我不会给出研判内容——这比一份「看着像研报」的空谈更诚实。\n\n"
+                "你可以稍后重试，待快照数据刷新后再问。\n\n"
+                "*以上为诚实降级说明，不构成投资建议。*"
+            ),
+            "independent": True,
+        }
 
     # 辅助：从对话历史中生成简短追问提示
     def _continuity_prefix():
@@ -846,6 +985,7 @@ def ai_answer(
     if llm_client.is_configured():
         llm_prompt, data_status = _build_llm_prompt(
             question, resolved, history_stock, rows, analysis, is_event_q,
+            market_block=market_block,
         )
         # 数据闸门（诚实红线）：用户明确要求研判具体标的，但这些标的取数全部失败 →
         # 不喂 LLM，直接诚实降级。防止 LLM 在无数据下按「结论+概率」模板编造
@@ -854,7 +994,8 @@ def ai_answer(
         # 开放式问题（resolved 为空）与部分取数成功的情况仍正常走 LLM，不误伤。
         # 闸门覆盖「当前被问标的」与「历史继承标的」：多轮纯追问当前无代码时，
         # requested_codes 已由 _build_llm_prompt 纳入 history_stock，此处一并拦截。
-        gate_subjects = resolved or ([history_stock] if history_stock else [])
+        # 大盘问题没有「被问个股」（已阻断历史继承），不得被个股零数据闸门拦成拒答。
+        gate_subjects = [] if is_market else (resolved or ([history_stock] if history_stock else []))
         if gate_subjects and not data_status["has_requested_data"]:
             return {"answer": _no_data_answer(question, gate_subjects), "independent": True}
         # T-308 回应方式：按 style 预设取 system/max_tokens/timeout。
@@ -906,6 +1047,19 @@ def ai_answer(
         answer = (
             f"> 💬 你此前问过「{history_stock['name']}」，针对「{question}」继续分析：\n\n"
             + _format_analysis(history_stock["name"], independent, news=news)
+        )
+        return _rule_ret(answer, independent=True)
+
+    # 4c-1) 大盘问题（LLM 未配置/超时降级路径）：只用本地真实快照，
+    # 不得落 4c-2 知识库或 4d 页面上下文（后者会回放上一轮/当前组合个股）。
+    # 绝不调用 _continuity_prefix()：它会把 history 里上一轮的个股文本带回大盘回答。
+    if is_market and market_block:
+        answer = (
+            "> 📊 大盘研判（基于本地真实快照，非实时）\n\n"
+            + market_block.strip()
+            + "\n\n**研判口径**：以上为数据日的真实读数；乐观/中性/悲观三情景须标注各自触发条件，"
+            "标注「暂无数据」的字段不填数字、不做外推。\n\n"
+            "*以上为规则引擎基于真实快照的精简研判，不构成投资建议。*"
         )
         return _rule_ret(answer, independent=True)
 
