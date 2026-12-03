@@ -211,6 +211,23 @@ describe('StockEventTracker · I1 事件五档色真理源', () => {
     expect(EVENT_LEVEL_COLORS_LIGHT['中性']).not.toBe(EVENT_LEVEL_COLORS['中性'])
     expect(levelColor('大利好', 'light')).toBe('#b91c1c')
   })
+
+  it('情感分布色用事件档位语义色：正面暖红/负面冷绿/中性灰，不借 CHART.up/down', async () => {
+    mockedEvents.mockResolvedValue(okData)
+    renderWithClient(<StockEventTracker />)
+    pickCode()
+
+    // jsdom 把内联 style 的 hex 归一化为 rgb()，统一抽三元组断言。
+    const triplet = (id: string): string => {
+      const el = screen.getByTestId(id).querySelector('div.tabular-nums')
+      const m = el?.getAttribute('style')?.match(/rgb\(([^)]+)\)/)
+      return m ? m[1].replace(/\s+/g, '') : ''
+    }
+    await screen.findByTestId('dist-正面')
+    expect(triplet('dist-正面')).toBe('220,38,38') // 利好 #dc2626 暖红，非 CHART.up #ff4d4f
+    expect(triplet('dist-负面')).toBe('22,163,74') // 利空 #16a34a 冷绿，非 CHART.down #00d486
+    expect(triplet('dist-中性')).toBe('148,163,184') // 中性 #94a3b8 灰（dark 主题）
+  })
 })
 
 describe('StockEventTracker · I3 事件因子五源区块', () => {

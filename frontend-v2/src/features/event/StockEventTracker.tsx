@@ -259,13 +259,13 @@ function StockEventBody({ data, theme }: { data: StockEvent; theme: Theme }) {
       <Card title="情感分布">
         <div className="grid gap-3 sm:grid-cols-3">
           <div data-testid="dist-正面">
-            <Stat label="正面" value={fmtNum(dist?.正面)} color={CHART.up} />
+            <Stat label="正面" value={fmtNum(dist?.正面)} color={levelColor('利好', theme)} />
           </div>
           <div data-testid="dist-负面">
-            <Stat label="负面" value={fmtNum(dist?.负面)} color={CHART.down} />
+            <Stat label="负面" value={fmtNum(dist?.负面)} color={levelColor('利空', theme)} />
           </div>
           <div data-testid="dist-中性">
-            <Stat label="中性" value={fmtNum(dist?.中性)} color={CHART.ink3} />
+            <Stat label="中性" value={fmtNum(dist?.中性)} color={levelColor('中性', theme)} />
           </div>
         </div>
       </Card>

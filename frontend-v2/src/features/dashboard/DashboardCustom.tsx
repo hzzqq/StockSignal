@@ -223,6 +223,7 @@ function EventBody({ data }: { data: EventPool }) {
           </li>
         ))}
       </ul>
+      {data.note ? <p className="mt-2 text-label text-sf-ink-3">{data.note}</p> : null}
     </div>
   )
 }

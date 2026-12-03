@@ -45,6 +45,32 @@ def _num_or_none(v) -> float | None:
     return None
 
 
+def _date_or_none(v: Any) -> str | None:
+    """真实数据日规整为 YYYY-MM-DD；缺失/NaT/占位串 → None。
+
+    诚实红线：只截真实数据源自带的日期，绝不用 ``now()`` / ``today()`` 兜底。
+    """
+    if v is None:
+        return None
+    try:
+        if pd.isna(v):
+            return None
+    except (TypeError, ValueError):
+        pass
+    s = str(v).strip()
+    if not s or s.lower() in ("nat", "nan", "none", "<na>"):
+        return None
+    return s[:10]
+
+
+def _loader_date(loader: Any, model: str) -> str | None:
+    """P1 loader 的真实 ``latest_date``（截到日）；方法缺失/取不到 → None。"""
+    try:
+        return _date_or_none(loader.latest_date(model))
+    except Exception:  # noqa: BLE001 - 老 loader 可能没有 latest_date
+        return None
+
+
 # ── R9/T-332：A4 标注层（hard_logic / horizon，benchmark 采纳清单 R9）────────
 # 词表为透明规则（命中词即证据可溯源），命中不足/平票一律 unavailable 不编造。
 _HARD_LOGIC_KEYWORDS = (
@@ -175,6 +201,7 @@ def _get_event_factor_core(symbol: str, model: str = "ev",
                     "score": _num_or_none(s_long.get("pred")),
                     "signal": "看多",
                     "rank": _num_or_none(s_long.get("rank")),
+                    "date": _loader_date(loader, model),
                     "horizon": annotate_horizon(_loader_horizon(loader, model)),
                     "hard_logic": dict(_ANNOT_NO_TEXT),
                     "source": f"P1-{model}-top_long"}
@@ -185,6 +212,7 @@ def _get_event_factor_core(symbol: str, model: str = "ev",
                     "score": _num_or_none(s_short.get("pred")),
                     "signal": "看空",
                     "rank": _num_or_none(s_short.get("rank")),
+                    "date": _loader_date(loader, model),
                     "horizon": annotate_horizon(_loader_horizon(loader, model)),
                     "hard_logic": dict(_ANNOT_NO_TEXT),
                     "source": f"P1-{model}-top_short"}
@@ -209,7 +237,7 @@ def _get_event_factor_core(symbol: str, model: str = "ev",
             return {"available": True, "symbol": symbol,
                     "score": _num_or_none(row.get("score")),
                     "signal": row.get("signal"),
-                    "date": str(row.get("date")),
+                    "date": _date_or_none(row.get("date")),  # 缺日期保持 None，不写 "None" 串
                     "horizon": annotate_horizon(_loader_horizon(loader, model)),
                     "hard_logic": dict(_ANNOT_NO_TEXT),
                     "source": f"P1-{model}-daily"}
@@ -349,10 +377,20 @@ def news_event_signal(ticker: str, limit: int = 15) -> dict:
         _titles = [str(x) for x in news["title"].tolist()]
     except Exception:  # noqa: BLE401 - 标题列缺失时按无文本处理
         _titles = []
+    # 数据日取本批新闻自带的真实 date 列最新值；无该列/全缺失 → None（不 today 兜底）
+    nw_date = None
+    try:
+        if "date" in news.columns:
+            _ds = pd.to_datetime(news["date"], errors="coerce").dropna()
+            if not _ds.empty:
+                nw_date = _date_or_none(_ds.max())
+    except Exception:  # noqa: BLE001 - 日期列损坏按未知处理
+        nw_date = None
     return {
         "available": True, "symbol": sym,
         "score": float(score), "rank": float(score) / 100.0,
         "signal": sig, "source": "eastmoney-news",
+        "date": nw_date,
         "hard_logic": annotate_hard_logic(_titles),  # R9/T-332：新闻标题可分类
     }
 
@@ -411,17 +449,20 @@ def lhb_event_signal(ticker: str, lookback_days: int = 10) -> dict:
             score, sig = 50.0, "中性"
         reasons = [str(x) for x in (sub["上榜原因"].tolist() if "上榜原因" in sub.columns else [])
                    if str(x).strip()]
+        _lhb = {
+            "count": int(len(sub)),
+            "last_date": str(last.get("上榜日")),
+            "net_amt": net,
+            "reason": (reasons[-1] if reasons else None),
+        }
         return {
             "available": True, "symbol": sym,
             "score": score, "rank": score / 100.0,
             "signal": sig, "source": "eastmoney-lhb",
+            # 数据日 = 该次上榜的真实上榜日（缺失/NaT → None，不 now 兜底）
+            "date": _date_or_none(_lhb.get("last_date")),
             "hard_logic": annotate_hard_logic(reasons),  # 上榜原因可做硬逻辑/题材分类
-            "lhb": {
-                "count": int(len(sub)),
-                "last_date": str(last.get("上榜日")),
-                "net_amt": net,
-                "reason": (reasons[-1] if reasons else None),
-            },
+            "lhb": _lhb,
         }
     except Exception as e:  # noqa: BLE001 - 解析异常诚实降级
         logger.warning(f"[event_factor] 龙虎榜解析失败({ticker}): {e}")
@@ -519,10 +560,19 @@ def tracked_event_signal(ticker: str, lookback_days: int = 30,
     else:
         sig = "中性"
     titles = [str(x) for x in matched["title"].tolist() if str(x).strip()]
+    # 数据日取命中事件里最新的真实 date（已按窗口过滤）；无有效日期 → None
+    tk_date = None
+    try:
+        _ds = pd.to_datetime(matched["date"], errors="coerce").dropna()
+        if not _ds.empty:
+            tk_date = _date_or_none(_ds.max())
+    except Exception:  # noqa: BLE001 - 日期列损坏按未知处理
+        tk_date = None
     return {
         "available": True, "symbol": sym,
         "score": score, "rank": score / 100.0,  # rank 供 _event_factor_to_score 无损回映射
         "signal": sig, "source": "tracked-events",
+        "date": tk_date,
         "hard_logic": annotate_hard_logic(titles),
         "tracked": {
             "n_events": int(len(matched)),
@@ -657,10 +707,20 @@ def voice_event_signal(ticker: str, username: str | None = None,
         sig = "看空"
     else:
         sig = "中性"
+    # 数据日取命中条目里最新的真实 ts（截到日）；无有效 ts → None（不 today 兜底）
+    vc_date = None
+    try:
+        _ts = pd.to_datetime(pd.Series([it.get("ts") for it in matched]),
+                             errors="coerce").dropna()
+        if not _ts.empty:
+            vc_date = _date_or_none(_ts.max())
+    except Exception:  # noqa: BLE001 - ts 列损坏按未知处理
+        vc_date = None
     return {
         "available": True, "symbol": sym,
         "score": score, "rank": score / 100.0,
         "signal": sig, "source": "voice-event",
+        "date": vc_date,
         "hard_logic": annotate_hard_logic(titles),
         "voice": {
             "n_events": int(len(matched)),

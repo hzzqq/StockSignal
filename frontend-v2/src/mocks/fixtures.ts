@@ -185,7 +185,7 @@ export const eventPool = {
   date: '2026-11-06',
   model: 'ev',
   source: 'P1-QuantFactor EV 事件因子',
-  note: '统计意义上的超额收益概率排序，非买卖指令',
+  note: '演示数据（MSW），非真实事件池；真值以后端 /event-pool 为准。统计意义上的超额收益概率排序，非买卖指令',
   count: 4,
   pool: [
     { rank: 1, symbol: 'sh600707', score: 100.0, raw_rank: 1.0, raw_pred: 0.098, signal: '看多', source: 'P1-ev-top_long' },
@@ -395,6 +395,7 @@ export const eventBacktest = {
     '方法：walk-forward（第 i 天阈值只用 [0,i) 历史分位，无未来函数）。',
     '结果度量：前向 N 日「红盘日占比」（up_count>down_count），非指数收益率。',
     '指标均为尺度无关的占比类（跨年代采样规模可比）。',
+    '演示数据（MSW），非真实回测结果；真值以后端 /event-backtest 为准。',
   ],
 }
 

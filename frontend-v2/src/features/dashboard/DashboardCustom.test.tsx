@@ -316,6 +316,15 @@ describe('DashboardCustom · 各 widget 四态 + 诚实渲染', () => {
     expect(await screen.findByText('事件因子池为空')).toBeTruthy()
   })
 
+  it('event note（含 MSW 演示标注）原样展示，缺失则不渲染', async () => {
+    const note =
+      '演示数据（MSW），非真实事件池；真值以后端 /event-pool 为准。统计意义上的超额收益概率排序，非买卖指令'
+    mBack.mockResolvedValue({ runs: [] }) // 隔离 600000
+    mEvent.mockResolvedValue({ ...eventPool, note })
+    renderWithClient(<DashboardCustom />)
+    expect(await screen.findByText(note)).toBeTruthy()
+  })
+
   it('backtest 成功 → 总收益红涨(+12.34% #ff4d4f) / 最大回撤绿跌(-5.60% #00d486)', async () => {
     mEvent.mockResolvedValue({ date: '2026-03-01', pool: [] }) // 隔离 600000，避免与事件池碰撞
     renderWithClient(<DashboardCustom />)

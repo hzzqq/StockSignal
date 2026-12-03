@@ -45,7 +45,10 @@ describe('W3 后续簇 · 真实数据源契约', () => {
     )
     expect(await screen.findByText('事件因子池', {}, { timeout: 5000 })).toBeTruthy()
     expect(await screen.findByText('口径与免责', {}, { timeout: 5000 })).toBeTruthy()
-    expect(screen.getByText('统计意义上的超额收益概率排序，非买卖指令')).toBeTruthy()
+    // I4：note 前置了 MSW 演示标注；原口径句仍是同一文本节点的一部分，
+    // 改为包含式断言，既校验新标注可见，又完整保留原「非买卖指令」真实性断言。
+    expect(screen.getByText('演示数据（MSW），非真实事件池', { exact: false })).toBeTruthy()
+    expect(screen.getByText('统计意义上的超额收益概率排序，非买卖指令', { exact: false })).toBeTruthy()
     expect(screen.getByText('sh600707')).toBeTruthy()
     expect(screen.getByText('池内标的明细')).toBeTruthy()
   })

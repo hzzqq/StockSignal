@@ -25,25 +25,41 @@ import argparse
 import json
 import os
 import sys
-from datetime import date
-
 # 脚本在 scripts/ 下，需把项目根加入模块搜索路径
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from modules.cache_utils import TTL_TIERS  # noqa: E402
 from modules.event_factor import event_driven_long_list  # noqa: E402
+from modules.p1_signal import P1SignalLoader  # noqa: E402
+
+
+def _signal_date(loader, model):
+    """取同一 P1 loader 的真实 ``latest_date``；取不到 → None（绝不 today 兜底）。"""
+    if loader is None:
+        return None
+    try:
+        raw = loader.latest_date(model)
+        if raw is None:
+            return None
+        s = str(raw).strip()[:10]
+        return None if s.lower() in ("", "nat", "nan", "none") else s
+    except Exception:  # noqa: BLE001 - 老 loader 无该方法 / 信号文件损坏 → 数据日未知
+        return None
 
 
 def _build_markdown(rows, model, dstr) -> str:
     lines = [
-        f"# 📈 事件驱动看多榜（{dstr}）",
+        f"# 📈 事件驱动看多榜（{dstr or '数据日未知'}）",
         "",
         "> 由 P1-QuantFactor 神经网络产出的**事件因子多头候选池**（EV 模型，已并入牧羊人情绪 "
         "9 维事件/regime 通道）。",
         "> 这是统计意义上的超额收益概率排序，**非买卖指令**；建议仅取多头侧，并结合板块/自选股信号综合判断。",
         "",
     ]
+    if not dstr:
+        lines += ["> 数据日未知（P1 信号未提供 latest_date），不以生成日冒充数据日。", ""]
     if not rows:
         lines.append("_今日无事件因子信号（data/p1_signals/ 无可用文件）。_")
         return "\n".join(lines)
@@ -59,11 +75,14 @@ def _build_markdown(rows, model, dstr) -> str:
 
 
 def _build_json(rows, model, dstr) -> dict:
+    note = "统计意义上的超额收益概率排序，非买卖指令"
+    if not dstr:
+        note += "；数据日未知（P1 信号未提供 latest_date，不以生成日冒充数据日）"
     return {
         "date": dstr,
         "model": model,
         "source": "P1-QuantFactor EV 事件因子",
-        "note": "统计意义上的超额收益概率排序，非买卖指令",
+        "note": note,
         "count": len(rows),
         "pool": [
             {
@@ -94,9 +113,15 @@ def main(argv=None) -> int:
         if not args.quiet:
             print(*a)
 
-    dstr = date.today().strftime("%Y-%m-%d")
+    # 数据日 = P1 真实信号日（与榜单同源同一 loader）；取不到保持 None，
+    # 绝不用生成日/今天冒充数据日（诚实红线）。
     try:
-        rows = event_driven_long_list(top_n=args.top_n, model=args.model)
+        ld = P1SignalLoader(ttl=TTL_TIERS["sentiment"])
+    except Exception:  # noqa: BLE001 - 加载器不可用时按旧语义走空榜，数据日未知
+        ld = None
+    dstr = _signal_date(ld, args.model)
+    try:
+        rows = event_driven_long_list(top_n=args.top_n, model=args.model, loader=ld)
     except Exception as e:  # noqa: BLE001
         print(f"[gen_event_pool_brief] 抓取失败: {e}", file=sys.stderr)
         return 1
