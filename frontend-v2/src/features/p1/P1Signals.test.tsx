@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { P1Signals } from './P1Signals'
+import { P1Signals, signalFileTitle } from './P1Signals'
 
 vi.mock('@/api/read', () => ({
   getP1Signals: vi.fn(),
@@ -49,7 +49,7 @@ describe('P1Signals 四态', () => {
     // 标题始终存在，改用数据态才出现的信号文件名作为加载完成信号
     expect(await screen.findByText('signal_h10')).toBeTruthy()
     expect(screen.getByText('P1 量化信号')).toBeTruthy()
-    expect(screen.getByText(/latest_date 2026-10-16 · generated 2026-11-02/)).toBeTruthy()
+    expect(screen.getByText(/数据日 2026-10-16 · 生成时间 2026-11-02/)).toBeTruthy()
     expect(screen.getByText('多头 TOP')).toBeTruthy()
     expect(screen.getByText('空头 TOP')).toBeTruthy()
     // 表头出现「名称」（多头/空头两张表各一列）
@@ -86,5 +86,24 @@ describe('P1Signals 四态', () => {
     expect(screen.getAllByText('—')).toHaveLength(2)
     expect(screen.getByText('600000')).toBeTruthy()
     expect(screen.getByText('600001')).toBeTruthy()
+  })
+
+  it('signal_<模型>_h<窗口>.json 文件名 → 中文卡片标题（用户可读）；解析不出原样保留', async () => {
+    mocked.mockResolvedValue({
+      'signal_baseline20_h20.json': {
+        latest_date: '2026-11-30',
+        generated_at: '2026-12-01T17:48:56',
+        top_long: [{ symbol: '600000', name: '浦发银行', pred: 0.1, rank: 1.0 }],
+      },
+    })
+    renderWithClient(<P1Signals />)
+    // 文件名被翻译成中文标题（不再裸露 signal_*.json）
+    expect(await screen.findByText('信号模型 baseline20 · 预测窗口 20 天')).toBeTruthy()
+    expect(screen.queryByText('signal_baseline20_h20.json')).toBeNull()
+    // ISO 时间戳的 T 转为空格，英文键 latest_date/generated 换成中文标签
+    expect(screen.getByText(/数据日 2026-11-30 · 生成时间 2026-12-01 17:48:56/)).toBeTruthy()
+    // signalFileTitle 纯函数：非标准命名原样返回，不编造语义
+    expect(signalFileTitle('signal_h10')).toBe('signal_h10')
+    expect(signalFileTitle('别的文件.json')).toBe('别的文件.json')
   })
 })

@@ -3,6 +3,21 @@ import { useP1Signals } from '@/lib/queries'
 import { QueryState } from '@/shared/ui/States'
 import { Card } from '@/shared/ui/Card'
 
+/**
+ * 信号文件名 → 中文标题：signal_<模型>_h<窗口>[.json] → 「信号模型 X · 预测窗口 N 天」。
+ * 解析不出（非该命名模式）时原样返回——诚实红线：不编造模型语义。
+ */
+export function signalFileTitle(name: string): string {
+  const m = /^signal_(.+)_h(\d+)(?:\.json)?$/i.exec(name)
+  return m ? `信号模型 ${m[1]} · 预测窗口 ${m[2]} 天` : name
+}
+
+/** 时间戳展示格式化：ISO 的 T 换成空格便于阅读；缺失显「—」，不改值本身。 */
+export function fmtStamp(v?: string | null): string {
+  if (!v) return '—'
+  return String(v).replace('T', ' ')
+}
+
 function P1Table({ title, rows }: { title: string; rows?: P1TopItem[] }) {
   return (
     <div>
@@ -49,15 +64,15 @@ export function P1Signals() {
         error={q.error}
         isEmpty={entries.length === 0}
         emptyLabel="暂无 P1 信号文件"
-        emptyHint="data/p1_signals/ 下未找到 signal_*.json"
+        emptyHint="暂未生成本地量化信号文件（data/p1_signals/ 目录为空或未同步）"
         onRetry={() => q.refetch()}
         retrying={q.isRefetching}
       >
         <div className="space-y-4">
           {entries.map(([name, sig]) => (
-            <Card key={name} title={name}>
+            <Card key={name} title={signalFileTitle(name)}>
               <div className="text-xs text-sf-ink-3 mb-2">
-                latest_date {sig.latest_date ?? '—'} · generated {sig.generated_at ?? '—'}
+                数据日 {fmtStamp(sig.latest_date)} · 生成时间 {fmtStamp(sig.generated_at)}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <P1Table title="多头 TOP" rows={sig.top_long} />

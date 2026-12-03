@@ -7,6 +7,7 @@ import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { RetestButton } from '@/shared/ui/RetestButton'
 import { useConstructionDiag, type ConstructionDiag } from './constructionDiag'
+import { fmtStamp } from './P1Signals'
 
 /**
  * P1 组合构建诊断（frontend-v2 化）。
@@ -207,7 +208,9 @@ export function ConstructionDiagnostics() {
         <h2 className="text-page font-semibold">组合构建诊断</h2>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-label text-sf-ink-3">
-            {q.data?.meta.generated_at ?? ''} · P1 只读复算 · {q.data?.meta.model ?? ''}
+            {q.data
+              ? `生成时间 ${fmtStamp(q.data.meta.generated_at)} · P1 只读复算 · 模型 ${q.data.meta.model ?? '—'}`
+              : ''}
           </span>
           <RetestButton
             label="重新检测诊断数据"
