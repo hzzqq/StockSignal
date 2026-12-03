@@ -9,6 +9,7 @@
     "react-hooks/exhaustive-deps": "warn",
     "unicorn/no-new-array": "off",
     "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/no-redundant-roles": "off",
   },
   "ignorePatterns": [
     "dist/**",

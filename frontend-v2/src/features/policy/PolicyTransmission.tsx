@@ -177,7 +177,8 @@ export function PolicyTransmission() {
 
 function TransmissionBody({ data }: { data: PolicyTransmission }) {
   const p = data.policy
-  const entries = data.entries ?? []
+  // `?? []` 每次渲染都会新建数组，导致下面的 useMemo 每次都失效；包一层稳定引用
+  const entries = useMemo(() => data.entries ?? [], [data.entries])
   const sectors = data.sectors ?? []
   const conceptsHit = rawList(data.concepts_hit)
   const membersUnavailable = rawList(data.members_unavailable)

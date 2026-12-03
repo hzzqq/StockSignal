@@ -81,7 +81,9 @@ export function EarningsFinancialModal({ open, onClose, code, name }: EarningsFi
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ background: 'rgba(8,8,18,0.6)' }}
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
       role="presentation"
     >
       <div
@@ -91,7 +93,6 @@ export function EarningsFinancialModal({ open, onClose, code, name }: EarningsFi
         aria-modal="true"
         aria-label={`${title} 财报详情`}
         className="w-full max-w-[960px] max-h-[90vh] overflow-auto rounded-card border border-sf-line bg-sf-surface p-5"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">
           <div className="text-title font-semibold text-sf-ink">

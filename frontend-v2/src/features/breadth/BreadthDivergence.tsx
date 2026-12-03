@@ -109,9 +109,10 @@ export function BreadthDivergence() {
               className="mt-1 block w-28 rounded-tile border border-sf-line bg-sf-surface px-2 py-1 text-sf-ink"
             />
           </label>
-          <label className="text-sf-ink-3">
+          <label htmlFor="breadth-trend-window" className="text-sf-ink-3">
             趋势窗口（交易日）
             <Select
+              id="breadth-trend-window"
               className="mt-1 w-32"
               value={windowDays}
               onChange={(e) => setWindowDays(e.target.value)}

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { useXingchen } from './useXingchen'
 import type { ChatSession } from './useXingchen'
@@ -36,6 +36,11 @@ export function ConversationSidebar() {
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null)
   // Enter 保存会触发输入卸载，blur 可能随之而来；用 ref 防重复提交 / Esc 后误保存
   const finishedRef = useRef(false)
+  // 进入重命名态时才聚焦输入框：替代 autoFocus（页面加载即抢焦点对读屏用户不友好）
+  const renameInputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (editingId) renameInputRef.current?.focus()
+  }, [editingId])
 
   const beginEdit = (s: ChatSession) => {
     finishedRef.current = false
@@ -127,7 +132,7 @@ export function ConversationSidebar() {
                 <div className="flex items-center gap-1">
                   {editingId === id ? (
                     <input
-                      autoFocus
+                      ref={renameInputRef}
                       value={draft}
                       maxLength={40}
                       aria-label="重命名输入"

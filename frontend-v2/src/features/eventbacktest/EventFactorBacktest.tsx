@@ -165,7 +165,8 @@ export function EventFactorBacktest() {
 }
 
 function EventBacktestBody({ data }: { data: EventBacktest }) {
-  const dist = data.distribution ?? []
+  // `?? []` 每次渲染都会新建数组，导致下面的 useMemo 每次都失效；包一层稳定引用
+  const dist = useMemo(() => data.distribution ?? [], [data.distribution])
   const edge = data.edge_pp
   const edgeColor = typeof edge === 'number' && edge > 0 ? CHART.ok : typeof edge === 'number' && edge < 0 ? CHART.danger : undefined
 

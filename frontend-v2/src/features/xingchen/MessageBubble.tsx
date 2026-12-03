@@ -51,7 +51,8 @@ export function MessageBubble({
   const [revealed, setRevealed] = useState(fresh ? 0 : total)
   const ratioRef = useRef(0)
   const [elapsedMs, setElapsedMs] = useState(0)
-  const startRef = useRef(Date.now())
+  // 渲染期不调用 Date.now()（React 纯度规则）；揭示动画启动时会在 effect 内重新赋值
+  const startRef = useRef(0)
 
   // 客户端流式揭示：fresh 消息一次性拿到全量 content，本地逐段展开「一点一点生成」
   useEffect(() => {
