@@ -1,0 +1,19 @@
+# 构建上下文瘦身：避免把宿主 node_modules/构建产物/运行数据塞进镜像
+# （Windows 装的 node_modules 含平台二进制，进 Linux 镜像会直接报错）
+.git
+.github
+frontend-v2/node_modules
+frontend-v2/dist
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+logs
+data
+backend/data
+artifacts
+screenshots
+thesis
+deliverables
+handoff
