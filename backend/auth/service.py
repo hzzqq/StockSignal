@@ -36,6 +36,26 @@ def issue_token(user: User) -> str:
     return jwt.encode(payload, secret, algorithm=alg)
 
 
+def issue_refresh_token(user: User) -> str:
+    """刷新专用 token（P2-8）：typ=refresh，生命周期 = 滑动窗口（默认 7 天）。
+
+    与 access token 分开签发的原因：access token 只放前端内存（1 小时），
+    刷新凭证只放 HttpOnly Cookie——两者职责与暴露面不同，不能共用一个串。
+    jwt_required 会显式拒绝 typ=refresh，防止把 Cookie 里的长期凭证当访问凭证用。
+    """
+    window = int(current_app.config.get("JWT_REFRESH_SECONDS", 604800))
+    payload: Dict[str, Any] = {  # noqa: UP006
+        "sub": user.username,
+        "uid": user.id,
+        "typ": "refresh",
+        "iat": int(time.time()),
+        "exp": int(time.time()) + window,
+    }
+    secret = current_app.config["SECRET_KEY"]
+    alg = current_app.config.get("JWT_ALGORITHM", "HS256")
+    return jwt.encode(payload, secret, algorithm=alg)
+
+
 def decode_token(token: str) -> Dict[str, Any]:  # noqa: UP006
     """校验 JWT；失败统一抛 AuthError。"""
     secret = current_app.config["SECRET_KEY"]
@@ -49,7 +69,7 @@ def decode_token(token: str) -> Dict[str, Any]:  # noqa: UP006
         raise AuthError("无效的登录凭证", code="invalid_token")  # noqa: B904
 
 
-def refresh_payload(token: str) -> Dict[str, Any]:  # noqa: UP006
+def refresh_payload(token: str, *, require_refresh_typ: bool = False) -> Dict[str, Any]:  # noqa: UP006
     """校验「刷新资格」（T-158）：签名必须有效；exp 已过也放行——这正是 refresh
     的意义。但 iat 距今不得超过 JWT_REFRESH_SECONDS（滑动窗口），超窗即要求
     重新登录。资格与身份分离：本函数只做资格判定，身份/活跃检查留给路由层。
@@ -57,6 +77,10 @@ def refresh_payload(token: str) -> Dict[str, Any]:  # noqa: UP006
     为什么用 iat 而不是 exp：exp 会随每次刷新前移，若以 exp-签发时间为基准，
     攻击者持续刷新可无限续命；iat 是该 token 链的「出生时刻」，窗口从登录起算，
     连续活跃最多续 7 天，之后必须重登。
+
+    require_refresh_typ=True 时（Cookie 通道）只接受 typ=refresh 的专用凭证，
+    防止拿着 access token 的 Cookie 直接换新；Authorization 老通道保持兼容
+    （历史 token 无 typ 字段，v1 等消费方仍在用）。
     """
     secret = current_app.config["SECRET_KEY"]
     alg = current_app.config.get("JWT_ALGORITHM", "HS256")
@@ -67,6 +91,8 @@ def refresh_payload(token: str) -> Dict[str, Any]:  # noqa: UP006
     except jwt.InvalidTokenError:
         # 覆盖签名错误/格式错误/缺字段等一切无效情形；不暴露细节
         raise AuthError("无效的登录凭证", code="invalid_token")  # noqa: B904
+    if require_refresh_typ and payload.get("typ") != "refresh":
+        raise AuthError("无效的登录凭证", code="invalid_token")
     window = int(current_app.config.get("JWT_REFRESH_SECONDS", 604800))
     iat = payload.get("iat")
     now = int(time.time())

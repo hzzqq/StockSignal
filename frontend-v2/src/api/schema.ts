@@ -42,8 +42,8 @@ export const LoginData = z
     // 真后端 auth/routes.py::login / refresh 统一返回 data.token；
     // 前端内部仍归一为 access_token（下游 client.ts / LoginPage 零改动），
     // 但只接受唯一字段名——不再兼容 MSW 旧别名 access_token（mock 已对齐真后端）。
+    // P2-8：refresh token 只在 HttpOnly Cookie 里，响应体不再有 refresh_token。
     token: z.string().min(1),
-    refresh_token: z.string().min(1).optional(),
     token_type: z.string().default('Bearer'),
     expires_in: z.number().int().positive().optional(),
     // 真后端 auth/routes.py::login 返回 data.user（User.to_public）；
@@ -52,7 +52,6 @@ export const LoginData = z
   })
   .transform((d) => ({
     access_token: d.token,
-    refresh_token: d.refresh_token,
     token_type: d.token_type,
     expires_in: d.expires_in,
     user: d.user as PublicUser | undefined,

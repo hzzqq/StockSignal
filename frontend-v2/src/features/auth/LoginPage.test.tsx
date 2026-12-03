@@ -5,6 +5,7 @@ import { LoginPage } from './LoginPage'
 import { login, register } from '@/api/endpoints'
 import { clearAuth } from '@/app/guards'
 import { getPublicOverview, getPublicIndexIntraday, getPublicPicks } from '@/api/read'
+import { clearAccessToken, getAccessToken } from '@/api/client'
 
 const mockNavigate = vi.fn()
 
@@ -83,6 +84,7 @@ beforeEach(() => {
   mPub.mockReset(); mIntraday.mockReset(); mPicks.mockReset()
   mockNavigate.mockReset()
   localStorage.clear()
+  clearAccessToken()
   // 默认给齐三端点（个别用例覆写失败分支）
   mPub.mockResolvedValue(PUB_OK)
   mIntraday.mockResolvedValue(INTRADAY_OK)
@@ -178,9 +180,9 @@ describe('LoginPage · 登录页 · 双态 + 端到端登录 + 行情台', () =>
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('登录成功 → 写 token/localStorage + navigate + 行情台保持真实温度', async () => {
+  it('登录成功 → access token 只进内存（不落 localStorage）+ navigate + 行情台真实温度', async () => {
     mLogin.mockResolvedValue({
-      access_token: 'tok', refresh_token: undefined,
+      access_token: 'tok',
       user: { id: 1, username: 'demo', role: 'user', created_at: '2026-01-01', is_active: true },
     } as never)
     mPub.mockResolvedValue({
@@ -193,7 +195,10 @@ describe('LoginPage · 登录页 · 双态 + 端到端登录 + 行情台', () =>
     fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'Demo@123' } })
     fireEvent.click(screen.getByText('立即登录'))
     await waitFor(() => expect(mockNavigate).toHaveBeenCalled())
-    expect(localStorage.getItem('ss_token')).toBe('tok')
+    expect(getAccessToken()).toBe('tok')
+    // P2-8：长期凭证不得再落到 localStorage
+    expect(localStorage.getItem('ss_token')).toBeNull()
+    expect(localStorage.getItem('ss_refresh')).toBeNull()
     expect(screen.getByText('资金温度')).toBeTruthy()
     expect(screen.getByText('55')).toBeTruthy()
   })

@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiFetch, ApiError } from '@/api/client'
+import {
+  apiFetch,
+  ApiError,
+  clearAccessToken,
+  getAccessToken,
+  setAccessToken,
+} from '@/api/client'
 
 /**
  * apiFetch 错误通道守卫。
@@ -18,6 +24,7 @@ function envelope(status: 'ok' | 'error', code: string, message: string, data: u
 afterEach(() => {
   vi.unstubAllGlobals()
   localStorage.clear()
+  clearAccessToken()
 })
 
 describe('apiFetch · 非 JSON / 非信封错误必须保留 HTTP 状态', () => {
@@ -84,11 +91,10 @@ describe('apiFetch · 正常与业务错误通道不回退', () => {
     })
   })
 
-  it('401 单飞刷新后重试仍走新信封解析，data 不丢', async () => {
-    localStorage.setItem('ss_refresh', 'ref')
-    const calls: string[] = []
-    const fetchMock = vi.fn(async (url: string) => {
-      calls.push(String(url))
+  it('401 → 用 HttpOnly Cookie 刷新（不传 body）后重试，新 token 只进内存', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), init })
       if (calls.length === 1) return new Response('', { status: 401 })
       if (calls.length === 2) return jsonResponse(200, envelope('ok', 'ok', 'ok', { token: 'new-token' }))
       return jsonResponse(200, envelope('ok', 'ok', 'ok', { hit: true }))
@@ -96,7 +102,19 @@ describe('apiFetch · 正常与业务错误通道不回退', () => {
     vi.stubGlobal('fetch', fetchMock)
     await expect(apiFetch<{ hit: boolean }>('/x')).resolves.toEqual({ hit: true })
     expect(calls).toHaveLength(3)
-    expect(localStorage.getItem('ss_token')).toBe('new-token')
+    expect(calls[1].url).toContain('/auth/refresh')
+    // 刷新凭证在 Cookie 里：不得再把 refresh token 塞进 body
+    expect(calls[1].init?.body).toBeUndefined()
+    expect(calls[1].init?.credentials).toBe('include')
+    expect(getAccessToken()).toBe('new-token')
+    expect(localStorage.getItem('ss_token')).toBeNull()
+  })
+
+  it('401 且刷新失败 → 清空内存 token 并抛 unauthorized', async () => {
+    setAccessToken('stale')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 401 })))
+    await expect(apiFetch('/x')).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(getAccessToken()).toBeNull()
   })
 })
 

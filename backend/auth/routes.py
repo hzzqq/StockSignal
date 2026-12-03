@@ -4,7 +4,7 @@ auth/routes.py
 所有接口严格走 utils.response.ok/fail，禁止直接返回字符串、HTML。
 """
 from __future__ import annotations  # noqa: I001
-from flask import Blueprint, request, g
+from flask import Blueprint, request, g, current_app
 from sqlalchemy import select
 from ..extensions import db
 from ..utils.response import ok, fail
@@ -12,10 +12,61 @@ from ..utils.errors import ValidationError, AuthError
 from ..utils.params import parse_int_param
 from ..utils.ratelimit import is_allowed, make_key
 from ..models import OperationLog, User
-from .service import authenticate, issue_token, decode_token, register_user, refresh_payload
-from .decorators import jwt_required, _extract_bearer_token
+from .service import (
+    authenticate,
+    issue_token,
+    issue_refresh_token,
+    decode_token,
+    register_user,
+    refresh_payload,
+)
+from .decorators import jwt_required
 
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
+
+
+def _set_refresh_cookie(resp, user: User):
+    """把刷新凭证写进 HttpOnly Cookie（P2-8）：JS 读不到，XSS 拿不走长期凭证。
+
+    SameSite=Lax：跨站 POST（CSRF 面）不带 Cookie；Path 收窄到 /api/auth。
+    Secure 由 STOCKSIGNAL_COOKIE_SECURE 控制（生产 HTTPS 必须开）。
+    """
+    name = current_app.config.get("REFRESH_COOKIE_NAME", "ss_refresh")
+    window = int(current_app.config.get("JWT_REFRESH_SECONDS", 604800))
+    resp.set_cookie(
+        name,
+        issue_refresh_token(user),
+        max_age=window,
+        httponly=True,
+        secure=bool(current_app.config.get("COOKIE_SECURE", False)),
+        samesite="Lax",
+        path=current_app.config.get("REFRESH_COOKIE_PATH", "/api/auth"),
+    )
+    return resp
+
+
+def _read_refresh_token() -> tuple[str, bool]:
+    """按「Cookie → Authorization → body.refresh_token」顺序取刷新凭证。
+
+    返回 (token, from_cookie)。Cookie 通道要求 typ=refresh；后两条是历史
+    API 客户端的兼容通道，仍走原滑动窗口语义。
+    """
+    name = current_app.config.get("REFRESH_COOKIE_NAME", "ss_refresh")
+    cookie_token = request.cookies.get(name)
+    if cookie_token:
+        return cookie_token.strip(), True
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        token = auth[len("Bearer "):].strip()
+        if token:
+            return token, False
+    body = request.get_json(silent=True) if request.is_json else None
+    if isinstance(body, dict):
+        legacy = body.get("refresh_token")
+        if isinstance(legacy, str) and legacy.strip():
+            return legacy.strip(), False
+    return "", False
+
 
 
 def _parse_json() -> dict:
@@ -67,9 +118,12 @@ def login():
         db.session.rollback()
         import logging
         logging.getLogger(__name__).warning("登录审计落库失败: %s", e)
-    return ok(
-        data={"token": token, "user": user.to_public()},
-        message="登录成功",
+    return _set_refresh_cookie(
+        ok(
+            data={"token": token, "user": user.to_public()},
+            message="登录成功",
+        ),
+        user,
     )
 
 
@@ -112,16 +166,20 @@ def me():
 @bp.post("/refresh")
 def refresh():
     """
-    POST /api/auth/refresh（T-158）
-    Authorization: Bearer <token（可已过期，签名须有效且 iat 在刷新窗口内）>
+    POST /api/auth/refresh（T-158 / P2-8）
+    凭证来源优先级：HttpOnly Cookie（ss_refresh，typ=refresh）→ Authorization
+    Bearer（历史通道）→ body.refresh_token（历史兼容）。
     返回: {"status":"ok", "data": {"token": "<新 access token>", "user": {...}}}
 
     与 login 的分工：login 认密码、落审计；refresh 只凭「仍在滑动窗口内的
     合法凭证」续期，不落 OperationLog（每次续期都审计会刷爆日志表，续期
     频率与限流共同约束滥用）。限流与 login 同源（同 IP+身份 60s/5 次）。
+    成功时轮换 refresh Cookie，把窗口从本次续期重新起算。
     """
-    token = _extract_bearer_token()
-    payload = refresh_payload(token)
+    token, from_cookie = _read_refresh_token()
+    if not token:
+        raise AuthError("缺少登录凭证", code="missing_token")
+    payload = refresh_payload(token, require_refresh_typ=from_cookie)
     # 限流在资格校验之后：伪造 token 活不到这一步，不会污染限流计数
     if not is_allowed(make_key(request.remote_addr or "", payload.get("sub") or "")):
         return fail(
@@ -133,9 +191,12 @@ def refresh():
     if user is None or not user.is_active:
         raise AuthError("用户不存在或已停用", code="user_inactive")
     new_token = issue_token(user)
-    return ok(
-        data={"token": new_token, "user": user.to_public()},
-        message="续期成功",
+    return _set_refresh_cookie(
+        ok(
+            data={"token": new_token, "user": user.to_public()},
+            message="续期成功",
+        ),
+        user,
     )
 
 
@@ -184,13 +245,22 @@ def save_settings():
 
 
 @bp.post("/logout")
-@jwt_required
 def logout():
     """
-    无状态 JWT 没有服务端会话，'注销' 主要是建议客户端丢弃 token。
-    服务端可选地做 token 黑名单，这里先返回成功。
+    注销（P2-8）：必须清掉 HttpOnly 刷新 Cookie，否则用户「登出」后下次
+    刷新页面又会被 Cookie 自动续回登录态。因此本端点不要求 access token
+    有效（过期也应能登出），只做幂等清理。
     """
-    return ok(message="已登出")
+    resp = ok(message="已登出")
+    name = current_app.config.get("REFRESH_COOKIE_NAME", "ss_refresh")
+    resp.delete_cookie(
+        name,
+        path=current_app.config.get("REFRESH_COOKIE_PATH", "/api/auth"),
+        httponly=True,
+        secure=bool(current_app.config.get("COOKIE_SECURE", False)),
+        samesite="Lax",
+    )
+    return resp
 
 
 @bp.get("/token-info")

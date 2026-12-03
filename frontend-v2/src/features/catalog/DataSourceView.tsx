@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useDiagnostics } from '@/lib/queries'
 import { mocksEnabled } from '@/api/diagnostics'
+import { getAccessToken } from '@/api/client'
 import { probeKind, BUSINESS_DEGRADED_CODES } from '@/api/schemas/diagnostics'
 import type { ProbeKind } from '@/api/schemas/diagnostics'
 import { Card } from '@/shared/ui/Card'
@@ -45,7 +46,7 @@ async function fetchRead(path: string, timeoutMs = 8000): Promise<ReadResult> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const token = localStorage.getItem('ss_token')
+    const token = getAccessToken()
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
     if (token) headers['Authorization'] = `Bearer ${token}`
     const res = await fetch(`${BASE}${path.replace(/^\/api/, '')}`, {

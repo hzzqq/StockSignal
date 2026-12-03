@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { apiFetch, ApiError } from './client'
+import { apiFetch, ApiError, getAccessToken } from './client'
 import { apiMutate } from './write'
 import {
   AiConsultSubmitSchema,
@@ -146,8 +146,7 @@ export async function exportConversationJson(convId: number): Promise<Conversati
  * 但不接 401 自动刷新（导出为非核心路径，失败直接提示重新登录更清晰）。
  */
 export async function exportConversationMarkdown(convId: number): Promise<string> {
-  const token =
-    typeof localStorage !== 'undefined' ? localStorage.getItem('ss_token') : null
+  const token = getAccessToken()
   const headers = new Headers()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const res = await fetch(`${BASE}/chat/conversations/${convId}/export?format=markdown`, {

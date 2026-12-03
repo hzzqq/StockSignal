@@ -87,7 +87,6 @@ export const handlers = [
     const role = body.username === 'admin' ? 'admin' : 'user'
     return ok({
       token: 'mock-access-token',
-      refresh_token: 'mock-refresh-token',
       token_type: 'Bearer',
       expires_in: 3600,
       user: {

@@ -6,6 +6,7 @@ import { clearAuth } from '@/app/guards'
 import { applyPreferences } from '@/lib/preferences'
 import { installGlobalErrorReporting } from '@/lib/errorReport'
 import { setUnauthorizedHandler } from '@/lib/unauthorized'
+import { restoreSession } from '@/api/client'
 import { router } from '@/app/router'
 import '@/styles/tokens.css'
 
@@ -35,6 +36,11 @@ async function bootstrap() {
     const mod = await import('@/mocks/browser')
     await mod.startMockWorker()
   }
+
+  // 会话恢复必须在首帧前完成（P2-8）：access token 只在内存，刷新页面后
+  // 靠 HttpOnly Cookie 换一枚新 token；否则路由守卫会把已登录用户误判为未登录。
+  // 失败不抛错——守卫会正常跳 /login。
+  await restoreSession()
 
   createRoot(rootEl).render(
     <StrictMode>

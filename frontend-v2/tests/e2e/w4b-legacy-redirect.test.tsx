@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { router as prodRouter, searchSerialization } from '@/app/router'
 import { Providers } from '@/app/providers'
+import { setAccessToken } from '@/api/client'
 
 /**
  * W4-B · /legacy redirect 运行时集成测试（真实 routeTree + createMemoryHistory + RouterProvider）。
@@ -26,7 +27,7 @@ afterEach(() => cleanup())
 
 /** 用生产同一份 routeTree + 序列化配置构造独立 router，渲染 RouterProvider，等 redirect 落地。 */
 async function runFrom(initial: string) {
-  localStorage.setItem('ss_token', 'test-token') // 让 appRoute 的 requireAuth 通过，不跳 /login
+  setAccessToken('test-token') // 让 appRoute 的 requireAuth 通过，不跳 /login
   const history = createMemoryHistory({ initialEntries: [initial] })
   const router = createRouter({
     routeTree: prodRouter.routeTree,

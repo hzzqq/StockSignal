@@ -33,6 +33,11 @@ def jwt_required(fn):
             # 防御性：service 层已经处理过，这里再兜一次
             raise AuthError("无效的登录凭证", code="invalid_token")  # noqa: B904
 
+        # P2-8：刷新凭证（typ=refresh，7 天）只允许走 /api/auth/refresh 的
+        # Cookie 通道，绝不能当访问凭证使用——否则 access token 缩期形同虚设。
+        if payload.get("typ") == "refresh":
+            raise AuthError("无效的登录凭证", code="invalid_token")
+
         user = User.query.filter_by(username=payload.get("sub")).first()
         if user is None or not user.is_active:
             raise AuthError("用户不存在或已停用", code="user_inactive")

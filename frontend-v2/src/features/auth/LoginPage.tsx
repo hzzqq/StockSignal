@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { login, register } from '@/api/endpoints'
+import { setAccessToken } from '@/api/client'
 import { clearAuth } from '@/app/guards'
 import { NAV, UTILITY_PATHS } from '@/nav/nav'
 import { MarketBriefing } from './MarketBriefing'
@@ -83,8 +84,8 @@ export function LoginPage() {
       } else {
         // 契约类型化登录（endpoints.login 内部用 LoginRequest/LoginData 严格校验）
         const result = await login(username, password)
-        localStorage.setItem('ss_token', result.access_token)
-        if (result.refresh_token) localStorage.setItem('ss_refresh', result.refresh_token)
+        // P2-8：access token 只放内存；7 天刷新凭证由后端写入 HttpOnly Cookie。
+        setAccessToken(result.access_token)
         // 持久化当前用户（含角色），供导航与页面门控；MSW 缺 user 时不报错。
         if (result.user) localStorage.setItem('ss_user', JSON.stringify(result.user))
         // 保留来源路由：登录后回到触发登录的页面（from 由守卫写入 search）

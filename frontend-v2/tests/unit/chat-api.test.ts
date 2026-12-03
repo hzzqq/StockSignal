@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { setupServer } from 'msw/node'
 import { handlers, resetChatMock } from '@/mocks/handlers'
+import { clearAccessToken, setAccessToken } from '@/api/client'
 import {
   submitAiConsult,
   getAiConsultTask,
@@ -32,12 +33,13 @@ afterEach(() => {
   server.resetHandlers()
   resetChatMock()
   localStorage.clear()
+  clearAccessToken()
 })
 afterAll(() => server.close())
 
 beforeAll(() => {
-  // 模拟已登录态（Bearer 头；Mock 不校验，仅满足 client.ts tokenStore 读取）
-  localStorage.setItem('ss_token', 'mock-access-token')
+  // 模拟已登录态：access token 只在内存（P2-8），Mock 不校验
+  setAccessToken('mock-access-token')
 })
 
 describe('chat API · ai_consult 任务流转', () => {

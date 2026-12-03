@@ -53,7 +53,6 @@ describe('LoginData — 登录响应结构校验', () => {
   it('解析合法登录数据（真后端唯一字段 data.token）', () => {
     const d = LoginData.parse({
       token: 'abc',
-      refresh_token: 'ref',
       token_type: 'Bearer',
       expires_in: 3600,
     })
@@ -65,9 +64,10 @@ describe('LoginData — 登录响应结构校验', () => {
     expect(() => LoginData.parse({ refresh_token: 'ref' })).toThrow()
   })
 
-  it('缺 refresh_token 仍可解析（optional）', () => {
+  it('缺 expires_in / user 仍可解析（optional）', () => {
     const d = LoginData.parse({ token: 'abc' })
     expect(d.token_type).toBe('Bearer')
-    expect(d.refresh_token).toBeUndefined()
+    expect(d.expires_in).toBeUndefined()
+    expect(d.user).toBeUndefined()
   })
 })

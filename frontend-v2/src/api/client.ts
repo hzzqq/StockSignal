@@ -56,46 +56,68 @@ async function readEnvelope(res: Response): Promise<Envelope> {
   return parsed.data
 }
 
-function tokenStore() {
-  return {
-    get access() {
-      return localStorage.getItem('ss_token')
-    },
-    set access(v: string | null) {
-      if (v) localStorage.setItem('ss_token', v)
-      else localStorage.removeItem('ss_token')
-    },
-    get refresh() {
-      return localStorage.getItem('ss_refresh')
-    },
-    set refresh(v: string | null) {
-      if (v) localStorage.setItem('ss_refresh', v)
-      else localStorage.removeItem('ss_refresh')
-    },
-  }
+/**
+ * access token 只存内存（P2-8）：刷新页面后凭 HttpOnly Cookie 换新，
+ * 任何 localStorage 里的旧 token 都不再被信任（登录时会主动清残留）。
+ */
+let accessToken: string | null = null
+
+export function getAccessToken(): string | null {
+  return accessToken
+}
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token || null
+}
+
+export function clearAccessToken(): void {
+  accessToken = null
+}
+
+export function hasAccessToken(): boolean {
+  return accessToken !== null
 }
 
 async function doRefresh(): Promise<boolean> {
-  const store = tokenStore()
-  const refreshToken = store.refresh
-  if (!refreshToken) return false
   try {
+    // 不传 body：刷新凭证是 HttpOnly Cookie（ss_refresh），JS 既读不到也不该持有。
     const res = await fetch(`${BASE}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refreshToken }),
     })
     if (!res.ok) return false
     const env = await readEnvelope(res)
     if (env.status !== 'ok') return false
     const data = LoginData.parse(env.data) // 抛错即失败，不兜底
-    store.access = data.access_token
-    if (data.refresh_token) store.refresh = data.refresh_token
+    setAccessToken(data.access_token)
+    // 用户对象（含角色）不是凭证，继续持久化供门控使用
+    if (data.user) localStorage.setItem('ss_user', JSON.stringify(data.user))
     return true
   } catch {
     return false
   }
+}
+
+let restorePromise: Promise<boolean> | null = null
+
+/**
+ * 会话恢复（P2-8）：页面刷新后内存 token 为空，用 HttpOnly 刷新 Cookie
+ * 换一枚新的 access token。启动引导必须在首帧前 await，否则路由守卫会把
+ * 已登录用户误判为未登录并跳 /login。
+ */
+export function restoreSession(): Promise<boolean> {
+  if (accessToken) return Promise.resolve(true)
+  // 首次访问（从未登录过）没有 ss_user，没必要打一次注定 401 的刷新请求；
+  // ss_user 只是非敏感的用户资料，不作为凭证，只作为「曾经登录过」的痕迹。
+  if (typeof localStorage === 'undefined' || !localStorage.getItem('ss_user')) {
+    return Promise.resolve(false)
+  }
+  if (!restorePromise) {
+    restorePromise = doRefresh().finally(() => {
+      restorePromise = null
+    })
+  }
+  return restorePromise
 }
 
 /**
@@ -103,14 +125,13 @@ async function doRefresh(): Promise<boolean> {
  * @param retried 内部递归标记，限制只重试一次，防止刷新死循环
  */
 async function run<T>(path: string, init: RequestInit, retried: boolean): Promise<T> {
-  const store = tokenStore()
   const headers = new Headers(init.headers)
   // 只有带 body 的请求才默认 JSON；GET/HEAD 不注入 Content-Type——
   // 同源代理下无害，但跨域直连会让每个 GET 触发不必要的 OPTIONS 预检。
   // multipart（FormData）的 Content-Type 必须由浏览器自动生成（含 boundary）。
   const hasBody = init.body !== undefined && init.body !== null
   if (hasBody && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
-  if (store.access) headers.set('Authorization', `Bearer ${store.access}`)
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
 
   const res = await fetch(`${BASE}${path}`, {
     ...init,
@@ -120,8 +141,7 @@ async function run<T>(path: string, init: RequestInit, retried: boolean): Promis
 
   if (res.status === 401) {
     if (retried) {
-      store.access = null
-      store.refresh = null
+      clearAccessToken()
       throw new ApiError('unauthorized', '认证失败，请重新登录')
     }
     // 单飞：首次 401 触发刷新，后续并发请求复用同一 Promise
@@ -132,8 +152,7 @@ async function run<T>(path: string, init: RequestInit, retried: boolean): Promis
     }
     const ok = await refreshPromise
     if (!ok) {
-      store.access = null
-      store.refresh = null
+      clearAccessToken()
       throw new ApiError('unauthorized', '登录已过期，请重新登录')
     }
     return run<T>(path, init, true)
@@ -166,9 +185,8 @@ export interface BlobDownload {
 }
 
 async function runBlob(path: string, init: RequestInit, retried: boolean): Promise<BlobDownload> {
-  const store = tokenStore()
   const headers = new Headers(init.headers)
-  if (store.access) headers.set('Authorization', `Bearer ${store.access}`)
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
 
   const res = await fetch(`${BASE}${path}`, {
     ...init,
@@ -178,8 +196,7 @@ async function runBlob(path: string, init: RequestInit, retried: boolean): Promi
 
   if (res.status === 401) {
     if (retried) {
-      store.access = null
-      store.refresh = null
+      clearAccessToken()
       throw new ApiError('unauthorized', '认证失败，请重新登录')
     }
     if (!refreshPromise) {
@@ -189,8 +206,7 @@ async function runBlob(path: string, init: RequestInit, retried: boolean): Promi
     }
     const ok = await refreshPromise
     if (!ok) {
-      store.access = null
-      store.refresh = null
+      clearAccessToken()
       throw new ApiError('unauthorized', '登录已过期，请重新登录')
     }
     return runBlob(path, init, true)

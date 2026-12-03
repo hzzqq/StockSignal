@@ -7,6 +7,7 @@ import { http, HttpResponse } from 'msw'
 import { communityHandlers, resetCommunityMock } from '@/mocks/handlersCommunity'
 import { ToastProvider } from '@/shared/ui/Toast'
 import { AccountPanel } from './AccountPanel'
+import { getAccessToken, setAccessToken } from '@/api/client'
 
 /**
  * AccountPanel 真测：setupServer(...communityHandlers) 启动演示态账户后端。
@@ -110,9 +111,11 @@ describe('AccountPanel · 账户面板（演示态 MSW 真测）', () => {
     expect(await screen.findByText('settings 必须是对象', {}, FIND)).toBeTruthy()
   })
 
-  it('登出成功 → 清 token（ss_token/refresh/user）并跳 /login', async () => {
-    localStorage.setItem('ss_token', 'demo-token')
-    localStorage.setItem('ss_refresh', 'demo-refresh')
+  it('登出成功 → 清内存 token + 历史 localStorage 凭证 + user，并跳 /login', async () => {
+    setAccessToken('demo-token')
+    // 历史版本可能留下这些键：一并清掉，防 XSS 继续用旧凭证
+    localStorage.setItem('ss_token', 'stale-token')
+    localStorage.setItem('ss_refresh', 'stale-refresh')
     localStorage.setItem('ss_user', JSON.stringify({ id: 1, username: 'demo', role: 'user' }))
     renderView()
     await screen.findByRole('button', { name: '退出登录' }, FIND)
@@ -125,19 +128,20 @@ describe('AccountPanel · 账户面板（演示态 MSW 真测）', () => {
         }),
       FIND,
     )
+    expect(getAccessToken()).toBeNull()
     expect(localStorage.getItem('ss_token')).toBeNull()
     expect(localStorage.getItem('ss_refresh')).toBeNull()
     expect(localStorage.getItem('ss_user')).toBeNull()
   })
 
   it('登出失败 → 不清 token、不跳 /login（不伪造成功）', async () => {
-    localStorage.setItem('ss_token', 'demo-token')
+    setAccessToken('demo-token')
     server.use(http.post('/api/auth/logout', () => failure('登出服务异常')))
     renderView()
     await screen.findByRole('button', { name: '退出登录' }, FIND)
     fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
     expect(await screen.findByText('登出服务异常', {}, FIND)).toBeTruthy()
-    expect(localStorage.getItem('ss_token')).toBe('demo-token')
+    expect(getAccessToken()).toBe('demo-token')
     expect(mockNavigate).not.toHaveBeenCalled()
   })
 

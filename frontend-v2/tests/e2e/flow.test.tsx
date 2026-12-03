@@ -8,6 +8,7 @@ import { Providers } from '@/app/providers'
 import { router } from '@/app/router'
 import { BreadthOverview } from '@/features/breadth/BreadthOverview'
 import { LadderResonance } from '@/features/breadth/LadderResonance'
+import { clearAccessToken, getAccessToken } from '@/api/client'
 
 // jsdom 无 canvas / ResizeObserver，图表组件在 E2E 里以占位替身渲染，
 // 把验证焦点放在「登录 → 守卫 → 数据端到端」链路上（图表已由单测/构建覆盖）。
@@ -34,6 +35,7 @@ afterEach(() => {
   server.resetHandlers()
   cleanup()
   localStorage.clear()
+  clearAccessToken()
   try {
     ;(router as unknown as { reset?: () => void }).reset?.()
   } catch {
@@ -91,8 +93,9 @@ describe('前端 E2E（MSW 契约）', () => {
 
     // 登录成功后跳回 dashboard，daily-snapshot 经 MSW→client→query→组件渲染
     expect(await screen.findByText('市场温度', {}, { timeout: 5000 })).toBeTruthy()
-    // 登录链路确实写入了 token（guards / 后续鉴权依赖）
-    expect(localStorage.getItem('ss_token')).toBe('mock-access-token')
+    // 登录链路确实把 access token 放进内存（P2-8：长期凭证只在 HttpOnly Cookie）
+    expect(getAccessToken()).toBe('mock-access-token')
+    expect(localStorage.getItem('ss_token')).toBeNull()
   })
 
   it('广度页经新增只读端点渲染 W3 时序/连板明细（MSW 数据流）', async () => {

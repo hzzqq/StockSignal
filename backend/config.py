@@ -77,6 +77,15 @@ class Config:
     JWT_HEADER = "Authorization"
     JWT_PREFIX = "Bearer "
 
+    # ── 刷新凭证 Cookie（P2-8）──
+    # refresh token 只经 HttpOnly Cookie 下发，前端 JS 读不到；access token 只存内存。
+    # Path 收窄到 /api/auth：浏览器只在登录/续期/登出时带上，其他接口不暴露。
+    REFRESH_COOKIE_NAME = os.environ.get("STOCKSIGNAL_REFRESH_COOKIE", "ss_refresh")
+    REFRESH_COOKIE_PATH = "/api/auth"
+    # 生产走 HTTPS 时必须置 1（STOCKSIGNAL_COOKIE_SECURE=1）：Secure cookie 只在
+    # https 下发送；本地 http 调试保持默认 0，否则浏览器直接丢弃该 cookie。
+    COOKIE_SECURE = os.environ.get("STOCKSIGNAL_COOKIE_SECURE", "0") == "1"
+
     # 数据库
     # 方言单一真源判定：backend/db_dialect.py（sqlite:// 缺失默认 SQLite，
     # postgresql:// / postgresql+psycopg:// → PostgreSQL）

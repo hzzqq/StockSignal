@@ -8,6 +8,7 @@ import { handlers, resetAdminMock } from '@/mocks/handlers'
 import { Providers } from '@/app/providers'
 import { UserManagement } from '@/features/admin/UserManagement'
 import type { PublicUser } from '@/api/schemas/admin'
+import { clearAccessToken, setAccessToken } from '@/api/client'
 
 /**
  * 用户管理（/users，92 页 V2 化）真人交互级 E2E。
@@ -39,7 +40,7 @@ function seedAuth(role: 'admin' | 'user', username = 'admin', id = 1) {
     avatar: null,
     settings: {},
   }
-  localStorage.setItem('ss_token', 'mock-access-token')
+  setAccessToken('mock-access-token')
   localStorage.setItem('ss_user', JSON.stringify(me))
 }
 
@@ -49,6 +50,7 @@ afterEach(() => {
   resetAdminMock()
   cleanup()
   localStorage.clear()
+  clearAccessToken()
 })
 afterAll(() => server.close())
 
