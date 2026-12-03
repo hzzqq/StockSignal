@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { reportClientError } from '@/lib/errorReport'
 
 interface Props { children: ReactNode }
 interface State { error: Error | null }
@@ -19,6 +20,8 @@ export class PageErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('[PageErrorBoundary] 页面渲染失败', error, info.componentStack)
+    // 上报到后端 client-log（失败静默，不影响错误卡渲染）
+    reportClientError(error, { source: 'PageErrorBoundary' })
   }
 
   render(): ReactNode {

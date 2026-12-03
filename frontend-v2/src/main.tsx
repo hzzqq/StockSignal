@@ -4,6 +4,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { Providers } from '@/app/providers'
 import { clearAuth } from '@/app/guards'
 import { applyPreferences } from '@/lib/preferences'
+import { installGlobalErrorReporting } from '@/lib/errorReport'
 import { setUnauthorizedHandler } from '@/lib/unauthorized'
 import { router } from '@/app/router'
 import '@/styles/tokens.css'
@@ -25,6 +26,9 @@ async function bootstrap() {
     clearAuth()
     void router.navigate({ to: '/login', search: { from } })
   })
+
+  // 未捕获异常 / Promise 拒绝统一上报（上报失败静默，绝不影响页面）
+  installGlobalErrorReporting()
   const env = import.meta.env as Record<string, unknown>
   const enableMocks = import.meta.env.DEV && env['VITE_ENABLE_MOCKS'] !== 'false'
   if (enableMocks) {

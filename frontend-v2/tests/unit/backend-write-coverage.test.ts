@@ -124,7 +124,10 @@ describe('后端写端点 ↔ v2 API 层覆盖率', () => {
     // 否则新增一个 API 契约测试就会被误判成「绕过统一写层」。
     const apiFiles = walk(join(ROOT, 'frontend-v2/src/api'), ['.ts'])
       .filter((f) => !f.endsWith('.test.ts'))
-    const LEGACY = new Set(['endpoints.ts', 'client.ts', 'admin.ts', 'chat.ts', 'write.ts', 'schema.ts', 'read.ts', 'diagnostics.ts', 'stock.ts', 'stockSearch.ts'])
+    const LEGACY = new Set(['endpoints.ts', 'client.ts', 'admin.ts', 'chat.ts', 'write.ts', 'schema.ts', 'read.ts', 'diagnostics.ts', 'stock.ts', 'stockSearch.ts',
+      // P1-6 前端异常上报：刻意走裸 fetch 而非 apiMutate——上报失败必须静默，
+      // 且绝不能因 401 刷新失败把用户踢下线（详见 src/api/clientLog.ts 文件头注释）。
+      'clientLog.ts'])
     const offenders: string[] = []
     for (const f of apiFiles) {
       const base = f.split(/[\\/]/).pop() ?? ''
