@@ -328,10 +328,13 @@ function MarketAlertPanel() {
   const updateConfigM = useUpdateMarketAlertConfig()
   const [configText, setConfigText] = useState('')
   const [configError, setConfigError] = useState<string | null>(null)
+  // 用户手动改过配置文本后，后台 refetch 不得覆盖未保存的编辑。
+  // 保存成功后清标记，让服务端最新配置重新同步回文本框。
+  const [configDirty, setConfigDirty] = useState(false)
 
   useEffect(() => {
-    if (configQ.data) setConfigText(JSON.stringify(configQ.data.config, null, 2))
-  }, [configQ.data])
+    if (configQ.data && !configDirty) setConfigText(JSON.stringify(configQ.data.config, null, 2))
+  }, [configQ.data, configDirty])
 
   function handleUpdateConfig() {
     setConfigError(null)
@@ -347,7 +350,11 @@ function MarketAlertPanel() {
       setConfigError(e instanceof Error ? e.message : '配置格式错误')
       return
     }
-    updateConfigM.mutate({ config: parsed })
+    updateConfigM.mutate(
+      { config: parsed },
+      // 保存成功后解除 dirty，让服务端最新配置（可能被格式化）重新同步回文本框
+      { onSuccess: () => setConfigDirty(false) },
+    )
   }
 
   const marketError = firstErrorMessage([readM.error, readAllM.error, scanM.error, updateConfigM.error])
@@ -395,7 +402,10 @@ function MarketAlertPanel() {
               <Textarea
                 label="扫描策略配置"
                 value={configText}
-                onChange={(e) => setConfigText(e.target.value)}
+                onChange={(e) => {
+                  setConfigText(e.target.value)
+                  setConfigDirty(true)
+                }}
                 rows={6}
                 className="[&_textarea]:font-mono"
               />
