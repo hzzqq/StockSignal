@@ -133,7 +133,32 @@ describe('useXingchen 提交+轮询', () => {
     const a = msgs.find((m) => m.kind === 'assistant')
     expect(a?.status).toBe('error')
     expect(a?.errors?.[0]).toBe('已停止等待')
-    void p // 让挂起的轮询自然结束，不阻塞测试
+
+    // 取消后轮询必须停手：推进多轮间隔也不再取任务，循环自然结束
+    await vi.advanceTimersByTimeAsync(5000)
+    await p
+    expect(mockedPoll).not.toHaveBeenCalled()
+  })
+
+  it('取消后迟到的 success 不覆盖「已停止等待」', async () => {
+    mockedSubmit.mockResolvedValue('t1')
+    // 若循环未中止，这一轮会拿到 success 并把消息改回 done
+    mockedPoll.mockResolvedValue(SUCCESS as never)
+
+    vi.useFakeTimers()
+    const p = useXingchenStore.getState().submitQuestion('茅台 600519')
+    await vi.advanceTimersByTimeAsync(0)
+    await useXingchenStore.getState().cancelCurrent()
+    await vi.advanceTimersByTimeAsync(5000)
+    await p
+
+    expect(mockedPoll).not.toHaveBeenCalled()
+    const st = useXingchenStore.getState()
+    expect(st.runningTaskId).toBeNull()
+    const a = st.sessions[st.activeId].messages.find((m) => m.kind === 'assistant')!
+    expect(a.status).toBe('error')
+    expect(a.errors?.[0]).toBe('已停止等待')
+    expect(a.content).toBe('')
   })
 
   // 多轮承接回归：此前 submitAiConsult / submitAiResearch 均不带 history，

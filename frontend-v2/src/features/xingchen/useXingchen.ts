@@ -134,6 +134,13 @@ function downloadText(filename: string, text: string, mime: string): void {
 
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
+/**
+ * 当前轮询世代。cancelCurrent 置 cancelled、新一轮提交换 taskId，
+ * 让在途的 while 轮询下一轮检查即退出：不再持续打后端，也不会用迟到的
+ * 成功/失败结果覆盖「已停止等待」提示。
+ */
+let activePoll: { taskId: string; cancelled: boolean } | null = null
+
 interface XingchenState {
   sessions: Record<string, ChatSession>
   order: string[]
@@ -580,23 +587,30 @@ export const useXingchenStore = create<XingchenState>((set, get) => ({
       return
     }
 
+    activePoll = { taskId, cancelled: false }
     set({ runningTaskId: taskId, runningMsgId: aId })
     const started = Date.now()
     // 轮询 ai_consult 任务态（对齐 v1 run_every=1.5s）；等待上限按任务类型分级
     let timeoutMs = pollTimeoutFor(undefined, get().mode)
-    // 轮询 ai_consult 任务态（对齐 v1 run_every=1.5s）
+    // 已被取消或被新一轮提交接管 → 立即收手（return 不动 running 状态与消息，
+    // 由 cancelCurrent / 新提交各自负责收尾）
+    const stale = () => !activePoll || activePoll.cancelled || activePoll.taskId !== taskId
     while (true) {
       await delay(POLL_INTERVAL)
+      if (stale()) return
       let task: AiConsultTask
       try {
         task = await getAiConsultTask(taskId)
       } catch (e) {
+        if (stale()) return
         get().updateMessage(sid, aId, {
           status: 'error',
           errors: [e instanceof Error ? e.message : '轮询失败'],
         })
         break
       }
+      // 取数期间用户点了停止：不写 toolCall、不覆盖取消提示
+      if (stale()) return
       // 后端 task_type 是权威：首次拿到后即时校正等待上限（quick 提交也可能被后端升格 research）
       timeoutMs = pollTimeoutFor(task.task_type, get().mode)
       get().updateMessage(sid, aId, { toolCall: task })
@@ -642,6 +656,7 @@ export const useXingchenStore = create<XingchenState>((set, get) => ({
         break
       }
     }
+    if (activePoll && activePoll.taskId === taskId) activePoll = null
     set({ runningTaskId: null, runningMsgId: null })
     if (convId != null) scheduleSave(sid, convId)
   },
@@ -649,6 +664,8 @@ export const useXingchenStore = create<XingchenState>((set, get) => ({
   cancelCurrent: async () => {
     const { runningTaskId, runningMsgId, activeId } = get()
     if (!runningTaskId) return
+    // 同步打标（不动 await 顺序），保证取消接口返回前轮询循环下一轮就已停手
+    if (activePoll && activePoll.taskId === runningTaskId) activePoll.cancelled = true
     try {
       await cancelAiConsult(runningTaskId)
     } catch {
@@ -668,6 +685,7 @@ export const useXingchenStore = create<XingchenState>((set, get) => ({
 
 /** 测试间复位内存态（保留 actions）。 */
 export function resetXingchen(): void {
+  activePoll = null
   useXingchenStore.setState({
     sessions: {},
     order: [],
