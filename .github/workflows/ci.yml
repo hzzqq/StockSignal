@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # 真浏览器审计依赖 Chrome 与中文字体、耗时明显长于单测，故不挂 push/PR，
+  # 改为手动触发 + 每周一凌晨定时跑（job 见文件末尾 visual-audit）。
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * 1'
 
 jobs:
   test:
@@ -182,3 +187,57 @@ jobs:
           curl -fsS http://127.0.0.1:5050/api/health || { cat /tmp/ss_backend.log; exit 1; }
           cd frontend-v2
           npm test -- tests/unit/contract-drift.test.ts
+
+
+  visual-audit:
+    name: Frontend v2 real-browser audit (CDP)
+    # 手动 / 每周定时：headless Chrome + Vite dev（MSW 演示数据），逐路由截图并
+    # 采样真实计算样式；产出 artifacts 供人工复核。不挂 push/PR，避免慢任务拖累门禁。
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend-v2/package-lock.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Install frontend deps
+        working-directory: frontend-v2
+        run: npm ci
+
+      - name: Install CJK fonts (截图文字可读)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
+
+      - name: Install audit deps
+        run: python -m pip install websocket-client
+
+      # --start-app：脚本自行 headless 起 Vite（5180）并在结束时关闭；
+      # --chrome 显式传 CI 安装的路径（脚本内置候选仅覆盖 Windows）。
+      - name: Run CDP audit
+        run: >-
+          python scripts/shoot_frontend_v2.py
+          --start-app
+          --chrome "${{ steps.chrome.outputs.chrome-path }}"
+
+      - name: Upload audit artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-v2-visual-audit
+          path: artifacts/shots/frontend-v2
+          if-no-files-found: warn

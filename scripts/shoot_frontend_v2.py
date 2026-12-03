@@ -83,6 +83,11 @@ CHROME_CANDIDATES = (
     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    # Linux / CI（ubuntu-latest 或 browser-actions/setup-chrome 安装位置）
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
 )
 
 THEMES = ("dark", "light")
@@ -236,7 +241,14 @@ def find_chrome(explicit: str | None) -> Path:
         p = Path(c)
         if p.is_file():
             return p
-    found = shutil.which("chrome") or shutil.which("msedge")
+    found = (
+        shutil.which("chrome")
+        or shutil.which("msedge")
+        or shutil.which("google-chrome")
+        or shutil.which("google-chrome-stable")
+        or shutil.which("chromium")
+        or shutil.which("chromium-browser")
+    )
     if found:
         return Path(found)
     raise RuntimeError("未找到本机 Chrome/Edge，请用 --chrome 指定可执行文件绝对路径")
