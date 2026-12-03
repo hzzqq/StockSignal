@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LoginPage } from './LoginPage'
@@ -89,6 +89,11 @@ beforeEach(() => {
   mPicks.mockResolvedValue(PICKS_OK)
 })
 
+afterEach(() => {
+  // 还原 vi.stubEnv('DEV', ...) 等环境改写的用例
+  vi.unstubAllEnvs()
+})
+
 describe('LoginPage · 登录页 · 双态 + 端到端登录 + 行情台', () => {
   it('欢迎态渲染品牌门禁；点「去登录」切到表单态', () => {
     renderLP()
@@ -107,6 +112,15 @@ describe('LoginPage · 登录页 · 双态 + 端到端登录 + 行情台', () =>
     fireEvent.click(screen.getByText('🧪 一键填演示账号'))
     expect((screen.getByLabelText('用户名') as HTMLInputElement).value).toBe('demo')
     expect((screen.getByLabelText('密码') as HTMLInputElement).value).toBe('Demo@123')
+  })
+
+  it('生产构建（DEV=false）不渲染演示账号按钮，仅保留无凭据的清空输入', () => {
+    vi.stubEnv('DEV', false)
+    renderLP()
+    fireEvent.click(screen.getByText(/去登录/))
+    expect(screen.queryByText('🧪 一键填演示账号')).toBeNull()
+    expect(screen.queryByText('🔧 管理员')).toBeNull()
+    expect(screen.getByText('🧹 清空输入')).toBeTruthy()
   })
 
   it('空用户名/密码提交 → 本地校验报错且未调 login', () => {

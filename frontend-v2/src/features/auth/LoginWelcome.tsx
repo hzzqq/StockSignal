@@ -106,17 +106,19 @@ export function LoginWelcome({ onLogin }: { onLogin: () => void }) {
           登录后解锁行情看板、个股分析、形态选股等全部功能
         </div>
 
-        {/* 演示账号徽章（v1 同款：品牌色浅底 + 品牌色文字 + 圆角胶囊） */}
-        <div
-          className="inline-block rounded-full px-4 py-2 mb-6 text-[0.82rem] font-semibold"
-          style={{
-            background: 'color-mix(in srgb, var(--color-brand-1) 12%, transparent)',
-            color: 'var(--color-brand-1)',
-            border: '1px solid color-mix(in srgb, var(--color-brand-1) 35%, transparent)',
-          }}
-        >
-          🔑 默认演示账号：demo / Demo@123
-        </div>
+        {/* 演示账号徽章：仅开发环境展示（明文凭据绝不进生产包，CI 构建后扫 dist 断言） */}
+        {import.meta.env.DEV && (
+          <div
+            className="inline-block rounded-full px-4 py-2 mb-6 text-[0.82rem] font-semibold"
+            style={{
+              background: 'color-mix(in srgb, var(--color-brand-1) 12%, transparent)',
+              color: 'var(--color-brand-1)',
+              border: '1px solid color-mix(in srgb, var(--color-brand-1) 35%, transparent)',
+            }}
+          >
+            🔑 默认演示账号：demo / Demo@123
+          </div>
+        )}
 
         {/* 主按钮：品牌渐变（v1 同款 hover 上浮 + 发光阴影） */}
         <Button

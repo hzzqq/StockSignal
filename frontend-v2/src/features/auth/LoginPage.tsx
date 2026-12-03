@@ -268,35 +268,41 @@ export function LoginPage() {
             </Button>
           </form>
 
-          {/* 演示账号一键填充（登录模式专用）：三按钮等宽单行，视觉更整齐 */}
+          {/* 演示账号一键填充：**仅开发环境渲染**（import.meta.env.DEV）。
+              明文演示/管理员账号绝不能进生产包——CI 构建后会扫 dist 断言无 Demo@123。
+              「清空输入」无凭据，生产保留。 */}
           {!isRegister && (
-            <div className="grid grid-cols-3 gap-2 mt-3.5">
-              <Button
-                variant="secondary"
-                size="sm"
-                type="button"
-                onClick={() => {
-                  setUsername('demo')
-                  setPassword('Demo@123')
-                  setError(null)
-                }}
-                className="rounded-tile px-3 py-1.5 text-label whitespace-nowrap border border-sf-line bg-sf-surface-2 text-sf-ink-2 hover:border-sf-accent"
-              >
-                🧪 一键填演示账号
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                type="button"
-                onClick={() => {
-                  setUsername('admin')
-                  setPassword('Admin@123')
-                  setError(null)
-                }}
-                className="rounded-tile px-3 py-1.5 text-label whitespace-nowrap border border-sf-line bg-sf-surface-2 text-sf-ink-2 hover:border-sf-accent"
-              >
-                🔧 管理员
-              </Button>
+            <div className={`grid gap-2 mt-3.5 ${import.meta.env.DEV ? 'grid-cols-3' : 'grid-cols-1'}`}>
+              {import.meta.env.DEV && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    onClick={() => {
+                      setUsername('demo')
+                      setPassword('Demo@123')
+                      setError(null)
+                    }}
+                    className="rounded-tile px-3 py-1.5 text-label whitespace-nowrap border border-sf-line bg-sf-surface-2 text-sf-ink-2 hover:border-sf-accent"
+                  >
+                    🧪 一键填演示账号
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    onClick={() => {
+                      setUsername('admin')
+                      setPassword('Admin@123')
+                      setError(null)
+                    }}
+                    className="rounded-tile px-3 py-1.5 text-label whitespace-nowrap border border-sf-line bg-sf-surface-2 text-sf-ink-2 hover:border-sf-accent"
+                  >
+                    🔧 管理员
+                  </Button>
+                </>
+              )}
               <Button
                 variant="secondary"
                 size="sm"

@@ -120,6 +120,16 @@ jobs:
         working-directory: frontend-v2
         run: npm run build
 
+      # P1-1 守卫：演示/管理员账号只允许在 DEV 渲染，明文绝不能进生产包。
+      - name: Build must not contain demo credentials
+        working-directory: frontend-v2
+        run: |
+          if grep -rq "Demo@123\|Admin@123" dist; then
+            echo "::error::生产构建包含明文演示账号（Demo@123 / Admin@123）"
+            exit 1
+          fi
+          echo "dist 未包含演示账号明文"
+
 
   contract-drift-live:
     name: Live backend JSON vs Zod contract drift
