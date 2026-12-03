@@ -7,7 +7,9 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ApiError } from '@/api/client'
+import { notifyUnauthorized } from '@/lib/unauthorized'
 import { ToastProvider } from '@/shared/ui/Toast'
 import {
   applyTheme,
@@ -91,6 +93,38 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 }
 
 /** 全局 Providers：主题上下文包住 TanStack Query 客户端与全局 Toast（原有配置不变）。 */
+
+/**
+ * 401 兜底：refresh 也失败时 client.ts 会抛 `ApiError('unauthorized')`，
+ * 此前没有任何全局处理，用户会停在原页面看满屏「登录已过期」而不回登录页。
+ *
+ * 这里在 Query/Mutation 缓存层统一拦截：
+ *  - 只在「当前不在 /login」时跳转，避免登录页自身的 401 触发跳转循环；
+ *  - 并发多个请求同时 401 时只跳一次（`unauthorizedRedirecting` 一次性闸门）；
+ *  - 保留来源路径，登录后能回到原页面。
+ */
+let unauthorizedRedirecting = false
+
+export function handleUnauthorized(from?: string): void {
+  if (unauthorizedRedirecting) return
+  const path = typeof window !== 'undefined' ? window.location.pathname : ''
+  // 登录页自身的 401（账号密码错误）不应触发跳转，否则会形成跳转循环。
+  if (path.startsWith('/login')) return
+  unauthorizedRedirecting = true
+  const target =
+    from ?? (typeof window !== 'undefined' ? `${path}${window.location.search}` : '/')
+  notifyUnauthorized(target)
+  // 只抑制同一批并发 401；下一个宏任务放开，避免误伤后续真实失效。
+  setTimeout(() => {
+    unauthorizedRedirecting = false
+  }, 0)
+}
+
+/** Query / Mutation 统一错误出口：只把认证失效接走，其余错误原样交给页面自己处理。 */
+export function handleQueryError(error: unknown): void {
+  if (error instanceof ApiError && error.code === 'unauthorized') handleUnauthorized()
+}
+
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
     () =>
@@ -104,6 +138,8 @@ export function Providers({ children }: { children: ReactNode }) {
             refetchOnWindowFocus: false,
           },
         },
+        queryCache: new QueryCache({ onError: handleQueryError }),
+        mutationCache: new MutationCache({ onError: handleQueryError }),
       }),
   )
 
