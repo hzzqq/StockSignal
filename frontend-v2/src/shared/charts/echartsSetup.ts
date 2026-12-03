@@ -34,6 +34,7 @@ import {
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 
+// oxlint-disable-next-line react-hooks/rules-of-hooks -- ECharts 按需注册 API，与 React Hook 同名，非组件调用
 use([
   // 图表类型（对应全站 `type: '...'` 真扫结果）
   BarChart,

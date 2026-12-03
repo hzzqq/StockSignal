@@ -43,7 +43,7 @@ describe('sortRankRows · 排行表正/逆排序', () => {
       sortRankRows(rs, 'name', 'asc', a).map((r) => r.name).join(','),
     )
     expect(sortRankRows(rs, 'name', 'desc', a).map((r) => r.name)).toEqual(
-      [...sortRankRows(rs, 'name', 'asc', a).map((r) => r.name)].reverse(),
+      sortRankRows(rs, 'name', 'asc', a).map((r) => r.name).reverse(),
     )
   })
 })

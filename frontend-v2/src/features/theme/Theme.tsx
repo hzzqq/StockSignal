@@ -1,5 +1,5 @@
 import type { EChartsOption } from 'echarts'
-import type { Theme, ThemeConcept } from '@/api/schemas/read'
+import type { ThemeConcept } from '@/api/schemas/read'
 import { useTheme, useThemeTransmission } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'

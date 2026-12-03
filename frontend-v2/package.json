@@ -13,6 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "mock:init": "msw init public --save",
     "inspect:visual": "python ../scripts/shoot_frontend_v2.py --start-app"
   },
@@ -37,6 +39,7 @@
     "@vitejs/plugin-react": "6.2.1",
     "jsdom": "^31.0.0",
     "msw": "^2.7.0",
+    "oxlint": "^1.96.0",
     "tailwindcss": "4.3.4",
     "typescript": "7.0.2",
     "vite": "8.3.6",

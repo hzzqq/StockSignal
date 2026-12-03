@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { EChartsOption } from 'echarts'
-import type { SectorItem, SectorRotation } from '@/api/schemas/read'
+import type { SectorItem } from '@/api/schemas/read'
 import { useSectorRotation } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'

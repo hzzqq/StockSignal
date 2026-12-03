@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Strong, StrongItem } from '@/api/schemas/read'
+import type { StrongItem } from '@/api/schemas/read'
 import { useStrong } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'

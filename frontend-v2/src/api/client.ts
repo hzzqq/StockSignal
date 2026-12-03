@@ -62,13 +62,15 @@ function tokenStore() {
       return localStorage.getItem('ss_token')
     },
     set access(v: string | null) {
-      v ? localStorage.setItem('ss_token', v) : localStorage.removeItem('ss_token')
+      if (v) localStorage.setItem('ss_token', v)
+      else localStorage.removeItem('ss_token')
     },
     get refresh() {
       return localStorage.getItem('ss_refresh')
     },
     set refresh(v: string | null) {
-      v ? localStorage.setItem('ss_refresh', v) : localStorage.removeItem('ss_refresh')
+      if (v) localStorage.setItem('ss_refresh', v)
+      else localStorage.removeItem('ss_refresh')
     },
   }
 }

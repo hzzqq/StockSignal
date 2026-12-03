@@ -1,4 +1,4 @@
-import type { Watch, WatchlistItem, WatchAlert, SectorItem } from '@/api/schemas/read'
+import type { WatchlistItem, WatchAlert, SectorItem } from '@/api/schemas/read'
 import { useWatch } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'

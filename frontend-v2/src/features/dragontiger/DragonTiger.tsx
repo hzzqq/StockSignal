@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { EChartsOption } from 'echarts'
-import type { DragonTiger, DragonTigerRow } from '@/api/schemas/read'
+import type { DragonTigerRow } from '@/api/schemas/read'
 import { useDragonTiger } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'

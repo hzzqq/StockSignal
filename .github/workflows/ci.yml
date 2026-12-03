@@ -99,6 +99,12 @@ jobs:
         working-directory: frontend-v2
         run: npm run typecheck
 
+      # 补 tsc 覆盖不到的：hooks 依赖、a11y 属性、调试残留。
+      # 配置见 frontend-v2/eslint.config.js；.npmrc 放宽 peer（TS 7 超前于 ts-eslint 支持窗口）。
+      - name: Lint (eslint)
+        working-directory: frontend-v2
+        run: npm run lint
+
       # 含 contract-drift A 段（MSW fixture ↔ Zod / 含 diagnostics 契约）、
       # 路由懒加载、导航守卫、页面三态等；实时 B 段由 contract-drift-live job 单独跑。
       - name: Vitest (incl. contract-drift guards)

@@ -43,31 +43,6 @@ export function MessageBubble({
   onPickChip?: (c: string) => void
   onPickParam?: (p: string) => void
 }) {
-  // 用户：右对齐气泡
-  if (msg.kind === 'user') {
-    return (
-      <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-tile bg-brand-1 px-3 py-2 text-body text-white">
-          <p className="whitespace-pre-wrap break-words">{msg.content}</p>
-          {msg.ts && (
-            <div className="mt-1 text-right text-[0.7rem] text-white/70">{fmtTs(msg.ts)}</div>
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  // 缺参追问卡片
-  if (msg.kind === 'param-prompt') {
-    return (
-      <div className="flex justify-start">
-        <div className="max-w-[90%]">
-          <ParamPromptCard prompts={msg.paramPrompt ?? []} onPick={onPickParam} />
-        </div>
-      </div>
-    )
-  }
-
   // ---- assistant（含 tool 态：toolCall/process 均为前端态）----
   // 已启动过揭示（哪怕被切页中断）的消息直接按全文渲染，不再重播动画
   const fresh = !!msg.fresh && !revealStartedIds.has(msg.id)
@@ -128,6 +103,33 @@ export function MessageBubble({
     const id = setInterval(() => setElapsedMs(Date.now() - startRef.current), 400)
     return () => clearInterval(id)
   }, [generating])
+
+  // 分支渲染放在所有 hooks 之后：hooks 必须无条件按固定顺序调用。
+  // user / param-prompt 的 msg.fresh 为 undefined，两条 effect 内部会直接 return，无副作用。
+  // 用户：右对齐气泡
+  if (msg.kind === 'user') {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[85%] rounded-tile bg-brand-1 px-3 py-2 text-body text-white">
+          <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+          {msg.ts && (
+            <div className="mt-1 text-right text-[0.7rem] text-white/70">{fmtTs(msg.ts)}</div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // 缺参追问卡片
+  if (msg.kind === 'param-prompt') {
+    return (
+      <div className="flex justify-start">
+        <div className="max-w-[90%]">
+          <ParamPromptCard prompts={msg.paramPrompt ?? []} onPick={onPickParam} />
+        </div>
+      </div>
+    )
+  }
 
   const meta = msg.analysisMeta
   const task = msg.toolCall as AiConsultTask | undefined

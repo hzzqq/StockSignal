@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "react", "react-hooks", "jsx-a11y", "import"],
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "no-console": ["warn", { "allow": ["warn", "error"] }],
+    "no-debugger": "error",
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "warn",
+    "unicorn/no-new-array": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+  },
+  "ignorePatterns": [
+    "dist/**",
+    "public/mockServiceWorker.js",
+    "spec/**",
+    "src/mocks/fixtures.ts",
+    "src/mocks/handlers.ts"
+  ],
+  "overrides": [
+    {
+      "files": ["**/*.{test,spec}.{ts,tsx}", "tests/**", "src/test/**"],
+      "rules": {
+        "no-console": "off",
+        "jsx-a11y/anchor-is-valid": "off"
+      }
+    }
+  ]
+}
