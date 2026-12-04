@@ -68,7 +68,7 @@ POSTGRES_URL_PREFIXES: tuple[str, ...] = (
 )
 
 
-class Dialect(str, enum.Enum):
+class Dialect(str, enum.Enum):  # noqa: UP042 - StrEnum 会改变 str(member) 语义（"Dialect.SQLITE"→值），保持现状
     """数据库方言枚举。"""
 
     SQLITE = "sqlite"
