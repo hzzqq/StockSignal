@@ -245,8 +245,10 @@ def _offline_network_stub(monkeypatch):
     except Exception:
         pass
 
-    # 最底层兜底：任何未覆盖的 HTTP 客户端（含 C 扩展 curl_cffi 之外的路径）在
-    # socket 层速败，保证冒烟测试绝不真连网。
+    # 最底层兜底：任何走 Python 标准连接的 HTTP 客户端都速败。
+    # ⚠️ 只拦 create_connection / getaddrinfo：不能拦 socket.socket.connect——
+    # Windows 上 socket.socketpair() 会用 127.0.0.1 TCP 回环兜底并调用 connect，
+    # 拦住它会让 Streamlit 1.68 AppTest 的事件循环（asyncio self-pipe）直接建不起来。
     import socket as _socket
 
     def _socket_boom(*a, **k):
@@ -254,8 +256,6 @@ def _offline_network_stub(monkeypatch):
 
     monkeypatch.setattr(_socket, "create_connection", _socket_boom, raising=True)
     monkeypatch.setattr(_socket, "getaddrinfo", _socket_boom, raising=True)
-    monkeypatch.setattr(_socket.socket, "connect", _socket_boom, raising=True)
-    monkeypatch.setattr(_socket.socket, "connect_ex", _socket_boom, raising=True)
 
     # 离线打桩下所有「重试退避」都是纯浪费：2026-12-04 CI 实测 10_行情看板 单页
     # 40 次 urlopen 重试(0.5s+1.0s) 叠加 akshare 多重退避，直接撞穿 AppTest 120s 上限。

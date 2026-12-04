@@ -43,18 +43,22 @@ def test_offline_stub_blocks_socket(monkeypatch):
         socket.create_connection(("example.com", 80), timeout=1)
     with pytest.raises(OSError) as e2:
         socket.getaddrinfo("example.com", 80)
-    with pytest.raises(OSError) as e3:
-        s = socket.socket()
-        try:
-            s.connect(("127.0.0.1", 9))
-        finally:
-            s.close()
     elapsed = time.perf_counter() - t0
 
     assert "offline stub" in str(e1.value), f"create_connection 未被桩拦截：{e1.value}"
     assert "offline stub" in str(e2.value), f"getaddrinfo 未被桩拦截：{e2.value}"
-    assert "offline stub" in str(e3.value), f"connect 未被桩拦截：{e3.value}"
     assert elapsed < 1.0, f"离线打桩必须速败，实际耗时 {elapsed:.2f}s"
+
+    # 回归：socketpair 必须仍可用——Streamlit 1.68 AppTest 的 asyncio 事件循环靠它
+    # 建 self-pipe（Windows 上走 127.0.0.1 TCP 回环 + connect），拦 socket.connect 会直接
+    # 让 AppTest 建不起来（2026-12-04 本地用 Streamlit 1.68 复现到的真问题）。
+    a, b = socket.socketpair()
+    try:
+        a.sendall(b"x")
+        assert b.recv(1) == b"x"
+    finally:
+        a.close()
+        b.close()
 
 
 def test_offline_stub_covers_akshare_http(monkeypatch):
