@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """政策原文持久化层（policy_documents 表，独占 data/policy.db）。
 
 背景：政策原文抓取层需要独立落盘，避免与 news.db / macro_history.db 等

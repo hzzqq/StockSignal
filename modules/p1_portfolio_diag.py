@@ -20,7 +20,7 @@ from modules.cache_utils import TTL_TIERS
 
 logger = logging.getLogger(__name__)
 try:  # 与本仓 p1_signal 同口径优先序解析诊断 JSON
-    from modules.ui_kit import (xc_warn_box, xc_success_box, xc_info_banner)  # noqa: F401
+    from modules.ui_kit import xc_info_banner, xc_success_box, xc_warn_box  # noqa: F401
 except Exception:  # noqa: BLE001
     xc_warn_box = xc_success_box = xc_info_banner = None  # type: ignore
 
@@ -86,8 +86,8 @@ def render_portfolio_diag_fold(dark: bool = False):
     if d is None:
         xc_info_banner("未找到组合构建诊断数据（data/p1_signals/portfolio_diag.json）。")
         return
-    from streamlit import plotly_chart  # local import 避免与顶层 st 冲突
     import plotly.graph_objects as go  # noqa: I001
+    from streamlit import plotly_chart  # local import 避免与顶层 st 冲突
 
     meta = d.get("meta") or {}
     summary = d.get("summary_key") or {}
@@ -144,7 +144,8 @@ def render_portfolio_diag_fold(dark: bool = False):
 
         # ③ buffer=0.1 免费午餐
         st.markdown("**🍱 buffer=0.1 免费午餐**")
-        b0 = buf.get("buffer0_full"); b1 = buf.get("buffer01_full")
+        b0 = buf.get("buffer0_full")
+        b1 = buf.get("buffer01_full")
         if isinstance(b0, (int, float)) and isinstance(b1, (int, float)):
             st.caption(f"rf=10 换手 130%→98%，全样本净 {b0*100:+.1f}%→{b1*100:+.1f}%（不降反升）。")
         st.caption(buf.get("note", ""))

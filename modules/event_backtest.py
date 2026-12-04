@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import threading
 from pathlib import Path
 
@@ -180,7 +179,7 @@ def run(metric: str, tail: float, direction: str, horizon: int) -> dict:
     for r in recs:
         up = _num(r.get("up_count"))
         down = _num(r.get("down_count"))
-        red_day.append((up is not None and down is not None and up > down))
+        red_day.append(up is not None and down is not None and up > down)
 
     hist: list = []          # expanding 窗口指标值（用于分位）
     event_obs: list = []     # 触发日的前向二元观测（1=红盘）

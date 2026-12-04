@@ -18,11 +18,10 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import sys
 from contextlib import closing  # noqa: F401
 from datetime import datetime, timezone
 from pathlib import Path
-
-import sys
 
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field

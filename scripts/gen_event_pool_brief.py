@@ -46,6 +46,7 @@ def _signal_date(loader, model):
         s = str(raw).strip()[:10]
         return None if s.lower() in ("", "nat", "nan", "none") else s
     except Exception:  # noqa: BLE001 - 老 loader 无该方法 / 信号文件损坏 → 数据日未知
+        # ui_audit_exempt: 报告脚本取不到数据日时诚实留空（绝不 today 兜底），由下游展示「数据日未知」
         return None
 
 

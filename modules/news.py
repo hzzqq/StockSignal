@@ -334,17 +334,23 @@ class NewsDatabase:
                 if isinstance(kws, list):
                     kws = ",".join(str(k) for k in kws)
 
+                # 入库时刻显式写入 CST（now_cst）：SQLite 默认 datetime('now','localtime')
+                # 在 UTC 主机（CI）会写 UTC，而 alert_check/新鲜度查询用 now_cst() 比较，
+                # 两者差 8 小时 → 当天新闻被整段漏掉（2026-12-04 CI test_news_date_honesty 实证）。
+                inserted_at = now_cst().strftime("%Y-%m-%d %H:%M:%S")
+
                 conn.execute("""
                     INSERT INTO news (title, content, url, source, date,
-                                      fingerprint, sentiment, sentiment_score,
+                                      inserted_at, fingerprint, sentiment, sentiment_score,
                                       keywords, search_keyword, is_major)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     title,
                     str(row.get("content", ""))[:2000],
                     str(row.get("url", ""))[:500],
                     str(row.get("source", "")),
                     date_val,
+                    inserted_at,
                     fp,
                     str(sentiment),
                     float(score) if score else 0.0,

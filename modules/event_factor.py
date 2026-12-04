@@ -56,6 +56,7 @@ def _date_or_none(v: Any) -> str | None:
         if pd.isna(v):
             return None
     except (TypeError, ValueError):
+        # ui_audit_exempt: pd.isna 对非标量/自定义类型抛错即视为「无法判定缺失」，随后按字符串规整
         pass
     s = str(v).strip()
     if not s or s.lower() in ("nat", "nan", "none", "<na>"):
@@ -67,7 +68,8 @@ def _loader_date(loader: Any, model: str) -> str | None:
     """P1 loader 的真实 ``latest_date``（截到日）；方法缺失/取不到 → None。"""
     try:
         return _date_or_none(loader.latest_date(model))
-    except Exception:  # noqa: BLE001 - 老 loader 可能没有 latest_date
+    except Exception as exc:  # noqa: BLE001 - 老 loader 可能没有 latest_date
+        logger.debug("[event_factor] loader %s 无 latest_date：%s", model, exc)
         return None
 
 

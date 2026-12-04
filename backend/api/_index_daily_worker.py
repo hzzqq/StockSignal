@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """指数日线取数的「独立解释器」子进程入口（py_mini_racer / V8 隔离）。
 
 ⚠️ 本文件禁止在 Flask 进程内被 import；它只作为独立 Python 解释器执行。

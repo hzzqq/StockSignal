@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """模拟账本写端点（供 V2 /paper 从只读壳升级）。
 
 写向 GET /api/v2/read/paper-trades 读取的**同一文件**：路径不是本模块另起一套，
@@ -29,12 +28,13 @@ from datetime import datetime
 
 from flask import Blueprint, g
 
-from . import read_routes
+from modules.atomic_io import atomic_json_dump
+
 from ..auth.decorators import jwt_required
 from ..utils.errors import NotFoundError, ValidationError
 from ..utils.params import json_body, validate_stock_code
 from ..utils.response import ok
-from modules.atomic_io import atomic_json_dump
+from . import read_routes
 
 bp = Blueprint("paper_write", __name__, url_prefix="/api/v2")
 

@@ -289,7 +289,7 @@ class P1SignalLoader:
             }
         return out
 
-    def quality(self, model: str) -> "dict | None":
+    def quality(self, model: str) -> dict | None:
         """返回该模型信号的 quality 体检块（若无则 None）。
 
         当前仅 gru 独立信号路带此块（status=research_only / usable_for_decision=false /

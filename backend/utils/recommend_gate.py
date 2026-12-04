@@ -16,13 +16,13 @@ low / medium / not_scanned / unknown 一律保留；data 非 dict 或 picks 非 
 """
 from __future__ import annotations
 
-from typing import Any, Tuple
+from typing import Any
 
 # T-245：六维排雷「高危」等级字面量（与 modules.stock_risk.RISK_HIGH 对齐）——单一真理源
 RISK_HIGH = "high"
 
 
-def gate_recommendation(data: Any) -> Tuple[Any, int]:
+def gate_recommendation(data: Any) -> tuple[Any, int]:
     """过滤推荐 data["picks"] 中 overall_level == "high" 的标的。
 
     返回 ``(data', dropped)``：

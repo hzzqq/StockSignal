@@ -41,14 +41,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
-
 from flask import Blueprint, g, request
 
-from ..auth.decorators import jwt_required
-from ..utils.response import fail, ok
-from ..utils.recommend_gate import gate_recommendation  # T-245 输出边界二道闸（单一真理源）
 from modules import policy_store, sector_map
 from modules.site_config import CALL_TIMEOUT_CAP
+
+from ..auth.decorators import jwt_required
+from ..utils.recommend_gate import gate_recommendation  # T-245 输出边界二道闸（单一真理源）
+from ..utils.response import fail, ok
 
 bp = Blueprint("read", __name__, url_prefix="/api/v2/read")
 
@@ -456,7 +456,7 @@ def _public_top_sectors() -> list[dict]:
         scored.sort(key=lambda x: x[0], reverse=True)
         return [item for _, item in scored[:3]]
 
-    from modules.cache_utils import PUBLIC_TOP_SECTORS_TTL, cached_ttl
+    from modules.cache_utils import PUBLIC_TOP_SECTORS_TTL
     return cached_ttl(PUBLIC_TOP_SECTORS_TTL, "public_top_sectors", _build, skip_empty=True)
 
 
@@ -883,10 +883,16 @@ def breadth_analytics():
     所有统计均为**历史描述**，不预测收益；前端须同步标注。
     """
     from modules import (
-        speculative_clock as _clock,
-        similar_day_cluster as _similar,
         inflection_scanner as _inflection,
+    )
+    from modules import (
         regime_duration as _duration,
+    )
+    from modules import (
+        similar_day_cluster as _similar,
+    )
+    from modules import (
+        speculative_clock as _clock,
     )
     from modules.breadth_features import OFFLINE_MISSING, REAL_FEATURES, data_as_of, labels
 
@@ -1303,9 +1309,9 @@ def limit_up_review():
     不展示陈旧数据、不编造当日涨停。其余上下文（状态机 / 温度 / 牧羊人指标）尽力提供。
     龙头评分为启发式加权（非预测模型）；涨停池口径为池内，全市场涨停取自牧羊人真值源。
     """
-    from modules.shepherd_history import (_trading_days, get_shepherd_indicators, load_latest_snapshot)
-    from modules.shepherd_temperature import (_zt_pool_detail_cached, get_zt_ladder)
     from modules import market_regime as mr
+    from modules.shepherd_history import _trading_days, get_shepherd_indicators, load_latest_snapshot
+    from modules.shepherd_temperature import _zt_pool_detail_cached, get_zt_ladder
 
     date = (request.args.get("date") or "").strip()
     if date and not re.fullmatch(r"\d{8}", date):  # 形状校验，畸形回落默认（不 400）
@@ -1405,9 +1411,9 @@ def market_sentiment():
     网络全失败时回落 SQLite 缓存最近一次成功数据）。逐指标诚实标注 available；
     综合市场温度(0-100)由可用指标的近期分位多空加权得出，样本不足时返回 null（不补零）。
     """
-    from modules.market_drivers import get_market_drivers, DIMS
+    from modules.market_drivers import DIMS, get_market_drivers
     from modules.market_drivers_core import INDICATORS
-    from modules.market_drivers_view import _market_temp, _temp_level, _DIR, _score_one_dim
+    from modules.market_drivers_view import _DIR, _market_temp, _score_one_dim, _temp_level
 
     days_raw = (request.args.get("days") or "").strip()
     days = 180
@@ -1639,6 +1645,7 @@ def _qq_spot_single(code: str) -> dict:
         return _qq_spot_cache["data"] or {}
     try:
         import requests
+
         from modules.spot_rank import _qq_headers, _qq_prefix
         url = "https://qt.gtimg.cn/q=" + _qq_prefix(code)
         resp = requests.get(url, headers=_qq_headers(), timeout=6)
@@ -1976,6 +1983,7 @@ def _w4b_abstract_ded_fetch(code):
             try:
                 f = float(row[c])
             except (TypeError, ValueError):
+                # ui_audit_exempt: 非数值单元格跳过（该列本可为空/文本），后续 NaN/Inf 同样剔除
                 continue
             if f != f or f in (float("inf"), float("-inf")):  # NaN / Inf 诚实剔除
                 continue
@@ -2105,6 +2113,7 @@ def _w4b_financial_rows(inc, bal, cash, ded_series=None):
     """
     try:
         import pandas as pd
+
         from modules import fundamental_helpers as fh
         rev = fh._extract_metric_series(inc, ["营业总收入", "营业收入"])
         np_ = fh._extract_metric_series(inc, ["净利润", "归属母公司股东的净利润",
@@ -2398,6 +2407,7 @@ def _parse_stock_kline_date(raw):
     try:
         return datetime.strptime(raw, "%Y-%m-%d").date()
     except ValueError:
+        # ui_audit_exempt: 非法日期返回 None 由调用方显式 400，属契约而非静默吞数据
         return None
 
 
@@ -2809,7 +2819,7 @@ def _sp_core_business(code):
         # '' 与 None 同为「取不到」：统一成 None 走 skip_empty（不缓存），透传语义等价
         return v if isinstance(v, str) and v.strip() else None
 
-    from modules.cache_utils import SP_CORE_TTL, cached_ttl
+    from modules.cache_utils import SP_CORE_TTL
     return cached_ttl(SP_CORE_TTL, f"sp_core_business_{code}", _fetch, skip_empty=True)
 
 
@@ -3274,8 +3284,8 @@ def factor_analysis():
 
     # 逐只日线：fetch_many 共享有界池 + 整批超时（避免单标的 akshare 阻塞拖垮整体）。
     try:
-        from modules.fetch_parallel import fetch_many
         from modules import page_utils
+        from modules.fetch_parallel import fetch_many
         res = fetch_many(
             [(c, (lambda c=c: page_utils.hist_cached(c))) for c in codes],
             timeout=CALL_TIMEOUT_CAP,
@@ -3285,7 +3295,7 @@ def factor_analysis():
     fetch_hist = _fa_fetch_hist_factory(res)
 
     try:
-        from modules.factor_analysis import build_panels, ic_series, ic_summary, layered_returns, cumulative, long_short
+        from modules.factor_analysis import build_panels, cumulative, ic_series, ic_summary, layered_returns, long_short
         fp, ret, errs = build_panels(codes, days, factor, fetch_hist)
     except Exception as e:  # noqa: BLE001 - 纯函数异常：诚实降级，不 500
         return fail(message=f"因子分析计算失败：{type(e).__name__}: {e}", code="compute_error", http_status=200)
@@ -3399,8 +3409,8 @@ def backtest():
 
     # 整段 run 套硬边界：实时取数阻塞也不会拖垮整体（与 factor-analysis 同款红线）。
     try:
-        from modules.timeout_exec import run_with_timeout
         from modules.backtest import Backtester
+        from modules.timeout_exec import run_with_timeout
         bt = Backtester()
         res = run_with_timeout(
             lambda: bt.run(ticker, start, end, strategy=strategy),
@@ -3632,7 +3642,7 @@ def _build_portfolio_curve(pm, pnl, attr):
         # 组合加权净值
         combo = [0.0] * len(common)
         for s in series.values():
-            pos = {d: v for d, v in zip(s["dates"], s["norm"])}
+            pos = {d: v for d, v in zip(s["dates"], s["norm"], strict=False)}
             for d in common:
                 combo[idx[d]] += pos[d] * s["shares"]
         total_shares = sum(s["shares"] for s in series.values())
@@ -3647,7 +3657,7 @@ def _build_portfolio_curve(pm, pnl, attr):
                 bdates = [str(x)[:10] for x in bdf.index]
                 bbase = bcloses[0] if bcloses and bcloses[0] != 0 else None
                 if bbase:
-                    bmap = {d: c / bbase * 100 for d, c in zip(bdates, bcloses)}
+                    bmap = {d: c / bbase * 100 for d, c in zip(bdates, bcloses, strict=False)}
                     bench = [bmap.get(d) for d in common]
         except Exception:  # noqa: BLE001 - 基准缺失只影响基准线，不影响组合线
             bench = [None] * len(common)
@@ -3910,12 +3920,14 @@ def fund_flow():
     """
     unavailable = []
     try:
-        from modules.fundflow import (
-            get_northbound_fund_flow, get_industry_fund_flow, get_market_fund_flow,
-        )
-        from modules.margin_trading import get_margin_trading_data, get_latest_margin_summary
-        from modules.fetch_parallel import fetch_many
         from modules.cache_utils import FUNDFLOW_ENDPOINT_TTL, cached_ttl
+        from modules.fetch_parallel import fetch_many
+        from modules.fundflow import (
+            get_industry_fund_flow,
+            get_market_fund_flow,
+            get_northbound_fund_flow,
+        )
+        from modules.margin_trading import get_latest_margin_summary, get_margin_trading_data
 
         def _ff_cached(key, fn):
             """每块成功结果 TTL 10min 缓存（2026-11-22 修复：akshare 重试叠加 +
@@ -4165,9 +4177,10 @@ def watch():
     wl: list[dict] = []
     try:
         from flask import g
-        from ..extensions import db
-        from ..models import Watchlist, Stock
         from sqlalchemy import select as _select
+
+        from ..extensions import db
+        from ..models import Stock, Watchlist
 
         rows = db.session.execute(
             _select(Watchlist)
@@ -4191,8 +4204,8 @@ def watch():
     fund_by_code: dict[str, object] = {}
     if wl:
         try:
-            from modules.fundflow import get_individual_fund_flow
             from modules.fetch_parallel import fetch_many
+            from modules.fundflow import get_individual_fund_flow
 
             def _mk(code: str):
                 return lambda: get_individual_fund_flow(code, use_estimate_fallback=True, timeout=12.0)
@@ -4551,8 +4564,9 @@ def dragon_tiger():
         if date is None:
             # 缺省自动回退：按 [今天(若为交易日), 上一交易日] 顺序探测，
             # 取第一个有明细的日期（周末/节假日/盘中未披露不再永远空页）。
-            from modules.trading_calendar import is_trading_day, prev_trading_day
             from datetime import date as _date
+
+            from modules.trading_calendar import is_trading_day, prev_trading_day
             today = _date.today()
             candidates = []
             if is_trading_day(today):
@@ -4673,7 +4687,6 @@ def theme():
 
     name_c = th.col_of(df, "name")
     chg = df["_chg"]
-    tp = df["_turnover_p"]
     life = df["_life"]
     mv_c = th.col_of(df, "mv")
     turnover_c = th.col_of(df, "turnover")
@@ -4746,8 +4759,8 @@ def theme_transmission():
     不编臆造题材表；任何异常→仍 200、status='unavailable'，不 500。
     """
     try:
-        from modules.news import EventMiner
         from modules import event_graph as evg
+        from modules.news import EventMiner
 
         from ..utils.params import parse_limit_param
         # 统一走有界 helper（lo=1 / hi=200），防 ?limit=-1 绕过条数上限

@@ -16,7 +16,7 @@ import os
 import threading
 import time
 from collections import deque
-from datetime import datetime, timezone  # noqa: UP017 - 与项目其余后端模块保持一致
+from datetime import UTC, datetime  # noqa: UP017 - 与项目其余后端模块保持一致
 
 from flask import Blueprint, current_app, request
 
@@ -86,7 +86,7 @@ def _append(record: dict) -> None:
             if os.path.exists(path) and os.path.getsize(path) > _MAX_FILE_BYTES:
                 os.replace(path, path + ".1")
         except OSError:
-            # 轮转失败不阻断写入（最多是文件继续变大，不丢本条）
+            # ui_audit_exempt: 日志轮转失败不阻断本条写入（最多文件继续变大，不丢数据、不影响用户）
             pass
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(line + "\n")
@@ -107,7 +107,7 @@ def report_client_error():
         return fail("message 必填", code="invalid_argument", http_status=400)
 
     record = {
-        "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "ts": datetime.now(UTC).isoformat(timespec="seconds"),
         "message": message,
         "stack": _clip(payload.get("stack"), _MAX_STACK),
         "route": _clip(payload.get("route"), _MAX_ROUTE),

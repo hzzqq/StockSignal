@@ -48,7 +48,11 @@ def test_parse_iso_invalid():
 
 
 def test_rel_time_recent():
-    recent = (_dt.datetime.now() - _dt.timedelta(minutes=2)).isoformat()
+    # 必须用与 _rel_time 相同的时间基准（CST）：CI 主机是 UTC，
+    # 用 datetime.now() 会造成 8 小时偏差（2026-12-04 CI 实测）。
+    from modules.time_utils import now_cst
+
+    recent = (now_cst() - _dt.timedelta(minutes=2)).isoformat()
     assert S._rel_time(recent) == "2分钟前"
 
 

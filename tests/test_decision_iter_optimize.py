@@ -169,6 +169,14 @@ def testevent_position_adj_ttl_cache_hits(monkeypatch):
         return [{"symbol": f"S{i}"} for i in range(30)]  # 30 只 → adj=3
 
     monkeypatch.setattr(_ev, "event_driven_long_list", fake_long_list)
+    # as_of 取自 P1SignalLoader.latest_date（真实信号目录）；CI 洁净检出没有
+    # data/p1_signals，会让 as_of=None 误报。这里显式打桩数据日，隔离文件依赖，
+    # 只验证「真实截止日必须原样摊开」这条契约（2026-12-04 CI 实测）。
+    from modules import p1_signal as _ps
+
+    monkeypatch.setattr(
+        _ps.P1SignalLoader, "latest_date", lambda self, model: "2026-11-27"
+    )
     # 清缓存，确保从干净态开始
     _dec._event_adj_cache["value"] = None
     _dec._event_adj_cache["ts"] = 0.0
@@ -177,7 +185,7 @@ def testevent_position_adj_ttl_cache_hits(monkeypatch):
     b = _dec.event_position_adj(ttl=300)
     assert a == b  # 缓存命中，返回同一对象（含新增的 as_of 字段）
     assert a["adj"] == 3 and a["long_count"] == 30
-    assert "as_of" in a and a["as_of"]  # 真理源新增：事件信号真实截止日必须摊开
+    assert a["as_of"] == "2026-11-27"  # 真实截止日原样透传，不得用快照日/now 兜底
     assert calls["n"] == 1  # 只算了一次，第二次命中缓存
 
 

@@ -341,7 +341,7 @@ def _industry_focus(df: Any, name: str) -> Dict[str, Any]:  # noqa: UP006
     keys = _SECTOR_ALIASES.get(name, (name,))
     matched = [r for r in rows if any(k in str(r.get("行业", "")) for k in keys)]
 
-    def _rank_map(field: str) -> Dict[int, int]:
+    def _rank_map(field: str) -> dict[int, int]:
         vals = [(i, _num_hint(r.get(field))) for i, r in enumerate(rows)]
         valid = sorted((i for i, v in vals if v is not None), key=lambda i: vals[i][1], reverse=True)
         return {i: pos + 1 for pos, i in enumerate(valid)}

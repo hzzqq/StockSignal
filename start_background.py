@@ -30,6 +30,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from port_env import resolve_port  # noqa: E402  （须在 sys.path 准备之后导入）
+
 LOGS_DIR = os.path.join(HERE, "logs")
 STATUS_FILE = os.path.join(LOGS_DIR, "background_startup_status.log")
 

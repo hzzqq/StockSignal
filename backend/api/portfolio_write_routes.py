@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """backend/api/portfolio_write_routes.py — 40/41/45 组合写操作（v1 PortfolioManager 同源）。
 
 写向 GET /api/v2/read/portfolio 读取的**同一份本地模拟账本**（data/portfolio.csv
@@ -19,8 +18,8 @@ add_position / remove_position / sell_position，不另起一套口径、不复�
 """
 from __future__ import annotations
 
-from datetime import datetime
 import math
+from datetime import datetime
 
 from flask import Blueprint
 

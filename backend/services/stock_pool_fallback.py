@@ -22,7 +22,7 @@ import sqlite3
 from functools import lru_cache
 from pathlib import Path
 
-from .pinyin_util import to_initials, to_full_pinyin
+from .pinyin_util import to_full_pinyin, to_initials
 from .stock_service import compute_match_score, rank_and_dedup
 
 # backend/services/ -> backend/ -> 仓库根

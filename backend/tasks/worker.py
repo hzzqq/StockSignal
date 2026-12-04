@@ -436,9 +436,9 @@ def _handle_pattern_scan(payload: Dict[str, Any]) -> Dict[str, Any]:  # noqa: UP
     available=false + reason，不中断整批、不补零、不伪造形态。
     返回与同步端点 data 同构：{results, n_scanned, available}。
     """
+    from backend.tasks.progress_bus import report
     from modules.fetch_parallel import fetch_many
     from modules.pattern_scan import scan_patterns
-    from backend.tasks.progress_bus import report
 
     raw_codes = payload.get("codes")
     if not isinstance(raw_codes, list):

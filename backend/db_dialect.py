@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """backend/db_dialect.py
 =======================
 数据库方言适配层 —— SQLite / PostgreSQL 17 双库支持的**单一真源**。
@@ -30,7 +29,7 @@ from __future__ import annotations
 import enum
 import os
 import sqlite3
-from typing import Any, Dict, Optional, Sequence, Tuple  # noqa: UP035
+from typing import Any, Sequence  # noqa: UP035
 
 __all__ = [
     "Dialect",
@@ -59,9 +58,9 @@ __all__ = [
 
 # ── 1. 方言判定（单一真源）─────────────────────────────────────────────────
 
-SQLITE_URL_PREFIXES: Tuple[str, ...] = ("sqlite://",)
+SQLITE_URL_PREFIXES: tuple[str, ...] = ("sqlite://",)
 # postgres:// 为 Heroku 风格别名，一并识别；postgresql+psycopg2 兼容旧驱动声明
-POSTGRES_URL_PREFIXES: Tuple[str, ...] = (
+POSTGRES_URL_PREFIXES: tuple[str, ...] = (
     "postgresql://",
     "postgresql+psycopg://",
     "postgresql+psycopg2://",
@@ -76,7 +75,7 @@ class Dialect(str, enum.Enum):
     POSTGRESQL = "postgresql"
 
 
-def dialect_from_url(url: Optional[str]) -> Dialect:
+def dialect_from_url(url: str | None) -> Dialect:
     """``DATABASE_URL`` → 方言枚举。
 
     判定规则表（team-lead 验收点）：
@@ -106,7 +105,7 @@ def current_dialect() -> Dialect:
     return dialect_from_url(os.environ.get("DATABASE_URL"))
 
 
-def is_sqlite_url(url: Optional[str]) -> bool:
+def is_sqlite_url(url: str | None) -> bool:
     return dialect_from_url(url) is Dialect.SQLITE
 
 
@@ -134,7 +133,7 @@ def upsert_sql(
     table: str,
     columns: Sequence[str],
     conflict_cols: Sequence[str],
-    value_exprs: Optional[Sequence[str]] = None,
+    value_exprs: Sequence[str] | None = None,
 ) -> str:
     """生成 upsert SQL（按主键/唯一键列冲突处理）。
 
@@ -171,7 +170,7 @@ def insert_ignore_sql(
     dialect: Dialect,
     table: str,
     columns: Sequence[str],
-    conflict_cols: Optional[Sequence[str]] = None,
+    conflict_cols: Sequence[str] | None = None,
 ) -> str:
     """生成「冲突即跳过」的插入 SQL。
 
@@ -192,7 +191,7 @@ def insert_ignore_sql(
     return f"INSERT INTO {table} ({cols}) VALUES ({phs}) ON CONFLICT DO NOTHING"
 
 
-def table_exists_sql(dialect: Dialect, table: str) -> Tuple[str, Any]:
+def table_exists_sql(dialect: Dialect, table: str) -> tuple[str, Any]:
     """单表存在性探测 SQL。
 
     - SQLite：``SELECT name FROM sqlite_master WHERE type='table' AND name = ?``（元组参数）
@@ -209,7 +208,7 @@ def table_exists_sql(dialect: Dialect, table: str) -> Tuple[str, Any]:
     ), {"t": table}
 
 
-def list_tables_sql(dialect: Dialect) -> Tuple[str, Any]:
+def list_tables_sql(dialect: Dialect) -> tuple[str, Any]:
     """列出当前库全部表名。
 
     - SQLite：``SELECT name FROM sqlite_master WHERE type='table' ORDER BY name``
@@ -224,7 +223,7 @@ def list_tables_sql(dialect: Dialect) -> Tuple[str, Any]:
     ), {}
 
 
-def column_exists_sql(dialect: Dialect, table: str, column: str) -> Tuple[str, Any]:
+def column_exists_sql(dialect: Dialect, table: str, column: str) -> tuple[str, Any]:
     """列存在性探测 SQL（迁移脚本用）。
 
     - SQLite：``PRAGMA table_info(t)``（PRAGMA 不支持参数绑定，表名经调用方
@@ -239,7 +238,7 @@ def column_exists_sql(dialect: Dialect, table: str, column: str) -> Tuple[str, A
     ), {"t": table, "c": column}
 
 
-def qmark_to_named(sql: str, params: Optional[Sequence[Any]]) -> Tuple[str, Dict[str, Any]]:
+def qmark_to_named(sql: str, params: Sequence[Any] | None) -> tuple[str, dict[str, Any]]:
     """SQLite 风格 ``?`` 占位符 SQL → SQLAlchemy ``text()`` 兼容的 ``:pN`` 命名占位符。
 
     这是旁路模块（历史上全部用 ``?`` 占位符书写 SQL）跑在 PG 上的适配核心：
@@ -256,7 +255,7 @@ def qmark_to_named(sql: str, params: Optional[Sequence[Any]]) -> Tuple[str, Dict
     if n_ph == 0:
         return sql, {}
     out = parts[0]
-    binds: Dict[str, Any] = {}
+    binds: dict[str, Any] = {}
     for i, seg in enumerate(parts[1:]):
         out += f":p{i}" + seg
         binds[f"p{i}"] = params[i]
@@ -297,7 +296,7 @@ def open_sqlite_file_path(url: str) -> str:
     return path
 
 
-_PG_ENGINES: Dict[str, Any] = {}
+_PG_ENGINES: dict[str, Any] = {}
 
 
 def pg_engine(url: str):
@@ -387,7 +386,7 @@ class PgCompatConnection:
     def close(self) -> None:
         self._sa.close()
 
-    def __enter__(self) -> "PgCompatConnection":
+    def __enter__(self) -> PgCompatConnection:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> Any:  # noqa: ANN001

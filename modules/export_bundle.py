@@ -19,8 +19,8 @@ import csv
 import io
 import logging
 import zipfile
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
-from typing import Callable
 
 import numpy as np
 import pandas as pd
@@ -160,7 +160,7 @@ def build_default_sources(period: str, code: str, watchlist_codes: Callable | No
 
     if period and period.isdigit() and len(period) == 8:
         sources.append(([f"业绩报表_{period}.csv"],
-                        lambda: {"业绩报表_{0}.csv".format(period): _fundflow().get_earnings_report(period=period)}))
+                        lambda: {f"业绩报表_{period}.csv": _fundflow().get_earnings_report(period=period)}))
     else:
         pre_skipped.append("业绩报表.csv")
 

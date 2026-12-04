@@ -28,6 +28,22 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# CI 洁净检出没有 data/ 运行数据（data/ 全目录 .gitignore）。本模块三个「离线真实响应」
+# 守卫明确**不重定向 data/**（见文件头），缺数据时后端会如实返回 not_found/None，
+# 把它们当契约漂移是误报。故仅对这三个守卫加环境闸门；部分缺文件仍会 200/形状不符并 fail，
+# 不会被静音。静态枚举守卫（test_net_dependent_endpoints_enumerated）与优雅降级守卫不设闸门。
+_RUNTIME_DATA_FILES = (
+    "daily_snapshot.json",
+    "prediction_log.json",
+    "shepherd_history.json",
+    "p1_sync_status.json",
+)
+_HAS_RUNTIME_DATA = all((ROOT / "data" / _f).is_file() for _f in _RUNTIME_DATA_FILES)
+_NEEDS_RUNTIME_DATA = pytest.mark.skipif(
+    not _HAS_RUNTIME_DATA,
+    reason="环境不具备：洁净检出缺 data/ 运行数据（本守卫需真实离线数据，见模块说明）",
+)
 READ_ROUTES = ROOT / "backend" / "api" / "read_routes.py"
 SCHEMAS_DIR = ROOT / "frontend-v2" / "src" / "api" / "schemas" / "read"
 
@@ -400,6 +416,7 @@ def _fetch_data(client, token, path):
     return j["data"], j.get("status")
 
 
+@_NEEDS_RUNTIME_DATA
 def test_offline_object_endpoints_match_schema(client, token):
     """离线 object 端点：真后端 data 键 ⊇ schema 必需键，且不越界未知键。"""
     for path, schema in OBJ_ENDPOINTS:
@@ -409,6 +426,7 @@ def test_offline_object_endpoints_match_schema(client, token):
         _assert_obj_contract(set(data.keys()), info, path)
 
 
+@_NEEDS_RUNTIME_DATA
 def test_offline_list_endpoints_match_schema(client, token):
     """离线 list 端点：data 为数组；首元素（若为对象）与元素 schema 对齐。"""
     for path, elem_schema in LIST_ENDPOINTS:
@@ -428,6 +446,7 @@ def test_offline_list_endpoints_match_schema(client, token):
         _assert_obj_contract(set(first.keys()), info, f"{path}[0]/{elem_schema}")
 
 
+@_NEEDS_RUNTIME_DATA
 def test_loose_endpoints_alive(client, token):
     """p1-signals 等前端手动 parse 端点：仅保证 200 + dict（无 Zod 强约束）。"""
     for path, _ in LOOSE_ENDPOINTS:

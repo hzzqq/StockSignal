@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """行业清单与成分股抓取。
 
 - 清单基准：同花顺 ``stock_board_industry_summary_ths()``（实测 90 行稳定）。
@@ -97,7 +96,7 @@ def _ths_board_codes() -> dict:
             logger.warning("[sector_map_fetch] 同花顺板块代码表缺 name/code 列: %s", columns)
             return {}
         out = {}
-        for nm, cd in zip(df["name"], df["code"]):
+        for nm, cd in zip(df["name"], df["code"], strict=False):
             name = str(nm).strip()
             code = str(cd).strip()
             if not name or not code.isdigit():

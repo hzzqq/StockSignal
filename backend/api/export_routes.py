@@ -27,9 +27,10 @@ from urllib.parse import quote
 
 from flask import Blueprint, Response, g, request
 
+from modules import export_bundle as eb
+
 from ..auth.decorators import jwt_required
 from ..utils.response import fail, ok
-from modules import export_bundle as eb
 
 logger = logging.getLogger(__name__)
 
@@ -191,8 +192,9 @@ def stock_report():
         return fail(message="format 须为 html 或 md",
                     code="validation_error", http_status=422)
 
-    from ..api.market_routes import get_fetcher
     from modules import research_report as rrp
+
+    from ..api.market_routes import get_fetcher
 
     try:
         data, name = eb.collect_report_data(code, fetcher=get_fetcher())

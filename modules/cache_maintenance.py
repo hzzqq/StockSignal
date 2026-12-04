@@ -22,7 +22,7 @@ import sqlite3
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional  # noqa: UP035
+from typing import Any, Dict, List  # noqa: UP035
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ def prune_sqlite_cache(
     days: int = DEFAULT_PRUNE_DAYS,
     date_col: str = "updated_at",
     dry_run: bool = False,
-    bypass_env: Optional[str] = None,
+    bypass_env: str | None = None,
 ) -> Dict[str, Any]:  # noqa: UP006
     """对 SQLite/旁路库指定表按日期列做保留期清理；删除行 > 0 时 VACUUM 回收空间。
 
@@ -70,8 +70,11 @@ def prune_sqlite_cache(
     if use_bypass:
         # 单一真源：URL 解析 / 方言判定 / 连接打开统一走 backend.db_dialect。
         from backend.db_dialect import (  # noqa: PLC0415
-            Dialect, bypass_dialect, open_connection,
-            open_sqlite_file_path, resolve_bypass_url,
+            Dialect,
+            bypass_dialect,
+            open_connection,
+            open_sqlite_file_path,
+            resolve_bypass_url,
         )
         url = resolve_bypass_url(bypass_env, str(db_path))
         is_pg = bypass_dialect(bypass_env, str(db_path)) is Dialect.POSTGRESQL
@@ -136,7 +139,7 @@ def prune_daily_cache_duplicates(
     db_path,
     keep_per_symbol: int = 2,
     dry_run: bool = False,
-    bypass_env: Optional[str] = None,
+    bypass_env: str | None = None,
 ) -> Dict[str, Any]:  # noqa: UP006
     """daily_cache 同股票多区间 key 去重：每只股票只保留 updated_at 最新的 N 份。
 
@@ -164,8 +167,11 @@ def prune_daily_cache_duplicates(
     measure_path = db_path
     if use_bypass:
         from backend.db_dialect import (  # noqa: PLC0415
-            Dialect, bypass_dialect, open_connection,
-            open_sqlite_file_path, resolve_bypass_url,
+            Dialect,
+            bypass_dialect,
+            open_connection,
+            open_sqlite_file_path,
+            resolve_bypass_url,
         )
         url = resolve_bypass_url(bypass_env, str(db_path))
         is_pg = bypass_dialect(bypass_env, str(db_path)) is Dialect.POSTGRESQL
