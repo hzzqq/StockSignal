@@ -257,6 +257,20 @@ def _offline_network_stub(monkeypatch):
     monkeypatch.setattr(_socket.socket, "connect", _socket_boom, raising=True)
     monkeypatch.setattr(_socket.socket, "connect_ex", _socket_boom, raising=True)
 
+    # 离线打桩下所有「重试退避」都是纯浪费：2026-12-04 CI 实测 10_行情看板 单页
+    # 40 次 urlopen 重试(0.5s+1.0s) 叠加 akshare 多重退避，直接撞穿 AppTest 120s 上限。
+    # 只抑制 >=0.2s 的长睡眠，保留 1ms 级轮询（Streamlit 内部自旋依赖它）。
+    import time as _time
+
+    _real_sleep = _time.sleep
+
+    def _fast_sleep(sec):
+        if sec and sec >= 0.2:
+            return
+        _real_sleep(sec)
+
+    monkeypatch.setattr(_time, "sleep", _fast_sleep, raising=True)
+
     # BaoStock：登录即失败，跳过其真连网路径（_ensure_login 见 error_code!='0' 返回 False）
     try:
         import baostock as bs

@@ -68,6 +68,18 @@ def test_offline_stub_covers_akshare_http(monkeypatch):
         ak_http.request_with_retry("https://example.com")
 
 
+def test_offline_stub_suppresses_retry_backoff(monkeypatch):
+    """离线打桩下长退避睡眠应被抑制（否则单页重试叠加会撞穿 AppTest 120s 超时）。"""
+    smoke._offline_network_stub(monkeypatch)
+    import time
+
+    t0 = time.perf_counter()
+    time.sleep(0.5)
+    time.sleep(1.0)
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 0.2, f"退避睡眠未被抑制：{elapsed:.2f}s"
+
+
 def test_run_page_timeout_does_not_block(monkeypatch):
     """超时后 _run_page 必须立刻返回，不能等卡死线程（旧实现的 CI 段错误诱因）。"""
     class _SlowAppTest:
