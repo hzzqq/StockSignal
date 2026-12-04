@@ -206,6 +206,13 @@ jobs:
         working-directory: frontend-v2
         run: npm ci
 
+      - name: Make contract job offline (no live market data)
+        # 本 job 只校验 JSON ↔ Zod 契约，不依赖实时行情。akshare 1.20 在 CI 出口的
+        # 直播取数会拖到 12s 客户端超时（2026-12-05 run 47414759103：checkedCount
+        # 24/51），多源端点串行取数更久。卸载 akshare → 数据端点走既有诚实降级
+        # 信封（status=error，仍被 Zod 校验），种子样本端点照常返回 ok。
+        run: python -m pip uninstall -y akshare || true
+
       - name: Init database (login account for B-segment)
         run: python -m backend.scripts.init_db
 
@@ -224,6 +231,13 @@ jobs:
       # 无样本的端点如实 status=error（降级信封也被校验，绝不洗成 ok）。
       # okCount>=2 防全线 SKIP 伪绿；checkedCount>=80% 防大面积 FETCH_ERR 伪绿。
       - name: Start real backend + run live contract drift
+        env:
+          # 兜底：非 akshare 的直播源（tushare/requests/baostock）也快速失败，
+          # 避免 12s 超时；NO_PROXY 保证本地 5050 与 curl 健康检查不受影响。
+          HTTP_PROXY: http://127.0.0.1:9
+          HTTPS_PROXY: http://127.0.0.1:9
+          NO_PROXY: 127.0.0.1,localhost
+          STOCKSIGNAL_PROXY: http://127.0.0.1:9
         run: |
           python -m flask --app backend.app:app run --host 127.0.0.1 --port 5050 --no-reload > /tmp/ss_backend.log 2>&1 &
           BACKEND_PID=$!
