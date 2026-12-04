@@ -39,9 +39,10 @@ _FAKE_TOKEN = jwt.encode(
 
 
 def _offline(monkeypatch):
-    import requests as _r
-    import urllib.request as _u
     import urllib.error as _ue
+    import urllib.request as _u
+
+    import requests as _r
 
     def _boom(*a, **k):
         raise _r.exceptions.ConnectionError("offline stub")
@@ -53,6 +54,67 @@ def _offline(monkeypatch):
             except AttributeError:
                 pass
     monkeypatch.setattr(_u, "urlopen", lambda *a, **k: (_ue.URLError("offline stub")), raising=True)
+
+    # akshare 1.20+ 的 HTTP 改走 curl_cffi / 自有 http 工具（CI 装 1.20.73），
+    # 只拦 requests/urllib 会让页面真连网并在 AppTest 120s 上限内挂住
+    # （2026-12-05 run 47395657084 实证）。按「越具体越先」补三层，socket 兜底。
+    def _conn_boom(*a, **k):
+        raise _r.exceptions.ConnectionError("offline stub")
+
+    try:
+        import akshare.utils.http as _ak_http
+
+        monkeypatch.setattr(_ak_http, "request_with_retry", _conn_boom, raising=False)
+    except Exception:
+        pass
+
+    try:
+        import curl_cffi.requests as _curl_req
+
+        for _attr in ("get", "post", "request"):
+            monkeypatch.setattr(_curl_req, _attr, _conn_boom, raising=False)
+            monkeypatch.setattr(_curl_req.Session, _attr, _conn_boom, raising=False)
+    except Exception:
+        pass
+
+    try:
+        import httpx as _httpx
+
+        for _attr in ("get", "post", "request"):
+            monkeypatch.setattr(_httpx, _attr, _conn_boom, raising=False)
+            monkeypatch.setattr(_httpx.Client, _attr, _conn_boom, raising=False)
+    except Exception:
+        pass
+
+    import socket as _socket
+
+    def _socket_boom(*a, **k):
+        raise OSError("offline stub: socket disabled")
+
+    monkeypatch.setattr(_socket, "create_connection", _socket_boom, raising=True)
+    monkeypatch.setattr(_socket, "getaddrinfo", _socket_boom, raising=True)
+
+    # 离线重试退避纯浪费：抑制 >=0.2s 长睡眠（保留 Streamlit 自旋用的毫秒级轮询）。
+    _real_sleep = time.sleep
+
+    def _fast_sleep(sec):
+        if sec and sec >= 0.2:
+            return
+        _real_sleep(sec)
+
+    monkeypatch.setattr(time, "sleep", _fast_sleep, raising=True)
+
+    try:
+        import baostock as bs
+
+        class _FakeLogin:
+            error_code = "1"
+            error_msg = "offline stub"
+
+        monkeypatch.setattr(bs, "login", lambda *a, **k: _FakeLogin(), raising=True)
+        monkeypatch.setattr(bs, "logout", lambda *a, **k: None, raising=True)
+    except Exception:
+        pass
 
 
 class _FakePicker:

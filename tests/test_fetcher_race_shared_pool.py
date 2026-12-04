@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tests/test_fetcher_race_shared_pool.py — T-383 四源竞速复用共享池守卫。
 
 背景：``get_daily`` 的四源竞速原先每次调用自建
@@ -116,6 +115,13 @@ def test_fastest_source_wins_without_waiting_slow_ones(tmp_path):
     def _level(self, level, symbol, start, end, adjust):
         calls.append(level)
         if level == "L3":
+            # 不能假设线程一 submit 就立刻跑起来：CI 高负载下 L4 可能晚于 L3 的
+            # 完成信号（2026-12-05 run 47395657084 实证 calls 只有 L1/L2/L3）。
+            # L3 最多等 2s 让四源都进入，再返回；若实现退回串行，这里会等满 2s
+            # 且断言仍红 —— 守卫语义不变，只消除调度抖动。
+            deadline = time.monotonic() + 2.0
+            while set(calls) != {"L1", "L2", "L3", "L4"} and time.monotonic() < deadline:
+                time.sleep(0.005)
             return _df(), None
         gate.wait(timeout=5)  # 模拟被墙挂起的慢源
         return None, f"{level}: slow"
