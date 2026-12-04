@@ -12,6 +12,10 @@ export default defineConfig({
     },
   },
   test: {
+    // P2-5：默认 forks 池每个测试文件都要新建一次 jsdom（179 文件约 390s 环境
+    // 开销）。vmThreads 在同一线程的独立 VM 上下文里跑，仍保留每文件隔离，
+    // 冷启动与上下文销毁明显更轻；若有文件依赖真实进程级状态再回退 forks。
+    pool: 'vmThreads',
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
