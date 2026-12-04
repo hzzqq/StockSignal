@@ -27,7 +27,24 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install -r backend/requirements.txt
+          # pyproject [project.optional-dependencies].api —— mcp_server/backend_fastapi
+          # 集成用例需要 FastAPI TestClient（其底层依赖 httpx）；CI 只装 requirements 会缺包而红。
+          pip install "fastapi>=0.115.0" "uvicorn>=0.30.0" "httpx>=0.27.0"
           pip install pytest pytest-cov ruff mypy pip-audit
+
+      - name: Seed runtime data (tracked mirrors)
+        # data/ 整个目录被 .gitignore，CI 洁净检出没有运行数据，依赖真实数据的守卫会误报。
+        # 只还原仓库已追踪的最小必需集：
+        #   - shepherd_history.csv  ← backups/shepherd_history_restored.csv（同一份镜像）
+        #   - shepherd_history.json ← backups/shepherd_history.json.gz（1.28MB 真值压缩镜像）
+        #   - sentiment_edge_calibration.json ← reports/ 已追踪校准产物
+        # 其余运行数据（snapshots / p1_signals 等）缺省时，相关守卫按「环境不具备」跳过。
+        run: |
+          mkdir -p data
+          cp backups/shepherd_history_restored.csv data/shepherd_history.csv
+          python -c "import gzip, shutil; shutil.copyfileobj(gzip.open('backups/shepherd_history.json.gz','rb'), open('data/shepherd_history.json','wb'))"
+          cp reports/sentiment_edge_calibration.json data/sentiment_edge_calibration.json
+          ls -l data/shepherd_history.csv data/shepherd_history.json data/sentiment_edge_calibration.json
 
       - name: Init database (create schema + seed)
         run: python -m backend.scripts.init_db
