@@ -65,7 +65,8 @@ describe('Recommendation 四态 + 诚实 unavailable', () => {
     // 标题「每日荐股」始终存在，改用数据态才出现的「状态：ok」作为加载完成信号
     expect(await screen.findByText('状态：ok')).toBeTruthy()
     expect(screen.getByText('每日荐股')).toBeTruthy()
-    expect(screen.getByText(/generated 2026-03-01/)).toBeTruthy()
+    expect(screen.getByText(/生成时间 2026-03-01/)).toBeTruthy()
+    expect(screen.queryByText(/generated/)).toBeNull()
     expect(screen.getByText(/仅供参考，不构成投资建议。/)).toBeTruthy()
   })
 

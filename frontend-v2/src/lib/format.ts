@@ -4,3 +4,9 @@ export function fmtNum(v: unknown): string {
   if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(2)
   return String(v)
 }
+
+/** 时间戳展示格式化：ISO 的 T 换成空格便于阅读；缺失显「—」，不改值本身。 */
+export function fmtStamp(v?: string | null): string {
+  if (!v) return '—'
+  return String(v).replace('T', ' ')
+}

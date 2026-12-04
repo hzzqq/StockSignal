@@ -7,7 +7,7 @@ import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { RetestButton } from '@/shared/ui/RetestButton'
 import { useConstructionDiag, type ConstructionDiag } from './constructionDiag'
-import { fmtStamp } from './P1Signals'
+import { fmtStamp } from '@/lib/format'
 
 /**
  * P1 组合构建诊断（frontend-v2 化）。

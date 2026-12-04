@@ -1,4 +1,5 @@
 import { useDailyRecommendation, useVirtualUsersSim } from '@/lib/queries'
+import { fmtStamp } from '@/lib/format'
 import { freshnessFromStatus, FRESH_WARN_DAYS, FRESH_STALE_DAYS, type FreshnessLevel } from '@/lib/freshness'
 import { QueryState } from '@/shared/ui/States'
 import { Card } from '@/shared/ui/Card'
@@ -59,7 +60,7 @@ export function Recommendation() {
           <Card title={`状态：${rec.status ?? '—'}`}>
             {unavailable && rec.reason && <p className="text-body text-sf-warn">{rec.reason}</p>}
             {rec.generated_at && (
-              <p className="text-xs text-sf-ink-3 mt-1">generated {rec.generated_at}</p>
+              <p className="text-xs text-sf-ink-3 mt-1">生成时间 {fmtStamp(rec.generated_at)}</p>
             )}
             {staleness && (
               <div className="mt-2 flex flex-wrap items-center gap-2">
