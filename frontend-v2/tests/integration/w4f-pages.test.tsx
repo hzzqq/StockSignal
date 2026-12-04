@@ -147,10 +147,24 @@ describe('W4-F · 领先滞后矩阵（/matrix）', () => {
 })
 
 describe('W4-F · 接线守卫（源码真扫）', () => {
-  it('router.tsx 注册 /matrix 与 /guide，且真的挂进 routeTree', () => {
-    const r = src('frontend-v2/src/app/router.tsx')
+  /** P2-6：路由定义按域拆分后，把 router.tsx + routes/* 拼成一份源码统一核对。 */
+  const routeSource = () =>
+    [
+      'router.tsx',
+      'routes/base.tsx',
+      'routes/lazy.tsx',
+      'routes/market.ts',
+      'routes/stock.tsx',
+      'routes/ops.tsx',
+    ].map((f) => src(`frontend-v2/src/app/${f}`)).join('\n')
+
+  it('路由文件注册 /matrix 与 /guide，且真的挂进 routeTree', () => {
+    const r = routeSource()
     for (const p of ['/matrix', '/guide']) expect(r).toContain(`path: '${p}'`)
-    expect(r).toMatch(/addChildren\(\[[\s\S]*?matrixRoute,[\s\S]*?guideRoute,[\s\S]*?\]\)/)
+    // 路由对象在 ops.tsx 的 opsRoutes 里，router.tsx 用展开挂进 appRoute
+    expect(r).toContain('matrixRoute,')
+    expect(r).toContain('guideRoute,')
+    expect(r).toContain('...opsRoutes')
     // 路由级懒加载后不再静态 import 页面组件：接线证据必须是 lazyRouteComponent
     expect(r).toContain("lazyRouteComponent(() => import('@/features/matrix/LeadLagMatrixView'), 'LeadLagMatrixView')")
     expect(r).toContain("lazyRouteComponent(() => import('@/features/guide/GuideView'), 'GuideView')")
@@ -159,7 +173,7 @@ describe('W4-F · 接线守卫（源码真扫）', () => {
   })
 
   it('功能入口全归 NAV 单一真理源；/data 仅深链可达并留在回流白名单', () => {
-    const r = src('frontend-v2/src/app/router.tsx')
+    const r = routeSource()
     const shell = src('frontend-v2/src/app/AppShell.tsx')
     for (const p of UTILITY_PATHS) expect(r).toContain(`path: '${p}'`)
     expect(new Set(UTILITY_PATHS).size).toBe(UTILITY_PATHS.length)

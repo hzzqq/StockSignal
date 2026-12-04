@@ -1,0 +1,154 @@
+import { Suspense } from 'react'
+import { createRoute } from '@tanstack/react-router'
+import { appRoute } from './base'
+import { resolveResearchSearch, resolveCompareSearch } from '@/lib/deeplink'
+import type { ResearchRouteSearch, CompareRouteSearch } from '@/lib/deeplink'
+import {
+  LazyCompareView,
+  LazyEarningsCalendar,
+  LazyEventBacktest,
+  LazyFinancialHunter,
+  LazyFundamentalsView,
+  LazyPolicyTransmission,
+  LazyResearchView,
+  LazyScreener,
+  LazySixDimView,
+  RouteLoading,
+} from './lazy'
+
+/** 个股分析 / 选股 / 事件与政策研究（P2-6：从 router.tsx 按域拆出）。 */
+
+const sixDimRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/stock/six-dim',
+  component: LazySixDimView,
+})
+
+// W4-B · /stock/research（旧 24 页）：validateSearch 输出全字段 optional（ResearchRouteSearch），
+// 避免 AppShell.tsx 泛化 <Link to={it.to}> 因 search 必填而 tsc 失败；1.170.46 中 validateSearch
+// 同步早于渲染，无需 beforeLoad/useEffect 即可首帧预选。
+const researchRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/stock/research',
+  validateSearch: (raw: Record<string, unknown>): ResearchRouteSearch => {
+    const r = resolveResearchSearch(raw)
+    return r.code === undefined ? { view: r.view } : { view: r.view, code: r.code }
+  },
+  component: ResearchRouteView,
+})
+
+// W4-B · /stock/fundamentals（旧 22 页）：?code= 入边（旧 24:114-118 反向深链）。
+// validateSearch 校验 6 位，缺/非法不写 code 键；页面纯组件统一回落到默认 '600519'
+// （与 W4-A SixDimView / 旧 search_ui.py:235 一致）。默认值由组件而非路由注入，
+// 这样输出全字段 optional，AppShell 泛化 <Link> 不受影响。
+const fundamentalsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/stock/fundamentals',
+  validateSearch: (raw: Record<string, unknown>): { code?: string } => {
+    const code = raw.code
+    return typeof code === 'string' && /^\d{6}$/.test(code) ? { code } : {}
+  },
+  component: FundamentalsRouteView,
+})
+
+/** 薄 wrapper：只读取已由 validateSearch 预选的 search，传给纯组件（E2E 无需 RouterProvider）。 */
+function ResearchRouteView() {
+  const search = researchRoute.useSearch()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyResearchView search={search} />
+    </Suspense>
+  )
+}
+
+function FundamentalsRouteView() {
+  const search = fundamentalsRoute.useSearch()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyFundamentalsView search={search} />
+    </Suspense>
+  )
+}
+
+// W4-C · /stock/compare（多股对比）：?codes=逗号分隔&period=... 入边。
+// validateSearch 输出全字段 optional（codes/period 均为字符串，解析在组件内做），
+// 沿用 researchRoute 同款写法，避免 AppShell 泛化 <Link> 因 search 必填而 tsc 失败。
+const compareRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/stock/compare',
+  validateSearch: (raw: Record<string, unknown>): { codes?: string; period?: string } => ({
+    codes: typeof raw.codes === 'string' ? raw.codes : undefined,
+    period: typeof raw.period === 'string' ? raw.period : undefined,
+  }),
+  component: CompareRouteView,
+})
+
+/** 薄 wrapper：把字符串态 search 经 resolveCompareSearch 归一后传给纯组件。 */
+function CompareRouteView() {
+  const search = compareRoute.useSearch()
+  const resolved = resolveCompareSearch(search) as CompareRouteSearch
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyCompareView search={resolved} />
+    </Suspense>
+  )
+}
+
+// 选股框架（/stock/screener）：v2 真实选股入口聚合 + 自然语言选股语义解析层
+// + v1 31/33/81 三类选股意图的如实落地状态（不做假入口、不编造候选池）。
+const screenerRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/stock/screener',
+  component: LazyScreener,
+})
+
+// 77 财报猎手（v2 native，旧 77 财报猎手页）：?code= 入边（与 fundamentals 同款写法）。
+const financialHunterRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/financial-hunter',
+  validateSearch: (raw: Record<string, unknown>): { code?: string } => {
+    const code = raw.code
+    return typeof code === 'string' && /^\d{6}$/.test(code) ? { code } : {}
+  },
+  component: FinancialHunterRouteView,
+})
+
+function FinancialHunterRouteView() {
+  const search = financialHunterRoute.useSearch()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyFinancialHunter search={search} />
+    </Suspense>
+  )
+}
+
+// 16 财报日历（v2 native，旧 16 财报日历页）：财报披露日历（真实 akshare 数据源）。
+const earningsCalendarRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/earnings-calendar',
+  component: LazyEarningsCalendar,
+})
+
+const eventBacktestRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/event-backtest',
+  component: LazyEventBacktest,
+})
+
+const policyTransmissionRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/policy-transmission',
+  component: LazyPolicyTransmission,
+})
+
+export const stockRoutes = [
+  sixDimRoute,
+  researchRoute,
+  fundamentalsRoute,
+  compareRoute,
+  screenerRoute,
+  financialHunterRoute,
+  earningsCalendarRoute,
+  eventBacktestRoute,
+  policyTransmissionRoute,
+]

@@ -7,7 +7,7 @@
 > **2026-12-04 口径复核**：下文正文里的测试数（672 passed / 98 文件）与四档
 > （65 native + 9 v1-pinned）是 2026-11-13 生成时的历史快照，不再作为当前值。
 > 当前实测以 `docs/frontend-v2/METRICS.md` 为准：四档 **66 native + 0 data + 0 v1-only + 8 v1-pinned = 74**；
-> vitest **1357 passed / 2 skipped（180 文件）**；主包 352.46 kB / gzip 107.61 kB。
+> vitest **1357 passed / 2 skipped（180 文件）**；主包 352.28 kB / gzip 107.46 kB。
 > 正文的退役结论（v1 不能整体下线）不变，仅数字口径更新。
 
 ---

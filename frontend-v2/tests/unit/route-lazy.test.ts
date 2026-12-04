@@ -2,15 +2,26 @@
  * 路由级懒加载守卫。
  *
  * 真实风险：新增页面时顺手把静态 `import { X } from '@/features/...'` 加回
- * router.tsx，会把整页代码重新塞进 index 主包（首屏变慢），而功能完全正常、
+ * 路由文件，会把整页代码重新塞进 index 主包（首屏变慢），而功能完全正常、
  * 任何现有测试都不会红。本守卫从源码真扫接线形态，并用反例自测保证
  * 扫描器自己能抓到回潮。
+ *
+ * P2-6（2026-12-04）：路由定义按域拆到 src/app/routes/，本守卫改为扫描
+ * router.tsx + routes/* 全部文件，防止拆分后把静态 import 塞进任一新文件。
  */
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const ROUTER = resolve(process.cwd(), 'src/app/router.tsx')
+const APP = resolve(process.cwd(), 'src/app')
+const ROUTE_FILES = [
+  'router.tsx',
+  'routes/base.tsx',
+  'routes/lazy.tsx',
+  'routes/market.ts',
+  'routes/stock.tsx',
+  'routes/ops.tsx',
+]
 
 function stripComments(src: string): string {
   return src
@@ -31,20 +42,22 @@ function componentRefs(src: string): string[] {
 }
 
 function lazyDefs(src: string): string[] {
-  return [...src.matchAll(/^const\s+(Lazy\w+)\s*=\s*lazyRouteComponent\(/gm)]
+  return [...src.matchAll(/^(?:export\s+)?const\s+(Lazy\w+)\s*=\s*lazyRouteComponent\(/gm)]
     .map((m) => m[1])
 }
 
-const code = stripComments(readFileSync(ROUTER, 'utf-8'))
+const code = ROUTE_FILES
+  .map((f) => stripComments(readFileSync(resolve(APP, f), 'utf-8')))
+  .join('\n')
 
-// 允许静态的只有：首屏登录页、鉴权外壳，以及 4 个要用 useSearch() 的薄 wrapper
+// 允许静态的只有：首屏登录页、鉴权外壳，以及 5 个要用 useSearch() 的薄 wrapper
 const STATIC_OK = new Set([
   'LoginPage', 'AppShell',
   'DataRouteView', 'ResearchRouteView', 'FundamentalsRouteView', 'CompareRouteView',
   'FinancialHunterRouteView',
 ])
 
-describe('router.tsx 保持路由级懒加载', () => {
+describe('路由文件保持路由级懒加载', () => {
   it('页面组件不得再被静态 import 进主包', () => {
     const imports = staticFeatureImports(code)
     expect(imports, `@/features 静态导入回潮：${imports.join(', ')}`)
@@ -58,9 +71,10 @@ describe('router.tsx 保持路由级懒加载', () => {
     expect(bad, `未懒加载的路由组件：${bad.join(', ')}`).toEqual([])
     const lazyCount = refs.filter((r) => r.startsWith('Lazy')).length
     expect(lazyCount).toBeGreaterThanOrEqual(20)
-    expect(lazyDefs(code).length).toBe(lazyCount)
+    const defs = lazyDefs(code)
+    expect(defs.length).toBe(lazyCount)
     for (const r of refs.filter((x) => x.startsWith('Lazy'))) {
-      expect(lazyDefs(code), `${r} 没有对应的 lazyRouteComponent 定义`).toContain(r)
+      expect(defs, `${r} 没有对应的 lazyRouteComponent 定义`).toContain(r)
     }
   })
 
@@ -81,10 +95,12 @@ describe('扫描器反例自测', () => {
       .toEqual(['LazyDashboard', 'Dashboard'])
     expect(lazyDefs("const LazyDashboard = lazyRouteComponent(() => import('x'), 'Dashboard')"))
       .toEqual(['LazyDashboard'])
+    expect(lazyDefs("export const LazyDashboard = lazyRouteComponent(() => import('x'), 'Dashboard')"))
+      .toEqual(['LazyDashboard'])
     expect(lazyDefs('// const LazyX = lazyRouteComponent(')).toEqual([])
   })
 
-  it('把真实 router 的一个 Lazy 引用改回静态，必须被守卫判定为坏', () => {
+  it('把真实路由的一个 Lazy 引用改回静态，必须被守卫判定为坏', () => {
     const regressed = code.replace('component: LazyDashboard,', 'component: Dashboard,')
     expect(regressed).not.toBe(code)
     const bad = componentRefs(regressed).filter(

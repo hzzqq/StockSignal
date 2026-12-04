@@ -1,0 +1,320 @@
+import { createRoute, redirect } from '@tanstack/react-router'
+import { appRoute } from './base'
+import {
+  LazyAlerts,
+  LazyBreadthDivergence,
+  LazyBreadthOverview,
+  LazyDashboard,
+  LazyDecisionPanel,
+  LazyDecisionReplay,
+  LazyDragonTiger,
+  LazyEventPoolView,
+  LazyFundFlow,
+  LazyLadderResonance,
+  LazyLimitUpReview,
+  LazyMacroData,
+  LazyMarketPanorama,
+  LazyMarketSentiment,
+  LazyMorningReport,
+  LazyP1Signals,
+  LazyPaperTrades,
+  LazyPatternScan,
+  LazyPortfolio,
+  LazyQuoteBoard,
+  LazyRecommendation,
+  LazySectorRotation,
+  LazySentimentClock,
+  LazyStockEventTracker,
+  LazyStrong,
+  LazyTemperatureBacktest,
+  LazyTheme,
+  LazyTradingAccount,
+  LazyWatch,
+  LazyWebApps,
+} from './lazy'
+
+/** 行情 / 市场广度·情绪 / 板块资金 / 组合交易（P2-6：从 router.tsx 按域拆出）。 */
+
+const dashboardRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/',
+  component: LazyDashboard,
+})
+
+const decisionRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/decision',
+  component: LazyDecisionPanel,
+})
+
+const replayRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/replay',
+  component: LazyDecisionReplay,
+})
+
+const morningRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/morning',
+  component: LazyMorningReport,
+})
+
+const p1Route = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/p1',
+  component: LazyP1Signals,
+})
+
+const p1ConstructionRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/p1-construction',
+  // 2026-11-22 侧栏减臃肿：组合构建诊断并入 /p1 tab（P1Tabbed），旧路径永久重定向。
+  beforeLoad: () => {
+    throw redirect({ to: '/p1' })
+  },
+})
+
+const recommendRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/recommend',
+  component: LazyRecommendation,
+})
+
+const paperRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/paper',
+  component: LazyPaperTrades,
+})
+
+const alertsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/alerts',
+  component: LazyAlerts,
+})
+
+const webappsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/webapps',
+  component: LazyWebApps,
+})
+
+const breadthRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/breadth',
+  component: LazyBreadthOverview,
+})
+
+const breadthDivergenceRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/breadth-divergence',
+  component: LazyBreadthDivergence,
+})
+
+const temperatureBacktestRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/temperature-backtest',
+  component: LazyTemperatureBacktest,
+})
+
+// 31 形态选股：v1 离线纯函数算法后端化（parity C）
+const patternScanRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/pattern-scan',
+  component: LazyPatternScan,
+})
+
+const ladderRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/ladder',
+  component: LazyLadderResonance,
+})
+
+const eventsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/events',
+  component: LazyEventPoolView,
+})
+
+const stockEventsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/stock-events',
+  component: LazyStockEventTracker,
+})
+
+const panoramaRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/panorama',
+  component: LazyMarketPanorama,
+})
+
+const regimeRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/regime',
+  // 2026-11-23 相似页合并：市场状态机并入 /panorama 的 tab，旧路径永久重定向。
+  beforeLoad: () => {
+    throw redirect({ to: '/panorama' })
+  },
+})
+
+const portfolioRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/portfolio',
+  component: LazyPortfolio,
+})
+
+const fundFlowRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/fund-flow',
+  component: LazyFundFlow,
+})
+
+const tradingAccountRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/trading-account',
+  component: LazyTradingAccount,
+})
+
+const macroDataRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/macro-data',
+  component: LazyMacroData,
+})
+
+const dragonTigerRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/dragon-tiger',
+  component: LazyDragonTiger,
+})
+
+const themeRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/theme',
+  component: LazyTheme,
+})
+
+const strongRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/strong',
+  component: LazyStrong,
+})
+
+const sectorRotationRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/sector-rotation',
+  component: LazySectorRotation,
+})
+
+const watchRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/watch',
+  component: LazyWatch,
+})
+
+const quoteBoardRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/quote-board',
+  component: LazyQuoteBoard,
+})
+
+// 65 投机情绪周期时钟（v2 native /sentiment-clock）：离线可靠广度统计真页面。
+const sentimentClockRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/sentiment-clock',
+  component: LazySentimentClock,
+})
+
+// 67 历史相似日聚类（v2 native /similar-days）：离线可靠广度统计真页面。
+const similarDaysRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/similar-days',
+  // 2026-11-23 相似页合并：并入 /sentiment-clock 的广度情绪 tab，旧路径永久重定向。
+  beforeLoad: () => { throw redirect({ to: '/sentiment-clock' }) },
+})
+
+// 68 情绪拐点扫描器（v2 native /inflection-scan）：离线可靠广度统计真页面。
+const inflectionScanRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/inflection-scan',
+  // 2026-11-23 相似页合并：并入 /sentiment-clock 的广度情绪 tab，旧路径永久重定向。
+  beforeLoad: () => { throw redirect({ to: '/sentiment-clock' }) },
+})
+
+// 69 温度持续期与回归时长（v2 native /regime-duration）：离线可靠广度统计真页面。
+const regimeDurationRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/regime-duration',
+  // 2026-11-23 相似页合并：并入 /sentiment-clock 的广度情绪 tab，旧路径永久重定向。
+  beforeLoad: () => { throw redirect({ to: '/sentiment-clock' }) },
+})
+
+// 62 动量×广度共振（v2 native /momentum-resonance）：离线广度统计真页面。
+const momentumResonanceRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/momentum-resonance',
+  // 2026-11-23 相似页合并：并入 /sentiment-clock 的广度情绪 tab，旧路径永久重定向。
+  beforeLoad: () => { throw redirect({ to: '/sentiment-clock' }) },
+})
+
+// 70 涨停复盘 × 龙头识别（v2 native /limit-up-review）：实时涨停池（东财，10 分钟缓存）。
+const limitUpReviewRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/limit-up-review',
+  component: LazyLimitUpReview,
+})
+
+// 50 市场情绪·广度与情绪温度计（v2 native /market-sentiment）：实时市场驱动力（21 指标）。
+const marketSentimentRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/market-sentiment',
+  component: LazyMarketSentiment,
+})
+
+// 15 市场驱动力（2026-11-22 侧栏减臃肿）：并入 /market-sentiment tab
+// （MarketSentimentTabbed，两视图本就复用同一端点 21 指标数据），旧路径永久重定向。
+const marketDriversRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/market-drivers',
+  beforeLoad: () => {
+    throw redirect({ to: '/market-sentiment' })
+  },
+})
+
+export const marketRoutes = [
+  dashboardRoute,
+  decisionRoute,
+  replayRoute,
+  morningRoute,
+  p1Route,
+  p1ConstructionRoute,
+  recommendRoute,
+  paperRoute,
+  alertsRoute,
+  webappsRoute,
+  breadthRoute,
+  breadthDivergenceRoute,
+  temperatureBacktestRoute,
+  patternScanRoute,
+  ladderRoute,
+  eventsRoute,
+  stockEventsRoute,
+  panoramaRoute,
+  regimeRoute,
+  portfolioRoute,
+  fundFlowRoute,
+  tradingAccountRoute,
+  macroDataRoute,
+  dragonTigerRoute,
+  themeRoute,
+  strongRoute,
+  sectorRotationRoute,
+  watchRoute,
+  quoteBoardRoute,
+  sentimentClockRoute,
+  similarDaysRoute,
+  inflectionScanRoute,
+  regimeDurationRoute,
+  momentumResonanceRoute,
+  limitUpReviewRoute,
+  marketSentimentRoute,
+  marketDriversRoute,
+]

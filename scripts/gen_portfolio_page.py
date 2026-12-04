@@ -106,21 +106,33 @@ def _count_routes() -> int:
 
 
 def _count_v2_routes() -> int:
-    """V2 React 生产前端的真实路由声明数（frontend-v2/src/app/router.tsx 中 `path: '/...'`）。
+    """V2 React 生产前端的真实路由声明数。
 
     V2 是 2026-11 起唯一新增方向（Streamlit 仅遗留只读），公开物料应如实体现它，
-    而非仍只讲 Streamlit。口径：router.tsx 内所有 `path: '/...'` 路由声明。
+    而非仍只讲 Streamlit。口径：`src/app/router.tsx` + `src/app/routes/*.ts(x)`
+    内所有 `path: '/...'` 路由声明（2026-12-04 路由按域拆分后同步扩展扫描面）。
     """
-    p = os.path.join(ROOT, "frontend-v2", "src", "app", "router.tsx")
-    if not os.path.exists(p):
-        return 0
-    try:
-        with open(p, encoding="utf-8", errors="ignore") as f:
-            src = f.read()
-    except OSError:
-        # ui_audit_exempt: 已知静默降级 — 取数或转换失败返回空值，上层按空态处理，不伪造结果
-        return 0
-    return len(re.findall(r"path:\s*'/[^']*'", src))
+    base = os.path.join(ROOT, "frontend-v2", "src", "app")
+    files = [os.path.join(base, "router.tsx")]
+    routes_dir = os.path.join(base, "routes")
+    if os.path.isdir(routes_dir):
+        files += [
+            os.path.join(routes_dir, n)
+            for n in sorted(os.listdir(routes_dir))
+            if n.endswith((".ts", ".tsx"))
+        ]
+    total = 0
+    for p in files:
+        if not os.path.exists(p):
+            continue
+        try:
+            with open(p, encoding="utf-8", errors="ignore") as f:
+                src = f.read()
+        except OSError:
+            # ui_audit_exempt: 已知静默降级 — 取数或转换失败跳过该文件，上层按空态处理，不伪造结果
+            continue
+        total += len(re.findall(r"path:\s*'/[^']*'", src))
+    return total
 
 
 def _ast_test_count() -> int:

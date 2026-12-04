@@ -62,10 +62,17 @@ describe('NAV · 侧栏分类单一真理源', () => {
     expect(paths).not.toContain('/data')
   })
 
-  it('每个 NAV 入口都在 router.tsx 注册真实路由', () => {
-    const router = read('../app/router.tsx')
+  it('每个 NAV 入口都在路由文件注册真实路由', () => {
+    // P2-6：路由定义按域拆到 app/routes/，逐个文件拼接后统一核对
+    const routes = [
+      '../app/router.tsx',
+      '../app/routes/base.tsx',
+      '../app/routes/market.ts',
+      '../app/routes/stock.tsx',
+      '../app/routes/ops.tsx',
+    ].map((f) => read(f)).join('\n')
     for (const p of NAV.flatMap((g) => g.items).map((i) => i.to)) {
-      expect(router, `${p} 未注册`).toContain(`path: '${p}'`)
+      expect(routes, `${p} 未注册`).toContain(`path: '${p}'`)
     }
   })
 
