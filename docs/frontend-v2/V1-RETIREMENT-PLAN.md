@@ -4,6 +4,12 @@
 > 范围：基于 v2 功能对齐现状（`frontend-v2/src/features/catalog/v2Mapping.ts` 单一真理源）、v2 生产构建 smoke（2026-11-13 实测）、§33–§40 组件级测试治理结论，给出 v1 退役 / 共存策略与退役路线图。
 > 证据口径：直接读 `v2Mapping.ts`、`package.json`、`docs/frontend-v2/V2-STATUS-PLAN.md`；实跑 `npm run build`（EXIT 0）与 `vitest run`（672 passed / 1 skipped）。
 
+> **2026-12-04 口径复核**：下文正文里的测试数（672 passed / 98 文件）与四档
+> （65 native + 9 v1-pinned）是 2026-11-13 生成时的历史快照，不再作为当前值。
+> 当前实测以 `docs/frontend-v2/METRICS.md` 为准：四档 **66 native + 0 data + 0 v1-only + 8 v1-pinned = 74**；
+> vitest **1357 passed / 2 skipped（180 文件）**；主包 352.45 kB / gzip 107.59 kB。
+> 正文的退役结论（v1 不能整体下线）不变，仅数字口径更新。
+
 ---
 
 ## 0. 结论先行（TL;DR）
