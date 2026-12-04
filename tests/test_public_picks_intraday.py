@@ -187,5 +187,8 @@ def test_new_endpoints_registered_in_contract_guard():
     src = (ROOT / "tests" / "test_read_contract_drift.py").read_text(encoding="utf-8")
     assert "/api/v2/read/public-index-intraday" in src
     assert "/api/v2/read/public-picks" in src
-    fe = (ROOT / "frontend-v2" / "src" / "api" / "schemas" / "read.ts").read_text(encoding="utf-8")
+    fe = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in sorted((ROOT / "frontend-v2" / "src" / "api" / "schemas" / "read").glob("*.ts"))
+    )
     assert "PublicIndexIntradaySchema" in fe and "PublicPicksSchema" in fe

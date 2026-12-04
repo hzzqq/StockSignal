@@ -23,7 +23,14 @@ from backend.api.read_routes import (
 
 ROOT = Path(__file__).resolve().parents[1]
 READ_ROUTES = ROOT / "backend" / "api" / "read_routes.py"
-SCHEMAS = ROOT / "frontend-v2" / "src" / "api" / "schemas" / "read.ts"
+SCHEMAS_DIR = ROOT / "frontend-v2" / "src" / "api" / "schemas" / "read"
+
+
+def _schemas_text() -> str:
+    """P2-6：schema 已按领域拆到 read/ 目录，拼接后统一核对（防漏文件）。"""
+    files = sorted(SCHEMAS_DIR.glob("*.ts"))
+    assert files, f"schema 目录为空：{SCHEMAS_DIR}"
+    return "\n".join(f.read_text(encoding="utf-8") for f in files)
 FIXTURES = ROOT / "frontend-v2" / "src" / "mocks" / "fixtures.ts"
 
 
@@ -169,7 +176,7 @@ def _endpoint_data_keys(func_name: str) -> set[str]:
 
 def _zod_keys(schema_name: str) -> set[str]:
     """抽 `export const X = z.object({ ... })` 顶层键（按缩进 2 空格判定，避开子对象）。"""
-    text = SCHEMAS.read_text(encoding="utf-8")
+    text = _schemas_text()
     m = re.search(rf"export const {schema_name} = z\.object\(\{{\n(.*?)\n\}}\)", text, re.S)
     assert m, f"schemas/read.ts 缺 {schema_name}"
     return set(re.findall(r"^  ([A-Za-z_][A-Za-z0-9_]*): z\.", m.group(1), re.M))

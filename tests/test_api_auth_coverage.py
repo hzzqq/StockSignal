@@ -34,10 +34,13 @@ ROUTE_METHODS = ("route", "get", "post", "put", "delete", "patch")
 # /public-index-intraday + /public-picks：登录页左栏行情台补充面板（2026-11-21 老板
 # 需求：上证分时 + 今日股票/板块推荐），同为无鉴权脱敏只读——分时只透传 time/close，
 # 推荐只含 top_long 前 5 代码/名称/预测分与行业净额前 3 原文，无任何持仓/账户/用户信息。
+# /client-log：前端未捕获异常上报（T-392），刻意匿名可写——页面崩在登录前也要能上报；
+# 只写白名单字段、单条截断、按 IP 限流 30 条/60s，不读任何用户数据，不含凭据。
 PUBLIC_ALLOWLIST = {
     "/public-overview",
     "/public-index-intraday",
     "/public-picks",
+    "/client-log",
 }
 
 

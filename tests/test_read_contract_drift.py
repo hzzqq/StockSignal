@@ -29,7 +29,14 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 READ_ROUTES = ROOT / "backend" / "api" / "read_routes.py"
-SCHEMAS = ROOT / "frontend-v2" / "src" / "api" / "schemas" / "read.ts"
+SCHEMAS_DIR = ROOT / "frontend-v2" / "src" / "api" / "schemas" / "read"
+
+
+def _schemas_text() -> str:
+    """P2-6：schema 已按领域拆到 read/ 目录，拼接后统一核对（防漏文件）。"""
+    files = sorted(SCHEMAS_DIR.glob("*.ts"))
+    assert files, f"schema 目录为空：{SCHEMAS_DIR}"
+    return "\n".join(f.read_text(encoding="utf-8") for f in files)
 
 # ───────────────────────── pytest 装置（复用 test_read_routes 模式，不重定向 data）─────────
 import os
@@ -188,7 +195,7 @@ def token(app):
 
 # ───────────────────────── Zod schema 解析（Python 侧 AST 级抽取）─────────
 def _schema_statement(name: str) -> str:
-    text = SCHEMAS.read_text(encoding="utf-8")
+    text = _schemas_text()
     m = re.search(rf"export const {re.escape(name)} = ", text)
     assert m, f"schemas/read.ts 缺 {name}"
     start = m.end()

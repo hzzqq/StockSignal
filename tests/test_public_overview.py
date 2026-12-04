@@ -143,7 +143,10 @@ def test_public_overview_registered_in_contract_guard():
     """契约漂移守卫登记：新端点必须进 OBJ_ENDPOINTS 与 PublicOverviewSchema 对齐。"""
     src = (ROOT / "tests" / "test_read_contract_drift.py").read_text(encoding="utf-8")
     assert "/api/v2/read/public-overview" in src
-    fe = (ROOT / "frontend-v2" / "src" / "api" / "schemas" / "read.ts").read_text(encoding="utf-8")
+    fe = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in sorted((ROOT / "frontend-v2" / "src" / "api" / "schemas" / "read").glob("*.ts"))
+    )
     assert "PublicOverviewSchema" in fe
     api = (ROOT / "frontend-v2" / "src" / "api" / "read.ts").read_text(encoding="utf-8")
     assert "getPublicOverview" in api

@@ -19,7 +19,14 @@ ROOT = Path(__file__).resolve().parents[1]
 GEN = ROOT / "scripts" / "gen_v1_pages.py"
 TS = ROOT / "frontend-v2" / "src" / "features" / "catalog" / "v1Pages.generated.ts"
 MAPPING = ROOT / "frontend-v2" / "src" / "features" / "catalog" / "v2Mapping.ts"
-ROUTER = ROOT / "frontend-v2" / "src" / "app" / "router.tsx"
+ROUTER_DIR = ROOT / "frontend-v2" / "src" / "app"
+
+
+def _router_text() -> str:
+    """P2-6：路由定义已按域拆到 app/routes/，拼接全部文件后核对（防扫描面失效）。"""
+    files = [ROUTER_DIR / "router.tsx"] + sorted((ROUTER_DIR / "routes").glob("*.ts*"))
+    assert len(files) >= 5, f"路由文件缺失，只找到 {len(files)} 个"
+    return "\n".join(f.read_text(encoding="utf-8") for f in files if f.is_file())
 READ_ROUTES = ROOT / "backend" / "api" / "read_routes.py"
 DIAG_SCHEMA = ROOT / "frontend-v2" / "src" / "api" / "schemas" / "diagnostics.ts"
 DATA_VIEW = ROOT / "frontend-v2" / "src" / "features" / "catalog" / "DataSourceView.tsx"
@@ -91,7 +98,7 @@ def test_every_page_has_group_and_v1_url():
 def test_native_mapping_targets_are_real_router_paths():
     """native 映射指向的路由必须在 router.tsx 真实注册（不许指向不存在的页）。"""
     mapping = MAPPING.read_text(encoding="utf-8")
-    router = ROUTER.read_text(encoding="utf-8")
+    router = _router_text()
     registered = set(re.findall(r"path: '([^']+)'", router))
     targets = set(re.findall(r"to: '([^']+)'", mapping))
     # 两个集合任一扫空都会让下面的差集恒为空 → 必须各自兜底。
