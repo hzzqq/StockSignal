@@ -6,16 +6,16 @@
 name = "stocksignal"
 version = "1.0.0"
 description = "StockSignal · A股事件驱动投资分析平台"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
     # ── 前端 / 数据层（原 requirements.txt）──
-    "akshare>=1.12.0",
+    "akshare==1.20.73",
     "pandas>=2.0.0",
     "numpy>=1.26.0",
     "matplotlib>=3.8.0",
     "mplfinance>=0.12.10b0",
     "plotly>=5.20.0",
-    "streamlit>=1.35.0",
+    "streamlit==1.58.0",
     "openpyxl>=3.1.0",
     "pyyaml>=6.0",
     "tushare>=1.4.0",

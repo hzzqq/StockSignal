@@ -1,4 +1,4 @@
-akshare==1.18.64
+akshare==1.20.73
 pandas>=2.0.0
 numpy>=1.26.0
 matplotlib>=3.8.0

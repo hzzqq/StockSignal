@@ -4,3 +4,8 @@
 from modules.netguard import install_network_guard
 
 install_network_guard()
+
+# akshare 1.20 更名兼容（旧名 -> 新名；<1.20 时 no-op）。映射唯一真理源见 ak_compat。
+from modules.ak_compat import install as _install_akshare_compat
+
+_install_akshare_compat()

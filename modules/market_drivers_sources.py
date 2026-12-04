@@ -434,14 +434,27 @@ def _src_div(days):
 @_retry()
 def _src_m2(days):
     import akshare as ak
-    df = ak.macro_china_m2_yearly()
+    # akshare 1.20.42 移除 macro_china_m2_yearly（金十口径，列「今值」）；
+    # 新版改用央行货币供应量 macro_china_money_supply_em
+    # （列「月份」+「货币和准货币(M2)-同比增长」）。取不到任一接口 → 如实返回空。
+    fn = getattr(ak, "macro_china_money_supply_em", None)
+    date_hints = ("月份",)
+    value_hints = ("货币和准货币(M2)-同比增长", "M2-同比增长")
+    if fn is None:  # akshare < 1.20
+        fn = getattr(ak, "macro_china_m2_yearly", None)
+        date_hints = ("日期", "date", "时间")
+        value_hints = ("今值", "m2", "货币", "同比")
+    if fn is None:
+        return []
+    df = fn()
     if df is None or df.empty:
         return []
-    col = _col(df, "今值", "m2", "货币", "同比")
-    if col is None:
+    dcol = _col(df, *date_hints)
+    col = _col(df, *value_hints)
+    if dcol is None or col is None:
         return []
     s = pd.to_numeric(df[col], errors="coerce")
-    s.index = _pdate(df[_col(df, "日期", "date", "时间")])
+    s.index = _pdate_cn(df[dcol]) if "月份" in str(dcol) else _pdate(df[dcol])
     s = s.dropna()
     return [("m2_yoy", "M2同比增速", s)] if not s.empty else []
 

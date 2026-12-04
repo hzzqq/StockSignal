@@ -146,6 +146,12 @@ def _load_safe_title_html():
     # 未显式桩入的子模块（如 page_utils）才能正常解析；否则会出现
     # "modules is not a package" 收集错误，导致本测试整体无法运行。
     sys.modules["modules"].__path__ = [os.path.join(root, "modules")]
+    # 桩窗口前记录已加载的 modules.* 集合：窗口内页面会导入真实子模块，
+    # 若当时父包是假 modules，子模块属性会绑到假包上；直接还原真包会丢属性。
+    _before_mods = {
+        _k for _k in sys.modules
+        if _k == "modules" or _k.startswith("modules.")
+    }
     try:
         mod = importlib.import_module("pages.94_消息中心")
         return mod._safe_title_html
@@ -156,6 +162,23 @@ def _load_safe_title_html():
                 sys.modules.pop(_k, None)
             elif _k in _original:
                 sys.modules[_k] = _original[_k]
+        # 处理窗口内新导入的 modules.* 子模块：
+        #   真父包在场 -> 挂回真包（否则按 "modules.x.y" monkeypatch 会报 missing attr）；
+        #   真父包不在（原地导入的是假 modules）-> 清掉，避免后续真包导入时属性缺失。
+        _real_modules = _original.get("modules")
+        _new_mods = [
+            _k for _k in sys.modules
+            if _k.startswith("modules.") and _k not in _before_mods
+        ]
+        if _real_modules is None:
+            for _k in _new_mods:
+                sys.modules.pop(_k, None)
+        else:
+            for _k in sorted(_new_mods, key=lambda n: n.count(".")):
+                _parent_name, _, _child = _k.rpartition(".")
+                _parent = sys.modules.get(_parent_name)
+                if _parent is not None:
+                    setattr(_parent, _child, sys.modules[_k])
 
 
 _safe_title_html = _load_safe_title_html()

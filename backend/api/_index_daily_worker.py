@@ -86,13 +86,19 @@ def main(argv: list[str]) -> int:
         import akshare as ak
     except Exception:  # noqa: BLE001 - import 失败：逐只诚实空数组
         ak = None
+    # akshare 1.20 起 stock_zh_index_daily 更名为 index_zh_daily_sina。
+    # 本文件是独立解释器入口（不 import modules），故就地做版本优先解析。
+    index_daily = None
+    if ak is not None:
+        index_daily = (getattr(ak, "index_zh_daily_sina", None)
+                       or getattr(ak, "stock_zh_index_daily", None))
     for symbol in symbols:
         if not isinstance(symbol, str) or not symbol:
             continue
         rows: list[dict] = []
-        if ak is not None:
+        if index_daily is not None:
             try:
-                rows = _rows_for(ak.stock_zh_index_daily(symbol=symbol))
+                rows = _rows_for(index_daily(symbol=symbol))
             except Exception:  # noqa: BLE001 - 取数失败只让该只缺失，不假装有数据
                 rows = []
         # 逐只 flush：native 崩溃时前序结果仍留在管道里可被父进程读到

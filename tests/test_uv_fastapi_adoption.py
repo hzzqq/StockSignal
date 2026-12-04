@@ -28,7 +28,7 @@ def test_pyproject_carries_backend_deps():
     src = PYPROJECT.read_text(encoding="utf-8")
     assert "[project]" in src
     for dep in ("flask>=3.0.0", "pyjwt>=2.8.0", "sqlalchemy>=2.0.0",
-                "flask-sqlalchemy>=3.1.0", "akshare>=1.12.0", "streamlit>=1.35.0",
+                "flask-sqlalchemy>=3.1.0", "akshare==1.20.73", "streamlit==1.58.0",
                 "httpx>=0.27.0"):
         assert dep in src, f"pyproject 缺依赖: {dep}"
 
