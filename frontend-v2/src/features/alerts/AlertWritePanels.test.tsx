@@ -21,7 +21,7 @@ const state: { config: ConfigData } = {
 }
 const mutate = vi.fn()
 
-vi.mock('@/lib/queriesAlertWrite', () => ({
+vi.mock('@/lib/queries/alerts', () => ({
   usePriceAlerts: () => ({ data: [], isLoading: false, isError: false, error: null }),
   useCreatePriceAlert: () => ({ mutate: vi.fn(), isPending: false, error: null, isSuccess: false }),
   useTogglePriceAlert: () => ({ mutate: vi.fn(), isPending: false }),

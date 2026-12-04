@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNlScreenExecute } from '@/lib/queriesBatchD'
+import { useNlScreenExecute } from '@/lib/queries/screener'
 import { Card } from '@/shared/ui/Card'
 import { Button } from '@/shared/ui/Button'
 import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'

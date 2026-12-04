@@ -17,7 +17,7 @@ vi.mock('@/shared/ui/StockSearchInput', () => ({
 }))
 
 /** 三组读 hooks + 全部写 hooks 均来自同一模块，此处一次性替身。 */
-vi.mock('@/lib/queriesUserCollections', () => ({
+vi.mock('@/lib/queries/userCollections', () => ({
   useWatchlistQuery: vi.fn(),
   useJunkStocksQuery: vi.fn(),
   useUserScoresQuery: vi.fn(),
@@ -32,7 +32,7 @@ vi.mock('@/lib/queriesUserCollections', () => ({
   useDeleteUserScore: vi.fn(),
 }))
 
-import * as Hooks from '@/lib/queriesUserCollections'
+import * as Hooks from '@/lib/queries/userCollections'
 import { WatchWritePanels } from './WatchWritePanels'
 
 function renderWithClient(ui: ReactElement) {

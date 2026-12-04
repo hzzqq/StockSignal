@@ -11,7 +11,7 @@ import {
   useBacktestRuns,
 } from '@/lib/queries'
 // 73 页 parity B：服务端持久化（v2 自己的组件 id），localStorage 仍作即时本地态。
-import { useUpdateUserDashboard } from '@/lib/queriesBatchB'
+import { useUpdateUserDashboard } from '@/lib/queries/dashboard'
 import type {
   DailySnapshot,
   DailyRecommendation,

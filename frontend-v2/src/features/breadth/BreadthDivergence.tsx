@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import type { EChartsOption } from 'echarts'
-import { useBreadthDivergence } from '@/lib/queriesBatchB'
+import { useBreadthDivergence } from '@/lib/queries/breadth'
 import { Card } from '@/shared/ui/Card'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'

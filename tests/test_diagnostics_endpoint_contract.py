@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 READ_ROUTES = ROOT / "backend/api/read_routes.py"
 FIXTURES = ROOT / "frontend-v2/src/mocks/fixtures.ts"
 SCHEMA = ROOT / "frontend-v2/src/api/schemas/diagnostics.ts"
-QUERIES = ROOT / "frontend-v2/src/lib/queries.ts"
+QUERIES = ROOT / "frontend-v2/src/lib/queries/core.ts"
 DIAG_VIEW = ROOT / "frontend-v2/src/features/ops/DiagnosticsView.tsx"
 
 _PREFIX = "/api/v2/read"

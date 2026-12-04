@@ -7,7 +7,7 @@ import {
   type EarningsPeriod,
   type EarningsSignal,
 } from '@/api/schemas/earningsHunter'
-import { useEarningsHunter } from '@/lib/queriesBatchD'
+import { useEarningsHunter } from '@/lib/queries/earnings'
 import { Card } from '@/shared/ui/Card'
 import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
 import { QueryState } from '@/shared/ui/States'

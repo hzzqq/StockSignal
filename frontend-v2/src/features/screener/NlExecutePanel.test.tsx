@@ -4,8 +4,8 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { NlExecutePanel } from './NlExecutePanel'
 
 /** 81 自然语言选股执行面板：自定义代码池 UX 守卫。 */
-vi.mock('@/lib/queriesBatchD', () => ({ useNlScreenExecute: vi.fn() }))
-import { useNlScreenExecute } from '@/lib/queriesBatchD'
+vi.mock('@/lib/queries/screener', () => ({ useNlScreenExecute: vi.fn() }))
+import { useNlScreenExecute } from '@/lib/queries/screener'
 
 const mocked = vi.mocked(useNlScreenExecute)
 

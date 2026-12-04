@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { EChartsOption } from 'echarts'
-import { useTemperatureBacktest } from '@/lib/queriesBatchB'
+import { useTemperatureBacktest } from '@/lib/queries/breadth'
 import { Card } from '@/shared/ui/Card'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'

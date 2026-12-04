@@ -3,7 +3,7 @@ import {
   useAddPaperTrade,
   useDeletePaperTrade,
   useResetPaperBook,
-} from '@/lib/queriesPatternPaper'
+} from '@/lib/queries/patternPaper'
 import { usePaperTrades } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { Button } from '@/shared/ui/Button'

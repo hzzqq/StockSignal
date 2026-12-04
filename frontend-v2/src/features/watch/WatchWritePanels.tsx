@@ -16,7 +16,7 @@ import {
   useUserScoresQuery,
   useUpsertUserScore,
   useWatchlistQuery,
-} from '@/lib/queriesUserCollections'
+} from '@/lib/queries/userCollections'
 
 /**
  * 用户三组写能力面板（v1 自选股 / 垃圾股 / 自定义打分 → v2 对齐批次）。
@@ -24,7 +24,7 @@ import {
  * 后端早已有 /api/watchlist、/api/junk-stocks、/api/user-scores 全套写端点，
  * 但 v2 此前只有只读盯盘页，写能力整批悬空。本组件只做接线：
  *  - 读：use*Query（服务端是真源）；
- *  - 写：全部经 lib/queriesUserCollections.ts 的统一 mutation 工厂，成功后失效重取；
+ *  - 写：全部经 lib/queries/userCollections.ts 的统一 mutation 工厂，成功后失效重取；
  *  - 诚实：重复添加返回 data=null 时如实显示「已在…中」，不冒充新增成功；
  *  - 错误：原样展示后端 message，不吞错、不把 error 洗成成功；
  *  - 空值：null 显示「—」，不 `?? 0` / `|| 0` / `new Date()` 兜底。

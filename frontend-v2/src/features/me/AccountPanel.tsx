@@ -13,7 +13,7 @@ import {
   useSaveSettings,
   useSaveAvatar,
   useLogout,
-} from '@/lib/queriesCommunity'
+} from '@/lib/queries/community'
 
 /**
  * 账户面板（挂在 /me 下）：真实接后端 auth 写端点。

@@ -8,7 +8,7 @@ vi.mock('@/api/write', () => ({
   apiMutate: vi.fn().mockResolvedValue(undefined),
 }))
 
-import { useDeletePost } from './queriesCommunity'
+import { useDeletePost } from './queries/community'
 
 /**
  * useDeletePost 缓存失效契约（C2 修复）：

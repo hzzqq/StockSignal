@@ -26,7 +26,7 @@ import {
   useMarkAllMarketAlertsRead,
   useScanMarketAlerts,
   useUpdateMarketAlertConfig,
-} from '@/lib/queriesAlertWrite'
+} from '@/lib/queries/alerts'
 
 /**
  * 可写预警面板（v1→v2 能力对齐批次）。

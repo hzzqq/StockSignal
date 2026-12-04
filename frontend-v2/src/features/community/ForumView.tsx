@@ -12,7 +12,7 @@ import {
   useDeletePost,
   useLikePost,
   useAddComment,
-} from '@/lib/queriesCommunity'
+} from '@/lib/queries/community'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Button } from '@/shared/ui/Button'
 import { useToast } from '@/shared/ui/Toast'

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import { useReviewNotes } from '@/lib/queries'
-import { useSaveReviewNotes, useUploadReviewImage } from '@/lib/queriesBatchB'
+import { useSaveReviewNotes, useUploadReviewImage } from '@/lib/queries/review'
 import { reviewImagePrecheckError } from '@/api/batchB'
 import { Card } from '@/shared/ui/Card'
 import { Button } from '@/shared/ui/Button'
