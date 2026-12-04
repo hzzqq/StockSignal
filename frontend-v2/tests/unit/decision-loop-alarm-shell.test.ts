@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 
 const ROOT = resolve(__dirname, '../../..')
 const shell = () => readFileSync(resolve(ROOT, 'frontend-v2/src/app/AppShell.tsx'), 'utf8')
-const queries = () => readFileSync(resolve(ROOT, 'frontend-v2/src/lib/queries.ts'), 'utf8')
+const queries = () => readFileSync(resolve(ROOT, 'frontend-v2/src/lib/queries/core.ts'), 'utf8')
 
 describe('AppShell · 决策闭环告警全局挂载（AC4/AC7 静态契约）', () => {
   it('导入并渲染 DecisionLoopAlarm', () => {
