@@ -14,6 +14,12 @@ import { LoginWelcome } from '@/features/auth/LoginWelcome'
 import { MorningReport } from '@/features/morning/MorningReport'
 import { GuideView } from '@/features/guide/GuideView'
 
+// EChart 内部 `import('echarts')` 是异步的：本文件用例跑完即卸载，迟到的模块解析
+// 会撞上 vitest vmThreads 已销毁的模块图（CI 实测 unhandled rejection：
+// ViteExecutor.canResolve reading 'config'）。本文件只断言诚实数据语义
+// （两态/缺失值），不需要真图表引擎 → 用空替身隔离异步导入。
+vi.mock('@/shared/charts/EChart', () => ({ EChart: () => null }))
+
 // GuideView 内含 TanStack <Link>，纯组件渲染需 router context；用最小 <a> 替身，
 // 与 w4e/w4f 用例同款做法（不触碰页面实现、不放宽守卫）。
 vi.mock('@tanstack/react-router', async (importOriginal) => {
