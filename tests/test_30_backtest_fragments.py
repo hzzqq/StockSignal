@@ -92,6 +92,28 @@ def _offline(monkeypatch):
 
     import socket as _socket
 
+    # 同花顺系 akshare 接口会先建 py_mini_racer(V8) 再发 HTTP；V8 在 AppTest
+    # 工作线程里初始化后可能留下非守护 native 线程，令进程退出时卡死。离线无需 V8。
+    try:
+        import py_mini_racer as _pmr
+
+        class _NoopRacer:
+            def __init__(self, *a, **k):
+                pass
+
+            def eval(self, *a, **k):
+                return None
+
+            def execute(self, *a, **k):
+                return None
+
+            def call(self, *a, **k):
+                return ""
+
+        monkeypatch.setattr(_pmr, "MiniRacer", _NoopRacer, raising=False)
+    except Exception:
+        pass
+
     def _socket_boom(*a, **k):
         raise OSError("offline stub: socket disabled")
 

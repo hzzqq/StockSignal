@@ -257,6 +257,30 @@ def _offline_network_stub(monkeypatch):
     # 拦住它会让 Streamlit 1.68 AppTest 的事件循环（asyncio self-pipe）直接建不起来。
     import socket as _socket
 
+    # py_mini_racer(V8)：同花顺系接口在发 HTTP 前先建 V8 并 eval ths.js。
+    # V8 在 AppTest 工作线程里初始化后可能留下非守护 native 线程，导致测试全过、
+    # 进程却卡在退出（2026-12-05 run 47406260335：batch 3 的 19 例 3 秒全绿，
+    # 随后 12 分钟无输出直到 step 超时）。离线冒烟不需要真 V8，直接换 no-op。
+    try:
+        import py_mini_racer as _pmr
+
+        class _NoopRacer:
+            def __init__(self, *a, **k):
+                pass
+
+            def eval(self, *a, **k):
+                return None
+
+            def execute(self, *a, **k):
+                return None
+
+            def call(self, *a, **k):
+                return ""
+
+        monkeypatch.setattr(_pmr, "MiniRacer", _NoopRacer, raising=False)
+    except Exception:
+        pass
+
     def _socket_boom(*a, **k):
         raise OSError("offline stub: socket disabled")
 
