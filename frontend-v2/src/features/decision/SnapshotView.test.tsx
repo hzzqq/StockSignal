@@ -73,6 +73,16 @@ describe('SnapshotView · 决策闭环展示核心 · 诚实红线专项守卫',
     expect(screen.queryByText('0.00')).toBeNull()
   })
 
+  it('as_of 等时间戳用中文标签渲染（生成时间/数据日），不裸露英文键名', () => {
+    render(<SnapshotView snapshot={full()} />)
+    // 快照生成时间（full() 的 as_of='2026-03-01 15:00'）
+    expect(screen.getByText(/生成时间 2026-03-01 15:00/)).toBeTruthy()
+    // 事件因子的 as_of 是数据日（'2026-02-28'）
+    expect(screen.getByText(/数据日 2026-02-28/)).toBeTruthy()
+    // 负向断言：不得出现裸英文键名
+    expect(screen.queryByText(/as_of/)).toBeNull()
+  })
+
   it('诚区分「真 0」与「缺失」：up_count=0 原样显示，down_count=null 显「—」', () => {
     const snapshot = {
       date: '2026-03-01',

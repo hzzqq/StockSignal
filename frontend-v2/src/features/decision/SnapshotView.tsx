@@ -2,7 +2,7 @@ import type { DailySnapshot } from '@/api/schemas/read'
 import { Card } from '@/shared/ui/Card'
 import { FreshnessBadge } from '@/shared/ui/FreshnessBadge'
 import { freshnessOfSnapshot } from '@/lib/freshness'
-import { fmtNum } from '@/lib/format'
+import { fmtNum, fmtStamp } from '@/lib/format'
 import { PositionGauge } from '@/shared/charts/PositionGauge'
 import { ScenarioChart } from '@/shared/charts/ScenarioChart'
 
@@ -107,7 +107,7 @@ export function SnapshotView({ snapshot }: { snapshot: DailySnapshot }) {
         </div>
         <FreshnessBadge level={level} />
         {snapshot.as_of && (
-          <div className="text-xs text-sf-ink-3">as_of {snapshot.as_of}</div>
+          <div className="text-xs text-sf-ink-3">生成时间 {fmtStamp(snapshot.as_of)}</div>
         )}
       </div>
 
@@ -231,7 +231,7 @@ export function SnapshotView({ snapshot }: { snapshot: DailySnapshot }) {
             <div className="text-sm text-sf-ink-2">
               多头 {ef.long_count ?? '—'} 只
               {ef.adj != null && <span className="ml-2">调节 {ef.adj}</span>}
-              {ef.as_of && <div className="text-xs text-sf-ink-3 mt-1">as_of {ef.as_of}</div>}
+              {ef.as_of && <div className="text-xs text-sf-ink-3 mt-1">数据日 {fmtStamp(ef.as_of)}</div>}
             </div>
           ) : (
             <div className="text-sm text-sf-ink-3">事件因子不可用</div>

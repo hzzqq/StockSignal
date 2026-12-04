@@ -1,5 +1,6 @@
 import type { P1TopItem } from '@/api/schemas/read'
 import { useP1Signals } from '@/lib/queries'
+import { fmtStamp } from '@/lib/format'
 import { QueryState } from '@/shared/ui/States'
 import { Card } from '@/shared/ui/Card'
 
@@ -10,12 +11,6 @@ import { Card } from '@/shared/ui/Card'
 export function signalFileTitle(name: string): string {
   const m = /^signal_(.+)_h(\d+)(?:\.json)?$/i.exec(name)
   return m ? `信号模型 ${m[1]} · 预测窗口 ${m[2]} 天` : name
-}
-
-/** 时间戳展示格式化：ISO 的 T 换成空格便于阅读；缺失显「—」，不改值本身。 */
-export function fmtStamp(v?: string | null): string {
-  if (!v) return '—'
-  return String(v).replace('T', ' ')
 }
 
 function P1Table({ title, rows }: { title: string; rows?: P1TopItem[] }) {
