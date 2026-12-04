@@ -58,8 +58,21 @@ jobs:
         # DATABASE_URL 均指向会话临时目录）、跳过 SQLite WAL PRAGMA（测试库
         # 保持默认 DELETE journal，避免与常驻服务争锁且不生成 -wal/-shm）、
         # 禁用 backend 5 个后台调度线程。init_db 已先行建库（backend 路由契约
-        # 测试依赖）。
-        run: python -m pytest tests/ -m "not live" -q
+        # 测试依赖）。页面冒烟单独按批跑（见下一步）：AppTest 逐页累积 Streamlit
+        # 运行时内存，混在全量里会在 ~58% 处被 OOM 杀掉且没有失败汇总。
+        run: python -m pytest tests/ -m "not live" -q --ignore=tests/test_pages_smoke.py
+
+      - name: Page smoke (batched, memory isolation)
+        # 2026-12-04 run 47368566077 实测：全量跑到 58% 无 summary 直接退出 1
+        # （进程被 OOM 杀死，非用例失败）。按 SMOKE_BATCH=i/4 拆 4 个独立进程，
+        # 每批回收内存；批次内仍保留逐页 daemon 线程硬超时。
+        run: |
+          for i in 0 1 2 3; do
+            echo "== page smoke batch $i/4 =="
+            free -m || true
+            SMOKE_BATCH=$i/4 python -m pytest tests/test_pages_smoke.py -q -p no:cacheprovider
+          done
+          free -m || true
 
       - name: Ruff lint (zero-error baseline)
         # P1-6：ruff 全量清零。既有违规已通过 `ruff check . --add-noqa` 固化为
