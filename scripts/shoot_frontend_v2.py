@@ -15,7 +15,9 @@ vite build / dist CSS 真扫都证明不了的一环：**浏览器里主题到�
 * ``shoot_styles.py``：服务**旧 Streamlit 前端**（8899），6 套 ui_style，
   用 ``prefs=`` query + ``--card`` 变量判就绪，Playwright 驱动。旧前端仍在运行，保留。
 * 本脚本：服务**新 React SPA**（默认 5180），2 套主题，用 localStorage
-  ``ss_theme`` / ``ss_token`` 驱动，CDP 驱动本机 Chrome/Edge。
+  ``ss_theme`` + ``ss_user``（登录痕迹）驱动，CDP 驱动本机 Chrome/Edge。
+  登录态自 P2-8 起改为「内存 access token + 启动时用 Cookie/MSW 刷新」，
+  ``ss_token`` 不再是判据；脚本注入 ``ss_user`` 让 restoreSession 生效。
   两者目标、URL 构造、就绪判据、登录方式、输出结构全不同。
 
 为什么不用 Playwright
@@ -40,9 +42,16 @@ Protocol 直接驱动本机浏览器，**零 npm 依赖**，只需 Python 的 ``
 
 设计约束（诚实红线）
 --------------------
-* 登录态由 ``localStorage['ss_token']`` 判据驱动（见 src/app/guards.tsx），dev 模式
-  MSW 自动接管 /api（见 src/main.tsx），因此**不需要真后端、不需要真账号、不改动产品代码**。
+* 登录态由 ``localStorage['ss_user']``（曾经登录的痕迹）驱动：P2-8 后 access token
+  只在内存，``restoreSession()`` 见 ``ss_user`` 才用 HttpOnly Cookie / MSW 刷新换新
+  token（见 src/api/client.ts）。dev 模式 MSW 接管已登记 /api（见 src/main.tsx），
+  因此**不需要真后端、不需要真账号、不改动产品代码**。
+  ⚠️ 未被 MSW 覆盖的 /api 请求会漏到 Vite proxy 的真后端（默认 5050），假 token 命中
+  @jwt_required 返 401 → 全局 401 兜底清登录态并跳 /login，后续页面会连锁判红。
+  遇到这类红线先在 src/mocks/handlers.ts 补夹具（参考 policy-* 三端点，2026-12-04）。
 * 采样值缺失就如实记 ``null`` 并判失败，禁止补默认值、禁止把失败页当成功。
+* **路径必须落在目标路由**：登录态失效时 capture() 会把 /login 当成功页截下来，
+  所以这里硬校验 ``location.pathname``，漂移即失败（2026-12-04 云端首次实测教训）。
 * 每张截图必须 >1KB，否则视为失败。
 * 报告里明确标注这是「headless 自动截图 + 计算样式采样」，**不是人工审美结论**。
 * 产出仅写入 ``artifacts/shots/frontend-v2/``（本地目检产物，不提交仓库）。
@@ -203,6 +212,8 @@ PROBES = {
 
 VIEWPORT = {"width": 1440, "height": 900}
 AUTH_TOKEN = "visual-audit-local-token"
+# 注入的「已登录痕迹」：restoreSession 据此走 MSW 刷新换内存 token（P2-8 契约）。
+AUDIT_USER = {"id": 1, "username": "demo", "role": "user"}
 
 
 # ── 小工具 ────────────────────────────────────────────────────────────────
@@ -451,6 +462,15 @@ def capture(cdp: CDP, base_url: str, route: str, theme: str,
 
         # 硬判定：主题、渲染、截图三者都不可含糊
         issues = []
+        # 路径红线：登录态失效 / 401 兜底会把受保护页踢回 /login，
+        # 不校验路径就会把登录页当成「截图成功」，深链红线才暴露（2026-12-04 CI 实测）。
+        expect_path = route.split("?")[0]
+        if info.get("path") != expect_path:
+            issues.append(
+                "路径漂移：实际 %r，期望 %r（疑似登录态失效/401 兜底跳登录页；"
+                "先查该页 /api 是否都有 MSW 夹具）"
+                % (info.get("path"), expect_path)
+            )
         if info.get("theme") != theme:
             issues.append(f"data-theme={info.get('theme')!r} 期望 {theme!r}")
         if info.get("rootChildren", 0) < 1:
@@ -909,10 +929,14 @@ def main(argv=None) -> int:
 
         for theme in themes:
             logger.info("── 主题 %s ──", theme)
+            # P2-8 后登录判据是内存 access token：restoreSession 只在存在 ss_user
+            # （曾经登录过的痕迹）时才用 Cookie/MSW 刷新换新 token。仅注入 ss_token
+            # 会被守卫当未登录踢回 /login，深链与六维检查会全红（CI 首次云端实测）。
             cdp.js(
                 "(() => { localStorage.setItem('ss_theme', %s); "
-                "        localStorage.setItem('ss_token', %s); return true; })()"
-                % (json.dumps(theme), json.dumps(AUTH_TOKEN))
+                "        localStorage.setItem('ss_token', %s); "
+                "        localStorage.setItem('ss_user', JSON.stringify(%s)); return true; })()"
+                % (json.dumps(theme), json.dumps(AUTH_TOKEN), json.dumps(AUDIT_USER))
             )
             for route, name in routes:
                 rec = capture(cdp, base_url, route, theme, name,

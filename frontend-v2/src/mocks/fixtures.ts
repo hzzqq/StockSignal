@@ -3879,3 +3879,128 @@ export const publicPicks = {
   ],
   disclaimer: '量化信号与资金流均为灰度参考，不构成投资建议',
 }
+
+// ───────── 政策事件传导工作台（policy-documents / policy-transmission / sector-map）─────────
+// 结构对齐后端 read_routes.py；演示原文为静态样例（非真实抓取），缺失字段一律 null，
+// sectors_hit / sectors 为本地关键词命中派生的示意，绝不补 0 / now()。
+export const policyDocuments = {
+  items: [
+    {
+      policy_id: '0123456789abcdef0123456789abcdef',
+      title: '关于加快新型储能规模化应用的指导意见',
+      issuing_body: '国家发展改革委',
+      doc_number: '发改能源〔2026〕88号',
+      publish_date: '2026-11-20',
+      source: '发改委',
+      source_url: 'https://example.invalid/policy/1',
+      body_source: 'txt',
+      content_hash: 'demo-hash-1',
+      crawled_at: '2026-11-21 08:00:00',
+      body_excerpt: '到 2030 年，新型储能装机规模进一步提升，重点支持电化学储能与压缩空气储能……（演示摘录）',
+      sectors_hit: [{ name: '储能', matched_by: 'keyword', derived: true }],
+      is_fresh: true,
+    },
+    {
+      policy_id: 'fedcba9876543210fedcba9876543210',
+      title: '关于推进城市地下管网更新改造的通知',
+      issuing_body: '住房和城乡建设部',
+      doc_number: '建城〔2026〕19号',
+      publish_date: '2026-11-12',
+      source: '住建部',
+      source_url: 'https://example.invalid/policy/2',
+      body_source: 'txt',
+      content_hash: 'demo-hash-2',
+      crawled_at: '2026-11-13 08:00:00',
+      body_excerpt: '推进供水、排水、燃气、热力等地下管网更新改造……（演示摘录）',
+      sectors_hit: [{ name: '建筑装饰', matched_by: 'body_keyword', derived: true }],
+      is_fresh: false,
+    },
+  ],
+  stats: { total: 2, latest_publish_date: '2026-11-20', by_source: { 发改委: 1, 住建部: 1 } },
+  unavailable: [],
+  note: '演示夹具（MSW）：body_excerpt 为正文前 200 字截断示意；sectors_hit 为本地关键词命中派生；缺失字段为 null，不补默认值。',
+}
+
+export const policyTransmission = {
+  status: 'ok',
+  policy: {
+    policy_id: '0123456789abcdef0123456789abcdef',
+    title: '关于加快新型储能规模化应用的指导意见',
+    issuing_body: '国家发展改革委',
+    doc_number: '发改能源〔2026〕88号',
+    publish_date: '2026-11-20',
+    source: '发改委',
+    source_url: 'https://example.invalid/policy/1',
+    body_source: 'txt',
+    content_hash: 'demo-hash-1',
+    crawled_at: '2026-11-21 08:00:00',
+    is_fresh: true,
+  },
+  sectors: [
+    {
+      name: '储能',
+      source: 'demo-sector-map',
+      member_count: 2,
+      stock_codes_count: 2,
+      derived: true,
+      matched_by: 'keyword',
+    },
+  ],
+  entries: [
+    {
+      name: '300274',
+      code: '300274',
+      score: 0.82,
+      direction: '正面',
+      dir_color: '#ff4d4f',
+      concepts: '储能、光伏',
+      evidence: '标题命中「储能」，本地关键词共现（演示证据）',
+      direct: true,
+    },
+    {
+      name: '300750',
+      code: '300750',
+      score: 0.91,
+      direction: '正面',
+      dir_color: '#ff4d4f',
+      concepts: '储能、电池',
+      evidence: '标题命中「储能」，本地关键词共现（演示证据）',
+      direct: false,
+    },
+  ],
+  concepts_hit: ['储能', '电池'],
+  members_unavailable: [],
+  basis: '标题 × 行业映射 → 标的关联度（文本共现，非收益预测）',
+  disclaimer: '关联度仅代表文本共现，不代表受益程度，不构成投资建议。',
+  derived_note: '演示夹具（MSW）：行业与标的均为本地关键词命中派生示意，非真实行情。',
+  unavailable: [],
+}
+
+export const sectorMap = {
+  items: [
+    {
+      board_name: '储能',
+      board_code: 'BK0500',
+      board_type: 'concept',
+      keywords: '储能,电池,电化学',
+      stock_codes: '300274,300750',
+      member_count: 2,
+      source: 'demo-sector-map',
+      fetch_status: 'ok',
+      updated_at: '2026-11-20 15:00:00',
+    },
+    {
+      board_name: '建筑装饰',
+      board_code: 'BK0425',
+      board_type: 'industry',
+      keywords: '管网,基建',
+      stock_codes: '601668',
+      member_count: 1,
+      source: 'demo-sector-map',
+      fetch_status: 'ok',
+      updated_at: '2026-11-19 15:00:00',
+    },
+  ],
+  stats: { total: 2, ok: 2, failed: 0, stale: 0 },
+  note: '演示夹具（MSW）：行业映射为静态样例，fetch_status / member_count 如实展示，未展开成分股的不编造标的。',
+}

@@ -279,6 +279,38 @@ export const handlers = [
   http.get('/api/v2/read/p1-sync-status', () => ok(fixtures.p1SyncStatus)),
   http.get('/api/v2/read/backtest-runs', () => ok(fixtures.backtestRuns)),
   http.get('/api/v2/read/data-refresh-state', () => ok(fixtures.dataRefreshState)),
+  // 政策事件传导工作台三端点（此前未 mock：dev 下漏到真后端 5050 → 假 token 401 →
+  // 全局 401 兜底清登录态并跳 /login，真浏览器目检被连带判红，2026-12-04 补夹具）。
+  // 契约对齐 read_routes.py：policy_id 严格 32 位小写 hex，非法 400；
+  // sector-map 的 status 可选，仅显式非法值 400；policy-documents 的 limit 白名单 1..100。
+  http.get('/api/v2/read/policy-documents', ({ request }) => {
+    const raw = new URL(request.url).searchParams.get('limit')
+    const limit = raw === null || raw === '' ? 20 : Number(raw)
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return invalidParam('limit 非法（须为 1..100 的整数）')
+    }
+    return ok({ ...fixtures.policyDocuments, items: fixtures.policyDocuments.items.slice(0, limit) })
+  }),
+  http.get('/api/v2/read/policy-transmission', ({ request }) => {
+    const policyId = new URL(request.url).searchParams.get('policy_id') ?? ''
+    if (!/^[0-9a-f]{32}$/.test(policyId)) {
+      return invalidParam('policy_id 非法（须为 32 位小写十六进制）')
+    }
+    return ok({
+      ...fixtures.policyTransmission,
+      policy: { ...fixtures.policyTransmission.policy, policy_id: policyId },
+    })
+  }),
+  http.get('/api/v2/read/sector-map', ({ request }) => {
+    const status = new URL(request.url).searchParams.get('status')
+    if (status !== null && !['ok', 'failed', 'stale'].includes(status)) {
+      return invalidParam('status 非法（仅 ok|failed|stale）')
+    }
+    const items = status
+      ? fixtures.sectorMap.items.filter((s) => s.fetch_status === status)
+      : fixtures.sectorMap.items
+    return ok({ ...fixtures.sectorMap, items })
+  }),
   // W4-E · 50/62/70 三页数据源（62 离线共振 / 70 实时涨停池 / 50 实时情绪温度计）。
   // 结构与真端点一致；演示数值非真实行情。三端点均优雅回落默认值（不缺参 400），
   // 故不登记 _DIAG_REQUIRED_QUERY；MSW 仅按 needs_params:false 列入诊断端点清单。
