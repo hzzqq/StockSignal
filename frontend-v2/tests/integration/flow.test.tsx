@@ -139,7 +139,7 @@ describe('前端 E2E（MSW 契约）', () => {
 //                             components:{backend:'alive', database:'ok'}}}
 //   :5173/            = 502（dev server 未起，非后端）
 //   :8899/            = 200
-//   VITE_E2E_LIVE=1 npx vitest run tests/e2e/flow.test.tsx 已实测 5/5 passed。
+//   VITE_E2E_LIVE=1 npx vitest run tests/integration/flow.test.tsx 已实测 5/5 passed。
 //
 // 诚实边界：这只证明 jsdom/Node fetch 能打 health，不等于浏览器 CORS 链路
 // 或真人视觉 E2E。CORS 实测：5050 对任意 Origin 都不返回 ACAO、未启用

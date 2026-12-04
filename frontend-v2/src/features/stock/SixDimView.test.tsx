@@ -9,7 +9,7 @@ import { Providers } from '@/app/providers'
 import { SixDimView } from './SixDimView'
 
 /**
- * 六维评分 · 已有 E2E（tests/e2e/w4-six-dim.test.tsx）已守：缺维 DOM 显「缺失」、
+ * 六维评分 · 已有 E2E（tests/integration/w4-six-dim.test.tsx）已守：缺维 DOM 显「缺失」、
  * date:null 无兜底、note 原文、导航注册。本文件只补它**没覆盖**的边界：
  *  ① 传给 ECharts 的 option 里缺维必须是 null，不能补 0 分（图形层诚实，DOM 绿不代表图绿）；
  *  ② coverage=0 全缺失空态；③ overall / note / date 三处 null；④ 非法 code 零请求。

@@ -128,7 +128,7 @@ npm --prefix frontend-v2 run inspect:visual
 `capture_sixdim_partial()`：在真实浏览器里把股票代码输入框由 `600519` 改为 `000001`
 （React 受控输入用原型 setter + `input` 事件驱动），MSW 返回缺维 fixture，验收「`null` 不补 0」。
 
-**为什么必须补这一步**：`tests/e2e/w4-six-dim.test.tsx` 把 `EChart` mock 成占位，
+**为什么必须补这一步**：`tests/integration/w4-six-dim.test.tsx` 把 `EChart` mock 成占位，
 只能证明代码把 `null` 放进 `value` 数组，证明不了**真实 ECharts 渲染**下缺失维没被画成 0 分点；
 且没有用例真正导航到 `/stock/six-dim`。
 

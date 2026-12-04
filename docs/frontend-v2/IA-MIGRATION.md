@@ -288,7 +288,7 @@ W3 的广度时序、连板明细、长周期广度 3 个端点**已落地**，�
 
 **缺陷**：TanStack Router `1.170.46` 默认 `parseSearch = parseSearchWith(JSON.parse)`（`@tanstack/router-core/dist/esm/searchParams.js:5/22/26-29`）会把 6 位纯数字代码 `'600519'` 解析成 **number**，被 `validateSearch` 与 `pickCode` 的 `typeof === 'string'` 拒收，导致 `/legacy` 重定向后 URL 丢 `code`；`'000001'` 因前导零令 `JSON.parse` 抛错而保持字符串，**恰好绕过缺陷**；直达 URL 因浏览器地址栏不被 `commitLocation` rewrite 而看似正常。
 **修复**：`frontend-v2/src/app/router.tsx` 为 `createRouter` 增配基于 `URLSearchParams` 的 `parseSearchAsStrings` / `stringifySearchAsStrings`，query 一律按字符串契约处理，并导出 `searchSerialization` 供运行时测试复用（零配置漂移）。后者同样必要：默认 `stringifySearchWith(JSON.stringify, JSON.parse)` 会把 `'600519'` 写成 `"600519"`，令 URL 出现 `%22`。
-**影响面真扫**：全站 `validateSearch` / `search={{...}}` 使用点仅 `loginRoute.from`、`guards.tsx:13`、`AppShell.tsx:19`、两新页，**全部为字符串**，零数字 / 数组 / 布尔依赖，故无既有页面被破坏。新增 `tests/e2e/w4b-legacy-redirect.test.tsx` 8 例运行时集成测试（`createMemoryHistory` + 生产 `searchSerialization` + `RouterProvider`）锁死该契约。
+**影响面真扫**：全站 `validateSearch` / `search={{...}}` 使用点仅 `loginRoute.from`、`guards.tsx:13`、`AppShell.tsx:19`、两新页，**全部为字符串**，零数字 / 数组 / 布尔依赖，故无既有页面被破坏。新增 `tests/integration/w4b-legacy-redirect.test.tsx` 8 例运行时集成测试（`createMemoryHistory` + 生产 `searchSerialization` + `RouterProvider`）锁死该契约。
 
 #### 6. 明确的能力收缩（不得表述为「已完成」）
 

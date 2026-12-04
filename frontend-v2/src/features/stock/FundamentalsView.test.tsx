@@ -10,7 +10,7 @@ import { Providers } from '@/app/providers'
 import { FundamentalsView } from './FundamentalsView'
 
 /**
- * 基本面分析 · 已有 E2E（tests/e2e/w4b-pages.test.tsx）已守：完整态、全字段 null、
+ * 基本面分析 · 已有 E2E（tests/integration/w4b-pages.test.tsx）已守：完整态、全字段 null、
  * perf 9 字段全 null、perf 整体 null + rows 空、date:null 独立、fund 取数失败。
  * 本文件只补它**没覆盖**的边界：财报（fin）独立失败隔离、双日期双 null 不互兜底、
  * 非法 search.code 回落默认值、fin rows=[] 时主数据不受连累。

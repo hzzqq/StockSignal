@@ -9,7 +9,7 @@ import { Providers } from '@/app/providers'
 import { FinancialHunter } from './FinancialHunter'
 
 /**
- * 财报猎手 · 已有 E2E（tests/e2e/w4-financial-hunter.test.tsx）已守：null→「—」、
+ * 财报猎手 · 已有 E2E（tests/integration/w4-financial-hunter.test.tsx）已守：null→「—」、
  * date:null、note:null、rows=[] 空态、tablist 选中互斥 + report 回显。
  * 本文件只补它**没覆盖**的边界：非法输入零请求、Enter 提交、深链预选、
  * 查询失败错误态（不伪装成「无数据」）、report 是否真的传到 API。
