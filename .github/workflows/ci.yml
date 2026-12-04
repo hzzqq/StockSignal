@@ -29,7 +29,11 @@ jobs:
           pip install -r backend/requirements.txt
           # pyproject [project.optional-dependencies].api —— mcp_server/backend_fastapi
           # 集成用例需要 FastAPI TestClient（其底层依赖 httpx）；CI 只装 requirements 会缺包而红。
-          pip install "fastapi>=0.115.0" "uvicorn>=0.30.0" "httpx>=0.27.0"
+          # 2026-12-05 run 47392780134：fastapi 0.165.1 原生 telemetry 调
+          # opentelemetry._logs.get_logger(name, version, provider, schema_url=...)，
+          # 而当日最新的 opentelemetry-api 1.46.0 改了签名 → TypeError。
+          # 锁回 T-408 绿过的组合（fastapi 0.165.1 + opentelemetry-api 1.45.3）。
+          pip install "fastapi==0.165.1" "uvicorn>=0.30.0" "httpx>=0.27.0" "opentelemetry-api==1.45.3"
           pip install pytest pytest-cov ruff mypy pip-audit
 
       - name: Seed runtime data (tracked mirrors)
