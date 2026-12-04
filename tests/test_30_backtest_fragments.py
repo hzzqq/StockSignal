@@ -64,7 +64,11 @@ def _offline(monkeypatch):
     try:
         import akshare.utils.http as _ak_http
 
-        monkeypatch.setattr(_ak_http, "request_with_retry", _conn_boom, raising=False)
+        # akshare 1.20 的 utils.http 入口不止 request_with_retry（同花顺系直接用
+        # http.get/post）；全部打桩，避免页面真连网（libcurl 原生 DNS 绕过 socket）。
+        for _attr in ("request", "get", "post", "get_buffer", "request_with_retry",
+                      "curl_request", "curl_get", "curl_post"):
+            monkeypatch.setattr(_ak_http, _attr, _conn_boom, raising=False)
     except Exception:
         pass
 

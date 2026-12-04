@@ -222,7 +222,13 @@ def _offline_network_stub(monkeypatch):
     try:
         import akshare.utils.http as _ak_http
 
-        monkeypatch.setattr(_ak_http, "request_with_retry", _conn_boom, raising=False)
+        # akshare 1.20 的 utils.http 并非只有 request_with_retry：部分接口（尤其
+        # 同花顺系）直接调 http.get/post，只桩 request_with_retry 会漏网真连网。
+        # 这里把全部 HTTP 入口一次性打桩（libcurl 原生 DNS 会绕过 Python socket
+        # 打桩，必须在 Python API 层拦住）。
+        for _attr in ("request", "get", "post", "get_buffer", "request_with_retry",
+                      "curl_request", "curl_get", "curl_post"):
+            monkeypatch.setattr(_ak_http, _attr, _conn_boom, raising=False)
     except Exception:
         # 旧版 akshare 无此模块（本地 1.18.x 即如此），由下面的 curl/httpx/socket 守住
         pass

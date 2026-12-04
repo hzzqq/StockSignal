@@ -67,6 +67,10 @@ jobs:
         run: python -m pytest tests/ -m "not live" -q --ignore=tests/test_pages_smoke.py
 
       - name: Page smoke (batched, memory isolation)
+        # 2026-12-05 run 47399249298：akshare 1.20 的 utils.http.get/post 漏桩导致
+        # 页面真连网、批次长时间无输出。补齐全入口打桩；这里再加 step 级硬超时，
+        # 万一未来再漏网也快速失败而不是挂 30+ 分钟。
+        timeout-minutes: 12
         # 2026-12-04 run 47368566077 实测：全量跑到 58% 无 summary 直接退出 1
         # （进程被 OOM 杀死，非用例失败）。按 SMOKE_BATCH=i/4 拆 4 个独立进程，
         # 每批回收内存；批次内仍保留逐页 daemon 线程硬超时。
