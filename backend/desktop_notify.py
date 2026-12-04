@@ -84,6 +84,6 @@ def _popup(title: str, message: str) -> None:
     MB_OK = 0x0
     MB_ICONINFORMATION = 0x40
     MB_TOPMOST = 0x40000
-    ctypes.windll.user32.MessageBoxW(
+    ctypes.windll.user32.MessageBoxW(  # type: ignore[attr-defined]  # 仅 Windows 运行时存在 windll
         0, message, title, MB_OK | MB_ICONINFORMATION | MB_TOPMOST
     )

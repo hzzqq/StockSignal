@@ -287,8 +287,8 @@ def public_index_intraday():
 def _public_index_intraday_build() -> dict:
     """public_index_intraday 底层构建（模块级，信封守卫只审计路由函数本身）。"""
     df = _public_index_intraday_fetch()
-    empty = {"code": "sh000001", "name": "上证指数", "date": None,
-             "prev_close": None, "rows": []}
+    empty: dict = {"code": "sh000001", "name": "上证指数", "date": None,
+                   "prev_close": None, "rows": []}
     if df is None:
         return empty
     by_date: dict[str, list] = {}
