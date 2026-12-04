@@ -71,6 +71,12 @@ def app(tmp_path_factory):
         u = User(username="imguser", role="user")
         u.set_password("Pass@123")
         db.session.add(u)
+        u2 = User(username="imguser2", role="user")
+        u2.set_password("Pass@123")
+        db.session.add(u2)
+        ua = User(username="imgadmin", role="admin")
+        ua.set_password("Pass@123")
+        db.session.add(ua)
         db.session.commit()
     return application
 
@@ -98,13 +104,29 @@ def token(app):
         return issue_token(u)
 
 
+@pytest.fixture(scope="module")
+def token2(app):
+    """第二普通用户（imguser2）——用于越权读取守卫。"""
+    with app.app_context():
+        u = User.query.filter_by(username="imguser2").first()
+        return issue_token(u)
+
+
+@pytest.fixture(scope="module")
+def admin_token(app):
+    """管理员（imgadmin）——admin 可读任意用户图片。"""
+    with app.app_context():
+        u = User.query.filter_by(username="imgadmin").first()
+        return issue_token(u)
+
+
 def _auth(tok):
     return {"Authorization": f"Bearer {tok}"}
 
 
 # ─────────────────────────── 上传 ───────────────────────────
 
-def test_upload_png_ok(client, token):
+def test_upload_png_ok(app, client, token):
     """正常 PNG 上传：200 + ok 信封结构 + 文件真实落在临时 data/review_images/。"""
     body = _png_bytes()
     resp = _upload(client, _auth(token), png_body=body)
@@ -113,8 +135,13 @@ def test_upload_png_ok(client, token):
     assert obj["status"] == "ok" and obj["code"] == "ok", obj
     d = obj["data"]
     assert d["date"] == "2026-11-20"
-    # 文件名服务端生成：review_<date>_<12位随机hex>.png
-    assert re.fullmatch(r"review_2026-11-20_[0-9a-f]{12}\.png", d["filename"]), d
+    # 文件名服务端生成（2026-12-04 起带用户私有维度）：review_u<uid>_<date>_<12位随机hex>.png
+    m = re.fullmatch(r"review_u(\d+)_2026-11-20_[0-9a-f]{12}\.png", d["filename"])
+    assert m, d
+    # 文件名中的 uid 必须等于上传者本人（imguser）的 id
+    with app.app_context():
+        owner_id = User.query.filter_by(username="imguser").first().id
+    assert m.group(1) == str(owner_id), d
     # 文件名服务端生成：不含原始文件名 shot.png
     assert "shot" not in d["filename"]
     assert d["url"] == f"{UPLOAD_URL}/2026-11-20/{d['filename']}"
@@ -228,6 +255,53 @@ def test_get_nonexistent_404(client, token):
     resp = client.get(f"{UPLOAD_URL}/2026-11-20/review_2026-11-20_ffffffffffff.png",
                       headers=_auth(token))
     assert resp.status_code == 404
+
+
+# ─────────── 归属校验（2026-12-04 用户私有维度）───────────
+
+def test_get_other_user_image_404_no_leak(app, client, token, token2):
+    """用户 A 上传、用户 B 读取 → 404「资源不存在」（反枚举：不泄露存在性）。"""
+    body = _png_bytes()
+    fn = _upload(client, _auth(token2), png_body=body).get_json()["data"]["filename"]
+    assert fn.startswith("review_u"), fn
+    resp = client.get(f"{UPLOAD_URL}/2026-11-20/{fn}", headers=_auth(token))
+    assert resp.status_code == 404, resp.get_data(as_text=True)
+    assert resp.get_json()["message"] == "资源不存在"
+    # 文件真实存在（只是 B 无权），排除「碰巧不存在」的空转通过
+    with app.app_context():
+        from backend.models import User as _U
+        uid2 = _U.query.filter_by(username="imguser2").first().id
+    assert fn.startswith(f"review_u{uid2}_")
+
+
+def test_get_admin_can_read_any(client, token, admin_token):
+    """admin 可读任意用户图片 → 200 + 字节一致。"""
+    body = _png_bytes()
+    fn = _upload(client, _auth(token), png_body=body).get_json()["data"]["filename"]
+    resp = client.get(f"{UPLOAD_URL}/2026-11-20/{fn}", headers=_auth(admin_token))
+    assert resp.status_code == 200
+    assert resp.get_data() == body
+
+
+def test_get_legacy_filename_compat(client, token):
+    """遗留命名 review_<date>_<hex>.<ext>（无 uid 段，2026-12-04 前产出）兼容放行。"""
+    legacy = "review_2026-11-18_deadbeefcafe.png"
+    stored = rr._DATA_DIR / "review_images" / legacy
+    stored.parent.mkdir(parents=True, exist_ok=True)
+    stored.write_bytes(_png_bytes())
+    resp = client.get(f"{UPLOAD_URL}/2026-11-18/{legacy}", headers=_auth(token))
+    assert resp.status_code == 200
+
+
+def test_get_new_named_nonexistent_404(client, token):
+    """新命名但 uid 非本人 / 文件不存在 → 404（含伪造他人 uid 的反枚举）。"""
+    for fn in (
+        "review_u999_2026-11-20_ffffffffffff.png",   # uid 非本人
+        "review_unotnum_2026-11-20_ffffffffffff.png",  # uid 段非数字
+    ):
+        resp = client.get(f"{UPLOAD_URL}/2026-11-20/{fn}", headers=_auth(token))
+        assert resp.status_code == 404, fn
+        assert resp.get_json()["message"] == "资源不存在", fn
 
 
 def test_get_bad_extension_404_no_leak(client, token):

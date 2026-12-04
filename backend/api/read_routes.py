@@ -5855,7 +5855,7 @@ def _review_img_magic_ok(ext: str, head: bytes) -> bool:
 @bp.post("/review-images")
 @jwt_required
 def upload_review_image():
-    """上传复盘笔记图片（multipart），落 data/review_images/review_<date>_<12hex>.<ext>。
+    """上传复盘笔记图片（multipart），落 data/review_images/review_u<uid>_<date>_<12hex>.<ext>。
 
     校验链（任一失败 422 validation_error + 中文 message，落日志）：
       1. file 字段存在且 date 经 _valid_date（形状 + 真实日历）；
@@ -5896,8 +5896,10 @@ def upload_review_image():
         log.warning("[review-images] magic bytes 与扩展不符: ext=%s head=%r", ext, head[:12])
         return fail(message="图片内容与扩展名不符", code="validation_error", http_status=422)
 
-    # 服务端生成文件名：review_<date>_<12位随机hex>.<ext>，不含任何用户输入
-    final_name = f"review_{date}_{_secrets.token_hex(6)}.{ext}"
+    # 服务端生成文件名：review_u<uid>_<date>_<12位随机hex>.<ext>，不含任何用户输入
+    # （uid 取自 JWT 认证后的 g.current_user.id，是服务端可信值。2026-12-04 起文件带
+    #  用户私有维度：GET 按归属放行——修复「任何登录用户拿到 URL 即可读他人图片」。）
+    final_name = f"review_u{g.current_user.id}_{date}_{_secrets.token_hex(6)}.{ext}"
     target_dir = _review_img_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
     target = target_dir / final_name
@@ -5933,15 +5935,30 @@ def upload_review_image():
 def get_review_image(date, filename):
     """回显复盘图片字节。存储为扁平布局 data/review_images/<filename>（与 v1 页 51
     的 review_images/ 链接兼容），故 date 仅用于前缀一致性校验；filename 经 _safe_file
-    防穿越；mimetype 按白名单映射，扩展不在白名单/文件不存在 → 404（不泄露存在性）。"""
+    防穿越；mimetype 按白名单映射，扩展不在白名单/文件不存在 → 404（不泄露存在性）。
+
+    归属校验（2026-12-04）：新命名 review_u<uid>_<date>_<hex>.<ext> 带用户私有维度，
+    非本人且非 admin → 404「资源不存在」（反枚举口径，与不存在/穿越同文案）；
+    旧命名 review_<date>_<hex>.<ext>（2026-11-20 ~ 2026-12-04 期间产出）为遗留兼容
+    放行——归属不可考，不编造不迁移，待磁盘维护路径自然淘汰。"""
     if not _valid_date(date):
         return fail(message="date 非法", code="not_found", http_status=404)
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     mime = _REVIEW_IMG_MIMES.get(ext)
     if mime is None:
         return fail(message="资源不存在", code="not_found", http_status=404)
-    # 文件名必须由本服务端生成（review_<date>_<hex>.<ext>），date 不一致 → 404
-    if not filename.startswith(f"review_{date}_"):
+    if filename.startswith("review_u"):
+        # 新命名：review_u<uid>_<date>_<hex>.<ext> —— 先验归属再验 date 前缀
+        uid_part, _, after_uid = filename[len("review_u"):].partition("_")
+        owner_ok = (
+            uid_part.isdigit()
+            and (int(uid_part) == g.current_user.id or g.current_user.role == "admin")
+            and after_uid.startswith(f"{date}_")
+        )
+        if not owner_ok:
+            return fail(message="资源不存在", code="not_found", http_status=404)
+    elif not filename.startswith(f"review_{date}_"):
+        # 遗留命名：review_<date>_<hex>.<ext> —— date 前缀一致性校验，不一致 → 404
         return fail(message="资源不存在", code="not_found", http_status=404)
     path = _safe_file(_review_img_dir(), filename)
     if path is None:
