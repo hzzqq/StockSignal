@@ -30,6 +30,8 @@ https://akshare.akfamily.xyz/changelog.html#changelog-rename），项目内 20+ 
 from __future__ import annotations
 
 import logging
+import sys
+from importlib.abc import Loader, MetaPathFinder
 
 logger = logging.getLogger(__name__)
 
@@ -116,3 +118,50 @@ def install(ak=None) -> list[str]:
     if installed:
         logger.info("[ak_compat] akshare 旧接口名已桥接到新版: %s", ", ".join(installed))
     return installed
+
+
+class _AkshareCompatLoader(Loader):
+    """包装真实 loader：akshare 执行完 __init__ 后立即安装旧名别名。"""
+
+    def __init__(self, wrapped):
+        self._wrapped = wrapped
+
+    def create_module(self, spec):
+        create = getattr(self._wrapped, "create_module", None)
+        return create(spec) if create else None
+
+    def exec_module(self, module):
+        self._wrapped.exec_module(module)
+        install(module)
+
+
+class _AkshareCompatFinder(MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname != "akshare":
+            return None
+        # 直接用 PathFinder，不遍历 sys.meta_path：后者在部分环境里会回调
+        # 到本 finder 造成 find_spec 无限递归（本地 coverage gate 实测）。
+        from importlib.machinery import PathFinder
+
+        spec = PathFinder.find_spec(fullname, path)
+        if spec is None:
+            return None
+        if spec.loader is not None and not isinstance(spec.loader, _AkshareCompatLoader):
+            spec.loader = _AkshareCompatLoader(spec.loader)
+        return spec
+
+
+def register() -> None:
+    """注册 akshare 导入后置钩子（不主动 import akshare）。
+
+    必须避免在 ``import modules`` 时就 import akshare：akshare 会把 pandas/numpy
+    拉起来，而 ``pytest-cov --cov=modules.xxx`` 为解析源包会先 import ``modules``，
+    随后测试再 import numpy 会触发 CPython 的
+    ``ImportError: cannot load module more than once per process``
+    （2026-12-05 CI coverage gate 实证）。钩子只在真正有人 import akshare 时生效。
+    """
+    if not any(isinstance(f, _AkshareCompatFinder) for f in sys.meta_path):
+        sys.meta_path.insert(0, _AkshareCompatFinder())
+    ak = sys.modules.get("akshare")
+    if ak is not None:
+        install(ak)

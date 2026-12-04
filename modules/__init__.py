@@ -6,6 +6,8 @@ from modules.netguard import install_network_guard
 install_network_guard()
 
 # akshare 1.20 更名兼容（旧名 -> 新名；<1.20 时 no-op）。映射唯一真理源见 ak_compat。
-from modules.ak_compat import install as _install_akshare_compat
+# 只注册「akshare 导入后置钩子」，不在此处 import akshare：避免 import modules
+# 就拉起 pandas/numpy（coverage --cov=modules.* 先导入父包会二次 load numpy）。
+from modules.ak_compat import register as _register_akshare_compat
 
-_install_akshare_compat()
+_register_akshare_compat()
