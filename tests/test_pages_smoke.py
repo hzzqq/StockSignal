@@ -6,8 +6,11 @@
 （如之前 _INDEX_INFOS、_dt 那种在 render 时才触发的错误）。
 
 与旧版的关键增强（对应自驱迭代「锐评」指出的真问题）：
-1. **模拟离线**：monkeypatch requests / urllib 立即抛 ConnectionError，避免单个页面卡 30s+，
-   同时逼出各取数函数的 try/except 降级路径——这正是用户真实断网/弱网时看到的页面。
+1. **模拟离线**：monkeypatch requests / urllib / akshare 自有 http / curl_cffi / httpx
+   立即抛 ConnectionError，最后由 socket 层兜底（create_connection / getaddrinfo /
+   connect 速败）——任何客户端都绝不真连网，逼出各取数函数的 try/except 降级路径。
+   （2026-12-04 补：CI 装到 akshare 1.20.73 后 HTTP 改走 curl_cffi，旧打桩漏网导致
+   真实联网 + V8 多线程初始化，云端 pytest 段错误 exit 139。）
 2. **双态覆盖**：每个页面跑两遍——
    - 游客态（无登录态）：只渲染登录门禁，验证门禁本身不崩。
    - 已登录态（注入合法 JWT + user dict）：逼出门禁后真实业务代码，抓「登录才触发」的崩溃。
@@ -99,11 +102,17 @@ def _collect_errors(at: AppTest) -> list[str]:
     return out
 
 
-def _run_page(page_path: str, authed: bool) -> dict:
-    """加载并渲染单个页面。包在独立工作线程里跑，硬超时隔离「单页卡死」——
-    避免某一页 hang 住把整批 pytest 拖垮（此前靠 SMOKE_BATCH 手动分批绕过）。
+def _run_page(page_path: str, authed: bool, timeout_s: float = 150.0) -> dict:
+    """加载并渲染单个页面。包在**守护线程**里跑，硬超时真正隔离「单页卡死」。
+
+    ⚠️ 2026-12-04 CI 段错误根因之一：旧实现用 ``with ThreadPoolExecutor(...) as ex``，
+    超时 ``fut.result(timeout)`` 只是主线程不再等，但 ``__exit__`` 仍会
+    ``shutdown(wait=True)`` 把卡死页面的线程等到死；随后 pytest 又继续跑下一页，
+    后台线程与下一页并发执行 Streamlit + akshare（py_mini_racer/V8）→ native 段错误
+    （Ubuntu CI exit 139）。改成 daemon 线程 + ``join(timeout)``：超时立刻返回，
+    不阻塞后续用例，也不阻止解释器退出。
     """
-    import concurrent.futures as _cf
+    import threading
 
     def _do():
         t0 = time.perf_counter()
@@ -127,17 +136,27 @@ def _run_page(page_path: str, authed: bool) -> dict:
             "elapsed_ms": elapsed_ms,
         }
 
-    with _cf.ThreadPoolExecutor(max_workers=1) as ex:
-        fut = ex.submit(_do)
+    box: dict = {}
+
+    def _target():
         try:
-            return fut.result(timeout=150)
-        except _cf.TimeoutError:
-            return {
-                "exception_count": 1,
-                "exceptions": [f"页面渲染超时(>150s)被强制隔离，疑似卡死: {os.path.basename(page_path)}"],
-                "errors": [],
-                "elapsed_ms": None,
-            }
+            box["value"] = _do()
+        except BaseException as exc:  # noqa: BLE001 - 暂存后在主线程原样抛出
+            box["error"] = exc
+
+    th = threading.Thread(target=_target, name="pages-smoke", daemon=True)
+    th.start()
+    th.join(timeout_s)
+    if th.is_alive():
+        return {
+            "exception_count": 1,
+            "exceptions": [f"页面渲染超时(>{int(timeout_s)}s)被强制隔离，疑似卡死: {os.path.basename(page_path)}"],
+            "errors": [],
+            "elapsed_ms": None,
+        }
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
 
 
 def _isolate_writes(monkeypatch, tmp_path):
@@ -195,6 +214,48 @@ def _offline_network_stub(monkeypatch):
         raise _urllib_err.URLError("offline stub")
 
     monkeypatch.setattr(_urllib_req, "urlopen", _url_boom, raising=True)
+
+    # akshare 1.20+ 的 HTTP 已改为 curl_cffi / 自有 http 工具（CI 装到 1.20.73），
+    # 只打桩 requests/urllib 拦不住：冒烟页会真连网，卡住的页面线程随后与下一页并发
+    # 触发 py_mini_racer(V8) 多线程初始化 → native 段错误（2026-12-04 CI exit 139）。
+    # 这里按「越具体越先」补三层，最后由 socket 兜底所有出口。
+    try:
+        import akshare.utils.http as _ak_http
+
+        monkeypatch.setattr(_ak_http, "request_with_retry", _conn_boom, raising=False)
+    except Exception:
+        # 旧版 akshare 无此模块（本地 1.18.x 即如此），由下面的 curl/httpx/socket 守住
+        pass
+
+    try:
+        import curl_cffi.requests as _curl_req
+
+        for _attr in ("get", "post", "request"):
+            monkeypatch.setattr(_curl_req, _attr, _conn_boom, raising=False)
+            monkeypatch.setattr(_curl_req.Session, _attr, _conn_boom, raising=False)
+    except Exception:
+        pass
+
+    try:
+        import httpx as _httpx
+
+        for _attr in ("get", "post", "request"):
+            monkeypatch.setattr(_httpx, _attr, _conn_boom, raising=False)
+            monkeypatch.setattr(_httpx.Client, _attr, _conn_boom, raising=False)
+    except Exception:
+        pass
+
+    # 最底层兜底：任何未覆盖的 HTTP 客户端（含 C 扩展 curl_cffi 之外的路径）在
+    # socket 层速败，保证冒烟测试绝不真连网。
+    import socket as _socket
+
+    def _socket_boom(*a, **k):
+        raise OSError("offline stub: socket disabled")
+
+    monkeypatch.setattr(_socket, "create_connection", _socket_boom, raising=True)
+    monkeypatch.setattr(_socket, "getaddrinfo", _socket_boom, raising=True)
+    monkeypatch.setattr(_socket.socket, "connect", _socket_boom, raising=True)
+    monkeypatch.setattr(_socket.socket, "connect_ex", _socket_boom, raising=True)
 
     # BaoStock：登录即失败，跳过其真连网路径（_ensure_login 见 error_code!='0' 返回 False）
     try:
