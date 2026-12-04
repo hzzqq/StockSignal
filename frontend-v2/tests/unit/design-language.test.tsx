@@ -162,7 +162,16 @@ describe('无障碍（DESIGN.md §5）', () => {
   })
 
   it('图表调用点均传入可读的 ariaLabel', () => {
-    const bo = read('features/breadth/BreadthOverview.tsx')
+    // P2-6：BreadthOverview 已按卡片拆到 overview/*，拼起来统一核对
+    const bo = [
+      'BreadthBody',
+      'BreadthTrend',
+      'BreadthHistoryTrend',
+      'LadderDetailView',
+      'TempContributionView',
+    ]
+      .map((n) => read(`features/breadth/overview/${n}.tsx`))
+      .join('\n')
     const lr = read('features/breadth/LadderResonance.tsx')
     expect((bo.match(/ariaLabel=/g) ?? []).length).toBeGreaterThanOrEqual(4)
     expect((lr.match(/ariaLabel=/g) ?? []).length).toBeGreaterThanOrEqual(2)
@@ -186,7 +195,7 @@ describe('无障碍（DESIGN.md §5）', () => {
 
 describe('信息架构：两页互加深链', () => {
   it('广度页→连板页、连板页→广度页', () => {
-    expect(read('features/breadth/BreadthOverview.tsx')).toContain('href="/ladder"')
+    expect(read('features/breadth/overview/BreadthBody.tsx')).toContain('href="/ladder"')
     expect(read('features/breadth/LadderResonance.tsx')).toContain('href="/breadth"')
   })
 })
