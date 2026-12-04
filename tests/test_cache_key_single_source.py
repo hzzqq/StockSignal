@@ -11,7 +11,7 @@ T-272②：引擎取数参数单源化守卫——cache_warmer 预热与 recomme
   3) 引擎 _fetch_one 确实走单源函数（AST 断言）。
 """
 import ast
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import modules.cache_warmer as warmer
@@ -30,9 +30,14 @@ def test_params_consistent_between_warmer_and_engine():
 
 def test_param_shape_and_window():
     """参数形态：start=260 天前、end=今天、adjust=qfq。"""
+    from modules.time_utils import now_cst
+
     start, end, adjust = engine.engine_fetch_params()
-    today = datetime.now().strftime("%Y-%m-%d")
-    expect_start = (datetime.now() - timedelta(days=260)).strftime("%Y-%m-%d")
+    # 引擎按 CST 计日；CI 主机是 UTC，用 datetime.now() 会在 UTC 16:00 后差一天
+    # （2026-12-04 CI 实测 2026-03-19 vs 03-20）。
+    now = now_cst()
+    today = now.strftime("%Y-%m-%d")
+    expect_start = (now - timedelta(days=260)).strftime("%Y-%m-%d")
     assert start == expect_start
     assert end == today
     assert adjust == "qfq"

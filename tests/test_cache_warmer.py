@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT not in sys.path:
@@ -44,8 +44,11 @@ def test_warm_uses_engine_params(monkeypatch):
 
 def test_engine_params_match_engine_formula():
     """_engine_params 与 recommend_engine._fetch_one 的参数公式一致。"""
+    from modules.time_utils import now_cst
+
     start, end, adjust = _engine_params()
-    now = datetime.now()
+    # 引擎按 CST 计日；CI 主机 UTC，16:00 后 datetime.now() 会差一天。
+    now = now_cst()
     assert start == (now - timedelta(days=260)).strftime("%Y-%m-%d")
     assert end == now.strftime("%Y-%m-%d")
     assert adjust == "qfq"
