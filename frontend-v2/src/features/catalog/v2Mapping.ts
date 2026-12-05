@@ -153,7 +153,9 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '81_自然语言选股.py': { to: '/stock/screener', note: 'v2 已承接语义解析层 + 执行链路（POST /api/v2/nl-screen/execute：候选池三级降级取数 → 条件过滤 → 二道闸排雷，available=false 原文透出）；执行依赖联网取数，离线环境仍只展示解析（能力边界非故障）' },
   // 73 自定义看板：parity B 新增服务端持久化 PUT /api/v2/read/user-dashboard（v2 组件 id，保序），
   // localStorage 仍作即时本地态；深链 ?widgets= 只读覆盖不回写。
-  '73_自定义看板.py': { to: '/dashboard-custom', note: '服务端偏好写已承接（PUT user-dashboard，v2 组件 id）；注意 v2 的 5 个组件与 v1 的 6 个 Streamlit widget 并非一一对应' },
+  // 2026-12-05 B4：补齐 v1 的市场状态机 / 连板梯队 / 涨停炸板统计，组件数升为 8，
+  // 成为 v1 六块的超集（v1 温度/仓位由快照组件承接、中位涨跌由广度组件承接，另加荐股/事件/回测）。
+  '73_自定义看板.py': { to: '/dashboard-custom', note: '服务端偏好写已承接（PUT user-dashboard，v2 组件 id）；B4 补齐 v1 的市场状态机/连板梯队/涨停炸板统计，现 8 个组件为 v1 六块超集（温度/仓位由快照承接、中位涨跌由广度承接，另加荐股/事件/回测）' },
   // 95 数据导出：v2 等价实现 /export，仅浏览归档快照并导出原始 JSON（纯前端，无写能力）；
   // v1 的 CSV/Excel/PDF/ZIP/研报多格式导出尚未承接，note 如实声明。
   '95_数据导出.py': { to: '/export', note: 'v2 已承接多格式导出（GET /api/v2/read/export-bundle：7 数据集 best-effort → ZIP(全 CSV)/Excel 多 Sheet/PDF 中文摘要/JSON 预览）与一键研报（GET /api/v2/read/stock-report HTML/MD）；单数据集失败进 skipped 全清单，绝不补零' },

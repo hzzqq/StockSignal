@@ -9,13 +9,14 @@ import { DashboardCustom } from '@/features/dashboard/DashboardCustom'
 /**
  * 73 自定义看板（/dashboard-custom）前端契约 E2E（MSW）。
  * 重点：
- *  ① 默认 5 个组件均渲染（来自只读端点的真实数据）；
+ *  ① 默认 8 个组件均渲染（来自只读端点的真实数据，含 B4 补齐的 v1 三块）；
  *  ② 勾选切换实时移出/放回组件，并持久化到 localStorage（刷新保留）；
  *  ③ 每日荐股组件在 status=unavailable 时如实展示状态与原因，不编造标的列表；
  *  ④ 全部取消后诚实提示「至少启用一个面板」。
  */
 const LS_KEY = 'ss-dashboard-widgets-v1'
-const ALL = ['snapshot', 'recommendation', 'breadth', 'event', 'backtest']
+const ALL = ['snapshot', 'recommendation', 'breadth', 'event', 'backtest',
+  'regime', 'ladder', 'limit_stats']
 
 const server = setupServer(...handlers)
 
@@ -30,14 +31,15 @@ beforeEach(() => {
 })
 
 describe('73 · 自定义看板', () => {
-  it('默认 5 个组件均渲染（真实只读端点）', async () => {
+  it('默认 8 个组件均渲染（真实只读端点）', async () => {
     render(
       <Providers>
         <DashboardCustom />
       </Providers>,
     )
     expect(await screen.findByText('自定义看板')).toBeTruthy()
-    for (const t of ['今日决策快照', '每日荐股', '广度温度时序', '事件因子池', '回测运行记录']) {
+    for (const t of ['今日决策快照', '每日荐股', '广度温度时序', '事件因子池', '回测运行记录',
+      '市场状态机', '连板梯队', '涨停 / 炸板统计']) {
       expect(await screen.findByText(t, {}, { timeout: 5000 })).toBeTruthy()
     }
   })
@@ -105,6 +107,9 @@ describe('73 · 自定义看板', () => {
         breadth: '广度温度时序',
         event: '事件因子池',
         backtest: '回测运行记录',
+        regime: '市场状态机',
+        ladder: '连板梯队',
+        limit_stats: '涨停 / 炸板统计',
       }[id]
       const cb = screen.getByLabelText(`切换组件 ${label}`)
       if (cb instanceof HTMLInputElement && cb.checked) fireEvent.click(cb)

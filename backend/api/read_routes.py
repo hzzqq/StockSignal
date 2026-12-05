@@ -5521,6 +5521,9 @@ def decision_loop_health():
 # 顺序即默认展示顺序；与 v1 Streamlit 页的 widget key 无关。
 _DASHBOARD_WIDGETS = frozenset({
     "snapshot", "recommendation", "breadth", "event", "backtest",
+    # 2026-12-05 B4：补齐 v1 73 的三块（市场状态机 / 连板梯队 / 涨停炸板统计），
+    # 复用既有只读端点 market-panorama / ladder-detail / breadth-history。
+    "regime", "ladder", "limit_stats",
 })
 _REVIEW_MAX_CHARS = 500_000
 
@@ -5635,17 +5638,18 @@ def temperature_backtest():
 def save_user_dashboard():
     """写入 v2 看板偏好（data/user_dashboard.json），保留用户输入顺序。
 
-    合法 id 白名单为 v2 组件稳定 id（DashboardCustom.tsx:37-43）：snapshot /
-    recommendation / breadth / event / backtest；widgets 必须是 1~5 项、全合法且
-    不重复，否则 422 validation_error。写入走 atomic_json_dump，杜绝半写。
+    合法 id 白名单为 v2 组件稳定 id（DashboardCustom.tsx WIDGETS）：snapshot /
+    recommendation / breadth / event / backtest / regime / ladder / limit_stats；
+    widgets 必须是 1~8 项、全合法且不重复，否则 422 validation_error。
+    写入走 atomic_json_dump，杜绝半写。
     GET /api/v2/read/user-dashboard 读同一文件（_FILE_WHITELIST["user_dashboard"]）。
     """
     from modules.atomic_io import atomic_json_dump
 
     body = request.get_json(silent=True)
     widgets = body.get("widgets") if isinstance(body, dict) else None
-    if not isinstance(widgets, list) or not (1 <= len(widgets) <= 5):
-        return fail(message="widgets 必须是 1~5 项的数组", code="validation_error", http_status=422)
+    if not isinstance(widgets, list) or not (1 <= len(widgets) <= 8):
+        return fail(message="widgets 必须是 1~8 项的数组", code="validation_error", http_status=422)
     if any(not isinstance(w, str) or w not in _DASHBOARD_WIDGETS for w in widgets):
         return fail(message="widgets 含非法 key", code="validation_error", http_status=422)
     if len(set(widgets)) != len(widgets):

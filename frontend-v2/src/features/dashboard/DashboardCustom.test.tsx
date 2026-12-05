@@ -7,29 +7,41 @@ import type {
   DailySnapshot,
   DailyRecommendation,
   BreadthPoint,
+  BreadthHistoryPoint,
   EventPool,
   BacktestRuns,
+  LadderDay,
+  MarketPanorama,
 } from '@/api/schemas/read'
 
 vi.mock('@/api/read', () => ({
   getDailySnapshot: vi.fn(),
   getDailyRecommendation: vi.fn(),
   getBreadthTimeseries: vi.fn(),
+  getBreadthHistory: vi.fn(),
   getEventPool: vi.fn(),
   getBacktestRuns: vi.fn(),
+  getLadderDetail: vi.fn(),
+  getMarketPanorama: vi.fn(),
 }))
 import {
   getDailySnapshot,
   getDailyRecommendation,
   getBreadthTimeseries,
+  getBreadthHistory,
   getEventPool,
   getBacktestRuns,
+  getLadderDetail,
+  getMarketPanorama,
 } from '@/api/read'
 const mSnap = vi.mocked(getDailySnapshot)
 const mRec = vi.mocked(getDailyRecommendation)
 const mBreadth = vi.mocked(getBreadthTimeseries)
+const mBreadthHist = vi.mocked(getBreadthHistory)
 const mEvent = vi.mocked(getEventPool)
 const mBack = vi.mocked(getBacktestRuns)
+const mLadder = vi.mocked(getLadderDetail)
+const mPanorama = vi.mocked(getMarketPanorama)
 
 const LS_KEY = 'ss-dashboard-widgets-v1'
 
@@ -86,14 +98,39 @@ const backtest: BacktestRuns = {
   ],
 }
 
-const WIDGET_TITLES = ['今日决策快照', '每日荐股', '广度温度时序', '事件因子池', '回测运行记录']
+const panorama: MarketPanorama = {
+  k: 8,
+  regime: {
+    available: true,
+    latest: { date: '2026-03-01', state: '偏强', confidence: 0.72 },
+  },
+  date: '2026-03-01',
+}
+const ladder: LadderDay[] = [
+  { date: '2026-03-01', distribution: { '1': 20, '2': 6, '3': 2 }, max_boards: 3, total_connect: 8 },
+]
+const breadthHistory: BreadthHistoryPoint[] = [
+  { date: '2026-03-01', limit_up: 50, zt_fail_ratio: 12.5 },
+]
+
+const WIDGET_TITLES = [
+  '今日决策快照', '每日荐股', '广度温度时序', '事件因子池', '回测运行记录',
+  '市场状态机', '连板梯队', '涨停 / 炸板统计',
+]
+const DEFAULT_IDS = [
+  'snapshot', 'recommendation', 'breadth', 'event', 'backtest',
+  'regime', 'ladder', 'limit_stats',
+]
 
 function setAllHappy() {
   mSnap.mockResolvedValue(snap)
   mRec.mockResolvedValue(rec)
   mBreadth.mockResolvedValue(breadth)
+  mBreadthHist.mockResolvedValue(breadthHistory)
   mEvent.mockResolvedValue(eventPool)
   mBack.mockResolvedValue(backtest)
+  mLadder.mockResolvedValue(ladder)
+  mPanorama.mockResolvedValue(panorama)
 }
 
 /** jsdom 把内联 style 的 hex 归一化成 rgb，统一抽三元组做断言（rgb(255,77,79)）。 */
@@ -119,7 +156,7 @@ afterEach(() => {
 })
 
 describe('DashboardCustom · 自定义看板 · 组件清单固定 + 本地持久化 + 诚实渲染', () => {
-  it('localStorage 空 → 默认全 5 个 widget 全部渲染', async () => {
+  it('localStorage 空 → 默认全 8 个 widget 全部渲染', async () => {
     renderWithClient(<DashboardCustom />)
     for (const t of WIDGET_TITLES) {
       expect(await screen.findByText(t)).toBeTruthy()
@@ -175,18 +212,16 @@ describe('DashboardCustom · 自定义看板 · 组件清单固定 + 本地持�
     }
   })
 
-  it('localStorage 持久化：初始写回全 5 项；取消勾选 snapshot 后写回 4 项（不含 snapshot）', async () => {
+  it('localStorage 持久化：初始写回全 8 项；取消勾选 snapshot 后写回 7 项（不含 snapshot）', async () => {
     renderWithClient(<DashboardCustom />)
     await waitFor(() =>
-      expect(localStorage.getItem(LS_KEY)).toBe(
-        JSON.stringify(['snapshot', 'recommendation', 'breadth', 'event', 'backtest']),
-      ),
+      expect(localStorage.getItem(LS_KEY)).toBe(JSON.stringify(DEFAULT_IDS)),
     )
     fireEvent.click(screen.getByRole('button', { name: '管理组件' }))
     fireEvent.click(screen.getByLabelText('切换组件 今日决策快照'))
     await waitFor(() => {
       const stored = JSON.parse(localStorage.getItem(LS_KEY) as string)
-      expect(stored).toHaveLength(4)
+      expect(stored).toHaveLength(7)
       expect(stored).not.toContain('snapshot')
     })
   })
@@ -203,6 +238,16 @@ describe('DashboardCustom · 自定义看板 · 组件清单固定 + 本地持�
 })
 
 describe('DashboardCustom · 各 widget 四态 + 诚实渲染', () => {
+  it('B4 补齐的三块：市场状态机 / 连板梯队 / 涨停炸板统计如实渲染', async () => {
+    renderWithClient(<DashboardCustom />)
+    expect(await screen.findByText('偏强')).toBeTruthy()
+    expect(screen.getByText('72%')).toBeTruthy()
+    expect(await screen.findByText('3板')).toBeTruthy()
+    expect(await screen.findByText('12.50%')).toBeTruthy()
+    expect(screen.getByText('涨停家数')).toBeTruthy()
+    expect(screen.getAllByText('50').length).toBeGreaterThan(0)
+  })
+
   it('snapshot 成功 → 温度/周期/评分/仓位/仓位档/情绪 如实渲染', async () => {
     renderWithClient(<DashboardCustom />)
     // 先等数据渲染（仓位档「中高」仅成功态出现），再断言其余字段

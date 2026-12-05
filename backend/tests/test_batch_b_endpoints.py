@@ -267,8 +267,9 @@ def test_user_dashboard_put_then_get_readback_keeps_order(client, auth, tmp_path
     assert json.loads(fp.read_text(encoding="utf-8")) == {"widgets": widgets}
 
 
-def test_user_dashboard_accepts_all_five_v2_ids(client, auth, tmp_path):
-    widgets = ["snapshot", "recommendation", "breadth", "event", "backtest"]
+def test_user_dashboard_accepts_all_eight_v2_ids(client, auth, tmp_path):
+    widgets = ["snapshot", "recommendation", "breadth", "event", "backtest",
+               "regime", "ladder", "limit_stats"]
     r = client.put("/api/v2/read/user-dashboard", json={"widgets": widgets}, headers=auth)
     assert r.status_code == 200, r.text[:300]
     assert r.get_json()["data"] == {"widgets": widgets}
@@ -280,7 +281,7 @@ def test_user_dashboard_accepts_all_five_v2_ids(client, auth, tmp_path):
 @pytest.mark.parametrize("body", [
     {"widgets": "snapshot"},                  # 非 list
     {"widgets": []},                          # 长度 0
-    {"widgets": ["snapshot"] * 6},            # 长度 >5（先触发长度校验）
+    {"widgets": ["snapshot"] * 9},            # 长度 >8（先触发长度校验）
     {"widgets": ["market_state"]},            # v1 widget key 不是 v2 id → 422
     {"widgets": ["unknown"]},                 # 完全未知 id
     {"widgets": ["snapshot", "snapshot"]},   # 重复

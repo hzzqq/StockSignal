@@ -3,12 +3,16 @@ import { Card } from '@/shared/ui/Card'
 import { QueryState } from '@/shared/ui/States'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { fmtNum } from '@/lib/format'
+import { CHART } from '@/shared/charts/palette'
 import {
   useDailySnapshot,
   useDailyRecommendation,
   useBreadthTimeseries,
+  useBreadthHistory,
   useEventPool,
   useBacktestRuns,
+  useLadderDetail,
+  useMarketPanorama,
 } from '@/lib/queries'
 // 73 页 parity B：服务端持久化（v2 自己的组件 id），localStorage 仍作即时本地态。
 import { useUpdateUserDashboard } from '@/lib/queries/dashboard'
@@ -28,8 +32,9 @@ import type {
  * 顺序即展示顺序）。服务端失败如实报错，不谎称已保存；深链 ?widgets= 只读覆盖，不回写。
  * 每个组件都是真实只读端点 + 诚实渲染（null 显「—」、收益为负如实红绿、不回测美化、不编造列表）。
  *
- * ⚠️ 诚实红线：本页不引入任何「合成」数据；组件清单固定为 5 个真实端点，缺失字段一律显「—」，
- * 回测收益为负如实展示（绿跌），不得取绝对值、不得包装成「策略领先」。
+ * ⚠️ 诚实红线：本页不引入任何「合成」数据；组件清单固定为 8 个真实端点
+ * （v2 原生 5 块 + 2026-12-05 B4 补齐 v1 的市场状态机 / 连板梯队 / 涨停炸板统计），
+ * 缺失字段一律显「—」，回测收益为负如实展示（绿跌），不得取绝对值、不得包装成「策略领先」。
  */
 
 const LS_KEY = 'ss-dashboard-widgets-v1'
@@ -41,6 +46,10 @@ const WIDGETS: { id: string; title: string; icon: string; Comp: () => ReactEleme
   { id: 'breadth', title: '广度温度时序', icon: '🌡️', Comp: WidgetBreadth },
   { id: 'event', title: '事件因子池', icon: '⚡', Comp: WidgetEventPool },
   { id: 'backtest', title: '回测运行记录', icon: '📈', Comp: WidgetBacktestRuns },
+  // B4：补齐 v1 73 页缺的三块（复用既有只读端点，不新增数据源）。
+  { id: 'regime', title: '市场状态机', icon: '🔄', Comp: WidgetRegime },
+  { id: 'ladder', title: '连板梯队', icon: '🪜', Comp: WidgetLadder },
+  { id: 'limit_stats', title: '涨停 / 炸板统计', icon: '📊', Comp: WidgetLimitStats },
 ]
 
 function loadEnabled(): string[] {
@@ -273,6 +282,135 @@ function BacktestBody({ data }: { data: BacktestRuns }) {
         {`。`}
       </p>
     </div>
+  )
+}
+
+/** B4：市场状态机（/market-panorama 的 regime.latest；available=false 如实空态）。 */
+function WidgetRegime() {
+  const q = useMarketPanorama()
+  const rep = q.data?.regime
+  const latest = rep?.latest
+  return (
+    <Card title="市场状态机">
+      <QueryState
+        isLoading={q.isLoading}
+        isError={q.isError}
+        error={q.error}
+        isEmpty={!!q.data && (!rep?.available || !latest)}
+        emptyLabel="市场状态机数据未就绪"
+        emptyHint="regime available=false 或 latest 缺失，未编造状态"
+      >
+        {latest ? (
+          <div className="flow">
+            <div className="text-label text-sf-ink-3">
+              数据日 <span className="text-sf-ink tabular-nums">{latest.date ?? '—'}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 mt-2">
+              <Metric label="市场状态">{latest.state ?? '—'}</Metric>
+              <Metric label="置信度">
+                {latest.confidence === null || latest.confidence === undefined
+                  ? '—'
+                  : `${(latest.confidence * 100).toFixed(0)}%`}
+              </Metric>
+            </div>
+          </div>
+        ) : null}
+      </QueryState>
+    </Card>
+  )
+}
+
+/** B4：连板梯队（/ladder-detail 最新一日分布；缺失如实空态）。 */
+function WidgetLadder() {
+  const q = useLadderDetail()
+  const rows = q.data ?? []
+  const latest = rows.length
+    ? rows.reduce((a, b) => (a.date >= b.date ? a : b))
+    : null
+  const dist = latest?.distribution
+    ? Object.entries(latest.distribution).sort((a, b) => Number(a[0]) - Number(b[0]))
+    : []
+  const maxCount = dist.reduce((m, [, c]) => Math.max(m, c), 0)
+  return (
+    <Card title="连板梯队">
+      <QueryState
+        isLoading={q.isLoading}
+        isError={q.isError}
+        error={q.error}
+        isEmpty={!!q.data && (!latest || dist.length === 0)}
+        emptyLabel="连板梯队数据未就绪"
+        emptyHint="ladder-detail 无最新一日分布，未编造梯队"
+      >
+        {latest && dist.length > 0 ? (
+          <div className="flow">
+            <div className="text-label text-sf-ink-3">
+              数据日 <span className="text-sf-ink tabular-nums">{latest.date}</span> · 最高{' '}
+              {latest.max_boards === null || latest.max_boards === undefined
+                ? '—'
+                : `${latest.max_boards} 板`}
+            </div>
+            <div className="mt-2 space-y-1">
+              {dist.map(([boards, count]) => (
+                <div key={boards} className="flex items-center gap-2 text-body">
+                  <span className="w-10 text-sf-ink-3">{boards}板</span>
+                  <div className="flex-1 h-1.5 rounded bg-sf-line/40 overflow-hidden">
+                    <div
+                      className="h-full"
+                      style={{
+                        width: `${maxCount > 0 ? (count / maxCount) * 100 : 0}%`,
+                        background: CHART.up,
+                      }}
+                    />
+                  </div>
+                  <span className="w-8 text-right tabular-nums">{count}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-label text-sf-ink-3 mt-2">家数为真实连板家数；缺失字段不补 0。</p>
+          </div>
+        ) : null}
+      </QueryState>
+    </Card>
+  )
+}
+
+/** B4：涨停 / 炸板统计（/breadth-history 最新一日；缺失如实「—」）。 */
+function WidgetLimitStats() {
+  const q = useBreadthHistory()
+  const rows = q.data ?? []
+  const latest = rows.length
+    ? rows.reduce((a, b) => (a.date >= b.date ? a : b))
+    : null
+  return (
+    <Card title="涨停 / 炸板统计">
+      <QueryState
+        isLoading={q.isLoading}
+        isError={q.isError}
+        error={q.error}
+        isEmpty={!!q.data && !latest}
+        emptyLabel="牧羊人情绪指标未就绪"
+        emptyHint="breadth-history 为空，未编造涨停/炸板"
+      >
+        {latest ? (
+          <div className="flow">
+            <div className="text-label text-sf-ink-3">
+              数据日 <span className="text-sf-ink tabular-nums">{latest.date}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 mt-2">
+              <Metric label="涨停家数">{fmtNum(latest.limit_up)}</Metric>
+              <Metric label="炸板率">
+                {latest.zt_fail_ratio === null || latest.zt_fail_ratio === undefined
+                  ? '—'
+                  : `${fmtNum(latest.zt_fail_ratio)}%`}
+              </Metric>
+            </div>
+            <p className="text-label text-sf-ink-3 mt-2">
+              口径：炸板率 = 炸板 / (涨停 + 炸板)；全市场统计，缺失显示「—」。
+            </p>
+          </div>
+        ) : null}
+      </QueryState>
+    </Card>
   )
 }
 
