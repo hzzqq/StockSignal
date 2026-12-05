@@ -56,6 +56,9 @@ import type {
   MarketDriversHistory,
   MarketStrength,
   EtfScreener,
+  QuantAgentFlow,
+  MarketCube,
+  MarketCubeTab,
   MarketTemperature,
   MarketTemperatureWindow,
   MorningWatchlist,
@@ -667,6 +670,26 @@ export function useEtfScreener(): UseQueryResult<EtfScreener> {
     queryKey: ['read', 'etf-screener'],
     queryFn: api.getEtfScreener,
     staleTime: 3 * 60_000,
+    retry: false,
+  })
+}
+
+// ───────── 25 QuantAgent 多智能体阶段元信息（静态，30 分钟缓存）─────────
+export function useQuantAgentFlow(): UseQueryResult<QuantAgentFlow> {
+  return useQuery({
+    queryKey: ['read', 'quantagent-flow'],
+    queryFn: api.getQuantAgentFlow,
+    staleTime: 30 * 60_000,
+    retry: false,
+  })
+}
+
+// ───────── 17 市场魔方（分 tab 取数，5 分钟缓存）─────────
+export function useMarketCube(tab: MarketCubeTab): UseQueryResult<MarketCube> {
+  return useQuery({
+    queryKey: ['read', 'market-cube', tab],
+    queryFn: () => api.getMarketCube(tab),
+    staleTime: 5 * 60_000,
     retry: false,
   })
 }

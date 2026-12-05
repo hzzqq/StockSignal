@@ -116,6 +116,10 @@ _VALIDATION_ONLY_400 = {
     # market-strength 的 days 缺省 180（合法），400 只在显式传非正整数时触发；
     # 缺参请求照样 200，属 validation-only（2026-12-06 13 页迁移）。
     "/api/v2/read/market-strength",
+    # voice-events 的 limit 缺省 20（合法），400 只在显式传非正整数时触发。
+    "/api/v2/read/voice-events",
+    # market-cube 的 tab 缺省 global（合法），400 只在显式传非法 tab 时触发。
+    "/api/v2/read/market-cube",
     # announcements 的 date/type/limit 全部有默认值，400 只在显式传非法值时触发；
     # 缺参请求照样 200（取服务器当天 + 重大事项），属 validation-only。
     "/api/v2/read/announcements",

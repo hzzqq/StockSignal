@@ -1,6 +1,6 @@
 # StockSignal v2 · 前端实测指标
 
-> 生成时间：2026-12-06 00:50 · 由 `python scripts/gen_frontend_v2_metrics.py` 实跑产出。
+> 生成时间：2026-12-06 01:27 · 由 `python scripts/gen_frontend_v2_metrics.py` 实跑产出。
 > 数据来源：`vite build` 产物体积（原始 / gzip）+ `vitest run` JSON 报告 + `v2Mapping.statusCounts()`。
 >
 > 改前端代码或新增测试后**必须重跑本脚本**；`tests/test_frontend_v2_docs_metrics.py`
@@ -8,25 +8,25 @@
 
 | 指标 | 实测值 |
 |---|---|
-| 测试文件 | 186 |
-| 测试用例 | 1432 passed / 2 skipped（failed 0） |
-| vitest 整轮耗时 | 15.5 s |
-| 四档覆盖 | 67 native + 0 data + 2 v1-only + 5 v1-pinned = 74 |
-| 主包（index） | 320.85 kB / gzip 101.34 kB |
+| 测试文件 | 189 |
+| 测试用例 | 1455 passed / 2 skipped（failed 0） |
+| vitest 整轮耗时 | 12.7 s |
+| 四档覆盖 | 70 native + 0 data + 2 v1-only + 2 v1-pinned = 74 |
+| 主包（index） | 320.49 kB / gzip 101.35 kB |
 | echarts 分包 | 681.05 kB / gzip 223.48 kB |
 | tanstack 分包 | 118.65 kB / gzip 38.66 kB |
-| 构建耗时 | 1.22 s |
+| 构建耗时 | 0.8 s |
 
 <!-- metrics-json
 {
-  "generated_at": "2026-12-06 00:50",
+  "generated_at": "2026-12-06 01:27",
   "bundle": {
-    "build_seconds": 1.22,
+    "build_seconds": 0.8,
     "groups": {
       "index": {
         "file_count": 1,
-        "raw_kb": 320.85,
-        "gzip_kb": 101.34
+        "raw_kb": 320.49,
+        "gzip_kb": 101.35
       },
       "echarts": {
         "file_count": 1,
@@ -39,30 +39,30 @@
         "gzip_kb": 38.66
       },
       "other": {
-        "file_count": 88,
-        "raw_kb": 1026.58,
-        "gzip_kb": 332.28
+        "file_count": 92,
+        "raw_kb": 1054.92,
+        "gzip_kb": 342.93
       }
     }
   },
   "tests": {
-    "files": 186,
-    "passed": 1432,
+    "files": 189,
+    "passed": 1455,
     "skipped": 2,
     "failed": 0,
-    "wall_seconds": 15.5
+    "wall_seconds": 12.7
   },
   "status": {
-    "native": 67,
+    "native": 70,
     "data": 0,
     "v1-only": 2,
-    "v1-pinned": 5
+    "v1-pinned": 2
   },
   "claims": {
-    "four_tier": "67 native + 0 data + 2 v1-only + 5 v1-pinned = 74",
-    "tests": "1432 passed / 2 skipped",
-    "files": "186 文件",
-    "main_bundle": "320.85 kB / gzip 101.34 kB",
+    "four_tier": "70 native + 0 data + 2 v1-only + 2 v1-pinned = 74",
+    "tests": "1455 passed / 2 skipped",
+    "files": "189 文件",
+    "main_bundle": "320.49 kB / gzip 101.35 kB",
     "echarts_bundle": "681.05 kB / gzip 223.48 kB"
   }
 }

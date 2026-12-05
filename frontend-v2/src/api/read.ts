@@ -55,6 +55,9 @@ import {
   EtfScreenerSchema,
   SkillsResponseSchema,
   SkillsPreviewSchema,
+  QuantAgentFlowSchema,
+  VoiceEventListSchema,
+  MarketCubeSchema,
   MarketTemperatureSchema,
   MorningWatchlistSchema,
   NewsSchema,
@@ -113,6 +116,10 @@ import {
   type EtfScreener,
   type SkillsResponse,
   type SkillsPreview,
+  type QuantAgentFlow,
+  type VoiceEventList,
+  type MarketCube,
+  type MarketCubeTab,
   type MarketTemperature,
   type MarketTemperatureWindow,
   type MorningWatchlist,
@@ -294,6 +301,23 @@ export function getSkills(): Promise<SkillsResponse> {
 export function getSkillsPreview(scope: string): Promise<SkillsPreview> {
   const q = new URLSearchParams({ scope })
   return readValidated(`skills-preview?${q.toString()}`, SkillsPreviewSchema)
+}
+
+/** GET /api/v2/read/quantagent-flow —— 25 投研多智能体阶段元信息（只读）。 */
+export function getQuantAgentFlow(): Promise<QuantAgentFlow> {
+  return readValidated('quantagent-flow', QuantAgentFlowSchema)
+}
+
+/** GET /api/v2/read/voice-events?limit= —— 87 语音事件历史（按登录用户隔离）。 */
+export function getVoiceEvents(limit = 20): Promise<VoiceEventList> {
+  const q = new URLSearchParams({ limit: String(limit) })
+  return readValidated(`voice-events?${q.toString()}`, VoiceEventListSchema)
+}
+
+/** GET /api/v2/read/market-cube?tab= —— 17 市场魔方分 tab 卡片数据。 */
+export function getMarketCube(tab: MarketCubeTab): Promise<MarketCube> {
+  const q = new URLSearchParams({ tab })
+  return readValidated(`market-cube?${q.toString()}`, MarketCubeSchema)
 }
 
 /** GET /api/v2/read/market-temperature?hist_days=60|250|2000 —— 59 市场温度计四块聚合

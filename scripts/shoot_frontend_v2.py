@@ -166,6 +166,9 @@ ROUTES = (
     ("/market-strength", "market_strength"),    # 13 市场强弱一览（归一化多线 + 信号灯）
     ("/etf-screener", "etf_screener"),          # 33 ETF 筛选器（实时行情 + 前端筛选）
     ("/rules", "rules"),                        # 83 分析规则库（规则 CRUD + 场景预览）
+    ("/quantagent", "quantagent"),              # 25 QuantAgent 多智能体投研（任务 + 进度）
+    ("/voice-events", "voice_events"),          # 87 语音事件（上传 + ASR + 存档）
+    ("/market-cube", "market_cube"),            # 17 市场魔方（全球/日韩/有色/AI）
     ("/xingchen", "xingchen"),                  # 53 星辰 AI 助手（多会话 + 持久化）
     ("/forum", "forum"),                        # 52 股吧社区（parity A，此前漏审计）
     ("/event-backtest", "event_backtest"),      # 事件因子回测（补齐 AppPath 覆盖）

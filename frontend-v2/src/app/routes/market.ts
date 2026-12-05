@@ -14,6 +14,7 @@ import {
   LazyLadderResonance,
   LazyLimitUpReview,
   LazyMacroData,
+  LazyMarketCube,
   LazyMarketPanorama,
   LazyMarketSentiment,
   LazyMarketStrength,
@@ -22,6 +23,7 @@ import {
   LazyPaperTrades,
   LazyPatternScan,
   LazyPortfolio,
+  LazyQuantAgent,
   LazyQuoteBoard,
   LazyRecommendation,
   LazySectorRotation,
@@ -31,6 +33,7 @@ import {
   LazyTemperatureBacktest,
   LazyTheme,
   LazyTradingAccount,
+  LazyVoiceEvents,
   LazyWatch,
   LazyWebApps,
 } from './lazy'
@@ -278,6 +281,27 @@ const marketStrengthRoute = createRoute({
   component: LazyMarketStrength,
 })
 
+// 17 市场魔方（v1 → v2 迁移，2026-12-06）：全球/日韩/有色/AI 四 tab。
+const marketCubeRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/market-cube',
+  component: LazyMarketCube,
+})
+
+// 87 语音事件（v1 → v2 迁移，2026-12-06）：上传 → ASR → 规则标注 → 存档。
+const voiceEventsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/voice-events',
+  component: LazyVoiceEvents,
+})
+
+// 25 QuantAgent 多智能体投研（v1 → v2 迁移，2026-12-06）：后台任务 + 轮询。
+const quantAgentRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/quantagent',
+  component: LazyQuantAgent,
+})
+
 // 33 ETF 筛选器（v1 → v2 迁移，2026-12-06）：实时行情 + 前端筛选/排序。
 const etfScreenerRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -334,5 +358,8 @@ export const marketRoutes = [
   marketSentimentRoute,
   marketStrengthRoute,
   etfScreenerRoute,
+  quantAgentRoute,
+  voiceEventsRoute,
+  marketCubeRoute,
   marketDriversRoute,
 ]

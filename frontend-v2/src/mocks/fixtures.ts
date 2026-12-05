@@ -3604,6 +3604,89 @@ export const skillsPreview = {
   prompt: '# 分析规则（用户自定义口径，优先级高于你的默认习惯）\n\n## 诚实口径（内置）\n> 数据缺失必须说缺\n任何数据缺失就明确写「缺」。',
 }
 
+// ───────── 25 QuantAgent 投研（/quantagent-flow）阶段元信息示例 ─────────
+export const quantAgentFlow = {
+  agents: [
+    { key: 'data', icon: '📡', name: '数据采集', cls: 'DataAgent' },
+    { key: 'fundamental', icon: '🏢', name: '基本面分析', cls: 'FundamentalAgent' },
+    { key: 'technical', icon: '📈', name: '技术面分析', cls: 'TechnicalAgent' },
+    { key: 'sentiment', icon: '💬', name: '舆情分析', cls: 'SentimentAgent' },
+    { key: 'risk', icon: '🛡️', name: '风控评估', cls: 'RiskAgent' },
+    { key: 'rag_inject', icon: '🧠', name: 'FinRAG 复盘记忆', cls: 'FinRAG' },
+    { key: 'chief', icon: '🏁', name: '首席决策', cls: 'ChiefAgent' },
+  ],
+  debate: [
+    { key: 'debate_bull', icon: '🐂', name: '牛派首席' },
+    { key: 'debate_bear', icon: '🐻', name: '熊派首席' },
+    { key: 'debate_risk', icon: '🛡️', name: '风控首席' },
+    { key: 'debate_mod', icon: '⚖️', name: '主持合成' },
+  ],
+}
+
+// ───────── 87 语音事件（/voice-events）示例 ─────────
+export const voiceEventList = {
+  items: [{
+    ts: '2026-03-01 10:00:00', text: '某公司中标大单', event: '硬逻辑',
+    urgency: '已发生/突发', sentiment: '利好', sentiment_lean: 'positive',
+  }],
+  count: 1,
+}
+
+export const voiceTranscribeOk = {
+  ok: true,
+  status: 'ok',
+  message: '转写成功',
+  saved: true,
+  text: '某公司突发中标大单，利好',
+  card: {
+    text: '某公司突发中标大单，利好',
+    factors: { available: true, hard_logic: { status: 'ok', hard_logic: '硬逻辑', evidence: ['中标'] } },
+    urgency: { level: 'urgent', keywords: ['突发'], label: '已发生/突发' },
+    sentiment: { lean: 'positive', keywords: ['中标'], label: '利好' },
+  },
+  entry: {
+    ts: '2026-03-01 10:01:00', text: '某公司突发中标大单，利好', event: '硬逻辑',
+    urgency: '已发生/突发', sentiment: '利好', sentiment_lean: 'positive',
+  },
+}
+
+export const voiceTranscribeFail = {
+  ok: false,
+  status: 'no_key',
+  message: '未配置 STARFIELD_LLM_API_KEY，无法语音转写',
+  saved: false,
+  text: null,
+  card: null,
+  entry: null,
+}
+
+// ───────── 17 市场魔方（/market-cube）示例 ─────────
+export const marketCube = {
+  tab: 'global',
+  available: true,
+  reason: null,
+  updated_at: '2026-03-01 15:00:00',
+  sections: [
+    {
+      title: '全球经济数据',
+      cards: [
+        { label: '黄金盎司', value: '2,100.00', delta: '▲ 1.20%', delta_dir: 'up',
+          meta: 'COMEX · 行情时间 15:00', status: 'ok', tone: null },
+        { label: '恐慌指数', value: '—', delta: '暂无数据', delta_dir: 'flat',
+          meta: 'VIX 源暂不可用', status: 'unavailable', tone: null },
+      ],
+    },
+    {
+      title: '全球产业数据',
+      cards: [
+        { label: '🔬 半导体', value: '-1.20%', delta: '▼ -1.20%', delta_dir: 'down',
+          meta: '匹配板块：半导体', status: 'ok', tone: 'down' },
+      ],
+    },
+  ],
+  note: '行情为页面加载时点快照；单源失败显性标注「暂无数据」，不补 0、不编造。',
+}
+
 // ───────── 星辰 AI（53 页 v2 /xingchen）开发期样例 ─────────
 // ⚠️ 演示数据：ai_consult 任务结果仅含 {answer, independent, specialist?}（与后端 ai_answer 真实返回一致）；
 // 数值与 [S#] 引用为示例、非真实行情/真实来源。Answer 含 [S#] 引用徽标，供前端引用徽标渲染测试。

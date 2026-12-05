@@ -338,6 +338,18 @@ export const handlers = [
   http.put('/api/v2/read/skills/:sid', () => ok({ skills: fixtures.skillsResponse.skills })),
   http.delete('/api/v2/read/skills/:sid', () => ok({ skills: fixtures.skillsResponse.skills })),
   http.post('/api/v2/read/skills-reset', () => ok({ skills: fixtures.skillsResponse.skills })),
+  // 25 QuantAgent 阶段元信息（静态）
+  http.get('/api/v2/read/quantagent-flow', () => ok(fixtures.quantAgentFlow)),
+  // 87 语音事件（演示：上传返回固定成功样例，非真实转写）
+  http.get('/api/v2/read/voice-events', () => ok(fixtures.voiceEventList)),
+  http.post('/api/v2/read/voice-events', () => ok(fixtures.voiceTranscribeOk)),
+  http.delete('/api/v2/read/voice-events', () => ok({ cleared: 1 })),
+  http.post('/api/v2/read/voice-events/to-events', () => ok({ ok: true, message: '已写入事件追踪主表' })),
+  // 17 市场魔方：回显 tab，卡片为演示夹具（非真实行情）
+  http.get('/api/v2/read/market-cube', ({ request }) => {
+    const tab = new URL(request.url).searchParams.get('tab') || 'global'
+    return ok({ ...fixtures.marketCube, tab })
+  }),
   // 60 公告速览：回显 date/type，数据为演示夹具（非真实公告）。
   http.get('/api/v2/read/announcements', ({ request }) => {
     const u = new URL(request.url)

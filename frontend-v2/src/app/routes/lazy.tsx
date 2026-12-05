@@ -65,6 +65,12 @@ export const LazyMarketStrength = lazyRouteComponent(() => import('@/features/ma
 export const LazyEtfScreener = lazyRouteComponent(() => import('@/features/etf/EtfScreener'), 'EtfScreener')
 // 83 分析规则库：规则 CRUD（启停/新增/删除/恢复默认）+ 场景注入预览
 export const LazyRulesLibrary = lazyRouteComponent(() => import('@/features/rules/RulesLibrary'), 'RulesLibrary')
+// 25 QuantAgent 多智能体投研：后台任务提交 + 实时进度 + 报告渲染
+export const LazyQuantAgent = lazyRouteComponent(() => import('@/features/quantagent/QuantAgent'), 'QuantAgent')
+// 87 语音事件：上传音频 → ASR 转写 → 规则标注 → 用户隔离存档
+export const LazyVoiceEvents = lazyRouteComponent(() => import('@/features/voice/VoiceEvents'), 'VoiceEvents')
+// 17 市场魔方：全球 / 日韩 / 有色 / AI 四 tab 卡片
+export const LazyMarketCube = lazyRouteComponent(() => import('@/features/market/MarketCube'), 'MarketCube')
 export const LazyXingchen = lazyRouteComponent(() => import('@/features/xingchen/XingchenPage'), 'XingchenPage')
 export const LazyEventBacktest = lazyRouteComponent(() => import('@/features/eventbacktest/EventFactorBacktest'), 'EventFactorBacktest')
 export const LazyPolicyTransmission = lazyRouteComponent(() => import('@/features/policy/PolicyTransmission'), 'PolicyTransmission')

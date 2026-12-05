@@ -152,6 +152,22 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
     to: '/rules',
     note: '已迁移（2026-12-06）：/rules 承接规则列表、场景预览（compose_prompt 原文）、新增规则、启停开关、删除二次确认、恢复内置默认二次确认；规则存本地 data/ai_skills.json，人维护、模型不自动改写；与 v1 一致不提供在线改写规则内容入口；规则只约束分析方式、不代替输入数据',
   },
+  // 2026-12-06 迁移：v2 新增 /quantagent，复用既有后台任务通道（quant_research）
+  // 与 GET /read/quantagent-flow 阶段元信息。
+  '25_QuantAgent投研.py': {
+    to: '/quantagent',
+    note: '已迁移（2026-12-06）：/quantagent 承接 ticker + 高级选项（引擎/FinBrowser/FinRAG/人工复核）发起后台 quant_research 任务，轮询进度条/各 Agent 状态/实时日志，成功态渲染最终结论、目标价/止损、多首席辩论、技术/基本面/舆情/风控四报告、FinRAG 记忆、执行轨迹与运行提示；阶段元信息走 GET /read/quantagent-flow（复用 modules.quantagent.progress）；无 LLM Key 时后端走规则引擎，报告字段缺失显「—」不补 0',
+  },
+  // 2026-12-06 迁移：v2 新增 /voice-events，上传 → ASR → 确定性规则标注 → 用户隔离存档。
+  '87_语音事件.py': {
+    to: '/voice-events',
+    note: '已迁移（2026-12-06）：/voice-events 承接上传音频（移动端可录音）→ ASR 转写 → 事件性质/时间敏感度/情绪倾向确定性标注 → 按登录用户隔离存档；支持附带股票代码写入事件追踪主表、清空历史二次确认；ASR 需支持 whisper 的端点，失败按 no_key/unsupported/error 如实降级且不落盘、不编造',
+  },
+  // 2026-12-06 迁移：v2 新增 /market-cube，分 tab 走 GET /read/market-cube（复用 modules.market_cube）。
+  '17_市场魔方.py': {
+    to: '/market-cube',
+    note: '已迁移（2026-12-06）：/market-cube 承接全球（经济 8 卡 + 产业 24 卡）/ 日韩（韩综·韩产业·日综·日产业·亚洲·汇率）/ 有色（金银·LME 六金属·战略小金属占位）/ AI（产品+设备 18 卡）四 tab 与涨跌汇总；数据源为东财外盘商品/外汇、新浪全球指数与外汇、中美国债、Concept/行业池、腾讯 VIX；每路独立降级，单源失败显性「暂无数据」，不补 0、不编造；行情为加载时点快照',
+  },
   // parity B：/breadth-divergence 已承接分化维度算法（日历热力 + 分化检测 + 双轴趋势）。
   '61_广度分化.py': { to: '/breadth-divergence', note: 'v2 由 /breadth-divergence 承接 modules/breadth_divergence.py 的日历热力、分化检测与趋势（真实离线广度序列）' },
   '58_连板龙头共振.py': { to: '/ladder' },
@@ -268,14 +284,11 @@ const DATA: Record<string, { path: string; label: string }> = {}
 const PINNED: Record<string, { note: string }> = {
   // 13 市场强弱已于 2026-12-06 迁移至 native /market-strength（见 NATIVE 段），不再 pinned。
   // 15 市场驱动力已于 2026-11-19 迁移至 native（2026-11-22 并入 /market-sentiment tab，见 NATIVE 段），不再 pinned。
-  '17_市场魔方.py': { note: '展示性视图，v2 不做等价实现' },
-  '25_QuantAgent投研.py': { note: '实验性 Agent 流程，留 v1 观察' },
   // 33 ETF 筛选已于 2026-12-06 迁移至 native /etf-screener（见 NATIVE 段），不再 pinned。
   // 83 分析规则库已于 2026-12-06 迁移至 native /rules（见 NATIVE 段），不再 pinned。
   '43_实盘交易.py': { note: '真实券商下单(QMT/同花顺)仅 v1；v2 仅有只读账户概览（交易账户入口），不提供交易能力' },
   // 44 智能条件单：原被错标 native→/alerts，实为真实券商条件单 / 自动扫描触发下单，属实盘红线，纠正归入 PINNED。
   '44_智能条件单.py': { note: '真实券商条件单 / 自动扫描触发下单仅 v1；后端 /api/cond-orders、action=buy|sell、调度器真实下单属实盘红线，v2 不提供' },
-  '87_语音事件.py': { note: '语音采集低频功能，留 v1' },
 }
 
 /** ④ v2 尚未迁移、计划迁移（B5 抽检后按老板指示降级的页）。

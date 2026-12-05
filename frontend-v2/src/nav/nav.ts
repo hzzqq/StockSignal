@@ -59,6 +59,9 @@ export type AppPath =
   | '/market-strength'
   | '/etf-screener'
   | '/rules'
+  | '/quantagent'
+  | '/voice-events'
+  | '/market-cube'
   | '/xingchen'
   // 股吧社区（52 页 V2 化）：后端 /api/forum 完整 CRUD，非 v1「社区抓取」遗留
   | '/forum'
@@ -90,6 +93,7 @@ export const NAV: NavGroup[] = [
       { to: '/dragon-tiger', label: '龙虎榜', icon: '🐯' },
       { to: '/watch', label: '智能盯盘', icon: '👁️' },
       { to: '/macro-data', label: '宏观数据', icon: '🌐' },
+      { to: '/market-cube', label: '市场魔方', icon: '🧊' },
     ],
   },
   {
@@ -108,6 +112,7 @@ export const NAV: NavGroup[] = [
       // 23 事件追踪：个股事件爬取 + 时间轴 + 五档判定，紧邻「事件因子池」(市场级) 但能力不同。
       // 不入决策组（已满 11，触 12 上限），也不入个股研究组（e2e 守卫锁定 8 项）。
       { to: '/stock-events', label: '个股事件追踪', icon: '🔔' },
+      { to: '/voice-events', label: '语音事件', icon: '🎙️' },
     ],
   },
   {
@@ -121,6 +126,7 @@ export const NAV: NavGroup[] = [
       { to: '/factor', label: '因子分析', icon: '◫' },
       { to: '/financial-hunter', label: '财报猎手', icon: '📒' },
       { to: '/earnings-calendar', label: '财报日历', icon: '🗓' },
+      { to: '/quantagent', label: 'QuantAgent 投研', icon: '🤖' },
     ],
   },
   {

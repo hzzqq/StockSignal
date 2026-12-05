@@ -289,7 +289,11 @@ def _register_json_enforcement(app: Flask) -> None:
             return None
         # 最小白名单豁免：图片上传端点必须走 multipart/form-data（文件二进制
         # 无法用 JSON 承载），此处仅对精确路径放行，其余 JSON 强制校验不变。
-        _MULTIPART_WHITELIST = {"/api/v2/read/review-images"}
+        _MULTIPART_WHITELIST = {
+            "/api/v2/read/review-images",
+            # 87 语音事件：音频二进制只能走 multipart，无法用 JSON 承载。
+            "/api/v2/read/voice-events",
+        }
         if request.path in _MULTIPART_WHITELIST:
             return None
         ct = request.headers.get("Content-Type") or ""

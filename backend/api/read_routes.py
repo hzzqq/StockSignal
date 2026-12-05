@@ -1690,6 +1690,68 @@ def market_strength():
     return ok(data=_sanitize(data), message="market-strength")
 
 
+_CUBE_TABS = ("global", "korea", "metals", "ai")
+
+
+@bp.get("/market-cube")
+@jwt_required
+def market_cube():
+    """17 市场魔方 · 分 tab 返回卡片数据（全球 / 日韩 / 有色 / AI）。
+
+    复用 modules.market_cube 的取数与装配；每路独立降级，单源失败只影响对应卡片。
+    `tab` 缺省 global；非法值 → 400。所有卡片缺失时 available=false 但仍返回区块，
+    由前端如实展示「暂无数据」，不编造行情。
+    """
+    from modules.market_cube import build_tab, updated_at
+
+    tab = (request.args.get("tab") or "global").strip() or "global"
+    if tab not in _CUBE_TABS:
+        return fail(message=f"tab 非法（可选 {', '.join(_CUBE_TABS)}）",
+                    code="validation_error", http_status=400)
+
+    try:
+        sections = build_tab(tab)
+    except Exception as exc:  # noqa: BLE001
+        logger = logging.getLogger(__name__)
+        logger.warning("[market-cube] tab=%s 装配异常: %s", tab, exc, exc_info=True)
+        return ok(data=_sanitize({
+            "tab": tab,
+            "available": False,
+            "reason": f"{type(exc).__name__}: {exc}",
+            "updated_at": updated_at(),
+            "sections": [],
+            "note": "市场魔方数据装配失败，未编造任何行情。",
+        }), message="market-cube")
+
+    out_sections = []
+    any_ok = False
+    for title, cards in sections:
+        clean = []
+        for c in cards:
+            status = c.get("status")
+            if status == "ok":
+                any_ok = True
+            clean.append({
+                "label": str(c.get("label") or ""),
+                "value": str(c.get("value") or "—"),
+                "delta": str(c.get("delta") or ""),
+                "delta_dir": str(c.get("delta_dir") or "flat"),
+                "meta": str(c.get("meta") or ""),
+                "status": "ok" if status == "ok" else "unavailable",
+                "tone": c.get("tone"),
+            })
+        out_sections.append({"title": title, "cards": clean})
+
+    return ok(data=_sanitize({
+        "tab": tab,
+        "available": any_ok,
+        "reason": None if any_ok else "当前 tab 所有数据源均不可用",
+        "updated_at": updated_at(),
+        "sections": out_sections,
+        "note": "行情为页面加载时点快照；单源失败显性标注「暂无数据」，不补 0、不编造。",
+    }), message="market-cube")
+
+
 @bp.get("/etf-screener")
 @jwt_required
 def etf_screener():
@@ -1794,6 +1856,144 @@ def _skill_payload(s: dict) -> dict:
         "enabled": bool(s.get("enabled")),
         "builtin": bool(s.get("builtin")),
     }
+
+
+def _voice_username() -> str:
+    """当前 JWT 用户名（voice_event 内部会做文件名白名单清洗）。"""
+    cu = getattr(g, "current_user", None)
+    return str(getattr(cu, "username", "") or "")
+
+
+@bp.get("/voice-events")
+@jwt_required
+def list_voice_events():
+    """87 语音事件 · 当前用户历史存档（只读，新的在前）。"""
+    from modules import voice_event as ve
+
+    raw = (request.args.get("limit") or "").strip()
+    limit = 20
+    if raw:
+        try:
+            limit = int(raw)
+        except ValueError:
+            return fail(message="limit 非法（须为正整数）", code="validation_error", http_status=400)
+        if limit <= 0:
+            return fail(message="limit 必须为正整数", code="validation_error", http_status=400)
+        limit = min(limit, 200)
+    items = ve.load_voice_events(limit, username=_voice_username())
+    return ok(data=_sanitize({"items": items, "count": len(items)}), message="voice-events")
+
+
+@bp.post("/voice-events")
+@jwt_required
+def create_voice_event():
+    """87 语音事件 · 上传音频 → ASR 转写 → 规则标注 → 落盘（转写失败绝不落盘）。"""
+    from modules import voice_event as ve
+
+    f = request.files.get("file")
+    if f is None:
+        return fail(message="缺少音频文件（multipart 字段名 file）",
+                    code="validation_error", http_status=422)
+    raw = f.read(10 * 1024 * 1024 + 1)
+    if len(raw) > 10 * 1024 * 1024:
+        return fail(message="音频文件过大（上限 10MB）", code="validation_error", http_status=422)
+
+    res = ve.transcribe_audio_result(raw, filename=f.filename or "audio.webm")
+    if not res.get("ok"):
+        return ok(data={
+            "ok": False,
+            "status": res.get("status"),
+            "message": res.get("message"),
+            "saved": False,
+            "text": None,
+            "card": None,
+            "entry": None,
+        }, message="voice-event")
+
+    card = ve.build_voice_event_card(res["text"])
+    hard = (card.get("factors") or {}).get("hard_logic") or {}
+    urgency = card.get("urgency") or {}
+    sentiment = card.get("sentiment") or {}
+    entry = {
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "text": card["text"],
+        "event": str(hard.get("hard_logic") or hard.get("reason") or ""),
+        "urgency": str(urgency.get("label") or ""),
+        "sentiment": str(sentiment.get("label") or ""),
+        "sentiment_lean": str(sentiment.get("lean") or ""),
+    }
+    saved = ve.save_voice_event(entry, username=_voice_username())
+    return ok(data=_sanitize({
+        "ok": True,
+        "status": "ok",
+        "message": res.get("message") or "转写成功",
+        "saved": bool(saved),
+        "text": card["text"],
+        "card": card,
+        "entry": entry,
+    }), message="voice-event")
+
+
+@bp.delete("/voice-events")
+@jwt_required
+def clear_voice_events():
+    """87 语音事件 · 清空当前用户历史（返回真实清除条数；失败如实 500）。"""
+    from modules import voice_event as ve
+
+    n = ve.clear_voice_events(username=_voice_username())
+    if n < 0:
+        return fail(message="清空失败（文件权限或读写异常），未删除任何数据",
+                    code="io_error", http_status=500)
+    return ok(data={"cleared": n}, message="voice-events cleared")
+
+
+@bp.post("/voice-events/to-events")
+@jwt_required
+def voice_event_to_events():
+    """87 语音事件 · 把已标注事件写入事件追踪主表（data/events.csv）。"""
+    from modules import voice_event as ve
+
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return fail(message="body 必须是 JSON 对象", code="validation_error", http_status=422)
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return fail(message="text 必须是非空字符串", code="validation_error", http_status=422)
+    ticker = str(body.get("ticker") or "").strip()
+    if ticker and not re.fullmatch(r"\d{6}", ticker):
+        return fail(message="ticker 必须为 6 位数字或留空",
+                    code="validation_error", http_status=422)
+
+    entry = {
+        "ts": body.get("ts"),
+        "text": text.strip(),
+        "ticker": ticker,
+        "sentiment_lean": body.get("sentiment_lean"),
+    }
+    result = ve.save_voice_event_to_db(entry)
+    return ok(data=result, message="voice-event to events")
+
+
+@bp.get("/quantagent-flow")
+@jwt_required
+def quantagent_flow():
+    """25 QuantAgent 投研 · 多智能体阶段元信息（只读，供 v2 进度面板渲染）。
+
+    直接复用 modules.quantagent.progress.AGENT_FLOW / DEBATE_STAGES，避免前端
+    另抄一份阶段名导致漂移。无网络、无副作用。
+    """
+    from modules.quantagent.progress import AGENT_FLOW, DEBATE_STAGES
+
+    return ok(data=_sanitize({
+        "agents": [
+            {"key": k, "icon": icon, "name": name, "cls": cls}
+            for k, icon, name, cls in AGENT_FLOW
+        ],
+        "debate": [
+            {"key": k, "icon": icon, "name": name}
+            for k, icon, name in DEBATE_STAGES
+        ],
+    }), message="quantagent-flow")
 
 
 @bp.get("/skills")
