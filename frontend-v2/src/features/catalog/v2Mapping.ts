@@ -44,10 +44,11 @@ export interface V2Mapping {
  *  但 /portfolio 的只读快照视图本身不提供组合编辑 UI——写操作在页面「模拟账本写操作」面板。 */
 const SNAPSHOT_READONLY_NOTE = '只读快照视图；v1 的组合编辑写操作已在 /portfolio 的模拟账本写面板承接（添加/删除/卖出，本地 CSV 全站共享、非实盘）'
 
-/** 逐只主力资金流为只读聚合：自选股增删/垃圾股标记/自定义打分由 /watch 写面板承接；
- *  实时现价与涨跌幅未在只读端点聚合（v1 由实时行情单例提供，v2 有意不引入实时单例）。 */
+/** 逐只实时行情 + 主力资金流为只读聚合：自选股增删/垃圾股标记/自定义打分由 /watch 写面板承接。
+ *  2026-12-05 B2：/watch 端点已聚合实时行情（现价/涨跌额/涨跌幅/振幅/量额/数据日），
+ *  页面渲染「自选股涨跌榜」，缺失字段如实「—」，不补 0。 */
 const WATCH_READONLY_NOTE =
-  '逐只主力资金流为只读聚合；自选股增删/垃圾股标记/自定义打分由本批 /watch 页写面板承接；实时现价与涨跌幅未在只读端点聚合'
+  '逐只实时行情（现价/涨跌额/涨跌幅/振幅/量额/数据日）与主力资金流均为只读聚合；自选股增删/垃圾股标记/自定义打分由本批 /watch 页写面板承接；行情为加载时点快照，缺失如实显示「—」不补 0'
 
 /** ① v2 已实现的等价页面（与 router.tsx / nav.ts 的真实路由一一对应）。
  *  含「漂移收口」：原来被错标成 data / v1-only 的页，因 v2 实际已有完整页面，
@@ -82,7 +83,12 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '45_持仓中心.py': { to: '/portfolio', note: SNAPSHOT_READONLY_NOTE },
   // 行情 / 板块 / 盯盘
   '10_行情看板.py': { to: '/quote-board' },
-  '11_股票选取.py': { to: '/quote-board', note: '选股入口由行情看板承接；' + WATCH_READONLY_NOTE },
+  // B2 说明：11 的选股入口仍由行情看板承接；自选股实时涨跌榜在 /watch（同一 /watch 端点），
+  // 不在 /quote-board 重复做个股实时表。
+  '11_股票选取.py': {
+    to: '/quote-board',
+    note: '选股入口由行情看板承接；自选股实时现价/涨跌幅可在 /watch 的「自选股涨跌榜」查看（B2 已聚合）；自选股增删/垃圾股标记/自定义打分由 /watch 写面板承接',
+  },
   '12_板块轮动.py': { to: '/sector-rotation' },
   '14_智能盯盘.py': { to: '/watch', note: WATCH_READONLY_NOTE },
   '46_自选股监控.py': { to: '/watch', note: WATCH_READONLY_NOTE },

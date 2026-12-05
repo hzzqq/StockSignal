@@ -2114,6 +2114,7 @@ def test_watch_endpoint(client, token, app, monkeypatch):
     from modules import fundflow as ff_mod
     from backend.extensions import db
     from backend.models import Watchlist, Stock, User
+    from backend.api import read_routes as rr
 
     # 准备自选股数据（按测试账号隔离）
     with app.app_context():
@@ -2147,6 +2148,15 @@ def test_watch_endpoint(client, token, app, monkeypatch):
     })
     monkeypatch.setattr(ff_mod, "get_industry_fund_flow", lambda: sdf)
 
+    # 逐只实时行情：600519 有完整报价 / 000001 缺失（该行 quote 全 null，不补 0）
+    quotes = {
+        "600519": {"current": 1500.0, "prev_close": 1480.0, "high": 1510.0,
+                   "low": 1475.0, "volume": 12000, "amount": 1.8e9,
+                   "datetime": "2026-12-04 15:00:00"},
+        "000001": None,
+    }
+    monkeypatch.setattr(rr, "_morning_quote", lambda code: quotes.get(code))
+
     # 1) 充分取数 → ok + 结构 + 金额转换 + 阈值分级
     resp = client.get("/api/v2/read/watch", headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 200, resp.get_data(as_text=True)
@@ -2155,6 +2165,7 @@ def test_watch_endpoint(client, token, app, monkeypatch):
     d = body["data"]
     assert d["summary"]["watch_count"] == 2
     assert d["summary"]["with_fund"] == 2
+    assert d["summary"]["with_quote"] == 1
     assert d["summary"]["strong_count"] == 1
     assert d["summary"]["weak_count"] == 1
 
@@ -2166,6 +2177,19 @@ def test_watch_endpoint(client, token, app, monkeypatch):
     assert wl["600519"]["fund"]["source"] == "akshare"
     assert wl["000001"]["fund"]["main_net"] == -2.0     # -2e8 元 -> -2.0 亿
     assert wl["000001"]["fund"]["source"] == "estimate"
+
+    # 实时行情：派生字段由前后收盘价计算；缺失行全 null
+    q = wl["600519"]["quote"]
+    assert q["price"] == 1500.0
+    assert q["change_amt"] == 20.0
+    assert abs(q["change_pct"] - 1.35) < 0.01
+    assert abs(q["amplitude"] - 2.36) < 0.01
+    assert q["volume"] == 12000
+    assert q["amount"] == 1.8e9
+    assert q["date"] == "2026-12-04"
+    for k in ("price", "prev_close", "change_amt", "change_pct", "amplitude",
+              "volume", "amount", "date"):
+        assert wl["000001"]["quote"][k] is None, f"000001.quote.{k} 缺失应保持 None"
 
     al = {a["code"]: a for a in d["alerts"]}
     assert al["600519"]["level"] == "强"

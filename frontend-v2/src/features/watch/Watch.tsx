@@ -42,6 +42,28 @@ function fmtPct(v: unknown): string {
   }
   return '—'
 }
+function isNum(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v)
+}
+function fmtNum(v: unknown, digits = 2): string {
+  return isNum(v) ? v.toFixed(digits) : '—'
+}
+function fmtSigned(v: unknown, digits = 2): string {
+  if (isNum(v)) return `${v > 0 ? '+' : ''}${v.toFixed(digits)}`
+  return '—'
+}
+function fmtVolume(v: unknown): string {
+  if (!isNum(v)) return '—'
+  if (Math.abs(v) >= 1e8) return `${(v / 1e8).toFixed(2)} 亿`
+  if (Math.abs(v) >= 1e4) return `${(v / 1e4).toFixed(2)} 万`
+  return String(Math.trunc(v))
+}
+function fmtAmount(v: unknown): string {
+  if (!isNum(v)) return '—'
+  if (Math.abs(v) >= 1e8) return `${(v / 1e8).toFixed(2)} 亿`
+  if (Math.abs(v) >= 1e4) return `${(v / 1e4).toFixed(2)} 万`
+  return v.toFixed(0)
+}
 function chgColor(v: unknown): string {
   if (typeof v === 'number' && Number.isFinite(v)) {
     return v > 0 ? CHART.up : v < 0 ? CHART.down : CHART.ink2
@@ -81,13 +103,21 @@ export function Watch() {
   const secTopNet = [...sectorItems].filter((s) => Number.isFinite(nz(s.net))).sort((a, b) => nz(b.net) - nz(a.net)).slice(0, 8)
   const secTopChg = [...sectorItems].filter((s) => Number.isFinite(nz(s.chg_pct))).sort((a, b) => nz(b.chg_pct) - nz(a.chg_pct)).slice(0, 8)
 
+  // 实时行情涨跌榜：只收「现价有效」的行；涨跌幅缺失排末尾（不补 0）。
+  function chgOf(w: WatchlistItem): number {
+    return isNum(w.quote?.change_pct) ? w.quote.change_pct : Number.NEGATIVE_INFINITY
+  }
+  const quoteRows = watchlist
+    .filter((w) => isNum(w.quote?.price))
+    .slice()
+    .sort((a, b) => chgOf(b) - chgOf(a))
+
   return (
     <div className="watch">
       <SectionTitle as="h2">智能盯盘</SectionTitle>
       <div className="text-xs text-sf-ink-3">
-        红涨绿跌；聚合自选股主力资金流、板块资金异动与资金流阈值预警。实时现价 / 涨跌幅未在此只读端点聚合
-        （实时行情取数依赖 Streamlit 单例，Flask 上下文不可用），看实时价请用个股分时 / 行情端点或 v1 盯盘页。
-        数据为加载时点快照，非实时，非投资建议。
+        红涨绿跌；聚合自选股实时行情（现价 / 涨跌额 / 涨跌幅 / 振幅 / 成交量 / 成交额）、逐只主力资金流、
+        板块资金异动与资金流阈值预警。行情为加载时点快照，非实时逐笔；缺失字段显示「—」，不补 0。非投资建议。
       </div>
 
       <QueryState
@@ -100,8 +130,9 @@ export function Watch() {
       >
         {d ? (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               <Stat label="盯盘数量" value={summary?.watch_count == null ? '—' : String(summary.watch_count)} sub="自选股只数" />
+              <Stat label="有行情" value={summary?.with_quote == null ? '—' : String(summary.with_quote)} sub="已拿到实时报价" />
               <Stat label="有资金流" value={summary?.with_fund == null ? '—' : String(summary.with_fund)} sub="已拿到主力资金流" />
               <Stat label="强预警" value={summary?.strong_count == null ? '—' : String(summary.strong_count)} sub="主力净流入占比≥+3%" />
               <Stat label="弱预警" value={summary?.weak_count == null ? '—' : String(summary.weak_count)} sub="主力净流入占比≤-3%" />
@@ -112,6 +143,67 @@ export function Watch() {
                 以下情况本次发生（已诚实标注）：{unavailable.join('、')}
               </div>
             )}
+
+            {/* 自选股实时涨跌榜（B2：/watch 已聚合逐只实时行情） */}
+            <Card title="📈 自选股涨跌榜（实时快照）">
+              {watchlist.length === 0 ? (
+                <div className="text-xs text-sf-ink-3">
+                  当前账号暂无自选股，添加后此处显示实时涨跌榜。
+                </div>
+              ) : quoteRows.length === 0 ? (
+                <div className="text-xs rounded-tile border border-sf-warn px-3 py-2 text-sf-warn">
+                  本次未取到自选股实时行情（接口受限 / 非交易时段），已如实标注，未编造价格。
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-body border-collapse">
+                    <thead>
+                      <tr className="text-label text-sf-ink-3 border-b border-sf-line">
+                        <th className="text-left py-1 pr-2 font-medium">名称</th>
+                        <th className="text-left py-1 pr-2 font-medium">代码</th>
+                        <th className="text-right py-1 pr-2 font-medium">现价</th>
+                        <th className="text-right py-1 pr-2 font-medium">涨跌幅</th>
+                        <th className="text-right py-1 pr-2 font-medium">涨跌额</th>
+                        <th className="text-right py-1 pr-2 font-medium">振幅</th>
+                        <th className="text-right py-1 pr-2 font-medium">成交量</th>
+                        <th className="text-right py-1 pr-2 font-medium">成交额</th>
+                        <th className="text-right py-1 pr-2 font-medium">数据日</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {quoteRows.map((w) => {
+                        const q = w.quote
+                        if (!q) return null
+                        const code = w.code ?? '—'
+                        return (
+                          <tr key={`quote-${code}`} className="border-b border-sf-line/60 hover:bg-sf-surface-2">
+                            <td className="py-1 pr-2">{w.name ?? '—'}</td>
+                            <td className="py-1 pr-2 font-mono">{code}</td>
+                            <td className="py-1 pr-2 text-right tabular-nums" style={{ color: chgColor(q.change_pct) }}>
+                              {fmtNum(q.price)}
+                            </td>
+                            <td className="py-1 pr-2 text-right tabular-nums" style={{ color: chgColor(q.change_pct) }}>
+                              {fmtPct(q.change_pct)}
+                            </td>
+                            <td className="py-1 pr-2 text-right tabular-nums" style={{ color: chgColor(q.change_amt) }}>
+                              {fmtSigned(q.change_amt)}
+                            </td>
+                            <td className="py-1 pr-2 text-right tabular-nums">{fmtPct(q.amplitude)}</td>
+                            <td className="py-1 pr-2 text-right tabular-nums">{fmtVolume(q.volume)}</td>
+                            <td className="py-1 pr-2 text-right tabular-nums">{fmtAmount(q.amount)}</td>
+                            <td className="py-1 pr-2 text-right text-sf-ink-3">{q.date ?? '—'}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div className="mt-2 text-[11px] opacity-70">
+                {`数据源：${d?.src_labels?.watchlist_quote ?? '个股实时行情'}；行情为加载时点快照，非实时逐笔。`}
+                涨跌幅缺失的行不参与排序、也不补 0；红涨绿跌。
+              </div>
+            </Card>
 
             {/* 自选股盯盘 */}
             <Card title="👁️ 自选股盯盘（逐只主力资金流）">
@@ -238,9 +330,9 @@ export function Watch() {
 
       <div className="mt-8">
         <div className="text-xs text-sf-ink-3">
-          {`⚠️ 说明：本页为自选股与板块资金流异动的快照监控，`}
+          {`⚠️ 说明：本页为自选股实时行情与资金流的快照监控，`}
           <LeadText>非预测模型，不构成投资建议</LeadText>
-          {`； 资金流为页面加载时点数据，盘中读数可能有延迟。实时现价需在个股分时 / 行情端点查看。`}
+          {`；行情与资金流均为页面加载时点数据，盘中读数可能有延迟，缺失字段显示「—」，不补 0。`}
         </div>
       </div>
 

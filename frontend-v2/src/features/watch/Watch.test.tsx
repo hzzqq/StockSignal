@@ -21,9 +21,9 @@ function renderWithClient(ui: ReactElement) {
 
 const okData: WatchData = {
   watchlist: [
-    { code: '600519', name: '贵州茅台', note: '核心持仓', fund: { source: 'akshare', main_net: 5.0, main_net_pct: 4.2, big_net: 3.0, super_net: 2.0, latest_date: '2026-11-10' } },
-    { code: '000001', name: '平安银行', note: '', fund: { source: 'estimate', main_net: -2.0, main_net_pct: -3.5, big_net: null, super_net: null, latest_date: '2026-11-10' } },
-    { code: '300750', name: '宁德时代', note: '观察', fund: { source: 'akshare', main_net: 8.4, main_net_pct: 2.1, big_net: 5.0, super_net: 3.4, latest_date: '2026-11-10' } },
+    { code: '600519', name: '贵州茅台', note: '核心持仓', quote: { price: 1500.0, prev_close: 1480.0, change_amt: 20.0, change_pct: 1.35, amplitude: 2.36, volume: 12000, amount: 1.8e9, date: '2026-12-04' }, fund: { source: 'akshare', main_net: 5.0, main_net_pct: 4.2, big_net: 3.0, super_net: 2.0, latest_date: '2026-11-10' } },
+    { code: '000001', name: '平安银行', note: '', quote: { price: 12.3, prev_close: 12.6, change_amt: -0.3, change_pct: -2.38, amplitude: 1.9, volume: 8.5e7, amount: 1.05e9, date: '2026-12-04' }, fund: { source: 'estimate', main_net: -2.0, main_net_pct: -3.5, big_net: null, super_net: null, latest_date: '2026-11-10' } },
+    { code: '300750', name: '宁德时代', note: '观察', quote: { price: null, prev_close: null, change_amt: null, change_pct: null, amplitude: null, volume: null, amount: null, date: null }, fund: { source: 'akshare', main_net: 8.4, main_net_pct: 2.1, big_net: 5.0, super_net: 3.4, latest_date: '2026-11-10' } },
   ],
   sector_items: [
     { name: '半导体', chg_pct: 3.52, net: 18.6, leader: '中微公司', leader_chg_pct: 6.21 },
@@ -35,8 +35,8 @@ const okData: WatchData = {
     { code: '000001', name: '平安银行', level: '弱', reason: '主力净流出占比 -3.50%（弱）' },
     { code: '300750', name: '宁德时代', level: '中性', reason: '主力净流入占比 +2.10%（中性）' },
   ],
-  summary: { watch_count: 3, with_fund: 3, strong_count: 1, weak_count: 1, sector_available: true },
-  src_labels: { watchlist_fund: '个股主力资金流(akshare/估算)', sector: '行业资金流(akshare)' },
+  summary: { watch_count: 3, with_fund: 3, with_quote: 2, strong_count: 1, weak_count: 1, sector_available: true },
+  src_labels: { watchlist_fund: '个股主力资金流(akshare/估算)', watchlist_quote: '个股实时行情(新浪)', sector: '行业资金流(akshare)' },
   unavailable: [],
   note: '本页为 V2 只读盯盘聚合。',
 }
@@ -79,6 +79,29 @@ describe('Watch 三态 + KPI + 三块内容 + 空态', () => {
     expect(screen.getAllByText('半导体').length).toBeGreaterThan(0)
   })
 
+  it('实时涨跌榜：渲染现价/涨跌幅/数据日，缺失行情不补 0', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<Watch />)
+    expect(await screen.findByText('📈 自选股涨跌榜（实时快照）')).toBeTruthy()
+    expect(screen.getByText('有行情')).toBeTruthy()
+    expect(screen.getAllByText('1500.00').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('+1.35%').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('-2.38%').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('2026-12-04').length).toBe(2) // 两条有效行情
+    // 缺失行（宁德时代）不出现伪造的 0.00 价格
+    expect(screen.queryByText('0.00')).toBeNull()
+  })
+
+  it('全部行情缺失 → 涨跌榜如实提示，不渲染空表', async () => {
+    mocked.mockResolvedValue({
+      ...okData,
+      watchlist: okData.watchlist?.map((w) => ({ ...w, quote: undefined })),
+      summary: { ...okData.summary, with_quote: 0 },
+    })
+    renderWithClient(<Watch />)
+    expect(await screen.findByText(/本次未取到自选股实时行情/)).toBeTruthy()
+  })
+
   it('无自选股但板块有数据 → 个股卡提示 + 板块仍展示', async () => {
     mocked.mockResolvedValue({
       ...okData,
@@ -87,7 +110,7 @@ describe('Watch 三态 + KPI + 三块内容 + 空态', () => {
       summary: { watch_count: 0, with_fund: 0, strong_count: 0, weak_count: 0, sector_available: true },
     })
     renderWithClient(<Watch />)
-    expect(await screen.findByText((c) => (c ?? '').includes('当前账号暂无自选股'))).toBeTruthy()
+    expect(await screen.findByText(/当前账号暂无自选股。请在/)).toBeTruthy()
     // 板块仍在
     expect(screen.getByText('💰 主力净流入 TOP8')).toBeTruthy()
     expect(screen.getAllByText('半导体').length).toBeGreaterThan(0)

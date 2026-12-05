@@ -822,9 +822,9 @@ export const sectorRotation = {
 // 金额单位=亿元（与后端 _ff_yi 一致），null = 字段缺失。以下数值为演示、非真实行情。
 export const watch = {
   watchlist: [
-    { code: '600519', name: '贵州茅台', note: '核心持仓', fund: { source: 'akshare', main_net: 5.0, main_net_pct: 4.2, big_net: 3.0, super_net: 2.0, latest_date: '2026-11-10' } },
-    { code: '000001', name: '平安银行', note: '', fund: { source: 'estimate', main_net: -2.0, main_net_pct: -3.5, big_net: null, super_net: null, latest_date: '2026-11-10' } },
-    { code: '300750', name: '宁德时代', note: '观察', fund: { source: 'akshare', main_net: 8.4, main_net_pct: 2.1, big_net: 5.0, super_net: 3.4, latest_date: '2026-11-10' } },
+    { code: '600519', name: '贵州茅台', note: '核心持仓', quote: { price: 1500.0, prev_close: 1480.0, change_amt: 20.0, change_pct: 1.35, amplitude: 2.36, volume: 12000, amount: 1.8e9, date: '2026-12-04' }, fund: { source: 'akshare', main_net: 5.0, main_net_pct: 4.2, big_net: 3.0, super_net: 2.0, latest_date: '2026-11-10' } },
+    { code: '000001', name: '平安银行', note: '', quote: { price: 12.3, prev_close: 12.6, change_amt: -0.3, change_pct: -2.38, amplitude: 1.9, volume: 8.5e7, amount: 1.05e9, date: '2026-12-04' }, fund: { source: 'estimate', main_net: -2.0, main_net_pct: -3.5, big_net: null, super_net: null, latest_date: '2026-11-10' } },
+    { code: '300750', name: '宁德时代', note: '观察', quote: { price: null, prev_close: null, change_amt: null, change_pct: null, amplitude: null, volume: null, amount: null, date: null }, fund: { source: 'akshare', main_net: 8.4, main_net_pct: 2.1, big_net: 5.0, super_net: 3.4, latest_date: '2026-11-10' } },
   ],
   sector_items: [
     { name: '半导体', chg_pct: 3.52, net: 18.6, leader: '中微公司', leader_chg_pct: 6.21 },
@@ -839,8 +839,8 @@ export const watch = {
     { code: '000001', name: '平安银行', level: '弱', reason: '主力净流出占比 -3.50%（弱）' },
     { code: '300750', name: '宁德时代', level: '中性', reason: '主力净流入占比 +2.10%（中性）' },
   ],
-  summary: { watch_count: 3, with_fund: 3, strong_count: 1, weak_count: 1, sector_available: true },
-  src_labels: { watchlist_fund: '个股主力资金流(akshare/估算)', sector: '行业资金流(akshare)' },
+  summary: { watch_count: 3, with_fund: 3, with_quote: 2, strong_count: 1, weak_count: 1, sector_available: true },
+  src_labels: { watchlist_fund: '个股主力资金流(akshare/估算)', watchlist_quote: '个股实时行情(新浪)', sector: '行业资金流(akshare)' },
   unavailable: [],
   note: '本页为 V2 只读盯盘聚合：自选股 + 板块资金异动 + 逐只个股主力资金流。实时现价/涨跌幅未在此只读端点聚合（实时行情取数依赖 Streamlit 单例，Flask 上下文不可用），需看实时价请用个股分时/行情端点或 v1 盯盘页；资金流预警基于主力净流入占比阈值，非价格。数据为加载时点快照，非实时，非投资建议。',
 }

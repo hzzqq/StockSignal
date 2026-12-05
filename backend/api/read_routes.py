@@ -4146,16 +4146,15 @@ def sector_rotation():
 
 
 # ───────── 智能盯盘（只读 / watch）─────────
-# 诚实口径：V2 此处**只读**聚合，复用用户自选股（本地 Watchlist/Stock，JWT 隔离）+ 板块资金异动
-# （get_industry_fund_flow）+ 逐只自选股主力资金流（get_individual_fund_flow，Flask 安全、并行有界）。
-# ⚠️ 不在只读端点 fan-out 实时行情：quote_one 依赖 Streamlit 单例（@st.cache_resource + import streamlit），
-#   Flask 上下文不可用，故「实时现价/涨跌幅、价变阈值预警」未聚合；页面如实标注，看实时价请用
-#   个股分时/行情端点或 v1 实时盯盘页。资金流预警基于主力净流入占比阈值，非价格。
+# 诚实口径：V2 此处**只读**聚合，复用用户自选股（本地 Watchlist/Stock，JWT 隔离）+ 逐只实时行情
+# （get_fetcher().get_realtime_quote，新浪；Flask 安全）+ 逐只主力资金流（get_individual_fund_flow）
+# + 板块资金异动（get_industry_fund_flow）。行情/资金流逐只独立降级，缺失字段一律 null（前端「—」）。
+# 行情为加载时点快照，非实时逐笔；资金流预警基于主力净流入占比阈值，非价格。
 _WATCH_NOTE = (
-    "本页为 V2 只读盯盘聚合：自选股（本地自选列表，按当前账号隔离）+ 板块资金异动（行业资金流）"
-    "+ 逐只自选股主力资金流（真实优先、量价估算兜底）。实时现价/涨跌幅未在此只读端点聚合"
-    "（实时行情取数依赖 Streamlit 单例，Flask 上下文不可用），需看实时价请用个股分时/行情端点或 v1 盯盘页；"
-    "资金流预警基于主力净流入占比阈值，非价格。数据为加载时点快照，非实时，非投资建议。"
+    "本页为 V2 只读盯盘聚合：自选股（本地自选列表，按当前账号隔离）+ 逐只实时行情快照"
+    "（现价/涨跌额/涨跌幅/振幅/成交量/成交额/数据日，逐只独立降级）+ 逐只主力资金流"
+    "（真实优先、量价估算兜底）+ 板块资金异动（行业资金流）。行情为加载时点快照，非实时逐笔；"
+    "资金流预警基于主力净流入占比阈值，非价格。非投资建议。"
 )
 
 
@@ -4164,8 +4163,8 @@ _WATCH_NOTE = (
 def watch():
     """智能盯盘聚合（14 页 V2 化）。
 
-    返回：watchlist（自选股 + 每只主力资金流）、sector_items（行业资金流异动）、
-    alerts（资金流阈值预警）、summary、src_labels、unavailable、note。
+    返回：watchlist（自选股 + 每只 quote 实时行情 + 每只主力资金流）、sector_items
+    （行业资金流异动）、alerts（资金流阈值预警）、summary、src_labels、unavailable、note。
     任一取数失败 → 诚实降级（对应块为空 + unavailable 标注），不 500、不补 0。
     """
     unavailable: list[str] = []
@@ -4200,8 +4199,9 @@ def watch():
         wl = []
         unavailable.append("watchlist_query_failed")
 
-    # ── 2) 逐只主力资金流（Flask 安全；并行有界，整体超时 20s）──
+    # ── 2) 逐只主力资金流 + 实时行情（Flask 安全；并行有界，整体超时 20s）──
     fund_by_code: dict[str, object] = {}
+    quote_by_code: dict[str, object] = {}
     if wl:
         try:
             from modules.fetch_parallel import fetch_many
@@ -4210,10 +4210,16 @@ def watch():
             def _mk(code: str):
                 return lambda: get_individual_fund_flow(code, use_estimate_fallback=True, timeout=12.0)
 
-            tasks = [(w["code"], _mk(w["code"])) for w in wl]
-            fund_by_code = fetch_many(tasks, max_workers=5, timeout=20) or {}
+            tasks = []
+            for w in wl:
+                tasks.append((f"fund:{w['code']}", _mk(w["code"])))
+                tasks.append((f"quote:{w['code']}", lambda c=w["code"]: _morning_quote(c)))
+            res = fetch_many(tasks, max_workers=6, timeout=20) or {}
+            fund_by_code = {w["code"]: res.get(f"fund:{w['code']}") for w in wl}
+            quote_by_code = {w["code"]: res.get(f"quote:{w['code']}") for w in wl}
         except Exception:  # noqa: BLE001 - 取数框架级异常：整体降级，不 500
             unavailable.append("watchlist_fund_failed")
+            unavailable.append("watchlist_quote_failed")
 
     for w in wl:
         code = w["code"]
@@ -4232,7 +4238,7 @@ def watch():
                 "source": None, "main_net": None, "main_net_pct": None,
                 "big_net": None, "super_net": None, "latest_date": None,
             }
-        watchlist.append({**w, "fund": fund})
+        watchlist.append({**w, "fund": fund, "quote": _quote_payload(quote_by_code.get(code))})
 
         # 资金流阈值预警（基于主力净流入占比，非价格）
         if isinstance(ff, dict) and ff.get("source") not in (None, "none"):
@@ -4277,6 +4283,7 @@ def watch():
         1 for w in watchlist
         if (w.get("fund") or {}).get("source") and (w["fund"]["source"] != "none")
     )
+    with_quote = sum(1 for w in watchlist if (w.get("quote") or {}).get("price") is not None)
     strong_cnt = sum(1 for a in alerts if a["level"] == "强")
     weak_cnt = sum(1 for a in alerts if a["level"] == "弱")
 
@@ -4287,12 +4294,14 @@ def watch():
         "summary": {
             "watch_count": len(watchlist),
             "with_fund": with_fund,
+            "with_quote": with_quote,
             "strong_count": strong_cnt,
             "weak_count": weak_cnt,
             "sector_available": len(sector_items) > 0,
         },
         "src_labels": {
             "watchlist_fund": "个股主力资金流(akshare/估算)",
+            "watchlist_quote": "个股实时行情(新浪)",
             "sector": "行业资金流(akshare)" if len(sector_items) > 0 else None,
         },
         "unavailable": unavailable,
@@ -6257,6 +6266,35 @@ def _morning_alr(code: str):
         return None
 
 
+def _quote_payload(qd) -> dict:
+    """实时行情 dict → 契约 quote（缺失全 null，不补 0；date 取行情自带时间戳）。"""
+    if not isinstance(qd, dict):
+        qd = None
+    price = _flt(qd.get("current")) if qd else None
+    prev = _flt(qd.get("prev_close")) if qd else None
+    high = _flt(qd.get("high")) if qd else None
+    low = _flt(qd.get("low")) if qd else None
+    change_amt = None
+    change_pct = None
+    amplitude = None
+    if price is not None and prev not in (None, 0):
+        change_amt = round(price - prev, 4)
+        change_pct = round((price - prev) / prev * 100, 2)
+    if prev not in (None, 0) and high is not None and low is not None:
+        amplitude = round((high - low) / prev * 100, 2)
+    dt = qd.get("datetime") if qd else None
+    return {
+        "price": price,
+        "prev_close": prev,
+        "change_amt": change_amt,
+        "change_pct": change_pct,
+        "amplitude": amplitude,
+        "volume": _flt(qd.get("volume")) if qd else None,
+        "amount": _flt(qd.get("amount")) if qd else None,
+        "date": (str(dt)[:10] or None) if dt else None,
+    }
+
+
 def _run_with_timeout(fn, seconds: float):
     """在守护线程内执行 fn，超时抛 TimeoutError（新闻抓取兜底，避免请求线程被网络挂死）。"""
     result: dict = {}
@@ -6374,35 +6412,15 @@ def morning_watchlist():
     items: list[dict] = []
     for w in wl[:limit]:
         code = w["code"]
-        qd = quotes.get(code) if isinstance(quotes.get(code), dict) else None
-        price = _flt(qd.get("current")) if qd else None
-        prev = _flt(qd.get("prev_close")) if qd else None
-        high = _flt(qd.get("high")) if qd else None
-        low = _flt(qd.get("low")) if qd else None
-        change_amt = None
-        change_pct = None
-        amplitude = None
-        if price is not None and prev not in (None, 0):
-            change_amt = round(price - prev, 4)
-            change_pct = round((price - prev) / prev * 100, 2)
-        if prev not in (None, 0) and high is not None and low is not None:
-            amplitude = round((high - low) / prev * 100, 2)
         basic = basics.get(code) if isinstance(basics.get(code), dict) else None
         pe = _flt(basic.get("pe_ttm")) if basic else None
         alr = _flt(alrs.get(code)) if alrs.get(code) is not None else None
-        dt = qd.get("datetime") if qd else None
         items.append({
             "code": code,
             "name": w.get("name"),
-            "price": price,
-            "change_amt": change_amt,
-            "change_pct": change_pct,
-            "amplitude": amplitude,
-            "volume": _flt(qd.get("volume")) if qd else None,
-            "amount": _flt(qd.get("amount")) if qd else None,
+            **_quote_payload(quotes.get(code)),
             "pe": pe,
             "alr": alr,
-            "date": (str(dt)[:10] or None) if dt else None,
         })
 
     data = {

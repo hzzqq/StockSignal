@@ -73,12 +73,28 @@ export const WatchFundSchema = z
   .catchall(z.unknown())
 export type WatchFund = z.infer<typeof WatchFundSchema>
 
+/** 逐只实时行情快照（/watch quote）：缺失字段为 null，前端「—」，不补 0。 */
+export const WatchQuoteSchema = z
+  .object({
+    price: z.number().nullable().optional(),
+    prev_close: z.number().nullable().optional(),
+    change_amt: z.number().nullable().optional(),
+    change_pct: z.number().nullable().optional(),
+    amplitude: z.number().nullable().optional(),
+    volume: z.number().nullable().optional(),
+    amount: z.number().nullable().optional(),
+    date: z.string().nullable().optional(),
+  })
+  .catchall(z.unknown())
+export type WatchQuote = z.infer<typeof WatchQuoteSchema>
+
 export const WatchlistItemSchema = z
   .object({
     code: z.string().nullable().optional(),
     name: z.string().nullable().optional(),
     note: z.string().nullable().optional(),
     fund: WatchFundSchema.optional(),
+    quote: WatchQuoteSchema.optional(),
   })
   .catchall(z.unknown())
 export type WatchlistItem = z.infer<typeof WatchlistItemSchema>
@@ -97,6 +113,7 @@ export const WatchSummarySchema = z
   .object({
     watch_count: z.number().nullable().optional(),
     with_fund: z.number().nullable().optional(),
+    with_quote: z.number().nullable().optional(),
     strong_count: z.number().nullable().optional(),
     weak_count: z.number().nullable().optional(),
     sector_available: z.boolean().nullable().optional(),
@@ -113,6 +130,7 @@ export const WatchSchema = z
     src_labels: z
       .object({
         watchlist_fund: z.string().nullable().optional(),
+        watchlist_quote: z.string().nullable().optional(),
         sector: z.string().nullable().optional(),
       })
       .catchall(z.unknown())
