@@ -85,7 +85,7 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 量化工具
   '30_策略回测.py': {
     to: '/backtest',
-    note: '部分迁移：v1 有四策略（含 GMMA 双趋势共振）+ 每日选股批量回测；v2 /backtest 仅多因子/均线交叉/事件驱动三策略的单标的回测，GMMA 与批量回测未迁',
+    note: '已迁移：v2 /backtest 承接四策略（多因子/均线交叉/事件驱动/GMMA 双趋势共振）+ 每日选股批量回测（GET /read/backtest-daily-picker，支持 multi_factor/dual_trend，最多 1000 只池）；无数据如实 available=false',
   },
   '71_因子分析.py': { to: '/factor' },
   '72_六维评分.py': { to: '/stock/six-dim' },

@@ -108,6 +108,8 @@ _VALIDATION_ONLY_400 = {
     # morning-watchlist 的 limit 缺省 30（合法），400 只在显式传非法值时触发；
     # 缺参请求照样 200，属 validation-only。
     "/api/v2/read/morning-watchlist",
+    # backtest-daily-picker 所有参数都有默认值；400 只在显式传非法值时触发。
+    "/api/v2/read/backtest-daily-picker",
 }
 
 

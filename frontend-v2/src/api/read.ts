@@ -20,6 +20,7 @@ import {
   FactorAnalysisSchema,
   EventBacktestSchema,
   BacktestSchema,
+  DailyPickerResultSchema,
   MarketPanoramaSchema,
   PortfolioSchema,
   PositionAllocationSchema,
@@ -75,6 +76,7 @@ import {
   type FactorAnalysis,
   type EventBacktest,
   type Backtest,
+  type DailyPickerResult,
   type MarketPanorama,
   type Portfolio,
   type PositionAllocation,
@@ -368,7 +370,7 @@ export interface BacktestParams {
   strategy?: string
 }
 
-/** GET /api/v2/read/backtest —— 单标的多因子/均线/事件驱动回测（30 页策略回测 V2 化） */
+/** GET /api/v2/read/backtest —— 单标的回测（30 页策略回测 V2 化；策略含 dual_trend） */
 export function getBacktest(params: BacktestParams): Promise<Backtest> {
   const q = new URLSearchParams()
   q.set('ticker', params.ticker.trim())
@@ -376,6 +378,32 @@ export function getBacktest(params: BacktestParams): Promise<Backtest> {
   if (params.end) q.set('end', params.end)
   q.set('strategy', params.strategy ?? 'multi_factor')
   return readValidated(`backtest?${q.toString()}`, BacktestSchema)
+}
+
+export interface DailyPickerParams {
+  start?: string
+  end?: string
+  stock_pool_size?: number
+  top_k?: number
+  hold_days?: number
+  min_score?: number
+  strategy?: 'multi_factor' | 'dual_trend'
+  max_workers?: number
+}
+
+/** GET /api/v2/read/backtest-daily-picker —— 每日选股批量回测（30 页 v2 补全）。
+ *  池评分重计算，可能耗时 1-3 分钟；无有效数据 available=false + reason。 */
+export function getDailyPickerBacktest(params: DailyPickerParams = {}): Promise<DailyPickerResult> {
+  const q = new URLSearchParams()
+  if (params.start) q.set('start', params.start)
+  if (params.end) q.set('end', params.end)
+  q.set('stock_pool_size', String(params.stock_pool_size ?? 100))
+  q.set('top_k', String(params.top_k ?? 5))
+  q.set('hold_days', String(params.hold_days ?? 1))
+  q.set('min_score', String(params.min_score ?? 40))
+  q.set('strategy', params.strategy ?? 'multi_factor')
+  q.set('max_workers', String(params.max_workers ?? 4))
+  return readValidated(`backtest-daily-picker?${q.toString()}`, DailyPickerResultSchema)
 }
 
 // ───────── 市场全景 / 状态机（market-panorama：regime_report + shepherd 广度）─────────

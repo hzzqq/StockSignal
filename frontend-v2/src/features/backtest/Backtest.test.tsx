@@ -8,13 +8,15 @@ import type { Backtest as BacktestData } from '@/api/schemas/read'
 // 隔离真实 API：只替换 getBacktest；图表组件在 jsdom 不可用，mock 为 null。
 vi.mock('@/api/read', () => ({
   getBacktest: vi.fn(),
+  getDailyPickerBacktest: vi.fn(),
 }))
 vi.mock('@/shared/charts/EChart', () => ({
   EChart: () => null,
 }))
 
-import { getBacktest } from '@/api/read'
+import { getBacktest, getDailyPickerBacktest } from '@/api/read'
 const mocked = vi.mocked(getBacktest)
+const mockedPicker = vi.mocked(getDailyPickerBacktest)
 
 function renderWithClient(ui: ReactElement) {
   const client = new QueryClient({
@@ -56,6 +58,7 @@ const okData: BacktestData = {
 
 beforeEach(() => {
   mocked.mockReset()
+  mockedPicker.mockReset()
 })
 
 
@@ -66,6 +69,37 @@ async function expandCard(name: RegExp | string) {
 }
 
 describe('Backtest 三态 + 字段渲染', () => {
+  it('每日选股批量回测：点击后渲染汇总/推荐/收益记录（dual_trend 可选）', async () => {
+    mocked.mockResolvedValue(okData)
+    mockedPicker.mockResolvedValue({
+      available: true,
+      reason: null,
+      params: { strategy: 'dual_trend' },
+      summary: {
+        total_days: 2, avg_daily_return_pct: 1.25, total_return_pct: 2.5,
+        win_day_pct: 100, total_picks: 2, win_pick_pct: 100,
+      },
+      latest_picks: [{ date: '2026-03-02', code: '600519', name: '贵州茅台', score: 90, buy_price: 1500, rsi2: 30, rsi14: 60 }],
+      prev_picks: [{ date: '2026-03-01', code: '600000', name: '浦发银行', score: 80, buy_price: 10, rsi2: 20, rsi14: 50 }],
+      returns: [
+        { date: '2026-03-01', cumulative_return_pct: 1, avg_return_pct: 1 },
+        { date: '2026-03-02', cumulative_return_pct: 2.5, avg_return_pct: 1.5 },
+      ],
+      picks: [{ date: '2026-03-02', code: '600519', name: '贵州茅台', score: 90, buy_price: 1500, sell_price: 1510, hold_return_pct: 0.67, rsi2: 30, rsi14: 60 }],
+      date: '2026-03-02',
+      note: '演示：历史模拟',
+    })
+    renderWithClient(<Backtest />)
+    fireEvent.click(await screen.findByText('🚀 开始选股回测'))
+    expect(await screen.findByText('个股胜率')).toBeTruthy()
+    expect(screen.getAllByText('100.00%').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('贵州茅台').length).toBeGreaterThan(0)
+    // React Query 会以 (variables, context) 两个参数调用 mutationFn，只看首个变量参数
+    expect(mockedPicker.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ strategy: 'multi_factor' }),
+    )
+  })
+
   it('loading 显示加载中占位', () => {
     mocked.mockImplementation(() => new Promise<never>(() => {}))
     renderWithClient(<Backtest />)

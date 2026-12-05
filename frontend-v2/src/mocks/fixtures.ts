@@ -3838,6 +3838,31 @@ export const eventFactorSignalUnavailable = {
   reason: '演示：模型 ev 无信号文件',
   note: '演示数据（MSW），非真实事件因子。',
 }
+export const dailyPickerBacktest = {
+  available: true,
+  reason: null,
+  params: { strategy: 'dual_trend', stock_pool_size: 100, top_k: 5 },
+  summary: {
+    total_days: 2, avg_daily_return_pct: 1.25, total_return_pct: 2.5,
+    win_day_pct: 100, total_picks: 2, win_pick_pct: 100,
+  },
+  latest_picks: [
+    { date: '2026-03-02', code: '600519', name: '贵州茅台', score: 90, buy_price: 1500, rsi2: 30, rsi14: 60 },
+  ],
+  prev_picks: [
+    { date: '2026-03-01', code: '600000', name: '浦发银行', score: 80, buy_price: 10, rsi2: 20, rsi14: 50 },
+  ],
+  returns: [
+    { date: '2026-03-01', cumulative_return_pct: 1, avg_return_pct: 1 },
+    { date: '2026-03-02', cumulative_return_pct: 2.5, avg_return_pct: 1.5 },
+  ],
+  picks: [
+    { date: '2026-03-02', code: '600519', name: '贵州茅台', score: 90, buy_price: 1500, sell_price: 1510, hold_return_pct: 0.67, rsi2: 30, rsi14: 60 },
+  ],
+  date: '2026-03-02',
+  note: '演示数据（MSW）：历史模拟，非未来收益保证。',
+}
+
 export const eventCompare = {
   available: true,
   reason: null,

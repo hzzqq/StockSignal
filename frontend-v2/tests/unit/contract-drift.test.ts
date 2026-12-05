@@ -81,6 +81,7 @@ const fixturePairs: Pair[] = [
   { name: 'market-sentiment', schema: R.MarketSentimentSchema, samples: [F.marketSentiment] },
   { name: 'factor-analysis', schema: R.FactorAnalysisSchema, samples: [F.factorAnalysis] },
   { name: 'backtest', schema: R.BacktestSchema, samples: [F.backtest] },
+  { name: 'backtest-daily-picker', schema: R.DailyPickerResultSchema, samples: [F.dailyPickerBacktest] },
   { name: 'market-panorama', schema: R.MarketPanoramaSchema, samples: [F.marketPanorama] },
   { name: 'portfolio', schema: R.PortfolioSchema, samples: [F.portfolio] },
   // 98 仓位落地（V2 化）：ok + 诚实降级空态（无分配、Σ权重为 null，绝不补零）

@@ -173,3 +173,57 @@ export const BacktestSchema = z
   .catchall(z.unknown())
 export type Backtest = z.infer<typeof BacktestSchema>
 
+// ───────── 每日选股批量回测（backtest-daily-picker / 30 页 v2 补全）─────────
+export const DailyPickerRowSchema = z
+  .object({
+    date: z.string().nullable().optional(),
+    code: z.string().nullable().optional(),
+    name: z.string().nullable().optional(),
+    score: z.number().nullable().optional(),
+    buy_price: z.number().nullable().optional(),
+    sell_price: z.number().nullable().optional(),
+    hold_return_pct: z.number().nullable().optional(),
+    rsi2: z.number().nullable().optional(),
+    rsi14: z.number().nullable().optional(),
+    reasons: z.unknown().optional(),
+  })
+  .catchall(z.unknown())
+export type DailyPickerRow = z.infer<typeof DailyPickerRowSchema>
+
+export const DailyPickerReturnSchema = z
+  .object({
+    date: z.string().nullable().optional(),
+    cumulative_return_pct: z.number().nullable().optional(),
+    avg_return_pct: z.number().nullable().optional(),
+  })
+  .catchall(z.unknown())
+export type DailyPickerReturn = z.infer<typeof DailyPickerReturnSchema>
+
+export const DailyPickerSummarySchema = z
+  .object({
+    total_days: z.number().nullable().optional(),
+    avg_daily_return_pct: z.number().nullable().optional(),
+    total_return_pct: z.number().nullable().optional(),
+    win_day_pct: z.number().nullable().optional(),
+    total_picks: z.number().nullable().optional(),
+    win_pick_pct: z.number().nullable().optional(),
+  })
+  .catchall(z.unknown())
+export type DailyPickerSummary = z.infer<typeof DailyPickerSummarySchema>
+
+export const DailyPickerResultSchema = z
+  .object({
+    available: z.boolean(),
+    reason: z.string().nullable().optional(),
+    params: z.record(z.string(), z.unknown()).optional(),
+    summary: DailyPickerSummarySchema.nullable().optional(),
+    latest_picks: z.array(DailyPickerRowSchema).optional(),
+    prev_picks: z.array(DailyPickerRowSchema).optional(),
+    returns: z.array(DailyPickerReturnSchema).optional(),
+    picks: z.array(DailyPickerRowSchema).optional(),
+    date: z.string().nullable().optional(),
+    note: z.string().nullable().optional(),
+  })
+  .catchall(z.unknown())
+export type DailyPickerResult = z.infer<typeof DailyPickerResultSchema>
+

@@ -261,6 +261,7 @@ export const handlers = [
     if (!/^\d{6}$/.test(code)) return invalidParam('code 非法（须为 6 位数字股票代码）')
     return ok({ ...fixtures.eventFactorSignal, symbol: code })
   }),
+  http.get('/api/v2/read/backtest-daily-picker', () => ok(fixtures.dailyPickerBacktest)),
   http.get('/api/v2/read/event-compare', () => ok(fixtures.eventCompare)),
   http.get('/api/v2/read/event-long-list', ({ request }) => {
     const raw = new URL(request.url).searchParams.get('limit')

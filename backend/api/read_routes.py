@@ -3432,7 +3432,9 @@ _BT_NOTE = (
     "单标的独立回测；取数为空时诚实返回 insufficient_data 而非补零曲线；"
     "total_return/sharpe/win_rate 等口径与 modules.backtest.BacktestResult 一致。"
 )
-_BT_STRATEGIES = ("event_driven", "ma_cross", "multi_factor")
+_BT_STRATEGIES = ("event_driven", "ma_cross", "multi_factor", "dual_trend")
+_DAILY_PICKER_STRATEGIES = ("multi_factor", "dual_trend")
+_DAILY_PICKER_TIMEOUT = 180  # 每日选股批量回测：池子评分重计算，单独放宽硬边界
 
 
 @bp.get("/backtest")
@@ -3532,6 +3534,145 @@ def backtest():
         "note": _BT_NOTE,
     }
     return ok(data=_sanitize(data), message="backtest")
+
+
+def _picker_int(name: str, default: int, lo: int, hi: int):
+    """解析并钳制整数 query 参数；非法 -> (None, error_response)。"""
+    raw = request.args.get(name)
+    if raw is None or raw == "":
+        return default, None
+    try:
+        v = int(raw)
+    except (TypeError, ValueError):
+        return None, fail(message=f"{name} 非法（须为整数）", code="invalid_param", http_status=400)
+    if v < lo or v > hi:
+        return None, fail(message=f"{name} 超出范围（{lo}~{hi}）", code="invalid_param", http_status=400)
+    return v, None
+
+
+def _picker_rows(df, cols: tuple[str, ...], limit: int | None = None) -> list[dict]:
+    """DataFrame -> 契约 rows（缺列补 None；NaN/NaT 由 _sanitize 统一转 null）。"""
+    if df is None or getattr(df, "empty", True):
+        return []
+    out: list[dict] = []
+    take = df.head(limit) if limit else df
+    for _, r in take.iterrows():
+        rec = {}
+        for c in cols:
+            v = r.get(c)
+            if c in ("date", "选股日期") and v is not None and not pd.isna(v):
+                rec[c] = str(v)[:10]
+            else:
+                rec[c] = v
+        out.append(rec)
+    return out
+
+
+@bp.get("/backtest-daily-picker")
+@jwt_required
+def backtest_daily_picker():
+    """每日选股批量回测（30 页 v2 补全，支持 multi_factor / dual_trend）。
+
+    GET ...?start=2026-11-01&end=2026-12-01&stock_pool_size=100&top_k=5&hold_days=1
+              &min_score=40&strategy=multi_factor&max_workers=4
+    复用 modules.backtest.Backtester.daily_picker_backtest；池评分重计算，单独 180s 硬边界。
+    无有效数据 / 异常 → 200 + available=false + reason，不编造推荐或收益曲线。
+    """
+    start = (request.args.get("start") or "").strip()
+    end = (request.args.get("end") or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", start):
+        start = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", end):
+        end = datetime.now().strftime("%Y-%m-%d")
+
+    pool_size, err = _picker_int("stock_pool_size", 100, 50, 1000)
+    if err:
+        return err
+    top_k, err = _picker_int("top_k", 5, 1, 20)
+    if err:
+        return err
+    hold_days, err = _picker_int("hold_days", 1, 1, 10)
+    if err:
+        return err
+    min_score, err = _picker_int("min_score", 40, 0, 100)
+    if err:
+        return err
+    max_workers, err = _picker_int("max_workers", 4, 2, 16)
+    if err:
+        return err
+
+    strategy = (request.args.get("strategy") or "multi_factor").strip()
+    if strategy not in _DAILY_PICKER_STRATEGIES:
+        return fail(message="strategy 非法（仅支持 multi_factor / dual_trend）",
+                    code="invalid_param", http_status=400)
+
+    params = {
+        "start": start, "end": end, "stock_pool_size": pool_size, "top_k": top_k,
+        "hold_days": hold_days, "min_score": min_score, "strategy": strategy,
+        "max_workers": max_workers,
+    }
+    try:
+        from modules.backtest import Backtester
+        from modules.timeout_exec import run_with_timeout
+
+        bt = Backtester()
+        res = run_with_timeout(
+            lambda: bt.daily_picker_backtest(
+                start=start, end=end, stock_pool_size=pool_size, top_k=top_k,
+                hold_days=hold_days, min_score=min_score, max_workers=max_workers,
+                strategy=strategy,
+            ),
+            timeout=_DAILY_PICKER_TIMEOUT,
+        )
+    except Exception as e:  # noqa: BLE001 - 重计算失败诚实降级，不 500
+        return ok(data=_sanitize({
+            "available": False,
+            "reason": f"选股回测失败：{type(e).__name__}: {e}"[:180],
+            "params": params, "summary": None, "latest_picks": [], "prev_picks": [],
+            "returns": [], "picks": [], "date": None,
+            "note": "每日选股回测为历史模拟，非未来收益保证；无有效数据时不编造。",
+        }), message="backtest-daily-picker")
+
+    if res is None:
+        return ok(data=_sanitize({
+            "available": False,
+            "reason": "选股回测执行失败或超时（详见后端日志），未产生结果",
+            "params": params, "summary": None, "latest_picks": [], "prev_picks": [],
+            "returns": [], "picks": [], "date": None,
+            "note": "每日选股回测为历史模拟，非未来收益保证；无有效数据时不编造。",
+        }), message="backtest-daily-picker")
+
+    if getattr(res, "returns_df", None) is None or res.returns_df.empty:
+        return ok(data=_sanitize({
+            "available": False,
+            "reason": "未产生有效数据，请扩大日期范围或增加股票池大小",
+            "params": params, "summary": None, "latest_picks": [], "prev_picks": [],
+            "returns": [], "picks": [], "date": None,
+            "note": "每日选股回测为历史模拟，非未来收益保证；无有效数据时不编造。",
+        }), message="backtest-daily-picker")
+
+    highlight_cols = ("date", "code", "name", "score", "buy_price", "sell_price",
+                      "hold_return_pct", "rsi2", "rsi14", "reasons")
+    latest = res.latest_picks(n=top_k)
+    prev = res.prev_picks(n=top_k)
+    returns = _picker_rows(res.returns_df, ("date", "cumulative_return_pct", "avg_return_pct"))
+    picks_all = res.picks_df.sort_values("date", ascending=False) if "date" in res.picks_df.columns else res.picks_df
+    picks = _picker_rows(picks_all, highlight_cols, limit=500)
+
+    data = {
+        "available": True,
+        "reason": None,
+        "params": params,
+        "summary": res.summary(),
+        "latest_picks": _picker_rows(latest, highlight_cols),
+        "prev_picks": _picker_rows(prev, highlight_cols),
+        "returns": returns,
+        "picks": picks,
+        "date": returns[-1]["date"] if returns else None,
+        "note": ("每日选股回测：逐日从股票池评分取 top_k，历史模拟，非未来收益保证；"
+                 "dual_trend 为纯趋势策略（GMMA+一目+ADX），不依赖 RSI 低位。"),
+    }
+    return ok(data=_sanitize(data), message="backtest-daily-picker")
 
 
 # ───────── 市场全景 / 状态机（G3：regime_report + shepherd 广度）─────────

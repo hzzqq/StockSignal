@@ -65,7 +65,8 @@ describe('30 · 策略回测', () => {
       </Providers>,
     )
     expect(await screen.findByText('策略回测')).toBeTruthy()
-    fireEvent.change(screen.getByLabelText(/策略/), { target: { value: 'ma_cross' } })
+    // 精确匹配「策略」：页面下方新增每日选股面板的「选股策略」标签，regex 会多命中
+    fireEvent.change(screen.getByLabelText('策略'), { target: { value: 'ma_cross' } })
     fireEvent.click(screen.getByRole('button', { name: '运行回测' }))
     // 回显请求参数：后端返回 strategy=ma_cross → 摘要行显示「策略 均线交叉」
     expect(
