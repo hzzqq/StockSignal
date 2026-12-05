@@ -7,6 +7,7 @@ import { buildFiveDimRadarOption, fiveDimMissing } from './FiveDimRadar'
 import { NewsSentiment } from './NewsSentiment'
 import { SectorAnalysis } from './SectorAnalysis'
 import { DataPerspective } from './DataPerspective'
+import { FactorLists, buildLogicLists, buildRiseFallFactors } from './FactorLists'
 
 vi.mock('../scoreTask', () => ({
   useCompositeTask: vi.fn(),
@@ -41,6 +42,9 @@ const full: CompositeResult = {
   pos_pct: 70,
   neg_pct: 20,
   trend: { arrangement: '多头排列', trend_score: 68 },
+  volume_info: { vol_ratio: 1.45, volume_price_label: '温和放量', volume_price_score: 62 },
+  momentum: { returns: { '5日': 3.2, '20日': 8.4 }, momentum_score: 66, momentum_label: '偏强' },
+  patterns: ['MACD金叉', '均线金叉'],
   news_rows: [
     { date: '2026-12-04', title: '贵州茅台发布年度经营公告', sentiment: '正面', score: 0.72 },
     { date: '2026-12-03', title: '白酒板块获北向资金净买入', sentiment: '正面', score: 0.61 },
@@ -247,5 +251,68 @@ describe('数据透视（20/24 补）', () => {
   it('量能字段缺失 → 诚实提示，不把缺失当 0', () => {
     render(<DataPerspective result={{ ...full, vol_now: null }} />)
     expect(screen.getByText(/量能数据未完整返回/)).toBeTruthy()
+  })
+})
+
+describe('多空归因（20/24 补）', () => {
+  it('利好清单：多头排列/放量/板块/新闻/收益/形态均命中，前两名标核心', () => {
+    const { rise } = buildRiseFallFactors(full)
+    const titles = rise.map((f) => f.title)
+    expect(titles).toContain('均线多头排列')
+    expect(titles).toContain('量能明显放大')
+    expect(titles).toContain('所属板块强势')
+    expect(titles).toContain('正面新闻催化')
+    expect(titles).toContain('近期收益为正')
+    expect(titles).toContain('K线形态积极：MACD金叉')
+    expect(rise[0].tag).toBe('核心')
+    expect(rise[1].tag).toBe('核心')
+  })
+
+  it('利空清单：负面新闻压制命中；看空/空头数据触发致命风险', () => {
+    const { fall } = buildRiseFallFactors(full)
+    expect(fall.map((f) => f.title)).toContain('负面新闻压制')
+
+    const bear = {
+      ...full,
+      verdict: '看空',
+      trend: { arrangement: '空头排列', trend_score: 30 },
+      volume_info: { vol_ratio: 0.6 },
+      sector_score: 28,
+      technical_profile: { short: 30, mid: 40, long: 45, composite: 35 },
+    }
+    const bearFactors = buildRiseFallFactors(bear)
+    expect(bearFactors.fall.map((f) => f.title)).toEqual(
+      expect.arrayContaining(['均线空头排列', '趋势动能偏弱', '量能持续萎缩', '所属板块弱势', '短中期共振向下']),
+    )
+
+    const { fatal } = buildLogicLists(bear)
+    expect(fatal.map((f) => f.title)).toEqual(
+      expect.arrayContaining(['空头共振+流动性枯竭', '板块系统性走弱']),
+    )
+  })
+
+  it('利好逻辑/利空逻辑/致命风险按 verdict 与真实字段生成', () => {
+    const bull = buildLogicLists(full)
+    expect(bull.riseLogic.map((f) => f.title)).toContain('综合研判看多')
+    expect(bull.fallLogic.map((f) => f.title)).toContain('负面事件压制')
+    expect(bull.fatal.map((f) => f.title)).toContain('暂未识别到致命风险')
+
+    const bear = buildLogicLists({ ...full, verdict: '看空' })
+    expect(bear.fallLogic.map((f) => f.title)).toContain('综合研判看空')
+  })
+
+  it('渲染利好/利空清单、逻辑与致命风险卡', () => {
+    render(<FactorLists result={full} />)
+
+    expect(screen.getByText('🧩 情报面 · 多空归因')).toBeTruthy()
+    expect(screen.getByText('利好清单（全集）')).toBeTruthy()
+    expect(screen.getByText('利空清单（全集）')).toBeTruthy()
+    expect(screen.getByText('利好逻辑')).toBeTruthy()
+    expect(screen.getByText('利空逻辑')).toBeTruthy()
+    expect(screen.getByText('致命风险（必须盯死）')).toBeTruthy()
+    expect(screen.getByText('均线多头排列')).toBeTruthy()
+    expect(screen.getByText('负面新闻压制')).toBeTruthy()
+    expect(screen.getByText('综合研判看多')).toBeTruthy()
+    expect(screen.getAllByText('核心').length).toBeGreaterThanOrEqual(2)
   })
 })

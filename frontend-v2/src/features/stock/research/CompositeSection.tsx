@@ -5,6 +5,7 @@ import { FiveDimPanel } from './FiveDimRadar'
 import { BattlePlan } from './BattlePlan'
 import { DataPerspective } from './DataPerspective'
 import { NewsSentiment } from './NewsSentiment'
+import { FactorLists } from './FactorLists'
 import { SectorAnalysis } from './SectorAnalysis'
 
 // ───────── 五维综合（analysis 异步任务，scoreTask.ts 模块级轮询）─────────
@@ -160,6 +161,7 @@ export function CompositeSection({ code }: { code: string }) {
       {/* 数据透视 / 新闻情绪明细 / 板块分析（2026-12-05 补），顺序对齐 v1 深度分析仪表盘 */}
       <DataPerspective result={r} />
       <NewsSentiment result={r} />
+      <FactorLists result={r} />
       <SectorAnalysis result={r} />
       {/* 作战计划：价格刻度 + A/B 方案 + 风控清单 + 风险铁律 */}
       <BattlePlan result={r} />

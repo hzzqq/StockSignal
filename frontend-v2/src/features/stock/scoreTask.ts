@@ -113,6 +113,42 @@ const CompositeTechProfileSchema = z
   })
   .catchall(z.unknown())
 
+const CompositeVolumeSchema = z
+  .object({
+    vol_ratio: z.number().nullable().optional(),
+    volume_price_label: z.string().nullable().optional(),
+    volume_price_score: z.number().nullable().optional(),
+  })
+  .catchall(z.unknown())
+
+const CompositeMomentumSchema = z
+  .object({
+    returns: z
+      .object({
+        '5日': z.number().nullable().optional(),
+        '20日': z.number().nullable().optional(),
+      })
+      .catchall(z.unknown())
+      .nullable()
+      .optional(),
+    momentum_score: z.number().nullable().optional(),
+    momentum_label: z.string().nullable().optional(),
+  })
+  .catchall(z.unknown())
+
+/** technical.detect_patterns 返回 dict 列表；兼容旧版字符串，统一取 name 做关键词匹配。 */
+const CompositePatternSchema = z.union([
+  z.string(),
+  z
+    .object({
+      name: z.string().nullable().optional(),
+      bias: z.string().nullable().optional(),
+      desc: z.string().nullable().optional(),
+      date: z.string().nullable().optional(),
+    })
+    .catchall(z.unknown()),
+])
+
 export const CompositeResultSchema = z.object({
   ticker: z.string().optional(),
   display_name: z.string().nullable().optional(),
@@ -138,6 +174,9 @@ export const CompositeResultSchema = z.object({
   pos_pct: z.number().nullable().optional(),
   neg_pct: z.number().nullable().optional(),
   trend: CompositeTrendSchema.nullable().optional(),
+  volume_info: CompositeVolumeSchema.nullable().optional(),
+  momentum: CompositeMomentumSchema.nullable().optional(),
+  patterns: z.array(CompositePatternSchema).optional(),
   sector_analysis: CompositeSectorSchema.nullable().optional(),
   // ── 20/24 新闻情绪明细 / 板块分析 / 数据透视（2026-12-05 补）──
   news_rows: z.array(CompositeNewsRowSchema).optional(),

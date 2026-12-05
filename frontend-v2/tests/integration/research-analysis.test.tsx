@@ -70,5 +70,8 @@ describe('20/24 · 五维加权雷达 + 作战计划', () => {
     expect(screen.getByText('📊 板块分析')).toBeTruthy()
     expect(screen.getByText('贵州茅台发布年度经营公告')).toBeTruthy()
     expect(screen.getByText('白酒')).toBeTruthy()
+    expect(screen.getByText('🧩 情报面 · 多空归因')).toBeTruthy()
+    expect(screen.getByText('利好清单（全集）')).toBeTruthy()
+    expect(screen.getByText('致命风险（必须盯死）')).toBeTruthy()
   })
 })

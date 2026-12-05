@@ -3749,6 +3749,9 @@ export const analysisTaskResult = {
   pos_pct: 70,
   neg_pct: 20,
   trend: { arrangement: '多头排列', trend_score: 68 },
+  volume_info: { vol_ratio: 1.45, volume_price_label: '温和放量', volume_price_score: 62 },
+  momentum: { returns: { '5日': 3.2, '20日': 8.4 }, momentum_score: 66, momentum_label: '偏强' },
+  patterns: ['MACD金叉', '均线金叉'],
   news_rows: [
     { date: '2026-12-04', title: '贵州茅台发布年度经营公告', sentiment: '正面', score: 0.72 },
     { date: '2026-12-03', title: '白酒板块获北向资金净买入', sentiment: '正面', score: 0.61 },
