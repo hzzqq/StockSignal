@@ -17,7 +17,8 @@ interface UploadedPreview {
 }
 
 /**
- * 99 决策问答（v2 native /review-notes）：逐日复盘笔记（51 页复盘段的原文 md）。
+ * 51 每日晨报 / 复盘笔记（v2 /review-notes）：逐日复盘笔记（51 页复盘段的原文 md）。
+ * 2026-12-05 B5：99 决策问答已降级 v1-only，本页不再冒充决策问答。
  * 复用 /review-notes?date=。诚实红线：本地若无该日期复盘笔记（review_notes_<date>.md 缺失），
  * 后端返回 not_found → 页面显「该日期暂无复盘笔记」，不编造内容；内容按纯文本呈现（不引入 markdown 依赖）。
  * 注：本环境尚未生成任何 review_notes 文件，故默认即诚实空态；若日后生成则自动显示。
@@ -132,7 +133,7 @@ export function ReviewNotes() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">决策问答</SectionTitle>
+      <SectionTitle as="h2">复盘笔记</SectionTitle>
       <p className="text-xs text-sf-ink-3">
         {`逐日复盘笔记（只读视图）。本地若无该日期复盘笔记，会如实显示「暂无」，`}
         <LeadText>不编造</LeadText>

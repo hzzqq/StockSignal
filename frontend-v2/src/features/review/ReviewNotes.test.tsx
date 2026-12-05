@@ -53,7 +53,7 @@ function pickFile(file: File) {
  * 图片上传（51 晨报 parity）用例：前置校验不发请求 / 成功追加 markdown 链接 /
  * objectURL 本次会话预览 / 服务端失败原样展示。
  */
-describe('ReviewNotes · 99 决策问答 · 复盘笔记只读视图', () => {
+describe('ReviewNotes · 51 复盘笔记只读视图（99 决策问答已降级 v1-only）', () => {
   it('ok → 渲染「复盘笔记 · 日期」+ 内容原文（纯文本，不引入 markdown）', async () => {
     mocked.mockResolvedValue({ date: '2026-09-21', content: '# 复盘\n今日缩量。' })
     renderWithClient(<ReviewNotes />)

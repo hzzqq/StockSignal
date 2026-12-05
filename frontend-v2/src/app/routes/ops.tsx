@@ -113,7 +113,8 @@ const meRoute = createRoute({
   component: LazyMe,
 })
 
-// 99 决策问答（v2 native，旧 99 决策问答页）：逐日复盘笔记（只读，缺失即诚实空态）。
+// 51 每日晨报 / 复盘笔记：逐日复盘笔记（只读，缺失即诚实空态）。
+// 2026-12-05 B5：99 决策问答已降级 v1-only，本路由不再标为 99 的等价页。
 const reviewNotesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/review-notes',

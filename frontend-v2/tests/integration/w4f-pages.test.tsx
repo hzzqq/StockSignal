@@ -215,8 +215,10 @@ describe('W4-F · 接线守卫（源码真扫）', () => {
     const c = statusCounts()
     expect(c.native + c.data + c['v1-only'] + c['v1-pinned']).toBe(V1_PAGES.length)
     expect(c.native).toBeGreaterThan(17)
-    // parity B：63 由 /temperature-backtest 真承接，v1-only 归零
-    expect(V1_PAGES.filter((p) => mappingOf(p).status === 'v1-only').map((p) => p.file)).toEqual([])
+    // 2026-12-05 B5 后按老板指示降级：32 智能选股 / 99 决策问答 回落 v1-only
+    expect(
+      V1_PAGES.filter((p) => mappingOf(p).status === 'v1-only').map((p) => p.file).sort(),
+    ).toEqual(['32_智能选股.py', '99_决策问答.py'].sort())
   })
 
   it('新页已并入语义分组：NAV 6 组 / 每组 ≤12 项 / 图标与路径唯一', () => {

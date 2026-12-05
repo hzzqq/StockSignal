@@ -1,4 +1,7 @@
+import { useState } from 'react'
+import { useQueries } from '@tanstack/react-query'
 import type { WatchlistItem, WatchAlert, SectorItem } from '@/api/schemas/read'
+import { getSixDim } from '@/api/stock'
 import { useWatch } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
@@ -81,6 +84,16 @@ function sourceLabel(source: unknown): string {
   return '缺失'
 }
 
+/** 六维中文名（仅用于「缺失维」展示，顺序无关）。 */
+const DIM_CN: Record<string, string> = {
+  technical: '技术',
+  capital: '资金',
+  value: '价值',
+  growth: '成长',
+  fundamental: '基本面',
+  cycle: '周期',
+}
+
 // 板块异动内联条：宽度按 |净额| 相对最大值的比例。
 function sectorBarWidth(net: unknown, maxAbs: number): number {
   const v = Math.abs(nz(net))
@@ -111,6 +124,37 @@ export function Watch() {
     .filter((w) => isNum(w.quote?.price))
     .slice()
     .sort((a, b) => chgOf(b) - chgOf(a))
+
+  // 批量体检（B5 / v1 34 迁移）：复用 /stock/six-dim 单股端点，最多扫 20 只。
+  // 仅用户点「开始体检」后才发请求，避免进页就 fan-out。
+  const [scanning, setScanning] = useState(false)
+  const scanCodes = watchlist
+    .map((w) => w.code)
+    .filter((c): c is string => !!c && /^\d{6}$/.test(c))
+    .slice(0, 20)
+  const sixQueries = useQueries({
+    queries: scanCodes.map((code) => ({
+      queryKey: ['read', 'six-dim', code],
+      queryFn: () => getSixDim(code),
+      enabled: scanning,
+      staleTime: 5 * 60_000,
+      retry: false,
+    })),
+  })
+  const sixRows = scanCodes.map((code, i) => ({
+    code,
+    name: watchlist.find((w) => w.code === code)?.name,
+    q: sixQueries[i],
+  }))
+  const sixLoading = scanning && sixQueries.some((x) => x.isLoading || x.isFetching)
+  const sortedSix = [...sixRows].sort((a, b) => {
+    const av = a.q.data?.overall
+    const bv = b.q.data?.overall
+    if (isNum(av) && isNum(bv)) return bv - av
+    if (isNum(av)) return -1
+    if (isNum(bv)) return 1
+    return 0
+  })
 
   return (
     <div className="watch">
@@ -203,6 +247,83 @@ export function Watch() {
                 {`数据源：${d?.src_labels?.watchlist_quote ?? '个股实时行情'}；行情为加载时点快照，非实时逐笔。`}
                 涨跌幅缺失的行不参与排序、也不补 0；红涨绿跌。
               </div>
+            </Card>
+
+            {/* 批量体检（v1 34 迁移）：复用 /stock/six-dim，最多 20 只 */}
+            <Card title="🩺 批量体检（六维评分）">
+              {watchlist.length === 0 ? (
+                <div className="text-xs text-sf-ink-3">
+                  当前账号暂无自选股，添加后可批量体检。
+                </div>
+              ) : scanCodes.length === 0 ? (
+                <div className="text-xs text-sf-ink-3">
+                  自选股代码不合法，暂无可体检标的。
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={sixLoading}
+                      onClick={() => {
+                        if (!scanning) setScanning(true)
+                        else sixQueries.forEach((x) => { void x.refetch() })
+                      }}
+                      className="rounded-tile border border-sf-line px-3 py-1.5 text-label text-sf-ink-2 hover:border-sf-accent disabled:opacity-50"
+                    >
+                      {scanning ? (sixLoading ? '体检中…' : '重新体检') : '🩺 开始批量体检'}
+                    </button>
+                    <span className="text-[11px] text-sf-ink-3">
+                      扫描前 {scanCodes.length} 只（最多 20）；复用 six-dim 端点
+                    </span>
+                  </div>
+                  {!scanning ? (
+                    <div className="mt-2 text-xs text-sf-ink-3">
+                      点击开始后并行计算六维评分；缺失维如实标注，不补 0。
+                    </div>
+                  ) : (
+                    <div className="mt-3 overflow-x-auto">
+                      <table className="w-full text-body border-collapse">
+                        <thead>
+                          <tr className="text-label text-sf-ink-3 border-b border-sf-line">
+                            <th className="text-left py-1 pr-2 font-medium">名称</th>
+                            <th className="text-left py-1 pr-2 font-medium">代码</th>
+                            <th className="text-right py-1 pr-2 font-medium">综合分</th>
+                            <th className="text-right py-1 pr-2 font-medium">覆盖</th>
+                            <th className="text-left py-1 pr-2 font-medium">缺失维</th>
+                            <th className="text-right py-1 pr-2 font-medium">数据日</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sortedSix.map(({ code, name, q: sq }) => {
+                            const data = sq.data
+                            const missing = data?.missing ?? []
+                            return (
+                              <tr key={`six-${code}`} className="border-b border-sf-line/60 hover:bg-sf-surface-2">
+                                <td className="py-1 pr-2">{name ?? '—'}</td>
+                                <td className="py-1 pr-2 font-mono">{code}</td>
+                                <td className="py-1 pr-2 text-right tabular-nums">
+                                  {sq.isError ? '失败' : fmtNum(data?.overall)}
+                                </td>
+                                <td className="py-1 pr-2 text-right tabular-nums">
+                                  {data ? `${data.coverage}/6` : '—'}
+                                </td>
+                                <td className="py-1 pr-2">
+                                  {data ? (missing.length ? missing.map((k) => DIM_CN[k] ?? k).join('、') : '无') : '—'}
+                                </td>
+                                <td className="py-1 pr-2 text-right text-sf-ink-3">{data?.date ?? '—'}</td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  <div className="mt-2 text-[11px] opacity-70">
+                    口径：六维各 0–100；缺失维不计入综合分、也不补 0；数据日取 K 线权威日期，取不到显示「—」。
+                  </div>
+                </>
+              )}
             </Card>
 
             {/* 自选股盯盘 */}

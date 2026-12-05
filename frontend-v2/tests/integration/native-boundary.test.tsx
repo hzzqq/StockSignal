@@ -153,10 +153,10 @@ describe('16 财报日历（/earnings-calendar）', () => {
   })
 })
 
-describe('99 决策问答（/review-notes）', () => {
+describe('复盘笔记（/review-notes；99 决策问答已于 B5 降级 v1-only）', () => {
   it('默认日期无复盘笔记（后端 not_found）→ 诚实空态，不编造内容', async () => {
     mount(<ReviewNotes />)
-    expect(screen.getByRole('heading', { name: '决策问答' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '复盘笔记' })).toBeTruthy()
     const dateInput = screen.getByDisplayValue('2026-09-21') as HTMLInputElement
     expect(dateInput).toBeTruthy()
     await waitFor(() => expect(screen.getByText('该日期暂无复盘笔记')).toBeTruthy(), { timeout: 5000 })

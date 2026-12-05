@@ -144,7 +144,7 @@ export const NAV: NavGroup[] = [
       { to: '/policy-transmission', label: '政策传导', icon: '📜' },
       { to: '/predictions', label: '预测校准日志', icon: '◴' },
       { to: '/xingchen', label: '星辰 AI 助手', icon: '🌟' },
-      { to: '/review-notes', label: '决策问答', icon: '❓' },
+      { to: '/review-notes', label: '复盘笔记', icon: '📝' },
       { to: '/forum', label: '股吧社区', icon: '💬' },
       { to: '/thesis', label: '毕设证据', icon: '🎓' },
     ],

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Watch } from './Watch'
@@ -9,8 +9,14 @@ vi.mock('@/api/read', () => ({
   getWatch: vi.fn(),
 }))
 
+vi.mock('@/api/stock', () => ({
+  getSixDim: vi.fn(),
+}))
+
 import { getWatch } from '@/api/read'
+import { getSixDim } from '@/api/stock'
 const mocked = vi.mocked(getWatch)
+const mSix = vi.mocked(getSixDim)
 
 function renderWithClient(ui: ReactElement) {
   const client = new QueryClient({
@@ -43,6 +49,7 @@ const okData: WatchData = {
 
 beforeEach(() => {
   mocked.mockReset()
+  mSix.mockReset()
 })
 
 describe('Watch 三态 + KPI + 三块内容 + 空态', () => {
@@ -90,6 +97,31 @@ describe('Watch 三态 + KPI + 三块内容 + 空态', () => {
     expect(screen.getAllByText('2026-12-04').length).toBe(2) // 两条有效行情
     // 缺失行（宁德时代）不出现伪造的 0.00 价格
     expect(screen.queryByText('0.00')).toBeNull()
+  })
+
+  it('批量体检：点击后复用 six-dim 并渲染综合分/缺失维', async () => {
+    mocked.mockResolvedValue(okData)
+    mSix.mockImplementation(async (code: string) => ({
+      code,
+      name: code === '600519' ? '贵州茅台' : null,
+      dims: { technical: 70, capital: 60, value: 50, growth: 40, fundamental: 30, cycle: 20 },
+      overall: code === '600519' ? 60.4 : 55,
+      coverage: code === '600519' ? 6 : 5,
+      missing: code === '600519' ? [] : ['cycle'],
+      date: '2026-12-04',
+      raw: {
+        pe: null, pb: null, roe: null, profit_yoy: null,
+        state: null, turnover: null, vol_ratio: null, pos60: null,
+      },
+      note: null,
+    }))
+    renderWithClient(<Watch />)
+    await screen.findByText('📈 自选股涨跌榜（实时快照）')
+    fireEvent.click(screen.getByText('🩺 开始批量体检'))
+    expect(await screen.findByText('60.40')).toBeTruthy()
+    expect(screen.getByText('6/6')).toBeTruthy()
+    expect(screen.getAllByText('周期').length).toBeGreaterThan(0)
+    expect(mSix).toHaveBeenCalledTimes(3)
   })
 
   it('全部行情缺失 → 涨跌榜如实提示，不渲染空表', async () => {

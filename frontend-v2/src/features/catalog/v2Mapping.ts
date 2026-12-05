@@ -12,7 +12,7 @@ import { V1_PAGES, type V1Page } from './v1Pages.generated'
  *                 v2 明确不做等价实现。
  *
  * 映射按 v1 文件名精确匹配；未登记的页一律回落 v1-only（不臆造对应关系）。
- * 优先级：NATIVE > DATA > PINNED > v1-only 回落。
+ * 优先级：NATIVE > DATA > PINNED > V1_ONLY 显式登记 > v1-only 回落。
  *
  * 2026-11-16 双向失真纠正（权威对照见 docs/frontend-v2/V1-V2-PARITY.md，回归网见 v2Mapping.test.ts）：
  *  - 纠正「低估」：53 星辰 AI / 52 股吧 v2 已完整实现，由 pinned 升级 native；
@@ -177,18 +177,15 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 31/32 形态选股/智能选股：v2 等价实现 /recommend（每日荐股结果，只读展示）。
   // parity C：v1 31 的高级形态识别纯函数已后端化，/pattern-scan 真承接（不是荐股结果代偿）
   '31_形态选股.py': { to: '/pattern-scan', note: 'v2 由 /pattern-scan 承接 v1 的 MACD/均线/KDJ 金叉死叉与顶底背离纯函数算法（POST pattern-scan，单股失败 available=false 原样透出）' },
-  // 2026-12-05 B5 抽检：v1 32 是 11 策略选股器（自选/板块/全市场池 + AND/OR/评分组合 + 二道闸），
-  // /recommend 只是每日荐股结果，不是等价页；建议降级 v1-only（待产品确认）。
-  '32_智能选股.py': {
-    to: '/recommend',
-    note: '⚠️ 名义落点，实际未迁移：v1 32 是 11 策略选股器（池来源 + AND/OR/评分组合 + 二道闸），v2 /recommend 只是每日荐股结果；建议降级 v1-only',
-  },
+  // 2026-12-05 B5 抽检后按老板指示降级 v1-only：/recommend 只是每日荐股结果，
+  // 不是 v1 32 的 11 策略选股器，不能继续标 native。
+  // '32_智能选股.py' 已移入 V1_ONLY。
   // 34 体检扫描：v2 等价实现 /stock/six-dim（六维评分），非新建页。
-  // 2026-12-05 B5 抽检：v1 34 是对自选股/持仓的批量一键体检（多维打分+扫描台），
-  // /stock/six-dim 是单股六维评分，不是等价页；建议降级 v1-only（待产品确认）。
+  // 2026-12-05 B5 整改：v1 34 的批量体检已并入 /watch 的「批量体检（六维评分）」面板，
+  // 复用 /stock/six-dim 同一端点，最多扫描 20 只，缺失维如实标注。
   '34_体检扫描.py': {
     to: '/stock/six-dim',
-    note: '⚠️ 名义落点，实际未迁移：v1 34 是自选股/持仓批量一键体检（多维打分 + 扫描台），v2 /stock/six-dim 是单股六维评分；建议降级 v1-only',
+    note: '已迁移：v1 34 的批量一键体检并入 /watch「批量体检（六维评分）」面板，复用 /api/v2/read/six-dim，最多扫描 20 只；缺失维如实标注，不补 0',
   },
   // 47 价格预警：v2 等价实现 /alerts，四类价格预警 CRUD 已承接。
   // 44 智能条件单涉及自动触发真实下单，属实盘红线，已移入 PINNED，绝不映射到 /alerts 冒充等价。
@@ -209,15 +206,11 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '98_仓位落地.py': { to: '/decision' },
   // 16 财报日历：v2 等价实现 /earnings-calendar（新增只读端点，真实 akshare 披露日历）。
   '16_财报日历.py': { to: '/earnings-calendar' },
-  // 91 我的 / 99 决策问答：v2 等价实现 /me（账户+看板偏好）/review-notes（复盘笔记），非新建页；
-  // 91 的 token 信息 / 登录历史 / 偏好持久化 / 头像 / 登出已承接，note 如实声明。
+  // 91 我的：v2 等价实现 /me（账户+看板偏好），note 如实声明。
   '91_我的.py': { to: '/me', note: 'token 信息 / 登录历史 / 偏好设置持久化 / 头像 / 登出已承接' },
-  // 2026-12-05 B5 抽检：v1 99 是本地决策问答引擎（自然语言问仓位/为什么，带溯源），
-  // v2 /review-notes 是复盘笔记查看/编辑，二者不是同一功能；建议降级 v1-only（待产品确认）。
-  '99_决策问答.py': {
-    to: '/review-notes',
-    note: '⚠️ 错配：v1 99 是本地决策问答引擎（问仓位/为什么 + 数据溯源），v2 /review-notes 是复盘笔记查看/编辑，不是等价功能；建议降级 v1-only',
-  },
+  // 2026-12-05 B5 抽检后按老板指示降级 v1-only：/review-notes 是复盘笔记，
+  // 不是 v1 99 的本地决策问答引擎，不能继续标 native。
+  // '99_决策问答.py' 已移入 V1_ONLY。
   // 65/67/68/69 离线可靠广度统计：v2 真页面（共用 /breadth-analytics，68 另按需取 /breadth-zseries）。
   '65_投机情绪周期时钟.py': { to: '/sentiment-clock' },
   '67_历史相似日聚类前向分布.py': { to: '/sentiment-clock', note: '2026-11-23 相似页重组：与 65/68/69 同走 /breadth-analytics，并入 /sentiment-clock「历史相似日」tab；旧路径 redirect' },
@@ -261,6 +254,17 @@ const PINNED: Record<string, { note: string }> = {
   '87_语音事件.py': { note: '语音采集低频功能，留 v1' },
 }
 
+/** ④ v2 尚未迁移、计划迁移（B5 抽检后按老板指示降级的页）。
+ *  与「未登记回落」不同：这里给出具体原因与 v1 直达依据，避免把错配页继续标 native。 */
+const V1_ONLY: Record<string, { note: string }> = {
+  '32_智能选股.py': {
+    note: 'v2 尚未迁移：v1 是 11 策略选股器（自选/板块/全市场池 + AND/OR/评分组合 + 二道闸），/recommend 只是每日荐股结果，不是等价页',
+  },
+  '99_决策问答.py': {
+    note: 'v2 尚未迁移：v1 是本地决策问答引擎（自然语言问仓位/为什么 + 数据溯源），/review-notes 是复盘笔记查看/编辑，不是同一功能',
+  },
+}
+
 export function mappingOf(page: V1Page): V2Mapping {
   const n = NATIVE[page.file]
   if (n) return { status: 'native', to: n.to, note: n.note }
@@ -275,6 +279,8 @@ export function mappingOf(page: V1Page): V2Mapping {
   }
   const p = PINNED[page.file]
   if (p) return { status: 'v1-pinned', note: p.note }
+  const v = V1_ONLY[page.file]
+  if (v) return { status: 'v1-only', note: v.note }
   return { status: 'v1-only', note: 'v2 尚未迁移，请从 v1 打开' }
 }
 
@@ -290,6 +296,7 @@ export const NATIVE_TARGETS: readonly AppPath[] = Array.from(
   new Set(Object.values(NATIVE).map((v) => v.to)),
 )
 
-/** 守卫用：登记在 NATIVE / PINNED 的文件名（校验 key 合法性、无跨档重复，防改表漏项/多项）。 */
+/** 守卫用：登记在 NATIVE / PINNED / V1_ONLY 的文件名（校验 key 合法性、无跨档重复）。 */
 export const NATIVE_FILES: readonly string[] = Object.keys(NATIVE)
 export const PINNED_FILES: readonly string[] = Object.keys(PINNED)
+export const V1_ONLY_FILES: readonly string[] = Object.keys(V1_ONLY)
