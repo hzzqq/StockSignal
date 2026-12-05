@@ -154,7 +154,7 @@ export function ResearchView({ search }: ResearchViewProps) {
           onEndChange={setEnd}
         />
       ) : (
-        <DeepView code={linkCode} />
+        <DeepView code={linkCode} name={resolvedName} />
       )}
     </div>
   )

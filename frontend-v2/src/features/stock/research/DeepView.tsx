@@ -6,6 +6,7 @@ import { QueryState } from '@/shared/ui/States'
 import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
 import { fmtNum } from '@/lib/format'
 import { inkForCell } from '@/lib/domainColor'
+import { StockVideos } from './StockVideos'
 
 /**
  * deep 子视图（W4-C 迁移后真实内容）：调 getResearchDeep（/v2/read/research-deep，
@@ -29,7 +30,7 @@ function isDeepExempt(d: ResearchDeep | null | undefined): boolean {
   return available === false || (available === undefined && techKeys.length === 0)
 }
 
-export function DeepView({ code }: { code: string }) {
+export function DeepView({ code, name }: { code: string; name?: string | null }) {
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['read', 'research-deep', code],
     queryFn: () => getResearchDeep(code),
@@ -38,18 +39,22 @@ export function DeepView({ code }: { code: string }) {
   })
 
   return (
-    <Card title="深度分析">
-      <QueryState
-        isLoading={isLoading}
-        isError={isError}
-        error={error}
-        isEmpty={!!data && Object.keys(data).filter((k) => !DEEP_META.has(k)).length === 0 && !isDeepExempt(data)}
-        emptyLabel="暂无深度数据"
-        emptyHint="该股票未返回任何技术字段"
-      >
-        {data ? <DeepBody data={data} /> : null}
-      </QueryState>
-    </Card>
+    <>
+      <Card title="深度分析">
+        <QueryState
+          isLoading={isLoading}
+          isError={isError}
+          error={error}
+          isEmpty={!!data && Object.keys(data).filter((k) => !DEEP_META.has(k)).length === 0 && !isDeepExempt(data)}
+          emptyLabel="暂无深度数据"
+          emptyHint="该股票未返回任何技术字段"
+        >
+          {data ? <DeepBody data={data} /> : null}
+        </QueryState>
+      </Card>
+      {/* 2026-12-05 补：v1 深度分析页底部的相关视频（搜索链接 + 外链内联播放） */}
+      <StockVideos key={code} code={code} name={name} />
+    </>
   )
 }
 
