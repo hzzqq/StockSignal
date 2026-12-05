@@ -5,8 +5,9 @@
 - **工具**：`scripts/shoot_frontend_v2.py`（本轮新增）、`npm run inspect:visual`
 - **产物**：`artifacts/shots/frontend-v2/<dark|light>/*.png` + `report.json`
   （本地目检产物，存 `artifacts/`，**未提交仓库**）
-- **本文含两次实跑**：首次 **14/14**（W3 收口，见正文）；第二次 **18/18**（W4-A 六维评分增量，见文末「增量目检」）。
-  两次都是已发生的真实目检记录，不是持续守护。
+- **本文含三次实跑**：首次 **14/14**（W3 收口，见正文）；第二次 **18/18**（W4-A 六维评分增量，见「增量目检」）；
+  第三次 **134/134**（B5 第二轮全量回归，2026-12-06，见文末）。
+  三次都是已发生的真实目检记录，不是持续守护。
 
 ## 结论
 
@@ -420,3 +421,37 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
 
 收口后 `backend/tests/` 全量（排除独立脚本 `test_security.py`）+ 3 个守卫文件 **389/389 全绿**。
 不修的话全量回归会一直留在红状态，后续任何改动都无法归因。这两处不计入 V8 修复本身。
+
+
+---
+
+## B5 第二轮浏览器级回归（2026-12-06，第三次实跑）
+
+### 范围与方法
+
+- 命令：`python scripts/shoot_frontend_v2.py --start-app --zen`
+- 环境：脚本自起 Vite（`127.0.0.1:5180`）+ 本机 headless Chrome（CDP 9222），数据来自 MSW dev fixtures，不经 5050 真后端。
+- 覆盖：`ROUTES` 全量 61 条路由 × dark/light 2 主题，加 6 条深链专项、六维缺维专项、Zen 模式专项，共 **134 条记录**。
+- 本轮重点复跑刚迁移/补全的页面：`/backtest`（GMMA + 每日选股批量回测）、`/market-sentiment`（180 天原始面板 + 上证参考线）、`/events`（信号×广度 + 公告速览）、`/stock/research`（深度分析主体 + 相关视频）。
+
+### 结果
+
+| 指标 | 结果 |
+|---|---|
+| 页面记录 | **134/134 成功，0 失败** |
+| 主题分布 | dark 67 / light 67 |
+| 两主题表面色 | PASS（dark `#0f0f23` / light `#f0f3f9`） |
+| A 股 4 个价格变量两主题恒等 | PASS（`ss-up`/`ss-down`/`doc-up`/`doc-down`） |
+| 六维缺维不补 0（真实 ECharts canvas） | PASS（dark / light 各一次） |
+| 6 条深链专项 | PASS（dark / light 各 6 条） |
+| Zen 模式侧栏/顶栏真实收起 + 浮动开关 | PASS（dark / light 各一次） |
+| 退出码 | **0** |
+
+产物：`artifacts/shots/frontend-v2/<dark|light>/*.png` + `report.json`（本地产物，未提交；`report.json.summary = {total:134, ok:134, failed:0, all_checks_pass:true}`）。
+
+### 诚实边界
+
+- 仍是 headless Chrome 单视口 1440×900；未测窄屏图标栏、hover、键盘遍历、读屏、打印、Safari/Firefox。
+- 数据为 MSW fixtures，不是真实行情；本报告证明的是「页面渲染 / 主题 / 诚实降级 / 交互态」在浏览器里可用，不是数据正确性。
+- 截图只做自动断言（计算样式、非空根节点、截图像素）；未逐张人工目视 134 张，若需人工细看可从 `artifacts/` 取图。
+- 报告是一次真实回归记录，不是持续守护；前端改动后仍需重跑。
