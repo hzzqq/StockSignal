@@ -3724,6 +3724,37 @@ export const decisionQa = {
   data: {},
 }
 
+// ───────── 43 实盘交易 / 44 智能条件单（/trade/*、/cond-orders）示例 ─────────
+// 演示数据：非真实账户/订单；默认 sim，不触达真实资金。
+export const realAccount = {
+  id: 1, user_id: 1, broker_type: 'sim', broker_config: {}, live_mode: false,
+  cash: 1000000, total_assets: 1000000, max_order_amount: 50000, daily_loss_limit: 20000,
+  risk_paused_date: null, created_at: '2026-03-01T09:00:00', updated_at: '2026-03-01T09:00:00',
+}
+
+export const realPositions = [
+  { id: 1, stock_code: '600519', stock_name: '贵州茅台', quantity: 100, available: 100,
+    avg_cost: 1500, last_price: 1520, market_value: 152000, pnl: 2000, pnl_pct: 1.33,
+    updated_at: '2026-03-01T15:00:00' },
+]
+
+export const realOrders = [
+  { id: 1, stock_code: '600519', stock_name: '贵州茅台', side: 'buy', price: 1500,
+    quantity: 100, amount: 150000, status: 'filled', mode: 'sim', source: 'manual',
+    cond_order_id: null, broker_order_id: null, message: null, created_at: '2026-03-01T10:00:00' },
+]
+
+export const condOrders = [
+  { id: 1, stock_code: '600519', stock_name: '贵州茅台', trigger_type: 'margin_stock',
+    trigger_params: { threshold: 5000 }, action: 'buy', quantity: 100, status: 'pending',
+    active: true, expire_date: '2026-12-31', triggered_at: null, triggered_info: null,
+    last_checked_at: null, created_at: '2026-03-01T09:30:00' },
+]
+
+export const brokerHealth = { ok: true, message: '模拟账本就绪（不触达真实资金）' }
+
+export const condScanStats = { checked: 1, triggered: 0, filled: 0, failed: 0, expired: 0 }
+
 // ───────── 星辰 AI（53 页 v2 /xingchen）开发期样例 ─────────
 // ⚠️ 演示数据：ai_consult 任务结果仅含 {answer, independent, specialist?}（与后端 ai_answer 真实返回一致）；
 // 数值与 [S#] 引用为示例、非真实行情/真实来源。Answer 含 [S#] 引用徽标，供前端引用徽标渲染测试。

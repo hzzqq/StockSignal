@@ -74,6 +74,9 @@ export const LazyMarketCube = lazyRouteComponent(() => import('@/features/market
 // 32 智能选股（12 策略组合 + 二道闸）/ 99 决策问答（本地归档问答）
 export const LazySmartScreener = lazyRouteComponent(() => import('@/features/screener/SmartScreener'), 'SmartScreener')
 export const LazyDecisionQa = lazyRouteComponent(() => import('@/features/decision/DecisionQa'), 'DecisionQa')
+// 43 实盘交易 / 44 智能条件单（2026-12-06 老板明确授权接入真实下单）
+export const LazyRealTrading = lazyRouteComponent(() => import('@/features/trading/RealTrading'), 'RealTrading')
+export const LazyCondOrders = lazyRouteComponent(() => import('@/features/trading/CondOrders'), 'CondOrders')
 export const LazyXingchen = lazyRouteComponent(() => import('@/features/xingchen/XingchenPage'), 'XingchenPage')
 export const LazyEventBacktest = lazyRouteComponent(() => import('@/features/eventbacktest/EventFactorBacktest'), 'EventFactorBacktest')
 export const LazyPolicyTransmission = lazyRouteComponent(() => import('@/features/policy/PolicyTransmission'), 'PolicyTransmission')

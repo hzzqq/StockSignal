@@ -4,6 +4,7 @@ import {
   LazyAlerts,
   LazyBreadthDivergence,
   LazyBreadthOverview,
+  LazyCondOrders,
   LazyDashboard,
   LazyDecisionPanel,
   LazyDecisionQa,
@@ -26,6 +27,7 @@ import {
   LazyPortfolio,
   LazyQuantAgent,
   LazyQuoteBoard,
+  LazyRealTrading,
   LazyRecommendation,
   LazySectorRotation,
   LazySentimentClock,
@@ -66,6 +68,18 @@ const smartScreenerRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/smart-screener',
   component: LazySmartScreener,
+})
+
+// 43 实盘交易 / 44 智能条件单（2026-12-06 老板明确授权接入真实下单）。
+const realTradingRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/real-trading',
+  component: LazyRealTrading,
+})
+const condOrdersRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/cond-orders',
+  component: LazyCondOrders,
 })
 
 const replayRoute = createRoute({
@@ -340,6 +354,8 @@ export const marketRoutes = [
   decisionRoute,
   decisionQaRoute,
   smartScreenerRoute,
+  realTradingRoute,
+  condOrdersRoute,
   replayRoute,
   morningRoute,
   p1Route,

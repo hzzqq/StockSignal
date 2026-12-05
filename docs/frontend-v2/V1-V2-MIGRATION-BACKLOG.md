@@ -6,15 +6,15 @@
 
 ## 0. 结论（TL;DR）
 
-- v1 共 **74 页**：官方映射为 **72 native + 0 data + 0 v1-only + 2 v1-pinned**。
-- 但 66 个 native 里，本轮实扫确认：
+- v1 共 **74 页**：官方映射为 **74 native + 0 data + 0 v1-only + 0 v1-pinned**（2026-12-06 老板明确授权后 43/44 迁入 v2）。
+- 但 74 个 native 里，本轮实扫确认：
   - **P0 主体缺失：0 页** —— `51_每日晨报.py` 的晨报主体已于 **2026-12-05 B1 补全**（详见 §1）。
   - **P1 部分迁移：0 页**；**20/24 已迁移**（仅 DeepView 56 键异步任务明确豁免）；**15 已真迁移**（180 天原始面板 + 上证参考线）；**11 已拆分迁移**（选股/技术面 → `/stock/research`，自选/垃圾股/打分 → `/watch`）；**主功能缺口：0 页**（32 已迁 `/smart-screener`、99 已迁 `/decision-qa`）；30/34/60 已补核心能力。
   - **有意不迁的已知边界：2 页**（短信验证码登录、教学视频/快捷键）。
   - **有完整性备注：见映射表 note**（映射声明已承接，但本轮未逐页复跑 UI）。
   - **其余 native 页：B5 已做源码级对照，未发现缺口；浏览器级回归待第二轮。**
-- **2 页 v1-pinned**：43 实盘交易 / 44 智能条件单，均为实盘红线，永久不做。
-- **P0 已清零**；**B2/B3/B4 已收口**；**B5 第一轮抽检完成并整改**：32/99 降级 v1-only，34 并入 `/watch`，60 核心并入 `/events`，30 补齐 GMMA+批量回测；**2026-12-05：11 已拆分迁移（`/stock/research` + `/watch`），15 已真迁移（180 天面板 + 上证参考线），20/24 已迁移（深度分析主体 + 视频内嵌；DeepView 56 键异步任务明确豁免）**；B5 第二轮浏览器级回归已完成（2026-12-06，134/134 两主题全绿，见 VISUAL-AUDIT.md）；**13/33/83/25/87/17/32/99 已于 2026-12-06 迁为 native（`/market-strength`、`/etf-screener`、`/rules`、`/quantagent`、`/voice-events`、`/market-cube`、`/smart-screener`、`/decision-qa`）**；v1-only 归零，pinned 只剩 43/44 实盘红线。
+- **0 页 v1-pinned**：2026-12-06 老板明确授权后，43 实盘交易 / 44 智能条件单已迁入 v2；资金安全改由后端 live_mode 默认关闭 + 风控 + 订单流水强制。
+- **P0 已清零**；**B2/B3/B4 已收口**；**B5 第一轮抽检完成并整改**：32/99 降级 v1-only，34 并入 `/watch`，60 核心并入 `/events`，30 补齐 GMMA+批量回测；**2026-12-05：11 已拆分迁移（`/stock/research` + `/watch`），15 已真迁移（180 天面板 + 上证参考线），20/24 已迁移（深度分析主体 + 视频内嵌；DeepView 56 键异步任务明确豁免）**；B5 第二轮浏览器级回归已完成（2026-12-06，134/134 两主题全绿，见 VISUAL-AUDIT.md）；**13/33/83/25/87/17/32/99 已于 2026-12-06 迁为 native（`/market-strength`、`/etf-screener`、`/rules`、`/quantagent`、`/voice-events`、`/market-cube`、`/smart-screener`、`/decision-qa`）**；**43/44 经老板明确授权迁入 `/real-trading`、`/cond-orders`**；v1-only 与 pinned 均归零。
 
 ### 判定口径
 
@@ -149,20 +149,20 @@
 
 ---
 
-## 4. P3 · v1-pinned（8 页，默认不迁）
+## 4. P3 · v1-pinned（0 页，已清零）
 
-| v1 页 | 原因 | 建议 |
-|---|---|---|
-| `13_市场强弱` | 与广度·温度簇高度重叠，依赖 v1 实时行情单例 | 可由老板决定是否用 v2 `/index-quotes` + 广度端点重做；否则保持不迁 |
-| `17_市场魔方` | 展示性视图 | 保持不迁 |
-| `25_QuantAgent投研` | 实验性 Agent 流程 | 保持不迁；若产品要做，另立方向 |
-| `33_ETF筛选` | 小众筛选器 | 可评估低优先迁移到 `/stock/screener` |
-| `43_实盘交易` | 真实券商下单（QMT/同花顺） | **永久不迁（实盘红线）** |
-| `44_智能条件单` | 真实条件单/自动触发下单 | **永久不迁（实盘红线）** |
-| `83_分析规则库` | 规则维护工具 | 可评估迁移为 v2 设置页子面板 |
-| `87_语音事件` | 语音采集低频功能 | 保持不迁 |
+2026-12-06 已完成全部原 pinned 页迁移，本档当前为空：
 
-> 若要把 13/33/83 拉进 v2，需先明确产品优先级；43/44 不在此列。
+| v1 页 | 迁移结果 |
+|---|---|
+| `13_市场强弱` | → `/market-strength` |
+| `17_市场魔方` | → `/market-cube` |
+| `25_QuantAgent投研` | → `/quantagent` |
+| `33_ETF筛选` | → `/etf-screener` |
+| `83_分析规则库` | → `/rules` |
+| `87_语音事件` | → `/voice-events` |
+| `43_实盘交易` | → `/real-trading`（2026-12-06 老板明确授权；默认模拟、实盘显式开启 + 二次确认 + 后端风控/流水） |
+| `44_智能条件单` | → `/cond-orders`（同上授权与安全边界） |
 
 ---
 
@@ -199,29 +199,29 @@
 | 10 | 行情看板 | native | /quote-board | 待抽检（无缺口声明） |
 | 11 | 股票选取 | native | /stock/research + /watch | 已拆分迁移（残留均线自定义/原始指标明细） |
 | 12 | 板块轮动 | native | /sector-rotation | 待抽检（无缺口声明） |
-| 13 | 市场强弱 | v1-pinned | — | 不迁（pinned） |
+| 13 | 市场强弱 | native | /market-strength | 已迁移（2026-12-06） |
 | 14 | 智能盯盘 | native | /watch | P1 部分迁移 |
 | 15 | 市场驱动力 | native | /market-sentiment | 已真迁移（180 天原始面板 + 上证参考线） |
 | 16 | 财报日历 | native | /earnings-calendar | 基本完整（三表/同比在弹窗；多期趋势图在 /stock/fundamentals，未内嵌日历弹窗） |
-| 17 | 市场魔方 | v1-pinned | — | 不迁（pinned） |
+| 17 | 市场魔方 | native | /market-cube | 已迁移（2026-12-06） |
 | 20 | 个股分析 | native | /stock/research | 已迁移（DeepView 56 键异步任务明确豁免） |
 | 21 | 多股对比 | native | /stock/compare | 待抽检（无缺口声明） |
 | 22 | 基本面分析 | native | /stock/fundamentals | 待抽检（无缺口声明） |
 | 23 | 事件追踪 | native | /stock-events | 声明完整（有备注） |
 | 24 | 个股研究 | native | /stock/research | 已迁移（DeepView 56 键异步任务明确豁免） |
-| 25 | QuantAgent投研 | v1-pinned | — | 不迁（pinned） |
+| 25 | QuantAgent投研 | native | /quantagent | 已迁移（2026-12-06） |
 | 30 | 策略回测 | native | /backtest | 已补（四策略含 GMMA + 每日选股批量回测） |
 | 31 | 形态选股 | native | /pattern-scan | 声明完整（有备注） |
-| 32 | 智能选股 | native | /recommend | 待抽检（无缺口声明） |
-| 33 | ETF筛选 | v1-pinned | — | 不迁（pinned） |
-| 34 | 体检扫描 | native | /stock/six-dim | 待抽检（无缺口声明） |
+| 32 | 智能选股 | native | /smart-screener | 已迁移（2026-12-06，12 策略 + 二道闸） |
+| 33 | ETF筛选 | native | /etf-screener | 已迁移（2026-12-06） |
+| 34 | 体检扫描 | native | /watch | 已补（B5：批量体检面板） |
 | 35 | 资金流向 | native | /fund-flow | 待抽检（无缺口声明） |
 | 36 | 每日荐股 | native | /recommend | 待抽检（无缺口声明） |
 | 40 | 仓位管理 | native | /portfolio | P1 部分迁移 |
 | 41 | 组合收益 | native | /portfolio | P1 部分迁移 |
 | 42 | 模拟交易 | native | /paper | P1 部分迁移 |
-| 43 | 实盘交易 | v1-pinned | — | 不迁（pinned） |
-| 44 | 智能条件单 | v1-pinned | — | 不迁（pinned） |
+| 43 | 实盘交易 | native | /real-trading | 已迁移（2026-12-06 老板明确授权；默认模拟、实盘显式开启 + 二次确认 + 后端风控/流水） |
+| 44 | 智能条件单 | native | /cond-orders | 已迁移（2026-12-06 同上授权与安全边界） |
 | 45 | 持仓中心 | native | /portfolio | P1 部分迁移 |
 | 46 | 自选股监控 | native | /watch | P1 部分迁移 |
 | 47 | 价格预警 | native | /alerts | 声明完整（有备注） |
@@ -255,11 +255,11 @@
 | 77 | 财报猎手 | native | /financial-hunter | P1 部分迁移 |
 | 81 | 自然语言选股 | native | /stock/screener | 声明完整（有备注） |
 | 82 | 数据时效性看板 | native | /ops | 声明完整（有备注） |
-| 83 | 分析规则库 | v1-pinned | — | 不迁（pinned） |
+| 83 | 分析规则库 | native | /rules | 已迁移（2026-12-06） |
 | 84 | 宏观数据 | native | /macro-data | 待抽检（无缺口声明） |
 | 85 | 龙虎榜 | native | /dragon-tiger | 待抽检（无缺口声明） |
 | 86 | 网页作品集 | native | /webapps | 待抽检（无缺口声明） |
-| 87 | 语音事件 | v1-pinned | — | 不迁（pinned） |
+| 87 | 语音事件 | native | /voice-events | 已迁移（2026-12-06） |
 | 90 | 登录 | native | /login | 有意不迁 |
 | 91 | 我的 | native | /me | 声明完整（有备注） |
 | 92 | 用户管理 | native | /users | 待抽检（无缺口声明） |
@@ -269,4 +269,4 @@
 | 96 | 新手教程 | native | /guide | 有意不迁 |
 | 97 | 决策回放 | native | /replay | 待抽检（无缺口声明） |
 | 98 | 仓位落地 | native | /decision | 待抽检（无缺口声明） |
-| 99 | 决策问答 | native | /review-notes | 待抽检（无缺口声明） |
+| 99 | 决策问答 | native | /decision-qa | 已迁移（2026-12-06，本地引擎 + 溯源） |

@@ -19,8 +19,8 @@
 | v2 此前**整批悬空**后端写端点：写操作全站 `useMutation` 零命中，只有 `admin.ts` / `chat.ts` / `endpoints.ts` 三处各自手写 | F1 双向源码审计 + `backend-write-coverage.test.ts` 新守卫 |
 | 本批把 **A 类（后端已有 REST 写端点）全量补齐**：自选股、垃圾股、用户打分、四类价格预警、市场告警、股吧社区、账户设置/头像/注册/登出 | 真 Flask 探针 `E:/tmp/ss_parity_api_probe.log`（probe5 独立库）+ 新增 3 组 API/Query/MSW handler |
 | 映射表存在**双向失真**：低报 53 星辰 AI / 52 股吧；高报 11/20/40/41/42/44/46 等只读壳 | 逐页源码取证，见 §2 |
-| C 类实盘红线明确不做，v2 API 层零路径字面量 | 新守卫硬断言 `/cond-orders`、`/trade/orders`、`action=buy` 绝不出现 |
-| 当前四档实时统计：**72 native + 0 data + 0 v1-only + 2 v1-pinned = 74**（2026-12-06：13/33/83/25/87/17 由 pinned 迁入 native；32/99 由 v1-only 迁入 native `/smart-screener`、`/decision-qa`；v1-only 归零，pinned 仅剩 43/44 实盘红线） | `statusCounts()` 实测输出（vitest 日志实打印） |
+| C 类实盘交易于 2026-12-06 经老板明确授权迁入 v2；默认模拟、实盘显式开启 + 二次确认，后端强制风控与流水 | `RealTrading.tsx` / `CondOrders.tsx`；`backend/api/order_routes.py`；`backend-write-coverage.test.ts` 正向断言 |
+| 当前四档实时统计：**74 native + 0 data + 0 v1-only + 0 v1-pinned = 74**（2026-12-06：13/33/83/25/87/17 由 pinned 迁入 native；32/99 由 v1-only 迁入 native `/smart-screener`、`/decision-qa`；经授权后 43/44 迁入 `/real-trading`、`/cond-orders`，pinned/v1-only 均归零） | `statusCounts()` 实测输出（vitest 日志实打印） |
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|---|
 | **A** | 后端**已有** REST 写端点，v2 只缺 UI + 类型化 API 客户端 | ✅ **本批全量补齐** |
 | **B** | 需**新增后端能力 / 算法端点**，v2 无等价实现 | 📋 诚实登记，下一批；页面标注「未承接」，不造假 |
-| **C** | 实盘交易红线：真实券商下单与条件单自动执行 | 🔒 **v2 明确不做**，永久留 v1 |
+| **C** | 实盘交易：真实券商下单与条件单自动执行 | ✅ **2026-12-06 获老板明确授权后迁入 v2**（默认模拟、实盘显式开启 + 二次确认 + 后端风控/流水） |
 | **D** | Streamlit 特有机制（`fragment` / `components.html` iframe / 桌面通知 / 页面级自动刷新） | ♻️ React / TanStack Query / Notification API 等价替代，不作为「v2 做不到」的理由 |
 
 ---
@@ -41,14 +41,14 @@
 |---|---|---|---|
 | `53_星辰AI.py` | `v1-pinned`「独立 AI 对话，留 v1」 | **`native` → `/xingchen`** | v2 已有多会话 CRUD、四种回应风格、意图卡、追问 chips、停止生成、MD/JSON 导出、404 旧单回退、1.5s 轮询 |
 | `52_股吧.py` | `v1-pinned`「社区抓取，低频遗留」 | **`native` → `/forum`** | v1 页首行即写「纯前端聚合，走后端 `/api/forum`」；后端 `forum_routes.py` 是完整 CRUD，非抓取遗留 |
-| `44_智能条件单.py` | `native → /alerts` | **`v1-pinned`（C 类红线）** | 页内明写真实下单、`action=buy\|sell`、`/api/cond-orders/scan`、调度器自动扫描下单 |
-| `43_实盘交易.py` | `v1-pinned` | **保持 `v1-pinned`** | QMT / easytrader 真实券商通道仅 v1 |
+| `44_智能条件单.py` | `native → /alerts` | **`native` → `/cond-orders`（2026-12-06 授权）** | 条件单创建/列表/启停/删除/手动扫描走 `/api/cond-orders`；触发后按账户当前模式下单，风控与到期判断在后端 |
+| `43_实盘交易.py` | `v1-pinned` | **`native` → `/real-trading`（2026-12-06 授权）** | 账户配置（sim/qmt/easytrader）、通道自检、手动委托、持仓与流水；默认 sim，live 下单前端二次确认 + 后端 `execute_order` 风控 |
 | `63_温度回测.py` | `native → /backtest`（假）→ `v1-only` | **`native` → `/temperature-backtest`** | B 批新增 `modules/temperature_backtest.py` 端点与页面，五档回测真承接，v1-only 归零 |
 | `42_模拟交易.py` | `native`（note 空） | **`native` 真承接（C 批）** | C 批新增 `POST/DELETE /api/v2/paper-trades` 与 `POST /api/v2/paper-trades/reset`，`/paper` → `PaperWritePanels` 本地 JSON 原子写、JWT 用户隔离、删除仅删记录不回滚现金/持仓 |
 | `61_广度分化.py` | 压进 `/breadth` 无 note | **`native` → `/breadth-divergence`** | B 批新增 `modules/breadth_divergence.py` 端点，日历热力 / 分化检测 / 双轴趋势真承接 |
 | `95_数据导出.py` | 未声明缩水 | **`native` + 诚实 note** | v1 六类产物（CSV / Excel 多 Sheet / PDF / ZIP / 研报 HTML / 研报 MD），v2 `/export` 只有原始 JSON Blob |
 
-防复发守卫：`src/features/catalog/v2Mapping.test.ts` 锁 53/52 为 native、44/43 为 pinned、缩水页 note 非空、native 路径必须是真实 `AppPath`、四档之和 = 74；另扫源码不含 `action=buy` 等红线字面量。
+防复发守卫：`src/features/catalog/v2Mapping.test.ts` 锁 53/52 为 native、43/44 为 native 且 note 含安全边界、缩水页 note 非空、native 路径必须是真实 `AppPath`、四档之和 = 74；`backend-write-coverage.test.ts` 正向断言 `/trade/orders` 与 `/cond-orders` 已接线，而默认模拟/实盘确认/后端风控由页面与后端测试共同保证。
 
 ---
 
@@ -99,22 +99,22 @@
 | `81_自然语言选股` | `POST /api/v2/nl-screen/execute`（候选池三级降级 local_api→akspot→custom → `nl_screen.apply_filters` → 二道闸 `risk_gate.scan_and_gate`；全未理解 / 取数失败 available=false + reason 原文） | `/stock/screener` → `NlExecutePanel`（执行筛选 + 结果表 + 排雷明细） |
 | `95_数据导出` | `GET /api/v2/read/export-bundle?format=zip|excel|pdf|json`（7 数据集 best-effort，单失败进 skipped；ZIP 全 CSV + manifest / openpyxl 多 Sheet / reportlab 中文摘要前 25 行 / JSON 预览） | `/export` → `ExportBundlePanel`（apiFetchBlob 文件下载，JSON 档页面预览） |
 
-> 31 / 42 已在 C 批真承接；77 / 81 / 95 已在 D 批真承接——**B 类延后项全部清零**，v2 对 v1 的能力对标至此闭环（C 类实盘红线除外，永久不做）。
+> 31 / 42 已在 C 批真承接；77 / 81 / 95 已在 D 批真承接——**B 类延后项全部清零**，v2 对 v1 的能力对标至此闭环（C 类实盘交易已于 2026-12-06 授权迁入）。
 
 ---
 
-## 5. C 类 · 实盘交易红线（v2 明确不做）
+## 5. C 类 · 实盘交易（2026-12-06 授权迁入 v2）
 
-以下**整簇**永久留 v1，v2 不提供 UI、不提供 API 客户端、不在 MSW 注册：
+老板明确授权后，43/44 已迁入 v2。安全边界仍是硬约束，不因迁移而放松：
 
-- `pages/43_实盘交易.py`、`pages/44_智能条件单.py` 全页
-- `/api/cond-orders`、`/api/cond-orders/scan`、`/api/trade/*`
-- `action=buy|sell`、`live_mode` 开关
-- `RealAccount` / `RealOrder` / `RealPosition` / `ConditionalOrder`
-- `backend/broker/execute_order`、QMT / easytrader 券商通道
-- 后台条件单调度器自动扫描真实下单
+- `pages/43_实盘交易.py` → `/real-trading`；`pages/44_智能条件单.py` → `/cond-orders`
+- 读写端点：`/api/trade/account`、`/api/trade/positions`、`/api/trade/orders`、`/api/cond-orders`、`/api/cond-orders/scan`
+- 默认 `broker_type=sim` / `live_mode=false`；`broker_type=sim` 时后端拒绝开启 live
+- live 下单前前端必须勾选「我确认这是真实资金下单」
+- 后端 `execute_order` 强制交易时段 / 单笔上限 / 当日亏损停手风控，并写 `real_orders` 流水（成功、拒绝、失败均留痕）
+- `RealAccount.to_dict` 对密码类字段返回 `******`
 
-> 若未来要把真实下单带进 v2，属**覆盖长期红线**，必须由老板显式指令 + 单独合规评估；本批默认不触碰。
+> 若未来调整券商通道或风控阈值，必须同时验证后端 `execute_order` 与订单流水；禁止绕过风控或静默启用真实资金。
 
 ---
 

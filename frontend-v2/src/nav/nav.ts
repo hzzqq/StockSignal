@@ -64,6 +64,8 @@ export type AppPath =
   | '/market-cube'
   | '/smart-screener'
   | '/decision-qa'
+  | '/real-trading'
+  | '/cond-orders'
   | '/xingchen'
   // 股吧社区（52 页 V2 化）：后端 /api/forum 完整 CRUD，非 v1「社区抓取」遗留
   | '/forum'
@@ -140,7 +142,9 @@ export const NAV: NavGroup[] = [
       { to: '/pattern-scan', label: '技术形态扫描', icon: '⌗' },
       { to: '/paper', label: '模拟交易', icon: '⊞' },
       { to: '/portfolio', label: '持仓中心', icon: '💼' },
-      { to: '/trading-account', label: '交易账户（只读）', icon: '💰' },
+      { to: '/trading-account', label: '交易账户（模拟账本）', icon: '💰' },
+      { to: '/real-trading', label: '实盘交易', icon: '🏦' },
+      { to: '/cond-orders', label: '智能条件单', icon: '🧾' },
       { to: '/alerts', label: '告警引擎', icon: '!' },
       { to: '/decision-qa', label: '决策问答', icon: '🗣️' },
     ],

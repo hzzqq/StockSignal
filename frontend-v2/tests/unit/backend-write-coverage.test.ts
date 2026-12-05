@@ -63,8 +63,8 @@ const v2ApiSrc = walk(join(ROOT, 'frontend-v2/src/api'), ['.ts'])
  * ⚠️ 禁止为了过守卫随便往这里加条目——加一条等于承认一处「未做到」。
  */
 const HONEST_PENDING: Record<string, string> = {
-  '/cond-orders': 'C 类实盘红线：条件单/自动扫描真实下单，v2 明确不做',
-  '/trade/': 'C 类实盘红线：真实券商下单与账户写入，v2 明确不做',
+  // 2026-12-06 老板明确授权把真实下单接入 v2：/trade/* 与 /cond-orders 已移出白名单，
+  // 由下方「实盘授权」用例正向锁定。安全约束仍由后端强制执行（默认 sim / live 显式开关 / 风控）。
   '/admin/config': 'B 类：站点配置 CRUD 需后端权限模型对齐，下一批',
   '/recommendations/generate': 'B 类：荐股生成任务触发，v2 仅有只读结果展示',
   '/research-runs/run': 'B 类：异步研报任务触发，v2 仅有只读运行记录',
@@ -82,6 +82,9 @@ const REQUIRED_COVERED = [
   '/auth/avatar',
   '/auth/logout',
   '/auth/register',
+  // 2026-12-06 老板明确授权：真实下单与条件单写入接入 v2
+  '/trade/orders',
+  '/cond-orders',
 ]
 
 describe('后端写端点 ↔ v2 API 层覆盖率', () => {
@@ -111,10 +114,12 @@ describe('后端写端点 ↔ v2 API 层覆盖率', () => {
     expect(uncovered, `以下写端点既未接线也未诚实登记：${uncovered.join(', ')}`).toEqual([])
   })
 
-  it('实盘红线端点绝不出现在 v2 API 层', () => {
-    expect(v2ApiSrc).not.toContain('/cond-orders')
-    expect(v2ApiSrc).not.toContain('/trade/orders')
-    expect(v2ApiSrc).not.toMatch(/action\s*[:=]\s*['"]buy['"]/)
+  it('实盘授权（2026-12-06 老板明确授权）：/trade/orders 与 /cond-orders 已接线', () => {
+    // 红线由「禁止接线」改为「必须接线且仍走统一写层」：
+    // 真实资金安全由后端强制（默认 sim、live_mode 显式开启、风控与订单流水）保证，
+    // 前端额外要求 live 下单二次确认。禁止任何绕过 apiMutate 的裸下单实现。
+    expect(v2ApiSrc).toContain('/trade/orders')
+    expect(v2ApiSrc).toContain('/cond-orders')
   })
 
   it('所有写请求都走统一写层 apiMutate（防三套分裂回潮）', () => {

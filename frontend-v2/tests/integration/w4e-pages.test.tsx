@@ -103,7 +103,10 @@ describe('W4-E · v1 功能全景清单（真实性）', () => {
     const v1OnlyFiles = V1_PAGES.filter((p) => mappingOf(p).status === 'v1-only').map((p) => p.file)
     expect(v1OnlyFiles.sort()).toEqual([])
     expect(c['v1-only']).toBe(v1OnlyFiles.length)
-    expect(c['v1-pinned']).toBeGreaterThan(0)
+    // 2026-12-06：43/44 获老板授权迁入 native 后，四档仅剩 native，pinned 归零。
+    const pinnedFiles = V1_PAGES.filter((p) => mappingOf(p).status === 'v1-pinned').map((p) => p.file)
+    expect(pinnedFiles).toEqual([])
+    expect(c['v1-pinned']).toBe(pinnedFiles.length)
     for (const p of V1_PAGES) {
       const m = mappingOf(p)
       if (m.status === 'native') expect(m.to).toBeTruthy()
@@ -172,9 +175,9 @@ describe('W4-E · 功能全景页交互', () => {
     mount(<CatalogView />)
     // 「待迁移」同时出现在 Stat 标签与状态筛选按钮，须用 getAllByText 避免多节点歧义
     expect(screen.getAllByText('待迁移').length).toBeGreaterThan(0)
-    // 63 已是 native，不能再渲染 v1 直达链接冒充待迁移
+    // 63 已是 native，不能再渲染 v1 直达链接冒充待迁移（无待迁移项时链接数为 0）
     const staleLink = screen
-      .getAllByRole('link')
+      .queryAllByRole('link')
       .some((a) => (a.getAttribute('href') ?? '').includes(encodeURIComponent('63_温度回测')))
     expect(staleLink, '63 已迁 v2，不应再有 v1 待迁移直链').toBe(false)
   })

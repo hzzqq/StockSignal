@@ -357,6 +357,18 @@ export const handlers = [
     const q = new URL(request.url).searchParams.get('q') || ''
     return ok({ ...fixtures.decisionQa, answer: `针对「${q}」的演示回答（非真实数据）。` })
   }),
+  // 43 实盘交易 / 44 智能条件单（演示：默认 sim，不触达真实资金）
+  http.get('/api/trade/account', () => ok(fixtures.realAccount)),
+  http.put('/api/trade/account', () => ok(fixtures.realAccount)),
+  http.post('/api/trade/account/health', () => ok(fixtures.brokerHealth)),
+  http.get('/api/trade/positions', () => ok(fixtures.realPositions)),
+  http.get('/api/trade/orders', () => ok(fixtures.realOrders)),
+  http.post('/api/trade/orders', () => ok(fixtures.realOrders[0])),
+  http.get('/api/cond-orders', () => ok(fixtures.condOrders)),
+  http.post('/api/cond-orders', () => ok(fixtures.condOrders[0])),
+  http.put('/api/cond-orders/:oid', () => ok(fixtures.condOrders[0])),
+  http.delete('/api/cond-orders/:oid', () => ok({ deleted: 1 })),
+  http.post('/api/cond-orders/scan', () => ok(fixtures.condScanStats)),
   // 60 公告速览：回显 date/type，数据为演示夹具（非真实公告）。
   http.get('/api/v2/read/announcements', ({ request }) => {
     const u = new URL(request.url)

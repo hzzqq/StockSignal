@@ -55,23 +55,22 @@ describe('v2Mapping · v1→v2 双向失真防复发守卫', () => {
     expect(PINNED_BLOCK).not.toContain('52_股吧.py')
   })
 
-  it('纠正「高估」：44 智能条件单 / 43 实盘交易 为 v1-pinned 且 note 含实盘/券商红线', () => {
-    for (const f of ['44_智能条件单.py', '43_实盘交易.py']) {
-      const m = mappingOf(mustPage(f))
-      expect(m.status, `${f} 应为 v1-pinned`).toBe('v1-pinned')
-      expect(m.note, `${f} 缺红线说明`).toMatch(/实盘|券商/)
-    }
-    // 全表任何 NATIVE 项都不许指向条件单/下单端点，也不许出现下单动作字样
-    for (const banned of [
-      /\/cond-orders/,
-      /action=buy/,
-      /cond-orders\/scan/,
-      /\/api\/trade\/orders/,
-      /live_mode/,
-    ]) {
-      expect(NATIVE_BLOCK, `NATIVE 段不该出现 ${banned}`).not.toMatch(banned)
-    }
-    expect(NATIVE_TARGETS.some((t) => /cond-orders|trade\/orders/.test(t))).toBe(false)
+  it('2026-12-06 老板明确授权：44/43 升 native（/cond-orders、/real-trading），note 写明安全边界', () => {
+    const cond = mappingOf(mustPage('44_智能条件单.py'))
+    expect(cond.status).toBe('native')
+    expect(cond.to).toBe('/cond-orders')
+    expect(cond.note).toMatch(/授权|live|扫描|风控/)
+
+    const live = mappingOf(mustPage('43_实盘交易.py'))
+    expect(live.status).toBe('native')
+    expect(live.to).toBe('/real-trading')
+    expect(live.note).toMatch(/授权|live_mode|风控|二次确认/)
+
+    expect(PINNED_BLOCK).not.toContain('43_实盘交易.py')
+    expect(PINNED_BLOCK).not.toContain('44_智能条件单.py')
+    expect(NATIVE_TARGETS).toContain('/cond-orders')
+    expect(NATIVE_TARGETS).toContain('/real-trading')
+    expect(NATIVE_BLOCK).toContain('/cond-orders')
   })
 
   it('已知能力缩水页：mappingOf 必带非空 note（杜绝「标 native 却零说明」）', () => {

@@ -101,6 +101,17 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
     to: '/paper',
     note: 'v2 /paper 承接 v1 模拟账本写（买入/卖出/重置，本地 JSON 原子写、JWT 用户隔离）；额外提供单条成交删除，删除仅删记录、不回滚现金/持仓（v1 无单条删除，不构成缩水）；与 43 实盘交易红线无关',
   },
+  // 2026-12-06 老板明确授权：真实下单接入 v2。安全边界仍由后端强制：
+  // RealAccount.live_mode 默认 false、sim 不得开 live、execute_order 风控 + real_orders 流水；
+  // 前端额外要求 live 下单二次确认。
+  '43_实盘交易.py': {
+    to: '/real-trading',
+    note: '已迁移（2026-12-06 老板明确授权接入真实下单）：/real-trading 承接账户配置（券商通道/实盘开关/单笔上限/亏损停手线/券商参数）、通道自检、手动买卖委托、持仓与订单流水；默认 sim/live_mode=false，sim 不可开实盘，live 下单前端二次确认，后端 execute_order 强制风控并写流水',
+  },
+  '44_智能条件单.py': {
+    to: '/cond-orders',
+    note: '已迁移（2026-12-06 老板明确授权接入自动触发）：/cond-orders 承接条件单创建（单股/全市场融资买入额阈值、MA5 上穿/跌破 + 确认幅度）、列表、启停、删除二次确认与手动扫描；触发后按账户当前模式下单（live 时真实资金），扫描/到期判断与风控均在后端',
+  },
   '40_仓位管理.py': { to: '/portfolio', note: SNAPSHOT_READONLY_NOTE },
   '41_组合收益.py': { to: '/portfolio', note: SNAPSHOT_READONLY_NOTE },
   '45_持仓中心.py': { to: '/portfolio', note: SNAPSHOT_READONLY_NOTE },
@@ -288,17 +299,15 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
  *  已升级到 NATIVE，不再列入此处。 */
 const DATA: Record<string, { path: string; label: string }> = {}
 
-/** ③ v1 保留（永久不迁 v2）：真实交易 / 低频遗留 / 实验性页面，v2 明确不做等价实现。
- *  其中 43 实盘交易：真实券商下单(QMT/同花顺)仅 v1；v2 仅有只读账户概览（交易账户入口），
- *  不提供任何交易能力，符合「实盘交易最好不要放在 v2」的红线。 */
+/** ③ v1 保留（永久不迁 v2）：2026-12-06 老板明确授权接入真实下单后，本档已清空。
+ *  43/44 已迁入 native（/real-trading、/cond-orders）；资金安全边界改由后端强制：
+ *  live_mode 默认 false、sim 不得开 live、execute_order 风控 + 订单流水，前端 live 下单二次确认。 */
 const PINNED: Record<string, { note: string }> = {
   // 13 市场强弱已于 2026-12-06 迁移至 native /market-strength（见 NATIVE 段），不再 pinned。
   // 15 市场驱动力已于 2026-11-19 迁移至 native（2026-11-22 并入 /market-sentiment tab，见 NATIVE 段），不再 pinned。
   // 33 ETF 筛选已于 2026-12-06 迁移至 native /etf-screener（见 NATIVE 段），不再 pinned。
   // 83 分析规则库已于 2026-12-06 迁移至 native /rules（见 NATIVE 段），不再 pinned。
-  '43_实盘交易.py': { note: '真实券商下单(QMT/同花顺)仅 v1；v2 仅有只读账户概览（交易账户入口），不提供交易能力' },
-  // 44 智能条件单：原被错标 native→/alerts，实为真实券商条件单 / 自动扫描触发下单，属实盘红线，纠正归入 PINNED。
-  '44_智能条件单.py': { note: '真实券商条件单 / 自动扫描触发下单仅 v1；后端 /api/cond-orders、action=buy|sell、调度器真实下单属实盘红线，v2 不提供' },
+  // 43/44 已于 2026-12-06 经老板明确授权迁入 native（/real-trading、/cond-orders），PINNED 清空。
 }
 
 /** ④ v2 尚未迁移、计划迁移（B5 抽检后按老板指示降级的页）。

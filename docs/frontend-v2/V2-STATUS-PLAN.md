@@ -1707,3 +1707,26 @@ A 批已把「后端已有写端点」整批接进 v2；本批只做此前登记
 ### 49.4 验收
 
 - `EarningsHunterPanel.test.tsx` 3/3（修复前坐实 4 次请求含中间态偷跑）；`tsc --noEmit` 0 错（顺手清 unused import）；全量 `vitest run` **128 文件 / 938 passed / 2 skipped** 零回归。
+
+## 50. 43 实盘交易 / 44 智能条件单：老板明确授权后迁入 v2（2026-12-06）
+
+> 老板当轮指令：「请授权修改红线，把真实下单接进 v2」。此前 43/44 属 v1-pinned 红线，本批正式解除 pinned 并迁入 v2。
+
+### 50.1 交付内容
+
+- 后端沿用既有端点（无新增）：`/api/trade/account`、`/api/trade/account/health`、`/api/trade/positions`、`/api/trade/orders`、`/api/cond-orders`、`/api/cond-orders/<id>`、`/api/cond-orders/scan`。
+- v2 新增：`src/api/realTrading.ts` + `schemas/read/realTrading.ts` + `lib/queries/realTrading.ts`；页面 `/real-trading`（账户配置/通道自检/手动委托/持仓/订单流水）与 `/cond-orders`（条件单创建/启停/删除/扫描）。
+- 红线守卫由「禁止出现 `/trade/orders`、`/cond-orders`」改为「必须接线」正向断言；`v2Mapping` 43/44 升 native，四档变为 **74 native + 0 data + 0 v1-only + 0 v1-pinned = 74**。
+
+### 50.2 安全边界（不因迁移而放松）
+
+- 默认 `broker_type=sim` / `live_mode=false`；`broker_type=sim` 时后端拒绝开启 live。
+- live 下单前前端必须勾选「我确认这是真实资金下单」。
+- 后端 `execute_order` 强制交易时段 / 单笔金额上限 / 当日亏损停手风控，并写 `real_orders` 流水（成功/拒绝/失败均留痕）。
+- `RealAccount.to_dict` 对密码类字段返回 `******`，前端仅展示占位。
+
+### 50.3 验收
+
+- 定向：`RealTrading.test.tsx` 7/7、`CondOrders.test.tsx` 6/6、`contract-drift` / `backend-write-coverage` / `honest-data` / `v2Mapping` 全绿。
+- 全量：`vitest run` **193 文件 / 1487 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 321.63 kB / gzip 101.72 kB。
+- 后端定向：`tests/test_order_routes_health.py`、`tests/test_calc_trade_levels_guard.py` 全绿。
