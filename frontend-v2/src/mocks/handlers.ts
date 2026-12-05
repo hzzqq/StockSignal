@@ -322,6 +322,8 @@ export const handlers = [
     return ok(date ? { ...fixtures.limitUpReview, date } : fixtures.limitUpReview)
   }),
   http.get('/api/v2/read/market-sentiment', () => ok(fixtures.marketSentiment)),
+  // 15 市场驱动力 180 天原始面板（完整序列 + 上证参考线；缺失值 null 不补 0）。
+  http.get('/api/v2/read/market-drivers', () => ok(fixtures.marketDriversHistory)),
   // 59 市场温度计四块（/breadth 三卡）：hist_days 白名单 60/250/2000（缺省 2000），
   // 非法值 400 validation_error（对齐 breadth-analytics 的 window 校验口径），回显 hist_days。
   http.get('/api/v2/read/market-temperature', ({ request }) => {

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { EChartsOption } from 'echarts'
-import type { MarketSentiment, SentimentIndicator } from '@/api/schemas/read'
-import { useMarketSentiment } from '@/lib/queries'
+import type { MarketDriversHistory, MarketDriversSeries } from '@/api/schemas/read'
+import { useMarketDriversHistory } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
@@ -10,45 +10,30 @@ import { CHART } from '@/shared/charts/palette'
 import { fmtNum } from '@/lib/format'
 
 /**
- * 15 市场驱动力 · 五维归一化子图 / 相关热力 / CSV 导出。
+ * 15 市场驱动力 · 180 天原始归一化面板（2026-12-05 真迁移）。
  *
- * 数据源：现成端点 GET /api/v2/read/market-sentiment（50 页同源，四层已接线：
- * MarketSentimentSchema / getMarketSentiment / useMarketSentiment），21 指标按
- * 资金/情绪/估值/宏观/技术五维返回 dims，每指标带近 40 点 spark。
+ * 数据源：GET /api/v2/read/market-drivers（复用 modules.market_drivers.get_market_drivers，
+ * 与 50 页 /market-sentiment 同源）；与旧版「近 40 点 spark 派生」不同，本页拿到
+ * **完整 days 序列 + 上证(参考)收盘线**，按 v1 口径「各序列首个有效值=100」归一化叠加。
  *
- * 诚实红线：端点没有 v1 的上证参考线，也没有全 180 天原始归一化面板。本页的
- * 归一化叠加、相关热力、CSV 全部是**派生**视图（起点=100 / Pearson / 本地 Blob），
- * 页面与映射表均显式标注「派生、口径不同」；缺值显「—」或留空，绝不补 0。
+ * 诚实红线：
+ *  - 序列值为 null（后端 NaN/缺数）→ 折线断点，绝不补 0；
+ *  - 缺维度/缺指标显式「—」或空态；上证参考线缺失则如实不画；
+ *  - SWR 旧值 / SQLite 缓存降级原样提示，不把旧值伪装成当日实时。
  */
 
 const DAYS = 180
+const SERIES_COLORS = [
+  CHART.s1, CHART.s2, CHART.s3, CHART.s4, CHART.s5, CHART.s6, CHART.s7, CHART.s8,
+] as const
 
-interface NormalizedSeries {
-  key: string
-  name: string
-  values: Array<number | null>
-}
-
-/** 派生：按 spark 首个有效值=100 归一化；null 保留，不补零。首个有效值为 0 时不参与归一化。 */
-export function normalizeSpark(it: SentimentIndicator): NormalizedSeries {
-  const baseIdx = it.spark.findIndex(
-    (v) => typeof v === 'number' && Number.isFinite(v) && v !== 0,
+/** 归一化：首个有效非零值=100；null 保留（断线），全无有效值则全 null（不补 0）。 */
+export function normalizeSeries(values: Array<number | null>): Array<number | null> {
+  const base = values.find((v) => typeof v === 'number' && Number.isFinite(v) && v !== 0)
+  if (typeof base !== 'number') return values.map(() => null)
+  return values.map((v) =>
+    typeof v === 'number' && Number.isFinite(v) ? (v / base) * 100 : null,
   )
-  const base = baseIdx >= 0 ? it.spark[baseIdx] : null
-  return {
-    key: it.key,
-    name: it.name,
-    values:
-      base === null
-        ? it.spark.map(() => null)
-        : it.spark.map((v) =>
-            typeof v === 'number' && Number.isFinite(v) ? (v / base) * 100 : null,
-          ),
-  }
-}
-
-function hasPlot(series: NormalizedSeries): boolean {
-  return series.values.some((v) => v !== null)
 }
 
 function pearson(rows: Array<[number, number]>): number | null {
@@ -77,27 +62,45 @@ function pearson(rows: Array<[number, number]>): number | null {
   return Number.isFinite(r) ? Math.max(-1, Math.min(1, r)) : null
 }
 
-/** 派生相关矩阵：x/y 均为指标下标，值为 Pearson；样本不足或常量序列为 null（画空，不补零）。 */
-export function deriveCorrelation(items: SentimentIndicator[]) {
-  const names = items.map((it) => it.name)
-  const sparks = items.map((it) => it.spark)
+/** 日收益率序列（v1 相关热力口径）：首点 null，前值为 0/缺失则 null，不补 0。 */
+export function returnsOf(values: Array<number | null>): Array<number | null> {
+  return values.map((v, i) => {
+    if (i === 0) return null
+    const prev = values[i - 1]
+    if (
+      typeof prev === 'number' && Number.isFinite(prev) && prev !== 0 &&
+      typeof v === 'number' && Number.isFinite(v)
+    ) {
+      return (v - prev) / prev
+    }
+    return null
+  })
+}
+
+/** 相关矩阵：按日收益率逐对 Pearson（v1 `plot_correlation_heatmap` 同口径）；
+ *  样本不足/常量序列为 null（热力留空，不补 0）。 */
+export function deriveCorrelation(series: MarketDriversSeries[]) {
+  const names = series.map((s) => s.name)
+  const returns = series.map((s) => returnsOf(s.values))
   const data: Array<[number, number, number | null]> = []
-  for (let i = 0; i < items.length; i += 1) {
-    for (let j = 0; j < items.length; j += 1) {
+  for (let i = 0; i < series.length; i += 1) {
+    for (let j = 0; j < series.length; j += 1) {
       if (i === j) {
         data.push([j, i, 1])
         continue
       }
+      const a = returns[i]
+      const b = returns[j]
+      const n = Math.min(a.length, b.length)
       const rows: Array<[number, number]> = []
-      const n = Math.min(sparks[i].length, sparks[j].length)
       for (let k = 0; k < n; k += 1) {
-        const a = sparks[i][k]
-        const b = sparks[j][k]
+        const x = a[k]
+        const y = b[k]
         if (
-          typeof a === 'number' && Number.isFinite(a) &&
-          typeof b === 'number' && Number.isFinite(b)
+          typeof x === 'number' && Number.isFinite(x) &&
+          typeof y === 'number' && Number.isFinite(y)
         ) {
-          rows.push([a, b])
+          rows.push([x, y])
         }
       }
       data.push([j, i, pearson(rows)])
@@ -114,29 +117,19 @@ function cellValue(v: number | null | undefined): string {
   return typeof v === 'number' && Number.isFinite(v) ? String(v) : ''
 }
 
-/** 派生 CSV：缺失值留空单元格，不补 0；序列列取自端点 spark 的归一化派生。 */
-export function buildDerivedCsv(data: MarketSentiment): string {
-  const rows: string[][] = [
-    ['维度', '指标key', '指标名称', '单位', '最新值', '热度', '派生归一化序列(起点=100,近40点)'],
-  ]
-  for (const [dim, items] of Object.entries(data.dims)) {
-    for (const it of items) {
-      rows.push([
-        dim,
-        it.key,
-        it.name,
-        it.unit || '',
-        cellValue(it.value),
-        cellValue(it.heat),
-        normalizeSpark(it).values.map(cellValue).join('|'),
-      ])
-    }
+/** CSV：日期 + 上证(参考) + 各指标原始值；缺失留空单元格，不补 0。 */
+export function buildHistoryCsv(data: MarketDriversHistory): string {
+  const header = ['日期']
+  if (data.ref) header.push(data.ref.name)
+  for (const s of data.series) header.push(s.unit ? `${s.name}(${s.unit})` : s.name)
+  const rows: string[][] = [header]
+  for (let i = 0; i < data.dates.length; i += 1) {
+    const row = [data.dates[i]]
+    if (data.ref) row.push(cellValue(data.ref.values[i]))
+    for (const s of data.series) row.push(cellValue(s.values[i]))
+    rows.push(row)
   }
   return `\uFEFF${rows.map((r) => r.map(csvCell).join(',')).join('\n')}`
-}
-
-function totalIndicators(data: MarketSentiment): number {
-  return Object.values(data.dims).reduce((n, items) => n + items.length, 0)
 }
 
 function shortName(name: string): string {
@@ -144,16 +137,16 @@ function shortName(name: string): string {
 }
 
 export function MarketDrivers() {
-  const q = useMarketSentiment(DAYS)
+  const q = useMarketDriversHistory(DAYS)
   const data = q.data
 
   const downloadCsv = () => {
     if (!data) return
-    const blob = new Blob([buildDerivedCsv(data)], { type: 'text/csv;charset=utf-8' })
+    const blob = new Blob([buildHistoryCsv(data)], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `市场驱动力派生_${data.data_as_of ?? 'unknown'}.csv`
+    a.download = `市场驱动力_${data.days}天_${data.data_as_of ?? 'unknown'}.csv`
     document.body.appendChild(a)
     a.click()
     a.remove()
@@ -163,9 +156,9 @@ export function MarketDrivers() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">市场驱动力 · 五维归一化</h2>
+        <h2 className="text-lg font-semibold">市场驱动力 · 180 天原始面板</h2>
         <span className="text-label text-sf-ink-3">
-          数据源 /market-sentiment（21 指标五维，近 40 点派生）
+          数据源 /market-drivers（与 /market-sentiment 同源，完整序列 + 上证参考线）
         </span>
         <a
           href="/market-sentiment"
@@ -179,9 +172,9 @@ export function MarketDrivers() {
         isLoading={q.isLoading}
         isError={q.isError}
         error={q.error}
-        isEmpty={!!data && (!data.available || totalIndicators(data) === 0)}
+        isEmpty={!!data && (!data.available || data.series.length === 0)}
         emptyLabel="暂无市场驱动力数据"
-        emptyHint={data?.reason ?? data?.note ?? '端点未返回可用指标，未做任何填充'}
+        emptyHint={data?.reason ?? '端点未返回可用指标，未做任何填充'}
         onRetry={() => q.refetch()}
         retrying={q.isRefetching}
       >
@@ -195,22 +188,118 @@ function MarketDriversBody({
   data,
   onDownload,
 }: {
-  data: MarketSentiment
+  data: MarketDriversHistory
   onDownload: () => void
 }) {
-  const dims = useMemo(() => Object.entries(data.dims), [data.dims])
-  const allItems = useMemo(() => dims.flatMap(([, items]) => items), [dims])
-  const usable = useMemo(
-    () =>
-      allItems.filter((it) =>
-        it.spark.some((v) => typeof v === 'number' && Number.isFinite(v)),
-      ),
-    [allItems],
-  )
-  const corr = useMemo(() => deriveCorrelation(usable), [usable])
+  const dims = useMemo(() => {
+    const grouped = new Map<string, MarketDriversSeries[]>()
+    for (const dim of data.dims) grouped.set(dim, [])
+    for (const s of data.series) {
+      if (!grouped.has(s.dim)) grouped.set(s.dim, [])
+      grouped.get(s.dim)!.push(s)
+    }
+    return Array.from(grouped.entries())
+  }, [data.dims, data.series])
 
+  const corr = useMemo(() => deriveCorrelation(data.series), [data.series])
+  const stale = data.swr_stale === true || data.cache_fallback === true
+  const staleNote =
+    data.swr_note ??
+    (data.cache_fallback
+      ? '网络取数不可用，当前展示最近一次 SQLite 缓存数据（非当日实时）。'
+      : null)
+
+  return (
+    <div className="flow">
+      {stale && staleNote && (
+        <div role="status" className="rounded-tile border border-sf-warn bg-sf-surface-2 px-3 py-2 text-label text-sf-warn">
+          {staleNote}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Stat label="可用指标" value={fmtNum(data.series.length)} sub={`共 ${data.dims.length} 维`} />
+        <Stat label="交易日数" value={fmtNum(data.dates.length)} sub={`请求 ${data.days} 天`} />
+        <Stat label="数据截至" value={data.data_as_of ?? '—'} sub="权威数据日" />
+        <Stat
+          label="综合温度"
+          value={fmtNum(data.temperature)}
+          sub={data.level?.label ?? '样本不足'}
+        />
+      </div>
+
+      <Card title="口径说明（真实序列，非 40 点派生）">
+        <p className="text-body text-sf-ink-2">
+          本页直接使用 <code>/api/v2/read/market-drivers</code> 返回的完整{' '}
+          {data.days} 天原始序列，按 v1 口径把每个指标归一化到
+          <strong style={{ color: 'var(--color-brand-1)' }}>起点=100</strong> 后叠加；上证指数作为参考线（虚线）。
+          缺失值为断线，不补 0。
+        </p>
+        <p className="text-label text-sf-ink-3 mt-2">
+          归一化、相关热力与 CSV 均为本页由原始序列计算的派生视图；温度计为风险/健康语义，与价格涨跌红绿无关。
+        </p>
+      </Card>
+
+      {dims.map(([dim, items]) => (
+        <Card key={dim} title={`${dim}维度 · 归一化叠加（${data.days} 天）`}>
+          {items.length === 0 ? (
+            <div className="text-body text-sf-ink-3">—｜该维度暂无可用指标</div>
+          ) : (
+            <NormalizedPanel dates={data.dates} items={items} refSeries={data.ref} dim={dim} />
+          )}
+        </Card>
+      ))}
+
+      <Card title="指标日收益率相关热力（Pearson）">
+        {data.series.length < 2 ? (
+          <div className="text-body text-sf-ink-3">—｜可用指标不足 2 项，无法计算相关性</div>
+        ) : (
+          <>
+            <EChart
+              option={corrOption(corr)}
+              height={Math.max(280, corr.names.length * 22)}
+              ariaLabel={`指标日收益率相关性热力图，共${corr.names.length}个可用指标，逐对计算皮尔逊系数`}
+            />
+            <p className="text-label text-sf-ink-3 mt-1">
+              派生：按日收益率逐对计算 Pearson 系数（v1 同口径）；样本不足或常量序列留空，不补 0。
+            </p>
+          </>
+        )}
+      </Card>
+
+      <Card title="CSV 导出（原始值）">
+        <button
+          type="button"
+          onClick={onDownload}
+          className="rounded-tile border border-sf-line bg-sf-surface-2 px-3 py-1.5 text-body text-sf-ink hover:border-sf-accent"
+        >
+          导出原始序列 CSV（{data.days} 天）
+        </button>
+        <p className="text-label text-sf-ink-3 mt-2">
+          导出为日期 + 上证(参考) + 各指标原始值；缺失值留空单元格，绝不补 0。文件名取真实数据日 {data.data_as_of ?? '—'}。
+        </p>
+      </Card>
+
+      {data.unavailable.length > 0 && (
+        <Card title="不可用指标（诚实降级）">
+          <div className="flex flex-wrap gap-2 text-label text-sf-ink-2">
+            {data.unavailable.map((u, i) => (
+              <span key={`${u.dim}-${u.key}-${i}`} className="rounded-tile bg-sf-surface-2 px-2 py-1">
+                {u.dim}/{u.key}：{u.reason}
+              </span>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      <div className="text-label text-sf-ink-3">{data.note}</div>
+    </div>
+  )
+}
+
+function corrOption(corr: ReturnType<typeof deriveCorrelation>): EChartsOption {
   // 相关性用中性发散色（负=弱文灰蓝 / 零=表面 / 正=强调紫），不借用涨跌红绿语义。
-  const corrOption: EChartsOption = {
+  return {
     backgroundColor: 'transparent',
     tooltip: { position: 'top' },
     grid: { left: 88, right: 24, top: 16, bottom: 92 },
@@ -245,115 +334,59 @@ function MarketDriversBody({
       },
     ],
   }
-
-  return (
-    <div className="flow">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="可用指标" value={fmtNum(totalIndicators(data))} sub="21 指标全集" />
-        <Stat label="可参与热力" value={fmtNum(usable.length)} sub="近 40 点有值" />
-        <Stat label="数据截至" value={data.data_as_of ?? '—'} />
-        <Stat
-          label="综合温度"
-          value={fmtNum(data.temperature)}
-          sub={data.level?.label ?? '样本不足'}
-        />
-      </div>
-
-      <Card title="口径说明（派生，非 v1 原样迁移）">
-        <p className="text-body text-sf-ink-2">
-          v1《市场驱动力》用 21 指标按资金/情绪/估值/宏观/技术五维分组，叠加上证参考线，
-          全部归一化到起点=100（约 180 天）。本页复用现成端点{' '}
-          <code>/api/v2/read/market-sentiment</code>：仅拿到每个指标近 40 点原始 spark，
-          因此下方五维叠加图、相关热力与 CSV 均为<strong style={{ color: 'var(--color-brand-1)' }}>派生</strong>视图（起点=100 / Pearson / 本地 Blob），
-          口径与 v1 不同。
-        </p>
-        <p className="text-label text-sf-ink-3 mt-2">
-          端点未提供上证参考线，也未提供全 180 天原始归一化面板；<strong style={{ color: 'var(--color-brand-1)' }}>本页不编造这两项</strong>。
-          缺值显「—」或留空，不补零。
-        </p>
-      </Card>
-
-      {dims.length === 0 ? (
-        <Card title="五维归一化子图">
-          <div className="text-body text-sf-ink-3">—｜端点未返回任何维度数据</div>
-        </Card>
-      ) : (
-        dims.map(([dim, items]) => (
-          <Card key={dim} title={`${dim}维度 · 归一化叠加（派生）`}>
-            {items.length === 0 ? (
-              <div className="text-body text-sf-ink-3">—｜该维度暂无可用指标</div>
-            ) : (
-              <NormalizedPanel items={items} dim={dim} />
-            )}
-          </Card>
-        ))
-      )}
-
-      <Card title="指标相关性热力（派生）">
-        {usable.length < 2 ? (
-          <div className="text-body text-sf-ink-3">—｜可用指标不足 2 项，无法计算相关性</div>
-        ) : (
-          <>
-            <EChart
-              option={corrOption}
-              height={Math.max(280, usable.length * 22)}
-              ariaLabel={`指标派生皮尔逊相关系数热力图，共${usable.length}个可用指标`}
-            />
-            <p className="text-label text-sf-ink-3 mt-1">
-              派生：基于端点近 40 点原始序列逐对计算 Pearson 系数；横纵轴为指标简称，
-              样本不足的配对留空不补零。
-            </p>
-          </>
-        )}
-      </Card>
-
-      <Card title="CSV 导出（派生）">
-        <button
-          type="button"
-          onClick={onDownload}
-          className="rounded-tile border border-sf-line bg-sf-surface-2 px-3 py-1.5 text-body text-sf-ink hover:border-sf-accent"
-        >
-          导出派生 CSV（近 40 点）
-        </button>
-        <p className="text-label text-sf-ink-3 mt-2">
-          导出内容为端点 spark 的派生归一化序列；缺失值留空单元格，绝不补 0。
-          文件名取自真实数据日 {data.data_as_of ?? '—'}。
-        </p>
-      </Card>
-
-      {data.unavailable.length > 0 && (
-        <Card title="不可用指标（诚实降级）">
-          <div className="flex flex-wrap gap-2 text-label text-sf-ink-2">
-            {data.unavailable.map((u, i) => (
-              <span
-                key={`${u.dim}-${u.key}-${i}`}
-                className="rounded-tile bg-sf-surface-2 px-2 py-1"
-              >
-                {u.dim}/{u.key}：{u.reason}
-              </span>
-            ))}
-          </div>
-        </Card>
-      )}
-    </div>
-  )
 }
 
-function NormalizedPanel({ items, dim }: { items: SentimentIndicator[]; dim: string }) {
-  const usable = items.map(normalizeSpark).filter(hasPlot)
-  if (usable.length === 0) {
-    return <div className="text-body text-sf-ink-3">—｜该维度无可用序列</div>
+function NormalizedPanel({
+  dates,
+  items,
+  refSeries,
+  dim,
+}: {
+  dates: string[]
+  items: MarketDriversSeries[]
+  refSeries: MarketDriversHistory['ref']
+  dim: string
+}) {
+  const normalized = items.map((s) => ({ name: s.name, values: normalizeSeries(s.values) }))
+  const refNorm = refSeries
+    ? { name: refSeries.name, values: normalizeSeries(refSeries.values) }
+    : null
+
+  const series: Array<Record<string, unknown>> = normalized.map((s, i) => ({
+    name: s.name,
+    type: 'line',
+    smooth: true,
+    showSymbol: false,
+    data: s.values,
+    lineStyle: { width: 1.4, color: SERIES_COLORS[i % SERIES_COLORS.length] },
+    itemStyle: { color: SERIES_COLORS[i % SERIES_COLORS.length] },
+  }))
+  if (refNorm) {
+    series.push({
+      name: refNorm.name,
+      type: 'line',
+      smooth: true,
+      showSymbol: false,
+      data: refNorm.values,
+      lineStyle: { width: 2.2, type: 'dashed', color: CHART.ink2 },
+      itemStyle: { color: CHART.ink2 },
+    })
   }
-  const length = Math.max(...usable.map((s) => s.values.length))
+
   const option: EChartsOption = {
     backgroundColor: 'transparent',
     tooltip: { trigger: 'axis' },
-    legend: { data: usable.map((s) => s.name), textStyle: { color: CHART.ink2 }, top: 0 },
-    grid: { left: 48, right: 16, top: 28, bottom: 28 },
+    legend: {
+      data: [...normalized.map((s) => s.name), ...(refNorm ? [refNorm.name] : [])],
+      textStyle: { color: CHART.ink2 },
+      top: 0,
+      type: 'scroll',
+    },
+    grid: { left: 52, right: 16, top: 32, bottom: 44 },
     xAxis: {
       type: 'category',
-      data: Array.from({ length }, (_, i) => `T-${length - i}`),
-      axisLabel: { color: CHART.ink2, hideOverlap: true },
+      data: dates,
+      axisLabel: { color: CHART.ink2, hideOverlap: true, fontSize: 10 },
       axisLine: { lineStyle: { color: CHART.line } },
     },
     yAxis: {
@@ -363,26 +396,28 @@ function NormalizedPanel({ items, dim }: { items: SentimentIndicator[]; dim: str
       axisLabel: { color: CHART.ink2 },
       splitLine: { lineStyle: { color: CHART.line } },
     },
-    series: usable.map((s) => ({
-      name: s.name,
-      type: 'line' as const,
-      smooth: true,
-      showSymbol: false,
-      data: s.values,
-      lineStyle: { width: 1.5 },
-    })),
+    series: series as EChartsOption['series'],
   }
+
+  const allEmpty = normalized.every((s) => s.values.every((v) => v === null))
+  if (allEmpty) {
+    return <div className="text-body text-sf-ink-3">—｜该维度无可用序列（全为空值，未补 0）</div>
+  }
+
   return (
     <div>
       <EChart
         option={option}
-        height={Math.max(200, usable.length * 26)}
-        ariaLabel={`${dim}维度指标归一化叠加折线图，起点设为100，基于端点近40点派生`}
+        height={Math.max(220, normalized.length * 24)}
+        ariaLabel={`${dim}维度 ${dataCountText(normalized.length, refNorm !== null)} 归一化折线图，起点=100，含上证参考线`}
       />
       <div className="text-label text-sf-ink-3 mt-1">
-        派生：按各指标 spark 首个有效值=100 归一化；端点未提供日期与上证参考线，
-        横轴为相对位置 T-n。
+        派生：每个指标按首个有效值=100 归一化；上证参考线为虚线；缺失值断线不补 0。
       </div>
     </div>
   )
+}
+
+function dataCountText(n: number, withRef: boolean): string {
+  return withRef ? `${n} 个指标 + 上证参考` : `${n} 个指标`
 }

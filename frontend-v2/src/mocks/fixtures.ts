@@ -3511,6 +3511,31 @@ export const marketSentiment = {
   "note": "综合市场温度由可用指标近期分位多空加权得出（高=热：ADR/涨停/PE/北向/融资净买；高=冷：VIX/PCR/股息率）。温度计为风险/健康语义，与价格涨跌红绿无关。"
 }
 
+// ───────── 15 市场驱动力 180 天原始面板（/market-drivers）示例 ─────────
+// 与 /market-sentiment 同源；完整日期序列 + 上证参考线，缺失值为 null（不补 0）。
+export const marketDriversHistory = {
+  available: true,
+  reason: null,
+  days: 180,
+  dates: ['2026-02-27', '2026-02-28', '2026-03-01'],
+  series: [
+    { key: 'margin_net', name: '融资净买入额', dim: '资金', unit: '亿元', values: [43.5, 40.2, 46.8] },
+    { key: 'north_net', name: '北向净买额', dim: '资金', unit: '亿元', values: [12.3, null, 15.6] },
+    { key: 'adr', name: 'ADR', dim: '情绪', unit: '', values: [1.1, 1.25, 1.2] },
+  ],
+  ref: { key: 'ref', name: '上证(参考)', values: [3000, 3010, 3020] },
+  dims: ['资金', '情绪', '估值', '宏观', '技术'],
+  unavailable: [{ dim: '宏观', key: 'pmi', reason: 'akshare 限流' }],
+  data_as_of: '2026-03-01',
+  temperature: 45.5,
+  level: { label: '中性', emoji: '⚖️', color: '#2b8aef' },
+  swr_stale: null,
+  swr_age_s: null,
+  swr_note: null,
+  cache_fallback: false,
+  note: '180 天原始序列按各指标首个有效值=100 归一化叠加；上证为参考线；缺失值不补 0。',
+}
+
 // ───────── 星辰 AI（53 页 v2 /xingchen）开发期样例 ─────────
 // ⚠️ 演示数据：ai_consult 任务结果仅含 {answer, independent, specialist?}（与后端 ai_answer 真实返回一致）；
 // 数值与 [S#] 引用为示例、非真实行情/真实来源。Answer 含 [S#] 引用徽标，供前端引用徽标渲染测试。

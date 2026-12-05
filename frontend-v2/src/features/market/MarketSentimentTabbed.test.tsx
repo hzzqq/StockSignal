@@ -6,9 +6,11 @@ import { MarketSentimentTabbed } from './MarketSentimentTabbed'
 
 vi.mock('@/api/read', () => ({
   getMarketSentiment: vi.fn(),
+  getMarketDriversHistory: vi.fn(),
 }))
-import { getMarketSentiment } from '@/api/read'
+import { getMarketDriversHistory, getMarketSentiment } from '@/api/read'
 const mocked = vi.mocked(getMarketSentiment)
+const mockedDrivers = vi.mocked(getMarketDriversHistory)
 
 function renderWithClient(ui: ReactElement) {
   const client = new QueryClient({
@@ -32,9 +34,32 @@ const okData = {
   note: '综合市场温度由可用指标…',
 }
 
+const driversOk = {
+  available: true,
+  reason: null,
+  days: 180,
+  dates: ['2026-02-27', '2026-02-28', '2026-03-01'],
+  series: [
+    { key: 'adr', name: 'ADR', dim: '情绪', unit: '', values: [1.1, 1.25, 1.2] },
+  ],
+  ref: { key: 'ref', name: '上证(参考)', values: [3000, 3010, 3020] },
+  dims: ['情绪'],
+  unavailable: [],
+  data_as_of: '2026-03-01',
+  temperature: 45.5,
+  level: { label: '中性', emoji: '⚖️', color: '#2b8aef' },
+  swr_stale: null,
+  swr_age_s: null,
+  swr_note: null,
+  cache_fallback: false,
+  note: '180 天原始序列测试夹具',
+}
+
 beforeEach(() => {
   sessionStorage.clear()
   mocked.mockReset()
+  mockedDrivers.mockReset()
+  mockedDrivers.mockResolvedValue(driversOk)
 })
 
 describe('MarketSentimentTabbed · 双 tab 合并（2026-11-22 侧栏减臃肿）', () => {

@@ -49,6 +49,7 @@ import {
   MomentumBreadthSchema,
   LimitUpReviewSchema,
   MarketSentimentSchema,
+  MarketDriversHistorySchema,
   MarketTemperatureSchema,
   MorningWatchlistSchema,
   NewsSchema,
@@ -101,6 +102,7 @@ import {
   type MomentumBreadth,
   type LimitUpReview,
   type MarketSentiment,
+  type MarketDriversHistory,
   type MarketTemperature,
   type MarketTemperatureWindow,
   type MorningWatchlist,
@@ -251,6 +253,13 @@ export function getLimitUpReview(date?: string): Promise<LimitUpReview> {
 export function getMarketSentiment(days = 180): Promise<MarketSentiment> {
   const q = new URLSearchParams({ days: String(days) })
   return readValidated(`market-sentiment?${q.toString()}`, MarketSentimentSchema)
+}
+
+/** GET /api/v2/read/market-drivers?days= —— 15 市场驱动力 180 天原始面板（含上证参考线）。
+ *  与 market-sentiment 同源，但返回完整 days 序列；缺失值为 null，不补 0。 */
+export function getMarketDriversHistory(days = 180): Promise<MarketDriversHistory> {
+  const q = new URLSearchParams({ days: String(days) })
+  return readValidated(`market-drivers?${q.toString()}`, MarketDriversHistorySchema)
 }
 
 /** GET /api/v2/read/market-temperature?hist_days=60|250|2000 —— 59 市场温度计四块聚合

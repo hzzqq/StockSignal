@@ -1489,6 +1489,124 @@ def market_sentiment():
     return ok(data=_sanitize(data), message="market-sentiment")
 
 
+@bp.get("/market-drivers")
+@jwt_required
+def market_drivers_history():
+    """15 市场驱动力 · 180 天原始归一化面板（2026-12-05 补）。
+
+    与 /market-sentiment 同源（modules.market_drivers.get_market_drivers），
+    区别是返回**完整 days 序列**与「上证(参考)」收盘线，供前端按 v1 口径
+    归一化到起点=100 叠加；/market-sentiment 只返回每指标近 40 点 spark。
+
+    契约：
+      - days 缺省 180，显式非正整数 → 400；上限 365（避免响应无限膨胀）。
+      - 响应 available=false + reason：网络与缓存均不可用，不编造序列。
+      - 序列缺失值为 null（前端显「—」/断线），绝不补 0。
+      - meta 的 SWR 旧值/缓存降级标记原样带出（swr_stale/swr_note/cache_fallback），
+        让前端如实提示「展示的是旧值」。
+    """
+    from modules.market_drivers import DIMS, INDICATORS, get_market_drivers
+    from modules.market_drivers_view import _market_temp, _temp_level
+
+    days_raw = (request.args.get("days") or "").strip()
+    days = 180
+    if days_raw:
+        try:
+            d = int(days_raw)
+            if d <= 0:
+                return fail(message="days 必须为正整数", code="validation_error", http_status=400)
+            days = min(d, 365)
+        except ValueError:
+            return fail(message="days 非法（须为正整数）", code="validation_error", http_status=400)
+
+    try:
+        df, meta = get_market_drivers(days=days)
+    except Exception as exc:  # noqa: BLE001
+        return ok(data=_sanitize({
+            "available": False, "reason": f"{type(exc).__name__}: {exc}",
+            "days": days, "dates": [], "series": [], "ref": None,
+            "dims": list(DIMS), "unavailable": [],
+            "data_as_of": None, "temperature": None, "level": None,
+            "note": "市场驱动力 180 天面板加载失败。",
+        }), message="market-drivers")
+
+    if df is None or df.empty:
+        return ok(data=_sanitize({
+            "available": False, "reason": "无任何可用指标（网络与缓存均不可用）",
+            "days": days, "dates": [], "series": [], "ref": None,
+            "dims": list(DIMS), "unavailable": _flatten_unavailable(meta),
+            "data_as_of": None, "temperature": None, "level": None,
+            "note": "市场驱动力 180 天面板加载失败（网络与缓存均不可用），未编造序列。",
+        }), message="market-drivers")
+
+    # 日期统一为 YYYY-MM-DD；非法日期行剔除（不臆造数据日）。
+    parsed = pd.to_datetime(df["date"], errors="coerce")
+    keep = parsed.notna()
+    if not bool(keep.any()):
+        return ok(data=_sanitize({
+            "available": False, "reason": "日期列全部无法解析",
+            "days": days, "dates": [], "series": [], "ref": None,
+            "dims": list(DIMS), "unavailable": _flatten_unavailable(meta),
+            "data_as_of": None, "temperature": None, "level": None,
+            "note": "市场驱动力序列日期不可解析，诚实降级。",
+        }), message="market-drivers")
+    df = df.loc[keep].reset_index(drop=True)
+    dates = [str(x.date()) for x in pd.to_datetime(df["date"], errors="coerce").tolist()]
+
+    def _values(series) -> list:
+        s = pd.to_numeric(series, errors="coerce")
+        return [None if pd.isna(v) else float(v) for v in s.tolist()]
+
+    series_out = []
+    for ind in INDICATORS:
+        key = ind["key"]
+        if key not in df.columns:
+            continue
+        s = pd.to_numeric(df[key], errors="coerce")
+        if s.dropna().empty:
+            continue
+        series_out.append({
+            "key": key,
+            "name": ind.get("name", key),
+            "dim": ind.get("dim", ""),
+            "unit": ind.get("unit", ""),
+            "values": _values(df[key]),
+        })
+
+    ref_out = None
+    if "ref" in df.columns:
+        ref_vals = _values(df["ref"])
+        if any(v is not None for v in ref_vals):
+            ref_out = {"key": "ref", "name": "上证(参考)", "values": ref_vals}
+
+    temp = None
+    try:
+        temp = _market_temp(df)
+    except Exception:  # noqa: BLE001 - 温度是辅助指标，失败不拖垮面板
+        logging.getLogger(__name__).debug("market-drivers 温度计算失败（诚实降级）", exc_info=True)
+    level = _temp_level(temp) if temp is not None else None
+
+    meta = meta if isinstance(meta, dict) else {}
+    data = {
+        "available": True,
+        "reason": None,
+        "days": days,
+        "dates": dates,
+        "series": series_out,
+        "ref": ref_out,
+        "dims": list(DIMS),
+        "unavailable": _flatten_unavailable(meta),
+        "data_as_of": dates[-1] if dates else None,
+        "temperature": round(float(temp), 1) if temp is not None else None,
+        "level": {"label": level[0], "emoji": level[1], "color": level[2]} if level else None,
+        "swr_stale": bool(meta.get("_swr_stale")) if meta.get("_swr_stale") is not None else None,
+        "swr_age_s": meta.get("_swr_age_s"),
+        "swr_note": meta.get("_swr_note") if isinstance(meta.get("_swr_note"), str) else None,
+        "cache_fallback": bool(meta.get("_cache_fallback")),
+        "note": "180 天原始序列按各指标首个有效值=100 归一化叠加；上证为参考线；缺失值不补 0。温度为辅助指标，样本不足时为 null。",
+    }
+    return ok(data=_sanitize(data), message="market-drivers")
+
 
 # ───────────────────────── W3 后续簇（5 个真实本地数据源）─────────────────────────
 # 与白名单同款固定绝对路径、无用户注入，安全等价。字段名经 2026-11-07 真扫确认，

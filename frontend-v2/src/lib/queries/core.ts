@@ -53,6 +53,7 @@ import type {
   MomentumBreadth,
   LimitUpReview,
   MarketSentiment,
+  MarketDriversHistory,
   MarketTemperature,
   MarketTemperatureWindow,
   MorningWatchlist,
@@ -633,6 +634,16 @@ export function useMarketSentiment(days = 180): UseQueryResult<MarketSentiment> 
   return useQuery({
     queryKey: ['read', 'market-sentiment', days],
     queryFn: () => api.getMarketSentiment(days),
+    staleTime: FIVE_MIN,
+    retry: false,
+  })
+}
+
+// ───────── 15 市场驱动力 180 天原始面板（与 50 同源，但返回完整序列 + 上证参考线）─────────
+export function useMarketDriversHistory(days = 180): UseQueryResult<MarketDriversHistory> {
+  return useQuery({
+    queryKey: ['read', 'market-drivers', days],
+    queryFn: () => api.getMarketDriversHistory(days),
     staleTime: FIVE_MIN,
     retry: false,
   })

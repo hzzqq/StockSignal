@@ -110,6 +110,9 @@ _VALIDATION_ONLY_400 = {
     "/api/v2/read/morning-watchlist",
     # backtest-daily-picker 所有参数都有默认值；400 只在显式传非法值时触发。
     "/api/v2/read/backtest-daily-picker",
+    # market-drivers 的 days 缺省 180（合法），400 只在显式传非正整数时触发；
+    # 缺参请求照样 200，属 validation-only（2026-12-05 15 页 180 天面板补）。
+    "/api/v2/read/market-drivers",
 }
 
 

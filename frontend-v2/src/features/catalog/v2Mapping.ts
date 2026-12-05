@@ -127,13 +127,13 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
     to: '/breadth',
     note: '已迁移：/breadth 承接 v1 的牧羊人 8 指标热度贡献分解、极端区信号（sentiment_edge）、历史情境类比与基准窗口切换（近一季/近一年/全历史 2007 起），实时取数走后端聚合端点 /market-temperature，缺失指标诚实显「—」不补 0；/market-sentiment 是 50 的等价页，不是 59',
   },
-  // 2026-11-19：15 市场驱动力由 v1-pinned 跨档为 native；2026-11-22 侧栏减臃肿并入
-  // /market-sentiment 的 tab 视图（MarketSentimentTabbed），旧 /market-drivers 路由 redirect。
-  // 复用 /api/v2/read/market-sentiment 的 21 指标五维 dims；归一化子图/相关热力/CSV 均由端点 spark 派生，
-  // 端点未提供上证参考线与全 180 天原始面板，页面如实标注「派生、口径不同」。
+  // 2026-12-05 真迁移：新增 GET /api/v2/read/market-drivers（复用
+  // modules.market_drivers.get_market_drivers），返回完整 180 天原始序列 + 上证(参考)收盘线；
+  // 前端按各序列首个有效值=100 归一化叠加，日收益率相关热力与原始值 CSV 均基于真实序列，
+  // 不再是 /market-sentiment 近 40 点 spark 的派生视图。
   '15_市场驱动力.py': {
     to: '/market-sentiment',
-    note: '已迁移：/market-sentiment「市场驱动力」tab（原 /market-drivers 已并入）复用同端点 21 指标五维数据，五维归一化叠加、相关性热力与 CSV 导出均由端点近 40 点 spark 派生并显式标注；v1 的上证参考线与全 180 天原始归一化面板端点未提供，未编造',
+    note: '已迁移（2026-12-05 真迁移）：/market-sentiment「市场驱动力」tab 走 GET /read/market-drivers，完整 180 天原始序列 + 上证(参考)线，归一化叠加（起点=100，派生视图）；日收益率相关热力与原始值 CSV 均基于真实序列；缺失值断线/留空不补 0，SWR 旧值与 SQLite 缓存降级如实提示',
   },
   // parity B：/breadth-divergence 已承接分化维度算法（日历热力 + 分化检测 + 双轴趋势）。
   '61_广度分化.py': { to: '/breadth-divergence', note: 'v2 由 /breadth-divergence 承接 modules/breadth_divergence.py 的日历热力、分化检测与趋势（真实离线广度序列）' },

@@ -36,4 +36,43 @@ export const MarketSentimentSchema = z.object({
 })
 export type MarketSentiment = z.infer<typeof MarketSentimentSchema>
 
+// ───────── 15 市场驱动力 · 180 天原始归一化面板（GET /market-drivers?days=）─────────
+// 与 /market-sentiment 同源（modules.market_drivers.get_market_drivers），但返回完整
+// days 序列 + 上证(参考)线；前端按各序列首个有效值=100 归一化。缺失值为 null，
+// 严禁 `?? 0` 补零；available=false 时 series/ref 为空、reason 给出真实原因。
+export const MarketDriversSeriesSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  dim: z.string(),
+  unit: z.string(),
+  values: z.array(NumOrNull),
+})
+export type MarketDriversSeries = z.infer<typeof MarketDriversSeriesSchema>
+
+export const MarketDriversHistorySchema = z.object({
+  available: z.boolean(),
+  reason: z.string().nullable().optional(),
+  days: z.number(),
+  dates: z.array(z.string()),
+  series: z.array(MarketDriversSeriesSchema),
+  ref: z
+    .object({
+      key: z.string(),
+      name: z.string(),
+      values: z.array(NumOrNull),
+    })
+    .nullable(),
+  dims: z.array(z.string()),
+  unavailable: z.array(z.object({ dim: z.string(), key: z.string(), reason: z.string() })),
+  data_as_of: z.string().nullable(),
+  temperature: NumOrNull.optional(),
+  level: SentimentLevelSchema.nullable(),
+  swr_stale: z.boolean().nullable().optional(),
+  swr_age_s: z.number().nullable().optional(),
+  swr_note: z.string().nullable().optional(),
+  cache_fallback: z.boolean().optional(),
+  note: z.string(),
+})
+export type MarketDriversHistory = z.infer<typeof MarketDriversHistorySchema>
+
 
