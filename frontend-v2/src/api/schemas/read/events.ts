@@ -109,3 +109,35 @@ export type PredictionLogRow = z.infer<typeof PredictionLogRowSchema>
 export const PredictionLogSchema = z.array(PredictionLogRowSchema)
 export type PredictionLog = z.infer<typeof PredictionLogSchema>
 
+
+
+// ───────── 60 页公告速览（announcements / 东方财富公告大全）─────────
+// 后端 GET /api/v2/read/announcements：date/type/limit 均有默认值；
+// 失败时 available=false + reason，绝不编造公告；空结果 total=0 属真实数据。
+export const AnnouncementRowSchema = z
+  .object({
+    code: z.string().nullable().optional(),
+    name: z.string().nullable().optional(),
+    title: z.string().nullable().optional(),
+    type: z.string().nullable().optional(),
+    date: z.string().nullable().optional(),
+    url: z.string().nullable().optional(),
+  })
+  .catchall(z.unknown())
+export type AnnouncementRow = z.infer<typeof AnnouncementRowSchema>
+
+export const AnnouncementsSchema = z
+  .object({
+    available: z.boolean(),
+    reason: z.string().nullable().optional(),
+    date: z.string(),
+    symbol: z.string(),
+    total: z.number(),
+    by_type: z.record(z.string(), z.number()),
+    rows: z.array(AnnouncementRowSchema),
+    shown: z.number(),
+    types: z.array(z.string()),
+    note: z.string().optional(),
+  })
+  .catchall(z.unknown())
+export type Announcements = z.infer<typeof AnnouncementsSchema>

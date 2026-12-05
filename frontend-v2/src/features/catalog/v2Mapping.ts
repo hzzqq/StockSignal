@@ -197,10 +197,12 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '47_价格预警.py': { to: '/alerts', note: '四类价格预警（price/pattern/volume/announcement）创建/启停/删除已承接' },
   // 60 事件对比分析：v2 等价实现 /events（事件因子池只读展示）。
   // 2026-12-05 B5 整改：/events 已补「信号池 × 市场广度」对照（结论/明细/红盘率趋势），
-  // 复用 modules.event_compare + breadth_divergence；v1 的公告速览（按日期/类型拉东财公告）未迁。
+  // 复用 modules.event_compare + breadth_divergence；
+  // 2026-12-05 补全：公告速览由 GET /read/announcements 承接（日期/报告类型、类型分布 KPI、
+  // 明细前 50 条；公告源失败 available=false，空结果 total=0 属真实数据）。
   '60_事件对比分析.py': {
     to: '/events',
-    note: '核心已迁移：/events 新增信号×广度对照（共振/背离/逆向结论 + 明细 + 红盘率趋势，GET /read/event-compare）；v1 的公告速览（按日期/类型拉取东财公告）尚未迁移',
+    note: '已迁移：/events 含信号×广度对照（GET /read/event-compare）+ 公告速览（GET /read/announcements，日期/类型/limit，类型分布 KPI + 明细表；公告源失败诚实降级、空结果不报错）',
   },
   // parity B：/temperature-backtest 承接 modules/temperature_backtest.py 五档回测
   // （GET /api/v2/read/temperature-backtest，n<50 标低置信，available=false 透出 reason）。

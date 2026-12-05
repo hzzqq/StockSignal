@@ -1718,6 +1718,85 @@ def event_compare():
     return ok(data=_sanitize(data), message="event-compare")
 
 
+@bp.get("/announcements")
+@jwt_required
+def announcements():
+    """60 页公告速览（东方财富公告大全，经 akshare）。
+
+    GET ...?date=YYYY-MM-DD&type=重大事项&limit=50
+      - date 缺省 = 服务器北京时间当天；支持 YYYY-MM-DD / YYYYMMDD；非法 → 400。
+      - type 缺省「重大事项」，须在 NOTICE_TYPES 白名单；非法 → 400。
+      - limit 缺省 50，范围 1~200；只截断 rows，total 保留全量。
+      - 公告源失败 → 200 + available=false + reason/note，不编造公告；
+        当日无公告 → available=true + total=0（空是真数据，不是错误）。
+    """
+    from modules.event_announcements import NOTICE_TYPES, fetch_notice_events
+
+    date_raw = (request.args.get("date") or "").strip()
+    if date_raw:
+        m = re.fullmatch(r"(\d{4})-?(\d{2})-?(\d{2})", date_raw)
+        if not m:
+            return fail(message="date 非法（须为 YYYY-MM-DD 或 YYYYMMDD）",
+                        code="validation_error", http_status=400)
+        date_ymd = f"{m.group(1)}{m.group(2)}{m.group(3)}"
+        try:
+            datetime.strptime(date_ymd, "%Y%m%d")
+        except ValueError:
+            return fail(message="date 不是有效日期", code="validation_error", http_status=400)
+        date_disp = f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    else:
+        from modules.time_utils import now_cst_naive
+        d = now_cst_naive().date()
+        date_ymd = d.strftime("%Y%m%d")
+        date_disp = d.isoformat()
+
+    symbol = (request.args.get("type") or "重大事项").strip()
+    if symbol not in NOTICE_TYPES:
+        return fail(message=f"type 非法（仅支持 {'/'.join(NOTICE_TYPES)}）",
+                    code="validation_error", http_status=400)
+
+    limit_raw = (request.args.get("limit") or "").strip()
+    limit = 50
+    if limit_raw:
+        try:
+            limit = int(limit_raw)
+        except ValueError:
+            return fail(message="limit 非法（须为整数）", code="validation_error", http_status=400)
+        if limit < 1 or limit > 200:
+            return fail(message="limit 超出范围（1~200）", code="validation_error", http_status=400)
+
+    try:
+        res = fetch_notice_events(date_ymd, symbol)
+    except Exception as exc:  # noqa: BLE001 - 公告源异常诚实降级，不 500
+        return ok(data=_sanitize({
+            "available": False,
+            "reason": f"公告源不可用（{type(exc).__name__}），不编造数据"[:180],
+            "date": date_disp, "symbol": symbol, "total": 0, "by_type": {},
+            "rows": [], "shown": 0, "types": list(NOTICE_TYPES),
+            "note": "公告速览取数失败；不编造公告。",
+        }), message="announcements")
+
+    res = res if isinstance(res, dict) else {}
+    rows = res.get("rows") if isinstance(res.get("rows"), list) else []
+    total = res.get("total")
+    total = int(total) if isinstance(total, (int, float)) else len(rows)
+    available = bool(res.get("available"))
+    note = res.get("note") if isinstance(res.get("note"), str) else ""
+    data = {
+        "available": available,
+        "reason": None if available else (note or "公告源不可用，不编造数据"),
+        "date": date_disp,
+        "symbol": symbol,
+        "total": total,
+        "by_type": res.get("by_type") if isinstance(res.get("by_type"), dict) else {},
+        "rows": rows[:limit],
+        "shown": min(len(rows), limit),
+        "types": list(NOTICE_TYPES),
+        "note": note or "公告为东方财富原始披露流，类型分布是真实统计，非预测信号。",
+    }
+    return ok(data=_sanitize(data), message="announcements")
+
+
 @bp.get("/prediction-log")
 @jwt_required
 def prediction_log():

@@ -1,9 +1,13 @@
 import type { EChartsOption } from 'echarts'
-import type { EventPool, EventLongList, EventCompare } from '@/api/schemas/read'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import type { EventPool, EventLongList, EventCompare, Announcements } from '@/api/schemas/read'
+import { getAnnouncements } from '@/api/read'
 import { useEventCompare, useEventPool, useEventLongList } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
+import { Select } from '@/shared/ui/Field'
 import { EChart } from '@/shared/charts/EChart'
 import { CHART } from '@/shared/charts/palette'
 import { fmtNum } from '@/lib/format'
@@ -167,6 +171,137 @@ function EventCompareSection() {
   )
 }
 
+const ANNOUNCEMENT_TYPES = [
+  '全部', '重大事项', '财务报告', '融资公告', '风险提示', '资产重组', '信息变更', '持股变动',
+] as const
+
+function isHttpUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url.trim())
+}
+
+/** 60 页公告速览：东方财富公告大全（日期 + 报告类型），失败诚实降级、空结果不报错。 */
+function AnnouncementsSection() {
+  const [date, setDate] = useState('')
+  const [symbol, setSymbol] = useState('重大事项')
+  const q = useQuery({
+    queryKey: ['read', 'announcements', date, symbol],
+    queryFn: () => getAnnouncements({ date: date || undefined, type: symbol, limit: 50 }),
+    staleTime: 10 * 60_000,
+    retry: false,
+  })
+  const d: Announcements | undefined = q.data
+  const types = d && d.types.length > 0 ? d.types : [...ANNOUNCEMENT_TYPES]
+  const topTypes = d
+    ? Object.entries(d.by_type).sort((a, b) => b[1] - a[1]).slice(0, 4)
+    : []
+  const unavailable = !!d && !d.available
+
+  return (
+    <Card title="📰 公告速览（东方财富公告大全）">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1 text-label text-sf-ink-3">
+          公告日期（留空 = 服务器当天）
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="rounded-tile border border-sf-line bg-sf-surface px-2 py-1.5 text-body text-sf-ink"
+          />
+        </label>
+        <Select label="报告类型" value={symbol} onChange={(e) => setSymbol(e.target.value)}>
+          {types.map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </Select>
+      </div>
+
+      {unavailable ? (
+        <div role="alert" className="mt-3 rounded-tile border border-sf-warn bg-sf-surface px-3 py-2 text-body text-sf-warn">
+          {`公告源不可用：${d?.reason ?? d?.note ?? '未知原因'}（不编造数据）`}
+        </div>
+      ) : (
+        <QueryState
+          isLoading={q.isLoading}
+          isError={q.isError}
+          error={q.error}
+          isEmpty={!!d && d.available && d.total === 0}
+          emptyLabel="该日期/类型下无公告"
+          emptyHint="空属真实数据，非错误；可换日期或报告类型"
+          onRetry={() => q.refetch()}
+          retrying={q.isRefetching}
+        >
+          {d ? (
+            <div className="mt-3 space-y-3">
+              {topTypes.length > 0 && (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {topTypes.map(([label, count]) => (
+                    <Stat key={label} label={label} value={`${fmtNum(count)} 条`} />
+                  ))}
+                </div>
+              )}
+              <div className="text-label text-sf-ink-3">
+                {`共 ${fmtNum(d.total)} 条公告（${d.date} · ${d.symbol}）`}
+              </div>
+
+              {d.rows.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-body border-collapse">
+                    <caption className="sr-only">公告速览：代码 / 名称 / 标题 / 类型 / 日期 / 网址</caption>
+                    <thead>
+                      <tr className="text-label text-sf-ink-3 border-b border-sf-line">
+                        <th scope="col" className="text-left py-2 pr-3 font-normal">代码</th>
+                        <th scope="col" className="text-left py-2 pr-3 font-normal">名称</th>
+                        <th scope="col" className="text-left py-2 pr-3 font-normal">公告标题</th>
+                        <th scope="col" className="text-left py-2 pr-3 font-normal">类型</th>
+                        <th scope="col" className="text-left py-2 pr-3 font-normal">日期</th>
+                        <th scope="col" className="text-left py-2 pr-3 font-normal">网址</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-sf-ink-2">
+                      {d.rows.map((r, i) => (
+                        <tr key={`${r.code ?? 'code'}-${i}`} className="border-b border-sf-line last:border-0">
+                          <td className="py-1.5 pr-3 tabular-nums">{r.code || '—'}</td>
+                          <td className="py-1.5 pr-3">{r.name || '—'}</td>
+                          <td className="py-1.5 pr-3">{r.title || '—'}</td>
+                          <td className="py-1.5 pr-3">{r.type || '—'}</td>
+                          <td className="py-1.5 pr-3 tabular-nums">{r.date || '—'}</td>
+                          <td className="py-1.5 pr-3">
+                            {typeof r.url === 'string' && isHttpUrl(r.url) ? (
+                              <a
+                                href={r.url}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                className="text-sf-accent underline underline-offset-4"
+                              >
+                                查看
+                              </a>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+
+              {d.total > d.shown && (
+                <p className="text-label text-sf-ink-3">
+                  {`仅展示前 ${fmtNum(d.shown)} 条（共 ${fmtNum(d.total)} 条）。`}
+                </p>
+              )}
+              <p className="text-label text-sf-ink-3">
+                {d.note || '公告为东方财富原始披露流，类型分布是真实统计，非预测信号。'}
+              </p>
+            </div>
+          ) : null}
+        </QueryState>
+      )}
+    </Card>
+  )
+}
+
 export function EventPoolView() {
   const pool = useEventPool()
   const longList = useEventLongList(20)
@@ -184,6 +319,8 @@ export function EventPoolView() {
       </div>
 
       <EventCompareSection />
+
+      <AnnouncementsSection />
 
       <QueryState
         isLoading={pool.isLoading}

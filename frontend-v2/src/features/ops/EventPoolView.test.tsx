@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { EventPoolView } from './EventPoolView'
@@ -9,12 +9,15 @@ vi.mock('@/api/read', () => ({
   getEventPool: vi.fn(),
   getEventCompare: vi.fn(),
   getEventLongList: vi.fn(),
+  getAnnouncements: vi.fn(),
 }))
 vi.mock('@/shared/charts/EChart', () => ({ EChart: () => null }))
-import { getEventPool, getEventCompare, getEventLongList } from '@/api/read'
+import { getEventPool, getEventCompare, getEventLongList, getAnnouncements } from '@/api/read'
+import type { Announcements } from '@/api/schemas/read'
 const mocked = vi.mocked(getEventPool)
 const mockedCompare = vi.mocked(getEventCompare)
 const mockedLong = vi.mocked(getEventLongList)
+const mockedAnnc = vi.mocked(getAnnouncements)
 
 function renderWithClient(ui: ReactElement) {
   const client = new QueryClient({
@@ -58,7 +61,24 @@ beforeEach(() => {
   })
   // 新看多榜区块默认走空榜，避免干扰既有事件池用例；本批次末尾单独测非空榜。
   mockedLong.mockReset().mockResolvedValue({ items: [], count: 0, note: '演示：空榜' })
+  mockedAnnc.mockReset().mockResolvedValue(anncOk)
 })
+
+const anncOk: Announcements = {
+  available: true,
+  reason: null,
+  date: '2026-02-20',
+  symbol: '重大事项',
+  total: 2,
+  by_type: { 重大事项: 1, 财务报告: 1 },
+  rows: [
+    { code: '600519', name: '贵州茅台', title: '年度报告', type: '财务报告', date: '2026-02-20', url: 'https://example.com/a' },
+    { code: '300750', name: '宁德时代', title: '重大合同', type: '重大事项', date: '2026-02-20', url: '' },
+  ],
+  shown: 2,
+  types: ['全部', '重大事项', '财务报告', '融资公告', '风险提示', '资产重组', '信息变更', '持股变动'],
+  note: '公告为东方财富原始披露流，类型分布是真实统计，非预测信号。',
+}
 
 describe('EventPoolView · 事件因子池 · 免责口径 + 不补零', () => {
   it('信号×广度对照 → 结论/统计/明细如实渲染', async () => {
@@ -167,5 +187,53 @@ describe('EventPoolView · I3 事件驱动看多榜', () => {
     mockedLong.mockRejectedValue(new Error('榜单加载失败'))
     renderWithClient(<EventPoolView />)
     expect(await screen.findByText('榜单加载失败')).toBeTruthy()
+  })
+})
+
+
+describe('EventPoolView · 60 公告速览', () => {
+  it('ok → 类型 KPI + 总数 + 明细表；仅 http(s) 网址渲染为链接', async () => {
+    renderWithClient(<EventPoolView />)
+    expect(await screen.findByText('📰 公告速览（东方财富公告大全）')).toBeTruthy()
+    expect(await screen.findByText(/共 2 条公告（2026-02-20 · 重大事项）/)).toBeTruthy()
+    expect(screen.getByText('贵州茅台')).toBeTruthy()
+    expect(screen.getByText('年度报告')).toBeTruthy()
+    // 第二行 url='' → 显示「—」，不伪造链接
+    expect(screen.getAllByRole('link', { name: '查看' }).length).toBe(1)
+    expect(screen.getByText(/公告为东方财富原始披露流/)).toBeTruthy()
+  })
+
+  it('空结果 → 诚实空态（空是真数据，非错误）', async () => {
+    mockedAnnc.mockResolvedValue({ ...anncOk, total: 0, by_type: {}, rows: [], shown: 0 })
+    renderWithClient(<EventPoolView />)
+    expect(await screen.findByText('该日期/类型下无公告')).toBeTruthy()
+    expect(screen.getByText(/空属真实数据，非错误/)).toBeTruthy()
+  })
+
+  it('公告源失败 → role=alert 真实原因，不编造公告', async () => {
+    mockedAnnc.mockResolvedValue({
+      ...anncOk,
+      available: false,
+      reason: '公告源不可用（TimeoutError），不编造数据',
+      total: 0,
+      by_type: {},
+      rows: [],
+      shown: 0,
+    })
+    renderWithClient(<EventPoolView />)
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('公告源不可用（TimeoutError）')
+    expect(alert.textContent).toContain('不编造数据')
+    expect(screen.queryByText('贵州茅台')).toBeNull()
+  })
+
+  it('切换报告类型 → 以新 type 重新请求', async () => {
+    renderWithClient(<EventPoolView />)
+    await screen.findByText('📰 公告速览（东方财富公告大全）')
+    fireEvent.change(screen.getByLabelText('报告类型'), { target: { value: '财务报告' } })
+    await vi.waitFor(() => {
+      const last = mockedAnnc.mock.calls[mockedAnnc.mock.calls.length - 1][0]
+      expect(last).toEqual(expect.objectContaining({ type: '财务报告', limit: 50 }))
+    })
   })
 })

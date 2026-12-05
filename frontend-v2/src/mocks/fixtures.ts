@@ -3973,6 +3973,40 @@ export const eventCompare = {
   note: '演示数据（MSW）：信号池为离线快照，仅做截面对照，不做事件→股价因果回测。',
 }
 
+export const announcements = {
+  available: true,
+  reason: null,
+  date: '2026-02-20',
+  symbol: '重大事项',
+  total: 2,
+  by_type: { 重大事项: 1, 财务报告: 1 },
+  rows: [
+    { code: '600519', name: '贵州茅台', title: '年度报告', type: '财务报告', date: '2026-02-20', url: 'https://example.com/a' },
+    { code: '300750', name: '宁德时代', title: '重大合同', type: '重大事项', date: '2026-02-20', url: '' },
+  ],
+  shown: 2,
+  types: ['全部', '重大事项', '财务报告', '融资公告', '风险提示', '资产重组', '信息变更', '持股变动'],
+  note: '公告为东方财富原始披露流，类型分布是真实统计，非预测信号。',
+}
+
+export const announcementsEmpty = {
+  ...announcements,
+  total: 0,
+  by_type: {},
+  rows: [],
+  shown: 0,
+}
+
+export const announcementsUnavailable = {
+  ...announcements,
+  available: false,
+  reason: '公告源不可用（TimeoutError），不编造数据',
+  total: 0,
+  by_type: {},
+  rows: [],
+  shown: 0,
+}
+
 export const eventLongList = {
   items: [
     { symbol: '600519', score: 92.0, raw_rank: 0.92, raw_pred: 1.4, signal: '看多', source: 'P1-ev-top_long' },

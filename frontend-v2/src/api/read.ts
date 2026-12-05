@@ -13,6 +13,7 @@ import {
   BreadthHistoryPointSchema,
   EventPoolSchema,
   EventCompareSchema,
+  AnnouncementsSchema,
   PredictionLogRowSchema,
   P1SyncStatusSchema,
   BacktestRunsSchema,
@@ -70,6 +71,7 @@ import {
   type BreadthHistoryPoint,
   type EventPool,
   type EventCompare,
+  type Announcements,
   type PredictionLogRow,
   type P1SyncStatus,
   type BacktestRuns,
@@ -323,6 +325,22 @@ export function getEventPool(): Promise<EventPool> {
  *  对照结论/明细/红盘率趋势；取数失败由后端 available=false + reason 原样透出。 */
 export function getEventCompare(): Promise<EventCompare> {
   return readValidated('event-compare', EventCompareSchema)
+}
+
+/** GET /api/v2/read/announcements?date=&type=&limit= —— 60 页公告速览（东方财富公告大全）。
+ *  date 缺省服务器当天；type 缺省「重大事项」；失败时 available=false + reason，不编造公告。 */
+export interface AnnouncementParams {
+  date?: string
+  type?: string
+  limit?: number
+}
+
+export function getAnnouncements(params: AnnouncementParams = {}): Promise<Announcements> {
+  const q = new URLSearchParams()
+  if (params.date) q.set('date', params.date)
+  if (params.type) q.set('type', params.type)
+  q.set('limit', String(params.limit ?? 50))
+  return readValidated(`announcements?${q.toString()}`, AnnouncementsSchema)
 }
 
 /** GET /api/v2/read/prediction-log —— 决策预测校准日志（data/prediction_log.json） */
