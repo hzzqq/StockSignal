@@ -58,19 +58,22 @@ const WATCH_READONLY_NOTE =
  *  /dragon-tiger 等），使功能全景不再低估 v2 覆盖。 */
 const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 个股研究簇
-  // 2026-12-05 B5 抽检纠偏：原 note 混入「组合编辑」说明属复制错误，已删除。
-  // v2 /stock/research 的 DeepView 只承接通用技术字段表，并明确 deep_analysis_available=false
-  // 豁免（旧版 analysis_engine 异步任务未接入）；v1 20 的决策仪表盘/五维雷达/作战计划未迁。
+  // 2026-12-05 B5 抽检 + 同日复核纠偏：v2 QuickView 已内置 ScoreZone（技术面评分 +
+  // 六维评分雷达 + 五维综合评分异步任务，技术/新闻/宏观/量能/板块），并非「五维雷达未迁」；
+  // /stock/compare 的 compare-one 透出入场价/目标价/止损价/52 周区间与五维分；
+  // /stock/fundamentals 承接财务三表与多期趋势。仍缺：v1 决策仪表盘同页摘要（价格+仓位建议）、
+  // 五维加权雷达图（信号归因表/多空信号）、作战计划（方案/风控清单/风险铁律）、
+  // 新闻情绪/板块分析/相关标的推荐。DeepView 的 56 键异步深度任务仍未接入（明确豁免）。
   '20_个股分析.py': {
     to: '/stock/research',
-    note: '部分迁移：v2 QuickView 承接 K线/分时/技术评分；v1 20 的决策仪表盘/五维雷达/作战计划未迁（DeepView 明确 deep_analysis_available=false 豁免）。原 note 混入组合编辑说明属复制错误，已更正',
+    note: '部分迁移（2026-12-05 复核）：已承接 K线/分时/技术面评分/六维雷达/五维综合评分（异步），以及 compare-one 的入场/目标/止损/52周、/stock/fundamentals 财务三表与多期趋势；仍缺决策仪表盘同页摘要（价格+仓位建议）、五维加权雷达图、作战计划（方案/风控清单/风险铁律）、新闻情绪/板块分析/相关标的推荐；DeepView 的 56 键异步深度任务明确豁免未接入',
   },
   '21_多股对比.py': { to: '/stock/compare' },
   '22_基本面分析.py': { to: '/stock/fundamentals' },
   '23_事件追踪.py': { to: '/stock-events', note: '个股事件爬取/时间轴/五档好坏判定' },
   '24_个股研究.py': {
     to: '/stock/research',
-    note: '部分迁移：v2 承接快速选取（K线/分时/技术评分）与深度技术字段表；v1 24 深度分析的五维雷达/作战计划未迁（DeepView 豁免态）',
+    note: '部分迁移（2026-12-05 复核）：v1 24 是 11 快速选取 + 20 深度分析的合并壳；v2 /stock/research 已承接搜索/日期/K线周期/K线+分时/技术面评分/六维雷达/五维综合评分，自选/垃圾股/打分在 /watch；仍缺 v1 决策仪表盘同页摘要、五维加权雷达图、作战计划、新闻情绪/板块分析；DeepView 的 56 键异步深度任务明确豁免未接入',
   },
   // 决策 / 复盘 / 晨报 / 信号
   '36_每日荐股.py': { to: '/recommend' },
@@ -102,11 +105,12 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '45_持仓中心.py': { to: '/portfolio', note: SNAPSHOT_READONLY_NOTE },
   // 行情 / 板块 / 盯盘
   '10_行情看板.py': { to: '/quote-board' },
-  // B2 说明：11 的选股入口仍由行情看板承接；自选股实时涨跌榜在 /watch（同一 /watch 端点），
-  // 不在 /quote-board 重复做个股实时表。
+  // 2026-12-05 复核纠偏：v1 24 的第一视图就是 11 快速选取，v2 等价落点是 /stock/research
+  // （搜索/日期/K线周期/K线+分时/技术面评分/六维+五维评分），不是 /quote-board；
+  // 自选股增删/垃圾股标记/自定义打分由 /watch 写面板承接（B2 已聚合实时行情涨跌榜）。
   '11_股票选取.py': {
-    to: '/quote-board',
-    note: '选股入口由行情看板承接；自选股实时现价/涨跌幅可在 /watch 的「自选股涨跌榜」查看（B2 已聚合）；自选股增删/垃圾股标记/自定义打分由 /watch 写面板承接',
+    to: '/stock/research',
+    note: '已拆分迁移（2026-12-05 复核）：参数搜索/日期区间/K线周期/K线+分时/技术面评分/六维+五维评分由 /stock/research 承接；自选股增删/垃圾股标记/自定义打分由 /watch 写面板承接，实时行情见 /watch 涨跌榜；残留：均线自定义叠加、K线事件标注、RSI/MACD/KDJ/BOLL 原始指标明细未逐项复刻',
   },
   '12_板块轮动.py': { to: '/sector-rotation' },
   '14_智能盯盘.py': { to: '/watch', note: WATCH_READONLY_NOTE },
