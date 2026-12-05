@@ -1541,6 +1541,65 @@ def event_pool():
     return _serve_json_sanitized("event_pool", "event_pool_brief.json")
 
 
+_EVENT_COMPARE_NOTE = (
+    "事件信号池为 P1 EV 离线快照（含 symbol/极性/强度，无历史事件日期、无逐股后续涨跌）；"
+    "本页只做「信号极性 × 当日市场广度」截面对照（共振/背离/逆向），不做事件→股价因果回测。"
+)
+
+
+@bp.get("/event-compare")
+@jwt_required
+def event_compare():
+    """事件信号 × 市场广度对照（60 页 v2 补全）。
+
+    复用 modules.event_compare 的 load_event_pool / current_breadth /
+    signal_breadth_compare / build_compare_rows，外加 breadth_divergence.breadth_trend
+    作为红盘率趋势背景。取数失败如实 available=false + reason，不编造信号或广度。
+    """
+    from modules import event_compare as ec
+
+    try:
+        pool = ec.load_event_pool()
+        breadth = ec.current_breadth()
+        cmp = ec.signal_breadth_compare(pool_result=pool, breadth=breadth)
+        rows = ec.build_compare_rows(pool_result=pool, breadth=breadth)
+    except Exception as exc:  # noqa: BLE001 - 对照整体失败：如实降级，不 500
+        logging.getLogger(__name__).warning("[event-compare] 取数失败: %s", exc)
+        data = {
+            "available": False,
+            "reason": f"事件对照取数失败：{type(exc).__name__}: {exc}"[:180],
+            "compare": None,
+            "rows": [],
+            "trend": {"available": False, "dates": [], "red_ratio": [], "note": "未取数"},
+            "note": _EVENT_COMPARE_NOTE,
+        }
+        return ok(data=_sanitize(data), message="event-compare")
+
+    try:
+        from modules import breadth_divergence as bd
+
+        tr = bd.breadth_trend(window_days=250)
+    except Exception as exc:  # noqa: BLE001 - 趋势失败不影响对照结论
+        logging.getLogger(__name__).warning("[event-compare] 红盘率趋势失败: %s", exc)
+        tr = {"available": False, "dates": [], "red_ratio": [],
+              "note": f"红盘率趋势暂不可用：{type(exc).__name__}"}
+
+    data = {
+        "available": bool(cmp.get("pool_available") or cmp.get("breadth_available")),
+        "reason": None,
+        "compare": cmp,
+        "rows": rows,
+        "trend": {
+            "available": bool(tr.get("available")),
+            "dates": tr.get("dates") or [],
+            "red_ratio": tr.get("red_ratio") or [],
+            "note": tr.get("note") or "",
+        },
+        "note": _EVENT_COMPARE_NOTE,
+    }
+    return ok(data=_sanitize(data), message="event-compare")
+
+
 @bp.get("/prediction-log")
 @jwt_required
 def prediction_log():

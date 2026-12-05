@@ -7,11 +7,13 @@ import type { EventPool } from '@/api/schemas/read'
 
 vi.mock('@/api/read', () => ({
   getEventPool: vi.fn(),
+  getEventCompare: vi.fn(),
   getEventLongList: vi.fn(),
 }))
 vi.mock('@/shared/charts/EChart', () => ({ EChart: () => null }))
-import { getEventPool, getEventLongList } from '@/api/read'
+import { getEventPool, getEventCompare, getEventLongList } from '@/api/read'
 const mocked = vi.mocked(getEventPool)
+const mockedCompare = vi.mocked(getEventCompare)
 const mockedLong = vi.mocked(getEventLongList)
 
 function renderWithClient(ui: ReactElement) {
@@ -35,11 +37,41 @@ const okData = {
 
 beforeEach(() => {
   mocked.mockReset().mockResolvedValue(okData)
+  mockedCompare.mockReset().mockResolvedValue({
+    available: true,
+    reason: null,
+    compare: {
+      n: 3, bull: 2, bear: 1, bull_pct: 66.67,
+      bull_score_avg: 80.25, bear_score_avg: 40, red_ratio: 60,
+      alignment: '同向·动量共振（广度扩张 + 看多信号占优）',
+      alignment_kind: 'momentum',
+      pool_date: '2026-03-01', breadth_date: '2026-03-01',
+      pool_available: true, breadth_available: true,
+      pool_note: '', breadth_note: '', pool_stale: false, pool_live: true,
+    },
+    rows: [
+      { rank: 1, symbol: '600000', signal: '看多', score: 88.5, source: 'P1', market_red_ratio: 60 },
+      { rank: 2, symbol: '600519', signal: '看空', score: 72, source: 'P1', market_red_ratio: 60 },
+    ],
+    trend: { available: true, dates: ['2026-03-01'], red_ratio: [60], note: '' },
+    note: '演示：仅做截面对照',
+  })
   // 新看多榜区块默认走空榜，避免干扰既有事件池用例；本批次末尾单独测非空榜。
   mockedLong.mockReset().mockResolvedValue({ items: [], count: 0, note: '演示：空榜' })
 })
 
 describe('EventPoolView · 事件因子池 · 免责口径 + 不补零', () => {
+  it('信号×广度对照 → 结论/统计/明细如实渲染', async () => {
+    renderWithClient(<EventPoolView />)
+    expect(await screen.findByText('🧭 信号 × 广度对照')).toBeTruthy()
+    expect(await screen.findByText(/同向·动量共振/)).toBeTruthy()
+    expect(screen.getByText(/看多占比 66.67%/)).toBeTruthy()
+    expect(screen.getAllByText(/当日红盘率/).length).toBeGreaterThan(0)
+    // 对照表里看空信号也被带出（不因看多占优就过滤）
+    expect(screen.getAllByText('600519').length).toBeGreaterThan(0)
+    expect(screen.getByText('看空')).toBeTruthy()
+  })
+
   it('loading → 加载中…', () => {
     mocked.mockReturnValue(new Promise<EventPool>(() => {}))
     renderWithClient(<EventPoolView />)
@@ -65,8 +97,8 @@ describe('EventPoolView · 事件因子池 · 免责口径 + 不补零', () => {
     expect(await screen.findByText('统计意义上的超额收益概率排序，非买卖指令')).toBeTruthy()
     expect(screen.getByText('2026-03-01')).toBeTruthy()
     expect(screen.getByText('v40')).toBeTruthy()
-    expect(screen.getByText('600000')).toBeTruthy()
-    expect(screen.getByText('88.50')).toBeTruthy() // fmtNum 浮点保留两位
+    expect(screen.getAllByText('600000').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('88.50').length).toBeGreaterThan(0) // fmtNum 浮点保留两位
     expect(screen.getByText('0.12')).toBeTruthy()
     expect(screen.getByText(/不构成投资建议/)).toBeTruthy()
     expect(screen.getByText(/不代表预期收益率/)).toBeTruthy()
@@ -76,12 +108,12 @@ describe('EventPoolView · 事件因子池 · 免责口径 + 不补零', () => {
     mocked.mockResolvedValue({
       date: '2026-03-01',
       pool: [
-        { rank: 1, symbol: '600000', score: null, raw_rank: null, raw_pred: null, signal: null, source: null },
+        { rank: 1, symbol: '999999', score: null, raw_rank: null, raw_pred: null, signal: null, source: null },
       ],
     } as unknown as EventPool)
     renderWithClient(<EventPoolView />)
-    expect(await screen.findByText('600000')).toBeTruthy()
-    const row = screen.getByText('600000').closest('tr')
+    expect(await screen.findByText('999999')).toBeTruthy()
+    const row = screen.getByText('999999').closest('tr')
     expect(row?.textContent).not.toContain('0.00')
     expect(row?.textContent).toContain('—')
     // note 缺失也不编造

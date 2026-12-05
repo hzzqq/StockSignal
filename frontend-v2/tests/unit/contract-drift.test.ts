@@ -71,6 +71,7 @@ const fixturePairs: Pair[] = [
   },
   { name: 'breadth-history', schema: z.array(R.BreadthHistoryPointSchema), samples: [F.breadthHistory] },
   { name: 'event-pool', schema: R.EventPoolSchema, samples: [F.eventPool] },
+  { name: 'event-compare', schema: R.EventCompareSchema, samples: [F.eventCompare] },
   { name: 'prediction-log', schema: z.array(R.PredictionLogRowSchema), samples: [F.predictionLog] },
   { name: 'p1-sync-status', schema: R.P1SyncStatusSchema, samples: [F.p1SyncStatus] },
   { name: 'backtest-runs', schema: R.BacktestRunsSchema, samples: [F.backtestRuns] },

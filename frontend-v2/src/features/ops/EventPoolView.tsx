@@ -1,6 +1,6 @@
 import type { EChartsOption } from 'echarts'
-import type { EventPool, EventLongList } from '@/api/schemas/read'
-import { useEventPool, useEventLongList } from '@/lib/queries'
+import type { EventPool, EventLongList, EventCompare } from '@/api/schemas/read'
+import { useEventCompare, useEventPool, useEventLongList } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
@@ -17,6 +17,156 @@ import { SectionTitle } from '@/shared/ui/EmphasisText'
  * 必须原样带出；本页只展示既有排序结果，不产生买卖指令、不补目标价、不包装成荐股。
  * 字段缺失一律 fmtNum → '—'，禁止 `?? 0` 兜底。
  */
+/** 60 事件对比分析：信号极性 × 当日市场广度截面对照 + 红盘率趋势背景。 */
+function EventCompareSection() {
+  const q = useEventCompare()
+  const d: EventCompare | undefined = q.data
+  const c = d?.compare
+  const kindColor: Record<string, string> = {
+    momentum: CHART.up,
+    contrarian: CHART.accent,
+    diverge_hot: CHART.down,
+    cautious: CHART.warn,
+    unknown: CHART.ink3,
+  }
+  const color = kindColor[c?.alignment_kind ?? 'unknown'] ?? CHART.ink3
+  const trend = d?.trend
+  const hasTrend = !!trend?.available && !!trend.dates && trend.dates.length > 0
+  const trendOption: EChartsOption | null = hasTrend
+    ? {
+        backgroundColor: 'transparent',
+        tooltip: { trigger: 'axis' },
+        grid: { left: 44, right: 20, top: 20, bottom: 28 },
+        xAxis: {
+          type: 'category',
+          data: trend?.dates ?? [],
+          axisLabel: { color: CHART.ink2 },
+          axisLine: { lineStyle: { color: CHART.line } },
+        },
+        yAxis: {
+          type: 'value',
+          min: 0,
+          max: 100,
+          axisLabel: { color: CHART.ink2 },
+          splitLine: { lineStyle: { color: CHART.line } },
+        },
+        series: [
+          {
+            type: 'line',
+            data: trend?.red_ratio ?? [],
+            showSymbol: false,
+            lineStyle: { color: CHART.accent, width: 1.5 },
+            markLine: {
+              silent: true,
+              symbol: 'none',
+              data: [{ yAxis: 50 }],
+              lineStyle: { color: CHART.ink3, type: 'dashed' },
+              label: { formatter: '50% 多空线', color: CHART.ink3 },
+            },
+          },
+        ],
+      }
+    : null
+
+  return (
+    <Card title="🧭 信号 × 广度对照">
+      <QueryState
+        isLoading={q.isLoading}
+        isError={q.isError}
+        error={q.error}
+        isEmpty={!!d && !d.available && !c}
+        emptyLabel="对照数据不可用"
+        emptyHint={d?.reason ?? '事件池与广度均未取到'}
+        onRetry={() => q.refetch()}
+        retrying={q.isRefetching}
+      >
+        {c ? (
+          <div className="space-y-3">
+            <div
+              className="rounded-tile border px-3 py-2 text-body"
+              style={{ borderColor: color, color }}
+            >
+              <span className="font-semibold">{c.alignment ?? '未知（数据不足）'}</span>
+              <span className="ml-2 text-label opacity-80">
+                判定只基于「看多信号占比」与「当日红盘率」，不含未来预测。
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <Stat label="信号数" value={fmtNum(c.n)} sub={`数据日 ${c.pool_date ?? '—'}`} />
+              <Stat label="看多 / 看空" value={`${fmtNum(c.bull)} / ${fmtNum(c.bear)}`} sub={`看多占比 ${fmtNum(c.bull_pct)}%`} />
+              <Stat
+                label="当日红盘率"
+                value={c.red_ratio === null || c.red_ratio === undefined ? '—' : `${fmtNum(c.red_ratio)}%`}
+                sub={`广度日 ${c.breadth_date ?? '—'}`}
+              />
+              <Stat
+                label="信号强度均值"
+                value={`${fmtNum(c.bull_score_avg)} / ${fmtNum(c.bear_score_avg)}`}
+                sub="看多 / 看空"
+              />
+            </div>
+
+            {d?.rows && d.rows.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-body border-collapse">
+                  <thead>
+                    <tr className="text-label text-sf-ink-3 border-b border-sf-line">
+                      <th className="text-left py-1 pr-2 font-medium">排名</th>
+                      <th className="text-left py-1 pr-2 font-medium">代码</th>
+                      <th className="text-left py-1 pr-2 font-medium">信号</th>
+                      <th className="text-right py-1 pr-2 font-medium">强度</th>
+                      <th className="text-left py-1 pr-2 font-medium">来源</th>
+                      <th className="text-right py-1 pr-2 font-medium">当日红盘率</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.rows.map((r, i) => {
+                      const sig = r.signal ?? '—'
+                      const sigColor = sig === '看多' ? CHART.up : sig === '看空' ? CHART.down : CHART.ink2
+                      return (
+                        <tr key={`${r.symbol ?? 'x'}-${i}`} className="border-b border-sf-line/60">
+                          <td className="py-1 pr-2 text-sf-ink-3">{fmtNum(r.rank)}</td>
+                          <td className="py-1 pr-2 font-mono">{r.symbol ?? '—'}</td>
+                          <td className="py-1 pr-2" style={{ color: sigColor }}>{sig}</td>
+                          <td className="py-1 pr-2 text-right tabular-nums">{fmtNum(r.score)}</td>
+                          <td className="py-1 pr-2 text-sf-ink-3">{r.source ?? '—'}</td>
+                          <td className="py-1 pr-2 text-right tabular-nums">
+                            {r.market_red_ratio === null || r.market_red_ratio === undefined
+                              ? '—'
+                              : `${fmtNum(r.market_red_ratio)}%`}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="text-xs text-sf-ink-3">事件因子池为空或不可用，无可对照信号。</div>
+            )}
+
+            <div>
+              <div className="text-label text-sf-ink-3 mb-1">全市场红盘率趋势（市场背景）</div>
+              {trendOption ? (
+                <EChart option={trendOption} height={260} />
+              ) : (
+                <div className="text-xs text-sf-ink-3">
+                  {trend?.note || '暂无足够广度历史生成红盘率趋势。'}
+                </div>
+              )}
+            </div>
+
+            <p className="text-label text-sf-ink-3">
+              {d?.note ?? '信号池为离线快照；仅做截面对照，不做事件→股价因果回测。'}
+            </p>
+          </div>
+        ) : null}
+      </QueryState>
+    </Card>
+  )
+}
+
 export function EventPoolView() {
   const pool = useEventPool()
   const longList = useEventLongList(20)
@@ -32,6 +182,8 @@ export function EventPoolView() {
           ← 返回广度总览
         </a>
       </div>
+
+      <EventCompareSection />
 
       <QueryState
         isLoading={pool.isLoading}

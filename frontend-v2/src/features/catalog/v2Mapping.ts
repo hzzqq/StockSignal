@@ -191,11 +191,11 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 44 智能条件单涉及自动触发真实下单，属实盘红线，已移入 PINNED，绝不映射到 /alerts 冒充等价。
   '47_价格预警.py': { to: '/alerts', note: '四类价格预警（price/pattern/volume/announcement）创建/启停/删除已承接' },
   // 60 事件对比分析：v2 等价实现 /events（事件因子池只读展示）。
-  // 2026-12-05 B5 抽检：v2 /events 仅事件因子池 + 看多榜；v1 60 的「信号池 × 市场广度」
-  // 截面对照（共振/背离/逆向结论 + 红盘率趋势）未迁。
+  // 2026-12-05 B5 整改：/events 已补「信号池 × 市场广度」对照（结论/明细/红盘率趋势），
+  // 复用 modules.event_compare + breadth_divergence；v1 的公告速览（按日期/类型拉东财公告）未迁。
   '60_事件对比分析.py': {
     to: '/events',
-    note: '部分迁移：v1 是 EV 信号池 × 市场广度对照（共振/背离/逆向结论 + 红盘率趋势）；v2 /events 仅事件因子池 + 看多榜，对照块未迁',
+    note: '核心已迁移：/events 新增信号×广度对照（共振/背离/逆向结论 + 明细 + 红盘率趋势，GET /read/event-compare）；v1 的公告速览（按日期/类型拉取东财公告）尚未迁移',
   },
   // parity B：/temperature-backtest 承接 modules/temperature_backtest.py 五档回测
   // （GET /api/v2/read/temperature-backtest，n<50 标低置信，available=false 透出 reason）。

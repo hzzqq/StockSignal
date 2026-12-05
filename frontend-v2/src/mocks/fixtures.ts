@@ -3838,6 +3838,32 @@ export const eventFactorSignalUnavailable = {
   reason: '演示：模型 ev 无信号文件',
   note: '演示数据（MSW），非真实事件因子。',
 }
+export const eventCompare = {
+  available: true,
+  reason: null,
+  compare: {
+    n: 3, bull: 2, bear: 1, bull_pct: 66.67,
+    bull_score_avg: 80.25, bear_score_avg: 40,
+    red_ratio: 60, alignment: '同向·动量共振（广度扩张 + 看多信号占优）',
+    alignment_kind: 'momentum',
+    pool_date: '2026-03-01', breadth_date: '2026-03-01',
+    pool_available: true, breadth_available: true,
+    pool_note: '', breadth_note: '', pool_stale: false, pool_live: true,
+  },
+  rows: [
+    { rank: 1, symbol: '600000', signal: '看多', score: 88.5, source: 'P1', market_red_ratio: 60 },
+    { rank: 2, symbol: '600519', signal: '看多', score: 72, source: 'P1', market_red_ratio: 60 },
+    { rank: 3, symbol: '000001', signal: '看空', score: 40, source: 'P1', market_red_ratio: 60 },
+  ],
+  trend: {
+    available: true,
+    dates: ['2026-02-27', '2026-02-28', '2026-03-01'],
+    red_ratio: [45, 52, 60],
+    note: '',
+  },
+  note: '演示数据（MSW）：信号池为离线快照，仅做截面对照，不做事件→股价因果回测。',
+}
+
 export const eventLongList = {
   items: [
     { symbol: '600519', score: 92.0, raw_rank: 0.92, raw_pred: 1.4, signal: '看多', source: 'P1-ev-top_long' },

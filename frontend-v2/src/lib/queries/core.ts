@@ -22,6 +22,7 @@ import type {
   LadderDay,
   BreadthHistoryPoint,
   EventPool,
+  EventCompare,
   PredictionLogRow,
   P1SyncStatus,
   BacktestRuns,
@@ -237,6 +238,15 @@ export function useEventPool(): UseQueryResult<EventPool> {
   return useQuery({
     queryKey: ['read', 'event-pool'],
     queryFn: api.getEventPool,
+    staleTime: THIRTY_MIN,
+  })
+}
+
+/** 60 事件对比分析：信号极性 × 当日广度截面对照（离线快照，30min 缓存）。 */
+export function useEventCompare(): UseQueryResult<EventCompare> {
+  return useQuery({
+    queryKey: ['read', 'event-compare'],
+    queryFn: api.getEventCompare,
     staleTime: THIRTY_MIN,
   })
 }

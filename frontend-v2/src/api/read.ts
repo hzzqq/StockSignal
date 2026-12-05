@@ -12,6 +12,7 @@ import {
   LadderDaySchema,
   BreadthHistoryPointSchema,
   EventPoolSchema,
+  EventCompareSchema,
   PredictionLogRowSchema,
   P1SyncStatusSchema,
   BacktestRunsSchema,
@@ -66,6 +67,7 @@ import {
   type LadderDay,
   type BreadthHistoryPoint,
   type EventPool,
+  type EventCompare,
   type PredictionLogRow,
   type P1SyncStatus,
   type BacktestRuns,
@@ -304,6 +306,12 @@ export async function getBreadthHistory(): Promise<BreadthHistoryPoint[]> {
 /** GET /api/v2/read/event-pool —— 事件因子池（data/event_pool_brief.json） */
 export function getEventPool(): Promise<EventPool> {
   return readValidated('event-pool', EventPoolSchema)
+}
+
+/** GET /api/v2/read/event-compare —— 事件信号 × 市场广度对照（60 页 v2 补全）。
+ *  对照结论/明细/红盘率趋势；取数失败由后端 available=false + reason 原样透出。 */
+export function getEventCompare(): Promise<EventCompare> {
+  return readValidated('event-compare', EventCompareSchema)
 }
 
 /** GET /api/v2/read/prediction-log —— 决策预测校准日志（data/prediction_log.json） */
