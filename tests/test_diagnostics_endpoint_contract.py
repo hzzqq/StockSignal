@@ -113,6 +113,9 @@ _VALIDATION_ONLY_400 = {
     # market-drivers 的 days 缺省 180（合法），400 只在显式传非正整数时触发；
     # 缺参请求照样 200，属 validation-only（2026-12-05 15 页 180 天面板补）。
     "/api/v2/read/market-drivers",
+    # market-strength 的 days 缺省 180（合法），400 只在显式传非正整数时触发；
+    # 缺参请求照样 200，属 validation-only（2026-12-06 13 页迁移）。
+    "/api/v2/read/market-strength",
     # announcements 的 date/type/limit 全部有默认值，400 只在显式传非法值时触发；
     # 缺参请求照样 200（取服务器当天 + 重大事项），属 validation-only。
     "/api/v2/read/announcements",

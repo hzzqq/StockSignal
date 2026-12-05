@@ -15,6 +15,7 @@ import {
   LazyMe,
   LazyPredictionLogView,
   LazyReviewNotes,
+  LazyRulesLibrary,
   LazySettingsView,
   LazySystemStatusView,
   LazyThesisEvidence,
@@ -121,6 +122,13 @@ const reviewNotesRoute = createRoute({
   component: LazyReviewNotes,
 })
 
+// 83 分析规则库（v1 → v2 迁移，2026-12-06）：规则列表/启停/新增/删除/恢复 + 场景预览。
+const rulesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/rules',
+  component: LazyRulesLibrary,
+})
+
 // 53 星辰 AI 助手（v2 native /xingchen）：多会话 + 后端持久化 + 404 回退旧单记录。
 const xingchenRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -176,6 +184,7 @@ export const opsRoutes = [
   dataExportRoute,
   meRoute,
   reviewNotesRoute,
+  rulesRoute,
   xingchenRoute,
   forumRoute,
   thesisRoute,

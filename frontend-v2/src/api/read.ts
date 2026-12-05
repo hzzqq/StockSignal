@@ -51,6 +51,10 @@ import {
   LimitUpReviewSchema,
   MarketSentimentSchema,
   MarketDriversHistorySchema,
+  MarketStrengthSchema,
+  EtfScreenerSchema,
+  SkillsResponseSchema,
+  SkillsPreviewSchema,
   MarketTemperatureSchema,
   MorningWatchlistSchema,
   NewsSchema,
@@ -105,6 +109,10 @@ import {
   type LimitUpReview,
   type MarketSentiment,
   type MarketDriversHistory,
+  type MarketStrength,
+  type EtfScreener,
+  type SkillsResponse,
+  type SkillsPreview,
   type MarketTemperature,
   type MarketTemperatureWindow,
   type MorningWatchlist,
@@ -262,6 +270,30 @@ export function getMarketSentiment(days = 180): Promise<MarketSentiment> {
 export function getMarketDriversHistory(days = 180): Promise<MarketDriversHistory> {
   const q = new URLSearchParams({ days: String(days) })
   return readValidated(`market-drivers?${q.toString()}`, MarketDriversHistorySchema)
+}
+
+/** GET /api/v2/read/market-strength?days= —— 13 市场强弱一览原始序列。
+ *  前端按区间首值=100 归一化；缺失值为 null，不补 0。 */
+export function getMarketStrength(days = 180): Promise<MarketStrength> {
+  const q = new URLSearchParams({ days: String(days) })
+  return readValidated(`market-strength?${q.toString()}`, MarketStrengthSchema)
+}
+
+/** GET /api/v2/read/etf-screener —— 33 ETF 实时行情快照。
+ *  取不到即 available=false + reason，不使用合成样本；缺失字段为 null。 */
+export function getEtfScreener(): Promise<EtfScreener> {
+  return readValidated('etf-screener', EtfScreenerSchema)
+}
+
+/** GET /api/v2/read/skills —— 83 分析规则库全量 + 场景清单。 */
+export function getSkills(): Promise<SkillsResponse> {
+  return readValidated('skills', SkillsResponseSchema)
+}
+
+/** GET /api/v2/read/skills-preview?scope= —— 某场景实际注入的规则片段。 */
+export function getSkillsPreview(scope: string): Promise<SkillsPreview> {
+  const q = new URLSearchParams({ scope })
+  return readValidated(`skills-preview?${q.toString()}`, SkillsPreviewSchema)
 }
 
 /** GET /api/v2/read/market-temperature?hist_days=60|250|2000 —— 59 市场温度计四块聚合

@@ -54,6 +54,8 @@ import type {
   LimitUpReview,
   MarketSentiment,
   MarketDriversHistory,
+  MarketStrength,
+  EtfScreener,
   MarketTemperature,
   MarketTemperatureWindow,
   MorningWatchlist,
@@ -645,6 +647,26 @@ export function useMarketDriversHistory(days = 180): UseQueryResult<MarketDriver
     queryKey: ['read', 'market-drivers', days],
     queryFn: () => api.getMarketDriversHistory(days),
     staleTime: FIVE_MIN,
+    retry: false,
+  })
+}
+
+// ───────── 13 市场强弱一览（原始序列；前端归一化 + 信号灯派生）─────────
+export function useMarketStrength(days = 180): UseQueryResult<MarketStrength> {
+  return useQuery({
+    queryKey: ['read', 'market-strength', days],
+    queryFn: () => api.getMarketStrength(days),
+    staleTime: FIVE_MIN,
+    retry: false,
+  })
+}
+
+// ───────── 33 ETF 筛选器（实时行情，3 分钟缓存）─────────
+export function useEtfScreener(): UseQueryResult<EtfScreener> {
+  return useQuery({
+    queryKey: ['read', 'etf-screener'],
+    queryFn: api.getEtfScreener,
+    staleTime: 3 * 60_000,
     retry: false,
   })
 }

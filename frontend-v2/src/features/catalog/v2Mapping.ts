@@ -135,6 +135,23 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
     to: '/market-sentiment',
     note: '已迁移（2026-12-05 真迁移）：/market-sentiment「市场驱动力」tab 走 GET /read/market-drivers，完整 180 天原始序列 + 上证(参考)线，归一化叠加（起点=100，派生视图）；日收益率相关热力与原始值 CSV 均基于真实序列；缺失值断线/留空不补 0，SWR 旧值与 SQLite 缓存降级如实提示',
   },
+  // 2026-12-06 迁移：v2 新增 /market-strength 等价页，走 GET /read/market-strength
+  // （modules.market_strength 复用 v1 的取数与 ±2 信号口径）。
+  '13_市场强弱.py': {
+    to: '/market-strength',
+    note: '已迁移（2026-12-06）：/market-strength 承接三大指数 + 融资余额 + 北向累计净买额 + 大盘主力累计净流入的归一化多线（区间首值=100）、综合信号灯（±2，强=红/弱=绿/震荡=琥珀，与 A 股价格色一致）、历史分位、30/60/90/180 区间切换、序列多选、明细表与原始值 CSV；残留：均线叠加与自选股均值叠加未迁移（v1 可选增强，非主体）；缺失值断线/「—」不补 0',
+  },
+  // 2026-12-06 迁移：v2 新增 /etf-screener，走 GET /read/etf-screener（akshare 实时行情）。
+  // 诚实差异：v1 取数失败会降级内置合成 SAMPLE；v2 不合成，取不到即 available=false + reason。
+  '33_ETF筛选.py': {
+    to: '/etf-screener',
+    note: '已迁移（2026-12-06）：/etf-screener 承接 akshare 实时 ETF 行情（代码/名称/最新价/涨跌幅/成交额亿/换手率）+ 关键字、涨跌幅区间、最小成交额筛选 + 排序（成交额/涨跌幅/最新价/换手率）+ 明细表、Top15 涨跌幅柱图与 CSV；诚实差异：v1 网络失败降级内置合成 SAMPLE，v2 绝不合成，取不到即 available=false + reason；残留：直播源无基金类型字段故不做类型分类（不臆造）、v1 的 session 级收藏与相关推荐未迁；缺失字段显「—」不补 0',
+  },
+  // 2026-12-06 迁移：v2 新增 /rules，读写端点封装 modules.ai_skills（规则由人维护）。
+  '83_分析规则库.py': {
+    to: '/rules',
+    note: '已迁移（2026-12-06）：/rules 承接规则列表、场景预览（compose_prompt 原文）、新增规则、启停开关、删除二次确认、恢复内置默认二次确认；规则存本地 data/ai_skills.json，人维护、模型不自动改写；与 v1 一致不提供在线改写规则内容入口；规则只约束分析方式、不代替输入数据',
+  },
   // parity B：/breadth-divergence 已承接分化维度算法（日历热力 + 分化检测 + 双轴趋势）。
   '61_广度分化.py': { to: '/breadth-divergence', note: 'v2 由 /breadth-divergence 承接 modules/breadth_divergence.py 的日历热力、分化检测与趋势（真实离线广度序列）' },
   '58_连板龙头共振.py': { to: '/ladder' },
@@ -249,15 +266,15 @@ const DATA: Record<string, { path: string; label: string }> = {}
  *  其中 43 实盘交易：真实券商下单(QMT/同花顺)仅 v1；v2 仅有只读账户概览（交易账户入口），
  *  不提供任何交易能力，符合「实盘交易最好不要放在 v2」的红线。 */
 const PINNED: Record<string, { note: string }> = {
-  '13_市场强弱.py': { note: '与广度·温度簇高度重叠且依赖 v1 实时行情单例，留 v1' },
+  // 13 市场强弱已于 2026-12-06 迁移至 native /market-strength（见 NATIVE 段），不再 pinned。
   // 15 市场驱动力已于 2026-11-19 迁移至 native（2026-11-22 并入 /market-sentiment tab，见 NATIVE 段），不再 pinned。
   '17_市场魔方.py': { note: '展示性视图，v2 不做等价实现' },
   '25_QuantAgent投研.py': { note: '实验性 Agent 流程，留 v1 观察' },
-  '33_ETF筛选.py': { note: '小众筛选器，v2 不做等价实现；已在 /stock/screener 如实登记并给出 v1 直达' },
+  // 33 ETF 筛选已于 2026-12-06 迁移至 native /etf-screener（见 NATIVE 段），不再 pinned。
+  // 83 分析规则库已于 2026-12-06 迁移至 native /rules（见 NATIVE 段），不再 pinned。
   '43_实盘交易.py': { note: '真实券商下单(QMT/同花顺)仅 v1；v2 仅有只读账户概览（交易账户入口），不提供交易能力' },
   // 44 智能条件单：原被错标 native→/alerts，实为真实券商条件单 / 自动扫描触发下单，属实盘红线，纠正归入 PINNED。
   '44_智能条件单.py': { note: '真实券商条件单 / 自动扫描触发下单仅 v1；后端 /api/cond-orders、action=buy|sell、调度器真实下单属实盘红线，v2 不提供' },
-  '83_分析规则库.py': { note: '规则维护工具，留 v1' },
   '87_语音事件.py': { note: '语音采集低频功能，留 v1' },
 }
 

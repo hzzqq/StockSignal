@@ -3536,6 +3536,74 @@ export const marketDriversHistory = {
   note: '180 天原始序列按各指标首个有效值=100 归一化叠加；上证为参考线；缺失值不补 0。',
 }
 
+// ───────── 13 市场强弱一览（/market-strength）示例 ─────────
+// 原始序列（指数点位 / 资金亿元），null 表示该日缺失（前端断线，不补 0）。
+export const marketStrength = {
+  available: true,
+  reason: null,
+  days: 180,
+  dates: ['2026-02-27', '2026-02-28', '2026-03-01'],
+  series: [
+    { key: 'sh000001', name: '上证指数', unit: '点', values: [3000, 3030, 3060] },
+    { key: 'sz399001', name: '深证成指', unit: '点', values: [10000, 10080, null] },
+    { key: 'sz399006', name: '创业板指', unit: '点', values: [2000, 2010, 2030] },
+    { key: 'margin_balance', name: '融资余额', unit: '亿元', values: [18000, 18050, 18120] },
+  ],
+  data_as_of: '2026-03-01',
+  note: '原始序列由前端按区间首个有效值=100 归一化叠加；信号灯阈值 ±2（强=红/弱=绿/震荡=琥珀），缺失值断线不补 0。',
+}
+
+// ───────── 33 ETF 筛选器（/etf-screener）示例 ─────────
+// 演示快照，非真实行情；null 表示该字段缺失（前端显「—」，不补 0）。
+export const etfScreener = {
+  available: true,
+  reason: null,
+  source: 'akshare fund_etf_spot_em',
+  fetched_at: '2026-03-01T15:00:00',
+  count: 5,
+  rows: [
+    { code: '510300', name: '沪深300ETF', price: 3.92, change_pct: 0.45, amount_yi: 2850, turnover_rate: 0.15 },
+    { code: '159915', name: '创业板ETF', price: 2.18, change_pct: 1.12, amount_yi: 980, turnover_rate: 0.21 },
+    { code: '512760', name: '芯片ETF', price: 1.12, change_pct: 3.04, amount_yi: 176, turnover_rate: 0.5 },
+    { code: '518880', name: '黄金ETF', price: 5.46, change_pct: -0.42, amount_yi: 320, turnover_rate: null },
+    { code: '513100', name: '纳指ETF', price: null, change_pct: null, amount_yi: 130, turnover_rate: 0.6 },
+  ],
+  note: '实时 ETF 行情快照；成交额已换算为亿元。akshare 实时接口不含基金类型字段，本页不做类型分类（不臆造）。缺失字段显「—」，不补 0。',
+}
+
+// ───────── 83 分析规则库（/skills）示例 ─────────
+// 演示规则，非老板真实口径；写端点回显同一份列表。
+export const skillsResponse = {
+  scopes: [
+    { key: 'review', label: 'AI 当日复盘' },
+    { key: 'premarket', label: '盘前计划' },
+    { key: 'stock', label: '个股观察' },
+    { key: 'report', label: '研报摘要' },
+    { key: 'decision', label: '决策解释' },
+  ],
+  skills: [
+    {
+      id: 'builtin-honest', name: '诚实口径（内置）', desc: '数据缺失必须说缺',
+      instruction: '任何数据缺失就明确写「缺」，禁止用示例或合成数据冒充真实数据。',
+      scopes: ['review', 'premarket', 'stock', 'report', 'decision'],
+      enabled: true, builtin: true,
+    },
+    {
+      id: 'builtin-emotion', name: '情绪周期口径（内置）', desc: '按牧羊人情绪指标口径描述',
+      instruction: '描述市场情绪时使用本项目的牧羊人情绪指标口径，不要自创情绪阶段名称。',
+      scopes: ['review', 'premarket', 'decision'],
+      enabled: true, builtin: true,
+    },
+  ],
+  count: 2,
+}
+
+export const skillsPreview = {
+  scope: 'review',
+  count: 2,
+  prompt: '# 分析规则（用户自定义口径，优先级高于你的默认习惯）\n\n## 诚实口径（内置）\n> 数据缺失必须说缺\n任何数据缺失就明确写「缺」。',
+}
+
 // ───────── 星辰 AI（53 页 v2 /xingchen）开发期样例 ─────────
 // ⚠️ 演示数据：ai_consult 任务结果仅含 {answer, independent, specialist?}（与后端 ai_answer 真实返回一致）；
 // 数值与 [S#] 引用为示例、非真实行情/真实来源。Answer 含 [S#] 引用徽标，供前端引用徽标渲染测试。

@@ -360,6 +360,7 @@ NET_ENDPOINTS = [
     "/api/v2/read/breadth-timeseries",
     "/api/v2/read/limit-up-review",
     "/api/v2/read/market-sentiment",
+    "/api/v2/read/market-strength",
     "/api/v2/read/factor-analysis?codes=600519&days=60&factor=momentum&n_layers=5&forward=1",
 ]
 

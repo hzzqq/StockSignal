@@ -162,8 +162,8 @@ describe('W4-E · 功能全景页交互', () => {
     const shown = Number(label.match(/\d+/)?.[0] ?? 0)
     expect(shown).toBe(statusCounts().native)
     expect(screen.getByText('用户管理')).toBeTruthy() // 92 已 native
-    // v1 保留页（如「市场强弱」）不应出现在「已实现」筛选下
-    expect(screen.queryByText('市场强弱')).toBeNull()
+    // 2026-12-06：13 市场强弱已 native → /market-strength，应出现在「已实现」筛选下
+    expect(screen.getByText('市场强弱')).toBeTruthy()
   })
 
   it('v1-only 显式登记后仍如实呈现统计标签，不残留伪造的待迁移直链', () => {

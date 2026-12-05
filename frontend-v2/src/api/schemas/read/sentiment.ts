@@ -75,4 +75,26 @@ export const MarketDriversHistorySchema = z.object({
 })
 export type MarketDriversHistory = z.infer<typeof MarketDriversHistorySchema>
 
+// ───────── 13 市场强弱一览 · 归一化多线原始序列（GET /market-strength?days=）─────────
+// 三大指数 + 融资余额 + 北向累计 + 大盘主力累计的原始值；前端按「区间首值=100」
+// 归一化并派生信号灯/历史分位。缺失值为 null（断线），严禁 `?? 0` 补零。
+export const MarketStrengthSeriesSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  unit: z.string(),
+  values: z.array(NumOrNull),
+})
+export type MarketStrengthSeries = z.infer<typeof MarketStrengthSeriesSchema>
+
+export const MarketStrengthSchema = z.object({
+  available: z.boolean(),
+  reason: z.string().nullable().optional(),
+  days: z.number(),
+  dates: z.array(z.string()),
+  series: z.array(MarketStrengthSeriesSchema),
+  data_as_of: z.string().nullable(),
+  note: z.string(),
+})
+export type MarketStrength = z.infer<typeof MarketStrengthSchema>
+
 

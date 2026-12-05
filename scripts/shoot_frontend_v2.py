@@ -163,6 +163,9 @@ ROUTES = (
     ("/sentiment-clock", "sentiment_clock"), # 65 投机情绪时钟
     ("/limit-up-review", "limit_up_review"),  # 70 涨停复盘（实时涨停池，诚实降级）
     ("/market-sentiment", "market_sentiment"),  # 50 市场情绪温度计（实时）
+    ("/market-strength", "market_strength"),    # 13 市场强弱一览（归一化多线 + 信号灯）
+    ("/etf-screener", "etf_screener"),          # 33 ETF 筛选器（实时行情 + 前端筛选）
+    ("/rules", "rules"),                        # 83 分析规则库（规则 CRUD + 场景预览）
     ("/xingchen", "xingchen"),                  # 53 星辰 AI 助手（多会话 + 持久化）
     ("/forum", "forum"),                        # 52 股吧社区（parity A，此前漏审计）
     ("/event-backtest", "event_backtest"),      # 事件因子回测（补齐 AppPath 覆盖）

@@ -1608,6 +1608,325 @@ def market_drivers_history():
     return ok(data=_sanitize(data), message="market-drivers")
 
 
+def _strength_unavailable(days: int, reason: str) -> dict:
+    """13 市场强弱统一降级载荷（模块级，避免在路由函数体内 return 裸 dict）。"""
+    return {
+        "available": False,
+        "reason": reason,
+        "days": days,
+        "dates": [],
+        "series": [],
+        "data_as_of": None,
+        "note": "市场强弱序列加载失败，未编造任何序列。",
+    }
+
+
+@bp.get("/market-strength")
+@jwt_required
+def market_strength():
+    """13 市场强弱一览 · 归一化多线原始序列（2026-12-06 迁移）。
+
+    复用 modules.market_strength.build_strength_df：三大指数 + 融资余额 +
+    北向累计净买额 + 大盘主力累计净流入，统一返回原始值供前端按「区间首值=100」
+    归一化叠加；信号灯 / 历史分位由前端按 v1 同口径派生（阈值 ±2）。
+
+    契约：
+      - days 缺省 180，显式非正整数 → 400；上限 365。
+      - 单路取数失败 → 该序列缺失；全部缺失 → available=false + reason。
+      - NaN → null，绝不补 0；data_as_of 取真实最后日期。
+    """
+    from modules.market_strength import SERIES, build_strength_df
+
+    days_raw = (request.args.get("days") or "").strip()
+    days = 180
+    if days_raw:
+        try:
+            d = int(days_raw)
+            if d <= 0:
+                return fail(message="days 必须为正整数", code="validation_error", http_status=400)
+            days = min(d, 365)
+        except ValueError:
+            return fail(message="days 非法（须为正整数）", code="validation_error", http_status=400)
+
+    try:
+        df = build_strength_df(days=days)
+    except Exception as exc:  # noqa: BLE001
+        return ok(data=_sanitize(_strength_unavailable(days, f"{type(exc).__name__}: {exc}")),
+                  message="market-strength")
+
+    if df is None or df.empty or "date" not in df.columns:
+        return ok(data=_sanitize(_strength_unavailable(days, "无任何可用序列（网络/数据源均不可用）")),
+                  message="market-strength")
+
+    dates = [str(x)[:10] for x in df["date"].tolist()]
+    series_out = []
+    for meta in SERIES:
+        key = meta["key"]
+        if key not in df.columns:
+            continue
+        s = pd.to_numeric(df[key], errors="coerce")
+        if s.dropna().empty:
+            continue
+        series_out.append({
+            "key": key,
+            "name": meta["name"],
+            "unit": meta["unit"],
+            "values": [None if pd.isna(v) else float(v) for v in s.tolist()],
+        })
+
+    if not series_out:
+        return ok(data=_sanitize(_strength_unavailable(days, "数据源未返回任何指数/资金流字段")),
+                  message="market-strength")
+
+    data = {
+        "available": True,
+        "reason": None,
+        "days": days,
+        "dates": dates,
+        "series": series_out,
+        "data_as_of": dates[-1] if dates else None,
+        "note": "原始序列由前端按区间首个有效值=100 归一化叠加；信号灯阈值 ±2（强=红/弱=绿/震荡=琥珀），缺失值断线不补 0。",
+    }
+    return ok(data=_sanitize(data), message="market-strength")
+
+
+@bp.get("/etf-screener")
+@jwt_required
+def etf_screener():
+    """33 ETF 筛选器 · akshare 实时 ETF 行情（2026-12-06 迁移）。
+
+    复用 v1 的 `akshare.fund_etf_spot_em()` 数据源，返回代码/名称/最新价/
+    涨跌幅/成交额(亿元)/换手率，供前端按关键字、涨跌幅、成交额筛选与排序。
+
+    诚实红线：与 v1 不同，**不再降级到内置合成样本**——取不到就
+    available=false + reason 原文透出，不拿假行情冒充实时。
+    缺失字段为 null，前端显「—」，绝不补 0。
+    """
+    try:
+        import akshare as ak
+
+        df = ak.fund_etf_spot_em()
+    except Exception as exc:  # noqa: BLE001
+        return ok(data=_sanitize({
+            "available": False,
+            "reason": f"{type(exc).__name__}: {exc}",
+            "source": None,
+            "fetched_at": None,
+            "count": 0,
+            "rows": [],
+            "note": "ETF 实时行情取数失败，未使用任何合成/示例数据。",
+        }), message="etf-screener")
+
+    if df is None or len(df) == 0:
+        return ok(data=_sanitize({
+            "available": False,
+            "reason": "akshare 返回空 ETF 行情",
+            "source": None,
+            "fetched_at": None,
+            "count": 0,
+            "rows": [],
+            "note": "ETF 实时行情为空，未使用任何合成/示例数据。",
+        }), message="etf-screener")
+
+    def _pick(col: str) -> pd.Series:
+        if col not in df.columns:
+            return pd.Series([None] * len(df))
+        return pd.to_numeric(df[col], errors="coerce")
+
+    code = df["代码"] if "代码" in df.columns else pd.Series([None] * len(df))
+    name = df["名称"] if "名称" in df.columns else pd.Series([None] * len(df))
+    price = _pick("最新价")
+    change_pct = _pick("涨跌幅")
+    amount = _pick("成交额")
+    turnover = _pick("换手率")
+
+    def _num(v, scale: float = 1.0):
+        if v is None or pd.isna(v):
+            return None
+        try:
+            return float(v) / scale
+        except (TypeError, ValueError):
+            # ui_audit_exempt: 单格数值清洗失败按缺失（None）处理，不补 0
+            logging.getLogger(__name__).debug("ETF 行情数值转换失败: %r", v)
+            return None
+
+    rows = []
+    for i in range(len(df)):
+        c = code.iloc[i]
+        n = name.iloc[i]
+        if c is None or pd.isna(c) or not str(c).strip():
+            continue
+        rows.append({
+            "code": str(c).strip(),
+            "name": "" if n is None or pd.isna(n) else str(n).strip(),
+            "price": _num(price.iloc[i]),
+            "change_pct": _num(change_pct.iloc[i]),
+            "amount_yi": _num(amount.iloc[i], scale=1e8),
+            "turnover_rate": _num(turnover.iloc[i]),
+        })
+
+    data = {
+        "available": bool(rows),
+        "reason": None if rows else "行情行缺少代码字段，无法展示",
+        "source": "akshare fund_etf_spot_em",
+        "fetched_at": datetime.now().isoformat(timespec="seconds"),
+        "count": len(rows),
+        "rows": rows,
+        "note": "实时 ETF 行情快照；成交额已换算为亿元。akshare 实时接口不含基金类型字段，本页不做类型分类（不臆造）。缺失字段显「—」，不补 0。",
+    }
+    return ok(data=_sanitize(data), message="etf-screener")
+
+
+# ───────── AI 分析规则库（83 页迁移：列表 / 预览 / 新增 / 启停 / 删除 / 恢复）─────────
+# 对 modules.ai_skills 的薄封装：规则由人维护，接口绝不替模型静默改写规则内容。
+# 存储路径固定（data/ai_skills.json），无用户注入路径；写操作沿用模块既有落盘逻辑。
+_SKILL_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+
+
+def _skill_payload(s: dict) -> dict:
+    """把规则字典收敛为前端稳定结构；缺失字段如实给空值，不臆造内置标记。"""
+    return {
+        "id": str(s.get("id") or ""),
+        "name": str(s.get("name") or ""),
+        "desc": str(s.get("desc") or ""),
+        "instruction": str(s.get("instruction") or ""),
+        "scopes": [str(x) for x in (s.get("scopes") or [])],
+        "enabled": bool(s.get("enabled")),
+        "builtin": bool(s.get("builtin")),
+    }
+
+
+@bp.get("/skills")
+@jwt_required
+def list_skills():
+    """GET /api/v2/read/skills —— 规则库全量 + 场景清单（只读）。"""
+    from modules import ai_skills as sk
+
+    skills = [_skill_payload(s) for s in sk.load_skills()]
+    return ok(data=_sanitize({
+        "scopes": [{"key": k, "label": v} for k, v in sk.SCOPES],
+        "skills": skills,
+        "count": len(skills),
+    }), message="skills")
+
+
+@bp.get("/skills-preview")
+@jwt_required
+def preview_skills():
+    """GET /api/v2/read/skills-preview?scope=review —— 某场景实际注入的规则片段。
+
+    直接复用 modules.ai_skills.compose_prompt，避免前端另抄一套拼接口径。
+    无命中规则时 prompt 为空串（如实表示「没有额外口径约束」）。
+    """
+    from modules import ai_skills as sk
+
+    scope = (request.args.get("scope") or "").strip()
+    if scope not in sk.SCOPE_KEYS:
+        return fail(
+            message=f"scope 非法（可选 {', '.join(sk.SCOPE_KEYS)}）",
+            code="validation_error", http_status=422,
+        )
+    hits = sk.active_skills(scope)
+    return ok(data=_sanitize({
+        "scope": scope,
+        "count": len(hits),
+        "prompt": sk.compose_prompt(scope),
+    }), message="skills-preview")
+
+
+@bp.post("/skills")
+@jwt_required
+def create_skill():
+    """POST /api/v2/read/skills —— 新增一条规则（人维护，不由模型自动生成）。"""
+    from modules import ai_skills as sk
+
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return fail(message="body 必须是 JSON 对象", code="validation_error", http_status=422)
+
+    name = body.get("name")
+    instruction = body.get("instruction")
+    desc = body.get("desc", "")
+    scopes = body.get("scopes")
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
+        return fail(message="name 必须是 1~100 字符的非空字符串",
+                    code="validation_error", http_status=422)
+    if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 5000:
+        return fail(message="instruction 必须是 1~5000 字符的非空字符串",
+                    code="validation_error", http_status=422)
+    if not isinstance(desc, str) or len(desc) > 200:
+        return fail(message="desc 必须是不超过 200 字符的字符串",
+                    code="validation_error", http_status=422)
+    if not isinstance(scopes, list) or not scopes:
+        return fail(message="scopes 必须是非空数组", code="validation_error", http_status=422)
+    if any(not isinstance(s, str) or s not in sk.SCOPE_KEYS for s in scopes):
+        return fail(message="scopes 含非法场景 key", code="validation_error", http_status=422)
+
+    skills = sk.upsert_skill({
+        "name": name.strip(),
+        "desc": desc.strip(),
+        "instruction": instruction.strip(),
+        "scopes": list(dict.fromkeys(scopes)),
+        "enabled": True,
+    })
+    return ok(data=_sanitize({"skills": [_skill_payload(s) for s in skills]}),
+              message="skill created")
+
+
+@bp.put("/skills/<sid>")
+@jwt_required
+def update_skill(sid: str):
+    """PUT /api/v2/read/skills/<id> —— 仅允许切换启停（与 v1 页一致）。
+
+    规则内容属于「人维护的口径」，不提供在线改写入口，避免误操作或模型代写。
+    """
+    from modules import ai_skills as sk
+
+    if not _SKILL_ID_RE.fullmatch(sid or ""):
+        return fail(message="非法规则 id", code="validation_error", http_status=422)
+    body = request.get_json(silent=True)
+    enabled = body.get("enabled") if isinstance(body, dict) else None
+    if not isinstance(enabled, bool):
+        return fail(message="enabled 必须是布尔值", code="validation_error", http_status=422)
+
+    skills = sk.load_skills()
+    target = next((s for s in skills if str(s.get("id")) == sid), None)
+    if target is None:
+        return fail(message="规则不存在", code="not_found", http_status=404)
+    updated = dict(target)
+    updated["enabled"] = enabled
+    skills = sk.upsert_skill(updated)
+    return ok(data=_sanitize({"skills": [_skill_payload(s) for s in skills]}),
+              message="skill updated")
+
+
+@bp.delete("/skills/<sid>")
+@jwt_required
+def remove_skill(sid: str):
+    """DELETE /api/v2/read/skills/<id> —— 删除规则（前端需二次确认）。"""
+    from modules import ai_skills as sk
+
+    if not _SKILL_ID_RE.fullmatch(sid or ""):
+        return fail(message="非法规则 id", code="validation_error", http_status=422)
+    skills = sk.load_skills()
+    if not any(str(s.get("id")) == sid for s in skills):
+        return fail(message="规则不存在", code="not_found", http_status=404)
+    skills = sk.delete_skill(sid)
+    return ok(data=_sanitize({"skills": [_skill_payload(s) for s in skills]}),
+              message="skill deleted")
+
+
+@bp.post("/skills-reset")
+@jwt_required
+def reset_skills():
+    """POST /api/v2/read/skills-reset —— 恢复内置默认规则（会清掉自定义规则）。"""
+    from modules import ai_skills as sk
+
+    skills = sk.reset_to_defaults()
+    return ok(data=_sanitize({"skills": [_skill_payload(s) for s in skills]}),
+              message="skills reset")
+
+
 # ───────────────────────── W3 后续簇（5 个真实本地数据源）─────────────────────────
 # 与白名单同款固定绝对路径、无用户注入，安全等价。字段名经 2026-11-07 真扫确认，
 # 绝不臆造；所有响应统一递归清洗 NaN/Inf（浏览器 JSON.parse 拒收裸 NaN）。

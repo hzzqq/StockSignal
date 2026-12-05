@@ -56,6 +56,9 @@ export type AppPath =
   | '/sentiment-clock'
   | '/limit-up-review'
   | '/market-sentiment'
+  | '/market-strength'
+  | '/etf-screener'
+  | '/rules'
   | '/xingchen'
   // 股吧社区（52 页 V2 化）：后端 /api/forum 完整 CRUD，非 v1「社区抓取」遗留
   | '/forum'
@@ -93,6 +96,8 @@ export const NAV: NavGroup[] = [
     group: '广度·温度与情绪',
     items: [
       { to: '/market-sentiment', label: '市场情绪温度计', icon: '⚖️' },
+      { to: '/market-strength', label: '市场强弱一览', icon: '📈' },
+      { to: '/etf-screener', label: 'ETF 筛选器', icon: '🧰' },
       { to: '/breadth', label: '广度总览', icon: '🌡' },
       { to: '/breadth-divergence', label: '广度结构分化', icon: '▥' },
       { to: '/temperature-backtest', label: '温度档回测', icon: '⌁' },
@@ -160,6 +165,7 @@ export const NAV: NavGroup[] = [
       { to: '/matrix', label: '维度领先滞后矩阵', icon: '⊹' },
       { to: '/webapps', label: '网页作品集', icon: '▦' },
       { to: '/dashboard-custom', label: '自定义看板', icon: '🧩' },
+      { to: '/rules', label: '分析规则库', icon: '📋' },
       { to: '/settings', label: '设置', icon: '⚒' },
       { to: '/users', label: '用户管理', icon: '👥' },
       { to: '/me', label: '我的', icon: '👤' },

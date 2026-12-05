@@ -59,6 +59,12 @@ export const LazyReviewNotes = lazyRouteComponent(() => import('@/features/revie
 export const LazySentimentClock = lazyRouteComponent(() => import('@/features/analytics/BreadthLabTabbed'), 'BreadthLabTabbed')
 export const LazyLimitUpReview = lazyRouteComponent(() => import('@/features/breadth/LimitUpReview'), 'LimitUpReview')
 export const LazyMarketSentiment = lazyRouteComponent(() => import('@/features/market/MarketSentimentTabbed'), 'MarketSentimentTabbed')
+// 13 市场强弱一览：归一化多线 + 信号灯（与 /market-sentiment 互为简化/详细视图）
+export const LazyMarketStrength = lazyRouteComponent(() => import('@/features/market/MarketStrength'), 'MarketStrength')
+// 33 ETF 筛选器：实时行情快照 + 前端筛选/排序（不合成样本兜底）
+export const LazyEtfScreener = lazyRouteComponent(() => import('@/features/etf/EtfScreener'), 'EtfScreener')
+// 83 分析规则库：规则 CRUD（启停/新增/删除/恢复默认）+ 场景注入预览
+export const LazyRulesLibrary = lazyRouteComponent(() => import('@/features/rules/RulesLibrary'), 'RulesLibrary')
 export const LazyXingchen = lazyRouteComponent(() => import('@/features/xingchen/XingchenPage'), 'XingchenPage')
 export const LazyEventBacktest = lazyRouteComponent(() => import('@/features/eventbacktest/EventFactorBacktest'), 'EventFactorBacktest')
 export const LazyPolicyTransmission = lazyRouteComponent(() => import('@/features/policy/PolicyTransmission'), 'PolicyTransmission')

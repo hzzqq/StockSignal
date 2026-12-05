@@ -324,6 +324,20 @@ export const handlers = [
   http.get('/api/v2/read/market-sentiment', () => ok(fixtures.marketSentiment)),
   // 15 市场驱动力 180 天原始面板（完整序列 + 上证参考线；缺失值 null 不补 0）。
   http.get('/api/v2/read/market-drivers', () => ok(fixtures.marketDriversHistory)),
+  // 13 市场强弱一览（原始序列；前端归一化 + 信号灯派生；缺失值 null 不补 0）。
+  http.get('/api/v2/read/market-strength', () => ok(fixtures.marketStrength)),
+  // 33 ETF 筛选器（实时行情快照；不可用时 available=false，不合成样本）。
+  http.get('/api/v2/read/etf-screener', () => ok(fixtures.etfScreener)),
+  // 83 分析规则库：读 + 场景预览 + 写端点（演示数据回显，非真实规则库）。
+  http.get('/api/v2/read/skills', () => ok(fixtures.skillsResponse)),
+  http.get('/api/v2/read/skills-preview', ({ request }) => {
+    const scope = new URL(request.url).searchParams.get('scope')
+    return ok({ ...fixtures.skillsPreview, scope: scope || fixtures.skillsPreview.scope })
+  }),
+  http.post('/api/v2/read/skills', () => ok({ skills: fixtures.skillsResponse.skills })),
+  http.put('/api/v2/read/skills/:sid', () => ok({ skills: fixtures.skillsResponse.skills })),
+  http.delete('/api/v2/read/skills/:sid', () => ok({ skills: fixtures.skillsResponse.skills })),
+  http.post('/api/v2/read/skills-reset', () => ok({ skills: fixtures.skillsResponse.skills })),
   // 60 公告速览：回显 date/type，数据为演示夹具（非真实公告）。
   http.get('/api/v2/read/announcements', ({ request }) => {
     const u = new URL(request.url)

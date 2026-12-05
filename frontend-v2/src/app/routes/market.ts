@@ -8,6 +8,7 @@ import {
   LazyDecisionPanel,
   LazyDecisionReplay,
   LazyDragonTiger,
+  LazyEtfScreener,
   LazyEventPoolView,
   LazyFundFlow,
   LazyLadderResonance,
@@ -15,6 +16,7 @@ import {
   LazyMacroData,
   LazyMarketPanorama,
   LazyMarketSentiment,
+  LazyMarketStrength,
   LazyMorningReport,
   LazyP1Signals,
   LazyPaperTrades,
@@ -269,6 +271,20 @@ const marketSentimentRoute = createRoute({
   component: LazyMarketSentiment,
 })
 
+// 13 市场强弱一览（v1 → v2 迁移，2026-12-06）：归一化多线 + 信号灯。
+const marketStrengthRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/market-strength',
+  component: LazyMarketStrength,
+})
+
+// 33 ETF 筛选器（v1 → v2 迁移，2026-12-06）：实时行情 + 前端筛选/排序。
+const etfScreenerRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/etf-screener',
+  component: LazyEtfScreener,
+})
+
 // 15 市场驱动力（2026-11-22 侧栏减臃肿）：并入 /market-sentiment tab
 // （MarketSentimentTabbed，两视图本就复用同一端点 21 指标数据），旧路径永久重定向。
 const marketDriversRoute = createRoute({
@@ -316,5 +332,7 @@ export const marketRoutes = [
   momentumResonanceRoute,
   limitUpReviewRoute,
   marketSentimentRoute,
+  marketStrengthRoute,
+  etfScreenerRoute,
   marketDriversRoute,
 ]
