@@ -215,6 +215,11 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 31/32 形态选股/智能选股：v2 等价实现 /recommend（每日荐股结果，只读展示）。
   // parity C：v1 31 的高级形态识别纯函数已后端化，/pattern-scan 真承接（不是荐股结果代偿）
   '31_形态选股.py': { to: '/pattern-scan', note: 'v2 由 /pattern-scan 承接 v1 的 MACD/均线/KDJ 金叉死叉与顶底背离纯函数算法（POST pattern-scan，单股失败 available=false 原样透出）' },
+  // 2026-12-06 迁移：v2 新增 /smart-screener，走 POST /read/screener-run + GET /read/sector-list。
+  '32_智能选股.py': {
+    to: '/smart-screener',
+    note: '已迁移（2026-12-06）：/smart-screener 承接 v1 的 12 策略（ROE/MACD/高股息/低估值/成长/长期低位/放量/趋势/形态/布林带下轨/筹码集中/现金流质量）+ AND/OR/SCORE 组合 + 股票池三选一（自选/板块/全市场前 N）+ 高级阈值；结果渲染前统一二道闸（高危标的不进入结果）；自选股由后端按登录用户读取，不信任客户端传码；缺失/失败如实原因，不补 0',
+  },
   // 2026-12-05 B5 抽检后按老板指示降级 v1-only：/recommend 只是每日荐股结果，
   // 不是 v1 32 的 11 策略选股器，不能继续标 native。
   // '32_智能选股.py' 已移入 V1_ONLY。
@@ -248,6 +253,11 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '16_财报日历.py': { to: '/earnings-calendar' },
   // 91 我的：v2 等价实现 /me（账户+看板偏好），note 如实声明。
   '91_我的.py': { to: '/me', note: 'token 信息 / 登录历史 / 偏好设置持久化 / 头像 / 登出已承接' },
+  // 2026-12-06 迁移：v2 新增 /decision-qa，走 GET /read/decision-qa（本地引擎）。
+  '99_决策问答.py': {
+    to: '/decision-qa',
+    note: '已迁移（2026-12-06）：/decision-qa 承接本地决策问答引擎的 6 个快捷问题 + 自由提问，回答只引用归档数据（当日快照/荐股/归档链）并附溯源；无数据如实 unavailable、意图不明给引导，不实时臆算、不依赖 LLM；建议 ≠ 交易',
+  },
   // 2026-12-05 B5 抽检后按老板指示降级 v1-only：/review-notes 是复盘笔记，
   // 不是 v1 99 的本地决策问答引擎，不能继续标 native。
   // '99_决策问答.py' 已移入 V1_ONLY。
@@ -292,15 +302,8 @@ const PINNED: Record<string, { note: string }> = {
 }
 
 /** ④ v2 尚未迁移、计划迁移（B5 抽检后按老板指示降级的页）。
- *  与「未登记回落」不同：这里给出具体原因与 v1 直达依据，避免把错配页继续标 native。 */
-const V1_ONLY: Record<string, { note: string }> = {
-  '32_智能选股.py': {
-    note: 'v2 尚未迁移：v1 是 11 策略选股器（自选/板块/全市场池 + AND/OR/评分组合 + 二道闸），/recommend 只是每日荐股结果，不是等价页',
-  },
-  '99_决策问答.py': {
-    note: 'v2 尚未迁移：v1 是本地决策问答引擎（自然语言问仓位/为什么 + 数据溯源），/review-notes 是复盘笔记查看/编辑，不是同一功能',
-  },
-}
+ *  2026-12-06 起 32/99 已迁入 native（/smart-screener、/decision-qa），本档暂为空。 */
+const V1_ONLY: Record<string, { note: string }> = {}
 
 export function mappingOf(page: V1Page): V2Mapping {
   const n = NATIVE[page.file]

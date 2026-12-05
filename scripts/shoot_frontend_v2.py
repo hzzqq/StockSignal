@@ -169,6 +169,8 @@ ROUTES = (
     ("/quantagent", "quantagent"),              # 25 QuantAgent 多智能体投研（任务 + 进度）
     ("/voice-events", "voice_events"),          # 87 语音事件（上传 + ASR + 存档）
     ("/market-cube", "market_cube"),            # 17 市场魔方（全球/日韩/有色/AI）
+    ("/smart-screener", "smart_screener"),      # 32 智能选股（12 策略 + 二道闸）
+    ("/decision-qa", "decision_qa"),            # 99 决策问答（本地归档问答）
     ("/xingchen", "xingchen"),                  # 53 星辰 AI 助手（多会话 + 持久化）
     ("/forum", "forum"),                        # 52 股吧社区（parity A，此前漏审计）
     ("/event-backtest", "event_backtest"),      # 事件因子回测（补齐 AppPath 覆盖）

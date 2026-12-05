@@ -1752,6 +1752,175 @@ def market_cube():
     }), message="market-cube")
 
 
+@bp.get("/sector-list")
+@jwt_required
+def sector_list():
+    """32 智能选股 · 指定板块来源的可选板块名（网络失败如实空列表）。"""
+    try:
+        from modules.page_utils import get_fetcher
+
+        df = get_fetcher().get_sector_list()
+        if df is not None and not df.empty:
+            cols = [c for c in ("name", "industry", "板块名称") if c in df.columns]
+            names = df[cols[0]].dropna().astype(str).unique().tolist() if cols else []
+        else:
+            names = []
+        return ok(data={"available": bool(names), "names": names,
+                        "reason": None if names else "板块列表为空（网络不可用）"},
+                  message="sector-list")
+    except Exception as exc:  # noqa: BLE001
+        return ok(data={"available": False, "names": [],
+                        "reason": f"{type(exc).__name__}: {exc}"}, message="sector-list")
+
+
+@bp.post("/screener-run")
+@jwt_required
+def screener_run():
+    """32 智能选股 · 运行 12 策略组合（单/AND/OR/SCORE）+ 二道闸排雷。
+
+    与 v1 同口径：股票池三选一（自选/板块/全市场前 N），策略参数只接受
+    `DEFAULT_PARAMS` 已知键（扁平或 `strategy.key`），未知键忽略，避免注入。
+    取数/分析失败返回 success=false + 原因；结果渲染前统一过二道闸，高危标的
+    进 `gated.kicked` 并不进入结果，异常时如实降级放行（`gated.error`）。
+    """
+    from modules.stock_screener import ALL_STRATEGIES, DEFAULT_PARAMS, StockScreener
+
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return fail(message="body 必须是 JSON 对象", code="validation_error", http_status=422)
+
+    source = body.get("source")
+    if source not in ("watchlist", "sector", "market"):
+        return fail(message="source 必须为 watchlist|sector|market",
+                    code="validation_error", http_status=422)
+
+    strategies = body.get("strategies")
+    if not isinstance(strategies, list) or not strategies:
+        return fail(message="strategies 必须是非空数组",
+                    code="validation_error", http_status=422)
+    if any(not isinstance(s, str) or s not in ALL_STRATEGIES for s in strategies):
+        return fail(message="strategies 含未知策略 key",
+                    code="validation_error", http_status=422)
+    strategies = list(dict.fromkeys(strategies))
+
+    mode = body.get("mode", "and")
+    if mode not in ("and", "or", "score"):
+        return fail(message="mode 必须为 and|or|score",
+                    code="validation_error", http_status=422)
+
+    def _int_in(name: str, default: int, lo: int, hi: int) -> int | None:
+        raw = body.get(name, default)
+        try:
+            v = int(raw)
+        except (TypeError, ValueError):
+            # ui_audit_exempt: 非法整数按「未提供/非法」返回 None，由调用方转 422
+            return None
+        return max(lo, min(hi, v))
+
+    top_n = _int_in("top_n", 50, 0, 500)
+    workers = _int_in("workers", 4, 1, 8)
+    if top_n is None or workers is None:
+        return fail(message="top_n/workers 必须为整数", code="validation_error", http_status=422)
+
+    raw_params = body.get("params") or {}
+    if not isinstance(raw_params, dict):
+        return fail(message="params 必须是对象", code="validation_error", http_status=422)
+    allowed = set()
+    for name in strategies:
+        for k in DEFAULT_PARAMS.get(name, {}):
+            allowed.add(k)
+            allowed.add(f"{name}.{k}")
+    params = {
+        k: v for k, v in raw_params.items()
+        if k in allowed and isinstance(v, (int, float)) and not isinstance(v, bool)
+    }
+
+    watchlist = None
+    sector = None
+    limit = 250
+    if source == "watchlist":
+        from ..extensions import db
+        from ..models import Watchlist
+
+        rows = db.session.execute(
+            db.select(Watchlist)
+            .where(Watchlist.user_id == g.current_user.id)
+            .order_by(Watchlist.created_at.desc())
+        ).scalars().all()
+        watchlist = [str(r.stock_code).strip().zfill(6) for r in rows if r.stock_code]
+        if not watchlist:
+            return ok(data={"success": False, "count": 0, "results": [],
+                            "message": "自选股为空，请先添加自选或切换其它来源",
+                            "metadata": {}, "gated": None}, message="screener-run")
+    elif source == "sector":
+        sector = str(body.get("sector") or "").strip()
+        if not sector or len(sector) > 50:
+            return fail(message="sector 必须为 1~50 字符的板块名",
+                        code="validation_error", http_status=422)
+    else:
+        limit = _int_in("limit", 250, 20, 1500)
+        if limit is None:
+            return fail(message="limit 必须为整数", code="validation_error", http_status=422)
+
+    try:
+        result = StockScreener().run(
+            strategy_names=strategies, mode=mode, params=params, top_n=top_n,
+            limit=limit, sector=sector, watchlist=watchlist, workers=workers,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).warning("[screener-run] 选股失败: %s", exc, exc_info=True)
+        return ok(data={"success": False, "count": 0, "results": [],
+                        "message": f"选股失败：{type(exc).__name__}: {exc}",
+                        "metadata": {}, "gated": None}, message="screener-run")
+
+    results = result.get("results") or []
+    gated = None
+    try:
+        from modules.risk_gate import scan_and_gate
+
+        _gated_rows, gsum = scan_and_gate(
+            [{"code": r.get("code", ""), "name": r.get("name", "")} for r in results],
+            top_k=len(results) or 1,
+        )
+        kicked = gsum.get("kicked", []) or []
+        kicked_codes = {str(k.get("code")) for k in kicked}
+        results = [r for r in results if str(r.get("code", "")) not in kicked_codes]
+        gated = {"kicked": kicked, "summary": gsum}
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).warning("[screener-run] 二道闸异常，降级放行: %s", exc)
+        gated = {"error": f"{type(exc).__name__}: {exc}"}
+
+    data = dict(result)
+    data["results"] = results
+    data["count"] = len(results)
+    data["gated"] = gated
+    meta = dict(data.get("metadata") or {})
+    from modules.stock_screener import STRATEGY_NAMES_CN
+
+    meta["strategy_labels"] = dict(STRATEGY_NAMES_CN)
+    data["metadata"] = meta
+    return ok(data=_sanitize(data), message="screener-run")
+
+
+@bp.get("/decision-qa")
+@jwt_required
+def decision_qa_answer():
+    """99 决策问答 · 本地引擎（modules.decision_qa），只引用归档数据并附溯源。"""
+    q = (request.args.get("q") or "").strip()
+    if not q or len(q) > 500:
+        return fail(message="q 必须为 1~500 字符的问题",
+                    code="validation_error", http_status=422)
+    try:
+        from modules import decision_qa as qa
+
+        result = qa.answer(q)
+    except Exception as exc:  # noqa: BLE001
+        return ok(data={"status": "unavailable",
+                        "reason": f"决策问答引擎异常：{type(exc).__name__}: {exc}"},
+                  message="decision-qa")
+    return ok(data=_sanitize(result), message="decision-qa")
+
+
 @bp.get("/etf-screener")
 @jwt_required
 def etf_screener():

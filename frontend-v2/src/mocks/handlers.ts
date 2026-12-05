@@ -350,6 +350,13 @@ export const handlers = [
     const tab = new URL(request.url).searchParams.get('tab') || 'global'
     return ok({ ...fixtures.marketCube, tab })
   }),
+  // 32 智能选股 / 99 决策问答（演示夹具，非真实选股/归档数据）
+  http.get('/api/v2/read/sector-list', () => ok(fixtures.sectorList)),
+  http.post('/api/v2/read/screener-run', () => ok(fixtures.screenerRun)),
+  http.get('/api/v2/read/decision-qa', ({ request }) => {
+    const q = new URL(request.url).searchParams.get('q') || ''
+    return ok({ ...fixtures.decisionQa, answer: `针对「${q}」的演示回答（非真实数据）。` })
+  }),
   // 60 公告速览：回显 date/type，数据为演示夹具（非真实公告）。
   http.get('/api/v2/read/announcements', ({ request }) => {
     const u = new URL(request.url)

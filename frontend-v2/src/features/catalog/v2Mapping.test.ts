@@ -134,9 +134,9 @@ describe('v2Mapping · v1→v2 双向失真防复发守卫', () => {
     expect(temp.to).toBe('/temperature-backtest')
     // 63 绝不能回退到策略回测 /backtest（模块错配）
     expect(temp.to).not.toBe('/backtest')
-    // 2026-12-05 B5 后按老板指示：32/99 显式降级 v1-only，其余页仍不回落。
-    expect([...V1_ONLY_FILES].sort()).toEqual(['32_智能选股.py', '99_决策问答.py'].sort())
-    expect(statusCounts()['v1-only']).toBe(2)
+    // 2026-12-06：32/99 已迁入 native（/smart-screener、/decision-qa），v1-only 归零。
+    expect([...V1_ONLY_FILES].sort()).toEqual([])
+    expect(statusCounts()['v1-only']).toBe(0)
   })
 
   it('所有 native 的 to 必须是 nav.ts AppPath 真实路径（/forum 为本批唯一待接线项）', () => {

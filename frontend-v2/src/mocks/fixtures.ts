@@ -3687,6 +3687,43 @@ export const marketCube = {
   note: '行情为页面加载时点快照；单源失败显性标注「暂无数据」，不补 0、不编造。',
 }
 
+// ───────── 32 智能选股 / 99 决策问答（/screener-run、/decision-qa）示例 ─────────
+export const sectorList = {
+  available: true,
+  names: ['半导体', '银行', '白酒'],
+  reason: null,
+}
+
+export const screenerRun = {
+  success: true,
+  message: 'AND 模式 策略 [trend, roe] 命中 2/120 只，耗时 3.2s',
+  count: 2,
+  results: [
+    {
+      code: '000001', name: '平安银行', industry: '银行',
+      strategies_hit: ['trend', 'roe'], scores: { trend: 88.5, roe: 76.2 }, score: 82.35,
+    },
+    {
+      code: '600519', name: '贵州茅台', industry: '白酒',
+      strategies_hit: ['roe'], scores: { roe: 91.0 }, score: 45.5,
+    },
+  ],
+  metadata: {
+    strategies_used: ['trend', 'roe'], mode: 'and', execution_time: 3.2, total_stocks: 120,
+    per_strategy_counts: { trend: 5, roe: 3 },
+    strategy_labels: { trend: '趋势分析', roe: 'ROE盈利能力' },
+  },
+  gated: { kicked: [{ code: '000002', name: '万科A', reasons: ['六维红旗'] }] },
+}
+
+export const decisionQa = {
+  status: 'ok',
+  intent: 'position',
+  answer: '今日建议仓位 **50%**。\n\n> ⚠️ 建议 ≠ 交易，非投资建议。',
+  sources: ['快照 data/daily_snapshot.json（数据日 2026-03-01）'],
+  data: {},
+}
+
 // ───────── 星辰 AI（53 页 v2 /xingchen）开发期样例 ─────────
 // ⚠️ 演示数据：ai_consult 任务结果仅含 {answer, independent, specialist?}（与后端 ai_answer 真实返回一致）；
 // 数值与 [S#] 引用为示例、非真实行情/真实来源。Answer 含 [S#] 引用徽标，供前端引用徽标渲染测试。

@@ -58,6 +58,8 @@ import {
   QuantAgentFlowSchema,
   VoiceEventListSchema,
   MarketCubeSchema,
+  SectorListSchema,
+  DecisionQaSchema,
   MarketTemperatureSchema,
   MorningWatchlistSchema,
   NewsSchema,
@@ -120,6 +122,8 @@ import {
   type VoiceEventList,
   type MarketCube,
   type MarketCubeTab,
+  type SectorList,
+  type DecisionQa,
   type MarketTemperature,
   type MarketTemperatureWindow,
   type MorningWatchlist,
@@ -318,6 +322,17 @@ export function getVoiceEvents(limit = 20): Promise<VoiceEventList> {
 export function getMarketCube(tab: MarketCubeTab): Promise<MarketCube> {
   const q = new URLSearchParams({ tab })
   return readValidated(`market-cube?${q.toString()}`, MarketCubeSchema)
+}
+
+/** GET /api/v2/read/sector-list —— 32 智能选股「指定板块」可选板块名。 */
+export function getSectorList(): Promise<SectorList> {
+  return readValidated('sector-list', SectorListSchema)
+}
+
+/** GET /api/v2/read/decision-qa?q= —— 99 决策问答（本地引擎，附溯源）。 */
+export function getDecisionQa(question: string): Promise<DecisionQa> {
+  const q = new URLSearchParams({ q: question })
+  return readValidated(`decision-qa?${q.toString()}`, DecisionQaSchema)
 }
 
 /** GET /api/v2/read/market-temperature?hist_days=60|250|2000 —— 59 市场温度计四块聚合

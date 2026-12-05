@@ -99,10 +99,9 @@ describe('W4-E · v1 功能全景清单（真实性）', () => {
     const c = statusCounts()
     expect(c.native + c.data + c['v1-only'] + c['v1-pinned']).toBe(V1_PAGES_TOTAL)
     expect(c.native).toBeGreaterThan(10)
-    // 2026-12-05 B5 后按老板指示降级：32 智能选股 / 99 决策问答 不再是 native。
-    // v1-only 必须诚实登记且给 v1 直达链接；新增回落项时必须同步本断言。
+    // 2026-12-06：32/99 已迁入 native，v1-only 归零；新增回落项时必须同步本断言。
     const v1OnlyFiles = V1_PAGES.filter((p) => mappingOf(p).status === 'v1-only').map((p) => p.file)
-    expect(v1OnlyFiles.sort()).toEqual(['32_智能选股.py', '99_决策问答.py'].sort())
+    expect(v1OnlyFiles.sort()).toEqual([])
     expect(c['v1-only']).toBe(v1OnlyFiles.length)
     expect(c['v1-pinned']).toBeGreaterThan(0)
     for (const p of V1_PAGES) {
@@ -166,10 +165,10 @@ describe('W4-E · 功能全景页交互', () => {
     expect(screen.getByText('市场强弱')).toBeTruthy()
   })
 
-  it('v1-only 显式登记后仍如实呈现统计标签，不残留伪造的待迁移直链', () => {
+  it('v1-only 归零后仍如实呈现统计标签，不残留伪造的待迁移直链', () => {
     const targets = V1_PAGES.filter((p) => mappingOf(p).status === 'v1-only')
-    // 2026-12-05 B5 后按老板指示：32/99 显式降级 v1-only
-    expect(targets.map((p) => p.file).sort()).toEqual(['32_智能选股.py', '99_决策问答.py'].sort())
+    // 2026-12-06：32/99 已迁入 native，v1-only 归零
+    expect(targets).toEqual([])
     mount(<CatalogView />)
     // 「待迁移」同时出现在 Stat 标签与状态筛选按钮，须用 getAllByText 避免多节点歧义
     expect(screen.getAllByText('待迁移').length).toBeGreaterThan(0)

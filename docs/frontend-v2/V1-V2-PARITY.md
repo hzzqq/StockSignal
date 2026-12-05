@@ -20,7 +20,7 @@
 | 本批把 **A 类（后端已有 REST 写端点）全量补齐**：自选股、垃圾股、用户打分、四类价格预警、市场告警、股吧社区、账户设置/头像/注册/登出 | 真 Flask 探针 `E:/tmp/ss_parity_api_probe.log`（probe5 独立库）+ 新增 3 组 API/Query/MSW handler |
 | 映射表存在**双向失真**：低报 53 星辰 AI / 52 股吧；高报 11/20/40/41/42/44/46 等只读壳 | 逐页源码取证，见 §2 |
 | C 类实盘红线明确不做，v2 API 层零路径字面量 | 新守卫硬断言 `/cond-orders`、`/trade/orders`、`action=buy` 绝不出现 |
-| 当前四档实时统计：**70 native + 0 data + 2 v1-only + 2 v1-pinned = 74**（2026-12-06：13/33/83/25/87/17 由 pinned 迁入 native `/market-strength`、`/etf-screener`、`/rules`、`/quantagent`、`/voice-events`、`/market-cube`；pinned 仅剩 43/44 实盘红线；32/99 保持 v1-only） | `statusCounts()` 实测输出（vitest 日志实打印） |
+| 当前四档实时统计：**72 native + 0 data + 0 v1-only + 2 v1-pinned = 74**（2026-12-06：13/33/83/25/87/17 由 pinned 迁入 native；32/99 由 v1-only 迁入 native `/smart-screener`、`/decision-qa`；v1-only 归零，pinned 仅剩 43/44 实盘红线） | `statusCounts()` 实测输出（vitest 日志实打印） |
 
 ---
 

@@ -62,6 +62,8 @@ export type AppPath =
   | '/quantagent'
   | '/voice-events'
   | '/market-cube'
+  | '/smart-screener'
+  | '/decision-qa'
   | '/xingchen'
   // 股吧社区（52 页 V2 化）：后端 /api/forum 完整 CRUD，非 v1「社区抓取」遗留
   | '/forum'
@@ -123,6 +125,7 @@ export const NAV: NavGroup[] = [
       { to: '/stock/fundamentals', label: '基本面分析', icon: '▤' },
       { to: '/stock/compare', label: '个股对比', icon: '⇄' },
       { to: '/stock/screener', label: '选股框架', icon: '⌕' },
+      { to: '/smart-screener', label: '智能选股', icon: '🎯' },
       { to: '/factor', label: '因子分析', icon: '◫' },
       { to: '/financial-hunter', label: '财报猎手', icon: '📒' },
       { to: '/earnings-calendar', label: '财报日历', icon: '🗓' },
@@ -139,6 +142,7 @@ export const NAV: NavGroup[] = [
       { to: '/portfolio', label: '持仓中心', icon: '💼' },
       { to: '/trading-account', label: '交易账户（只读）', icon: '💰' },
       { to: '/alerts', label: '告警引擎', icon: '!' },
+      { to: '/decision-qa', label: '决策问答', icon: '🗣️' },
     ],
   },
   {

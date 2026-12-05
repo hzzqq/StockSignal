@@ -27,6 +27,36 @@ export const EtfScreenerSchema = z.object({
 })
 export type EtfScreener = z.infer<typeof EtfScreenerSchema>
 
+// ───────── 32 智能选股（POST /screener-run + GET /sector-list）─────────
+export const SectorListSchema = z.object({
+  available: z.boolean(),
+  names: z.array(z.string()),
+  reason: z.string().nullable().optional(),
+})
+export type SectorList = z.infer<typeof SectorListSchema>
+
+export const ScreenerRunRequestSchema = z.object({
+  source: z.enum(['watchlist', 'sector', 'market']),
+  strategies: z.array(z.string()).min(1),
+  mode: z.enum(['and', 'or', 'score']).default('and'),
+  top_n: z.number().int().min(0).max(500).default(50),
+  workers: z.number().int().min(1).max(8).default(4),
+  limit: z.number().int().min(20).max(1500).optional(),
+  sector: z.string().optional(),
+  params: z.record(z.string(), z.number()).optional(),
+})
+export type ScreenerRunRequest = z.infer<typeof ScreenerRunRequestSchema>
+
+export const ScreenerRunResultSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  count: z.number(),
+  results: z.array(z.record(z.string(), z.unknown())),
+  metadata: z.record(z.string(), z.unknown()),
+  gated: z.unknown().nullable().optional(),
+})
+export type ScreenerRunResult = z.infer<typeof ScreenerRunResultSchema>
+
 // ───────── 自然语言选股 · 语义解析（nl-screen / 81 页解析层 V2 化）─────────
 // 复用 modules.nl_screen.parse_query（纯函数、确定性、不触网）。
 // ⚠️ 诚实红线：只返回结构化 QuerySpec，绝不返回候选标的；未识别的词进 unparsed，

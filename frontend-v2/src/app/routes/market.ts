@@ -6,6 +6,7 @@ import {
   LazyBreadthOverview,
   LazyDashboard,
   LazyDecisionPanel,
+  LazyDecisionQa,
   LazyDecisionReplay,
   LazyDragonTiger,
   LazyEtfScreener,
@@ -28,6 +29,7 @@ import {
   LazyRecommendation,
   LazySectorRotation,
   LazySentimentClock,
+  LazySmartScreener,
   LazyStockEventTracker,
   LazyStrong,
   LazyTemperatureBacktest,
@@ -50,6 +52,20 @@ const decisionRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/decision',
   component: LazyDecisionPanel,
+})
+
+// 99 决策问答（v1 → v2 迁移，2026-12-06）：本地引擎 + 归档数据溯源。
+const decisionQaRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/decision-qa',
+  component: LazyDecisionQa,
+})
+
+// 32 智能选股（v1 → v2 迁移，2026-12-06）：12 策略组合 + 二道闸。
+const smartScreenerRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/smart-screener',
+  component: LazySmartScreener,
 })
 
 const replayRoute = createRoute({
@@ -322,6 +338,8 @@ const marketDriversRoute = createRoute({
 export const marketRoutes = [
   dashboardRoute,
   decisionRoute,
+  decisionQaRoute,
+  smartScreenerRoute,
   replayRoute,
   morningRoute,
   p1Route,

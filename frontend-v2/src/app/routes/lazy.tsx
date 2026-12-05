@@ -71,6 +71,9 @@ export const LazyQuantAgent = lazyRouteComponent(() => import('@/features/quanta
 export const LazyVoiceEvents = lazyRouteComponent(() => import('@/features/voice/VoiceEvents'), 'VoiceEvents')
 // 17 市场魔方：全球 / 日韩 / 有色 / AI 四 tab 卡片
 export const LazyMarketCube = lazyRouteComponent(() => import('@/features/market/MarketCube'), 'MarketCube')
+// 32 智能选股（12 策略组合 + 二道闸）/ 99 决策问答（本地归档问答）
+export const LazySmartScreener = lazyRouteComponent(() => import('@/features/screener/SmartScreener'), 'SmartScreener')
+export const LazyDecisionQa = lazyRouteComponent(() => import('@/features/decision/DecisionQa'), 'DecisionQa')
 export const LazyXingchen = lazyRouteComponent(() => import('@/features/xingchen/XingchenPage'), 'XingchenPage')
 export const LazyEventBacktest = lazyRouteComponent(() => import('@/features/eventbacktest/EventFactorBacktest'), 'EventFactorBacktest')
 export const LazyPolicyTransmission = lazyRouteComponent(() => import('@/features/policy/PolicyTransmission'), 'PolicyTransmission')
