@@ -40,9 +40,11 @@ export interface V2Mapping {
   note?: string
 }
 
-/** 只读快照页：v1 的组合编辑写操作已于 parity 补批承接（POST/DELETE /api/v2/portfolio），
- *  但 /portfolio 的只读快照视图本身不提供组合编辑 UI——写操作在页面「模拟账本写操作」面板。 */
-const SNAPSHOT_READONLY_NOTE = '只读快照视图；v1 的组合编辑写操作已在 /portfolio 的模拟账本写面板承接（添加/删除/卖出，本地 CSV 全站共享、非实盘）'
+/** /portfolio 同页承接 v1 40/41/45：持仓视图顶部即「模拟账本写操作」面板
+ *  （添加 / 卖出 / 删除），下方才是只读快照与收益归因；本地 CSV 全站共享、非实盘。
+ *  2026-12-05 B3 核对：v1 的写操作本来就和持仓同页，v2 未缩水。 */
+const SNAPSHOT_READONLY_NOTE =
+  '同一页承接 v1：持仓视图顶部即模拟账本写面板（添加/卖出/删除，本地 CSV 全站共享、非实盘），下方为只读快照与收益归因；写操作位置与 v1 同页同视图'
 
 /** 逐只实时行情 + 主力资金流为只读聚合：自选股增删/垃圾股标记/自定义打分由 /watch 写面板承接。
  *  2026-12-05 B2：/watch 端点已聚合实时行情（现价/涨跌额/涨跌幅/振幅/量额/数据日），
@@ -77,7 +79,12 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '72_六维评分.py': { to: '/stock/six-dim' },
   // 交易 / 持仓
   // parity C：本地模拟账本写已接回（POST/DELETE paper-trades + reset），JWT 用户隔离，绝不触实盘
-  '42_模拟交易.py': { to: '/paper', note: 'v2 /paper 已承接 v1 的模拟账本写（本地 JSON 原子写、JWT 用户隔离、删除仅删记录不回滚现金/持仓）；与 43 实盘交易红线无关' },
+  // 2026-12-05 B3 核对：v1 42 只有买入/卖出/重置，没有单条成交删除；
+  // v2 额外交付单条删除（仅删记录、不回滚现金/持仓），属增量能力而非缩水。
+  '42_模拟交易.py': {
+    to: '/paper',
+    note: 'v2 /paper 承接 v1 模拟账本写（买入/卖出/重置，本地 JSON 原子写、JWT 用户隔离）；额外提供单条成交删除，删除仅删记录、不回滚现金/持仓（v1 无单条删除，不构成缩水）；与 43 实盘交易红线无关',
+  },
   '40_仓位管理.py': { to: '/portfolio', note: SNAPSHOT_READONLY_NOTE },
   '41_组合收益.py': { to: '/portfolio', note: SNAPSHOT_READONLY_NOTE },
   '45_持仓中心.py': { to: '/portfolio', note: SNAPSHOT_READONLY_NOTE },
