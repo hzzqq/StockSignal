@@ -58,11 +58,20 @@ const WATCH_READONLY_NOTE =
  *  /dragon-tiger 等），使功能全景不再低估 v2 覆盖。 */
 const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 个股研究簇
-  '20_个股分析.py': { to: '/stock/research', note: 'v1 已内嵌进 24 页，v2 统一由个股研究承接；' + SNAPSHOT_READONLY_NOTE },
+  // 2026-12-05 B5 抽检纠偏：原 note 混入「组合编辑」说明属复制错误，已删除。
+  // v2 /stock/research 的 DeepView 只承接通用技术字段表，并明确 deep_analysis_available=false
+  // 豁免（旧版 analysis_engine 异步任务未接入）；v1 20 的决策仪表盘/五维雷达/作战计划未迁。
+  '20_个股分析.py': {
+    to: '/stock/research',
+    note: '部分迁移：v2 QuickView 承接 K线/分时/技术评分；v1 20 的决策仪表盘/五维雷达/作战计划未迁（DeepView 明确 deep_analysis_available=false 豁免）。原 note 混入组合编辑说明属复制错误，已更正',
+  },
   '21_多股对比.py': { to: '/stock/compare' },
   '22_基本面分析.py': { to: '/stock/fundamentals' },
   '23_事件追踪.py': { to: '/stock-events', note: '个股事件爬取/时间轴/五档好坏判定' },
-  '24_个股研究.py': { to: '/stock/research' },
+  '24_个股研究.py': {
+    to: '/stock/research',
+    note: '部分迁移：v2 承接快速选取（K线/分时/技术评分）与深度技术字段表；v1 24 深度分析的五维雷达/作战计划未迁（DeepView 豁免态）',
+  },
   // 决策 / 复盘 / 晨报 / 信号
   '36_每日荐股.py': { to: '/recommend' },
   // 2026-12-05 B1 补全：v2 /morning 已承接 v1 晨报主体六块——指数速览、板块 KPI
@@ -74,7 +83,10 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '55_P1量化信号.py': { to: '/p1' },
   '97_决策回放.py': { to: '/replay' },
   // 量化工具
-  '30_策略回测.py': { to: '/backtest' },
+  '30_策略回测.py': {
+    to: '/backtest',
+    note: '部分迁移：v1 有四策略（含 GMMA 双趋势共振）+ 每日选股批量回测；v2 /backtest 仅多因子/均线交叉/事件驱动三策略的单标的回测，GMMA 与批量回测未迁',
+  },
   '71_因子分析.py': { to: '/factor' },
   '72_六维评分.py': { to: '/stock/six-dim' },
   // 交易 / 持仓
@@ -165,14 +177,29 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 31/32 形态选股/智能选股：v2 等价实现 /recommend（每日荐股结果，只读展示）。
   // parity C：v1 31 的高级形态识别纯函数已后端化，/pattern-scan 真承接（不是荐股结果代偿）
   '31_形态选股.py': { to: '/pattern-scan', note: 'v2 由 /pattern-scan 承接 v1 的 MACD/均线/KDJ 金叉死叉与顶底背离纯函数算法（POST pattern-scan，单股失败 available=false 原样透出）' },
-  '32_智能选股.py': { to: '/recommend' },
+  // 2026-12-05 B5 抽检：v1 32 是 11 策略选股器（自选/板块/全市场池 + AND/OR/评分组合 + 二道闸），
+  // /recommend 只是每日荐股结果，不是等价页；建议降级 v1-only（待产品确认）。
+  '32_智能选股.py': {
+    to: '/recommend',
+    note: '⚠️ 名义落点，实际未迁移：v1 32 是 11 策略选股器（池来源 + AND/OR/评分组合 + 二道闸），v2 /recommend 只是每日荐股结果；建议降级 v1-only',
+  },
   // 34 体检扫描：v2 等价实现 /stock/six-dim（六维评分），非新建页。
-  '34_体检扫描.py': { to: '/stock/six-dim' },
+  // 2026-12-05 B5 抽检：v1 34 是对自选股/持仓的批量一键体检（多维打分+扫描台），
+  // /stock/six-dim 是单股六维评分，不是等价页；建议降级 v1-only（待产品确认）。
+  '34_体检扫描.py': {
+    to: '/stock/six-dim',
+    note: '⚠️ 名义落点，实际未迁移：v1 34 是自选股/持仓批量一键体检（多维打分 + 扫描台），v2 /stock/six-dim 是单股六维评分；建议降级 v1-only',
+  },
   // 47 价格预警：v2 等价实现 /alerts，四类价格预警 CRUD 已承接。
   // 44 智能条件单涉及自动触发真实下单，属实盘红线，已移入 PINNED，绝不映射到 /alerts 冒充等价。
   '47_价格预警.py': { to: '/alerts', note: '四类价格预警（price/pattern/volume/announcement）创建/启停/删除已承接' },
   // 60 事件对比分析：v2 等价实现 /events（事件因子池只读展示）。
-  '60_事件对比分析.py': { to: '/events' },
+  // 2026-12-05 B5 抽检：v2 /events 仅事件因子池 + 看多榜；v1 60 的「信号池 × 市场广度」
+  // 截面对照（共振/背离/逆向结论 + 红盘率趋势）未迁。
+  '60_事件对比分析.py': {
+    to: '/events',
+    note: '部分迁移：v1 是 EV 信号池 × 市场广度对照（共振/背离/逆向结论 + 红盘率趋势）；v2 /events 仅事件因子池 + 看多榜，对照块未迁',
+  },
   // parity B：/temperature-backtest 承接 modules/temperature_backtest.py 五档回测
   // （GET /api/v2/read/temperature-backtest，n<50 标低置信，available=false 透出 reason）。
   '63_温度回测.py': { to: '/temperature-backtest', note: 'v2 由 /temperature-backtest 承接五档温度历史回测（1/5 日红盘率回归）；与 /backtest 策略回测是不同能力' },
@@ -185,7 +212,12 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 91 我的 / 99 决策问答：v2 等价实现 /me（账户+看板偏好）/review-notes（复盘笔记），非新建页；
   // 91 的 token 信息 / 登录历史 / 偏好持久化 / 头像 / 登出已承接，note 如实声明。
   '91_我的.py': { to: '/me', note: 'token 信息 / 登录历史 / 偏好设置持久化 / 头像 / 登出已承接' },
-  '99_决策问答.py': { to: '/review-notes' },
+  // 2026-12-05 B5 抽检：v1 99 是本地决策问答引擎（自然语言问仓位/为什么，带溯源），
+  // v2 /review-notes 是复盘笔记查看/编辑，二者不是同一功能；建议降级 v1-only（待产品确认）。
+  '99_决策问答.py': {
+    to: '/review-notes',
+    note: '⚠️ 错配：v1 99 是本地决策问答引擎（问仓位/为什么 + 数据溯源），v2 /review-notes 是复盘笔记查看/编辑，不是等价功能；建议降级 v1-only',
+  },
   // 65/67/68/69 离线可靠广度统计：v2 真页面（共用 /breadth-analytics，68 另按需取 /breadth-zseries）。
   '65_投机情绪周期时钟.py': { to: '/sentiment-clock' },
   '67_历史相似日聚类前向分布.py': { to: '/sentiment-clock', note: '2026-11-23 相似页重组：与 65/68/69 同走 /breadth-analytics，并入 /sentiment-clock「历史相似日」tab；旧路径 redirect' },
