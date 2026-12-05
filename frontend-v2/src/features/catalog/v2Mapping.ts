@@ -184,7 +184,7 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 2026-12-05 B5 整改：v1 34 的批量体检已并入 /watch 的「批量体检（六维评分）」面板，
   // 复用 /stock/six-dim 同一端点，最多扫描 20 只，缺失维如实标注。
   '34_体检扫描.py': {
-    to: '/stock/six-dim',
+    to: '/watch',
     note: '已迁移：v1 34 的批量一键体检并入 /watch「批量体检（六维评分）」面板，复用 /api/v2/read/six-dim，最多扫描 20 只；缺失维如实标注，不补 0',
   },
   // 47 价格预警：v2 等价实现 /alerts，四类价格预警 CRUD 已承接。
