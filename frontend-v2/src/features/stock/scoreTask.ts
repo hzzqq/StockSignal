@@ -68,10 +68,48 @@ const CompositeTrendSchema = z
   })
   .catchall(z.unknown())
 
+const CompositePeerSchema = z
+  .object({
+    code: z.string().nullable().optional(),
+    name: z.string().nullable().optional(),
+    change_pct: z.number().nullable().optional(),
+    market_cap: z.number().nullable().optional(),
+  })
+  .catchall(z.unknown())
+
 const CompositeSectorSchema = z
   .object({
+    name: z.string().nullable().optional(),
+    full_name: z.string().nullable().optional(),
+    change_pct: z.number().nullable().optional(),
+    label: z.string().nullable().optional(),
     rank: z.number().nullable().optional(),
     total: z.number().nullable().optional(),
+    peer_rank: z.number().nullable().optional(),
+    peer_total: z.number().nullable().optional(),
+    peer_avg_change: z.number().nullable().optional(),
+    peer_median_change: z.number().nullable().optional(),
+    is_leader: z.boolean().nullable().optional(),
+    top_peers: z.array(CompositePeerSchema).optional(),
+    better_peers: z.array(CompositePeerSchema).optional(),
+  })
+  .catchall(z.unknown())
+
+const CompositeNewsRowSchema = z
+  .object({
+    date: z.string().nullable().optional(),
+    title: z.string().nullable().optional(),
+    sentiment: z.string().nullable().optional(),
+    score: z.number().nullable().optional(),
+  })
+  .catchall(z.unknown())
+
+const CompositeTechProfileSchema = z
+  .object({
+    short: z.number().nullable().optional(),
+    mid: z.number().nullable().optional(),
+    long: z.number().nullable().optional(),
+    composite: z.number().nullable().optional(),
   })
   .catchall(z.unknown())
 
@@ -101,6 +139,21 @@ export const CompositeResultSchema = z.object({
   neg_pct: z.number().nullable().optional(),
   trend: CompositeTrendSchema.nullable().optional(),
   sector_analysis: CompositeSectorSchema.nullable().optional(),
+  // ── 20/24 新闻情绪明细 / 板块分析 / 数据透视（2026-12-05 补）──
+  news_rows: z.array(CompositeNewsRowSchema).optional(),
+  technical_profile: CompositeTechProfileSchema.nullable().optional(),
+  ma5v: z.number().nullable().optional(),
+  ma10v: z.number().nullable().optional(),
+  ma20v: z.number().nullable().optional(),
+  deviation: z.number().nullable().optional(),
+  lo52: z.number().nullable().optional(),
+  hi52: z.number().nullable().optional(),
+  pos52: z.number().nullable().optional(),
+  trapped: z.number().nullable().optional(),
+  vol_now: z.number().nullable().optional(),
+  vol_avg: z.number().nullable().optional(),
+  vol_chg: z.number().nullable().optional(),
+  q_amount: z.number().nullable().optional(),
 })
 export type CompositeResult = z.infer<typeof CompositeResultSchema>
 

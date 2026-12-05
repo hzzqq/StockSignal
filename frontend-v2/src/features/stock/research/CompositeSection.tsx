@@ -3,6 +3,9 @@ import { LeadText } from '@/shared/ui/EmphasisText'
 import { submitAnalysisTask, useCompositeTask } from '../scoreTask'
 import { FiveDimPanel } from './FiveDimRadar'
 import { BattlePlan } from './BattlePlan'
+import { DataPerspective } from './DataPerspective'
+import { NewsSentiment } from './NewsSentiment'
+import { SectorAnalysis } from './SectorAnalysis'
 
 // ───────── 五维综合（analysis 异步任务，scoreTask.ts 模块级轮询）─────────
 
@@ -154,7 +157,11 @@ export function CompositeSection({ code }: { code: string }) {
           <FiveDimPanel result={r} />
         </div>
       </section>
-      {/* 作战计划（2026-12-05 补）：价格刻度 + A/B 方案 + 风控清单 + 风险铁律 */}
+      {/* 数据透视 / 新闻情绪明细 / 板块分析（2026-12-05 补），顺序对齐 v1 深度分析仪表盘 */}
+      <DataPerspective result={r} />
+      <NewsSentiment result={r} />
+      <SectorAnalysis result={r} />
+      {/* 作战计划：价格刻度 + A/B 方案 + 风控清单 + 风险铁律 */}
       <BattlePlan result={r} />
     </>
   )
