@@ -17,8 +17,9 @@ import { EarningsHunterPanel } from './EarningsHunterPanel'
  * 显示「暂无权威数据日」，禁用当前日期兜底；note 原文展示，不改写、不包装成投资建议。
  * 能力边界（parity D 后）：本页上半部为「逐股票深挖」视图（输入代码 → 多期财报三表之一）；
  * 跨股筛选 = 业绩预告信号扫描（EarningsHunterPanel → GET /api/v2/read/earnings-hunter，
- * 封装 modules.financial_hunter.scan，best-effort，无数据 available=false 原文透出），
- * 仍非任意财务字段组合查询，绝不伪造筛选结果。
+ * 封装 modules.financial_hunter.scan，best-effort，无数据 available=false 原文透出）。
+ * 2026-12-05 勘测纠偏：v1 77 本身只有这一种跨股筛选（报告期/最小变动幅度/信号级别），
+ * 没有「任意财务字段组合查询」；v2 已完整承接，不再列为缺口。
  */
 const CODE_RE = /^\d{6}$/
 const DEFAULT_CODE = '600519'

@@ -149,7 +149,9 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '92_用户管理.py': { to: '/users' },
   // 77 财报猎手：v2 等价实现 /financial-hunter，逐股票三表（income/balance/cash）切换深挖；
   // 非跨股筛选器（v2 暂无跨股财报筛选端点），页面如实说明。
-  '77_财报猎手.py': { to: '/financial-hunter', note: 'v2 已承接业绩预告信号扫描（GET /api/v2/read/earnings-hunter，封装 modules.financial_hunter.scan，best-effort）与个股一键研报（/stock-report）；逐股财报深挖走 financials 三表。仍非任意财务字段组合查询' },
+  // 2026-12-05 勘测纠偏：v1 77 本身只有业绩预告扫描（报告期 / 最小变动幅度 / 信号级别），
+  // 没有「任意财务字段组合查询」；v2 已完整承接，不再列为缩水页。
+  '77_财报猎手.py': { to: '/financial-hunter', note: 'v1 77 本身只有业绩预告扫描（报告期/最小变动幅度/信号级别），v2 已完整承接该跨股筛选（GET /api/v2/read/earnings-hunter，封装 modules.financial_hunter.scan，best-effort，available=false 原文透出）+ 个股一键研报（/stock-report）+ 逐股三表深挖；v1 无任意财务字段组合查询，故不属缺口' },
   '81_自然语言选股.py': { to: '/stock/screener', note: 'v2 已承接语义解析层 + 执行链路（POST /api/v2/nl-screen/execute：候选池三级降级取数 → 条件过滤 → 二道闸排雷，available=false 原文透出）；执行依赖联网取数，离线环境仍只展示解析（能力边界非故障）' },
   // 73 自定义看板：parity B 新增服务端持久化 PUT /api/v2/read/user-dashboard（v2 组件 id，保序），
   // localStorage 仍作即时本地态；深链 ?widgets= 只读覆盖不回写。
