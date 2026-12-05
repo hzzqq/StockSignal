@@ -110,6 +110,37 @@ xc_kpi_grid([
 ])
 
 
+# ───────────────────────── 新手引导（默认可见，先讲人话再上数据） ─────────────────────────
+st.info(
+    "**📖 新手 30 秒看懂**\n\n"
+    "**一句话**：这是模型给 1427 只 A 股打的「未来 20 个交易日相对强弱分」，"
+    "不是明天涨跌预测。\n\n"
+    "**怎么看**\n"
+    "- **预测得分**：正数=更可能跑赢大盘，负数=更可能跑输；"
+    "+7.8% 不是预期涨 7.8%，只是强弱排序。\n"
+    "- **看多榜**：候选观察池，不是买入清单；**看空榜**：尽量避开，"
+    "别因为跌得多就抄底。\n"
+    "- **全市场分位**：在 1427 只样本里的位置。看多榜越接近 100%、"
+    "看空榜越接近 0%，代表模型越极端看好/看空。\n"
+    "- **先看数据日期**：滞后 ≥15 天时本页只当参考（侧边栏会提示）。\n\n"
+    "**怎么用（3 步）**\n"
+    "1. 从看多榜挑 3–5 只你认识的股票；\n"
+    "2. 去「24 个股研究」复核基本面、估值、风险，别只看信号；\n"
+    "3. 分散买入 + 设好止损，单票别重仓。\n\n"
+    "⚠️ 这是统计信号，不保证涨跌，不构成投资建议；A 股散户通常只看多头侧。"
+)
+
+with st.expander("📚 术语小抄（看不懂的词点这里）", expanded=False):
+    st.markdown(
+        "- **超额收益**：相对大盘多涨或少跌的那部分，模型预测的就是它。\n"
+        "- **预测窗口 h20**：往后看 20 个交易日（约 1 个月）。\n"
+        "- **市场中性多空**：同时做多最强、做空最弱，赚的是相对收益；"
+        "散户一般只取多头。\n"
+        "- **全市场分位**：在 1427 只股票里排在前/后百分之几。\n"
+        "- **Jaccard 重叠度**：两个模型看多榜的重合比例，越高越像。\n"
+        "- **rank-IC**：信号排名与真实收益排名的相关性，越高越有效。"
+    )
+
 # ───────────────────────── 信号质量体检披露（gru 一路 research_only） ─────────────────────────
 # 数据层（P1 导出）已为 gru 一路固化 quality 块；此处如实告知用户「禁止用于投资决策」，
 # 不静默混入看多/看空榜。其它模型无 quality 块 → 不渲染（避免无谓噪音）。
@@ -136,9 +167,30 @@ if _q is not None:
 
 
 # ───────────────────────── 榜单渲染 ─────────────────────────
-def _board_html(rows, head_color, empty="无数据", rank_as_percent=False):
+def _ranks_look_percentile(rows) -> bool:
+    """判断榜单 rank 字段是否为百分位（0~1）而非序数（1,2,3…）。
+
+    P1 不同导出模型口径不一致：baseline/baseline20 的看多榜 rank 也是
+    1.000/0.998 这种百分位，而老模型是 1/2/3 序数。统一按「全部 ≤1 且
+    至少有一个小数」识别为百分位；否则按序数展示，避免出现 100%/200% 荒谬值。
+    """
+    vals = []
+    for r in rows or []:
+        try:
+            vals.append(float(r.get("rank")))
+        except (TypeError, ValueError):
+            continue
+    if not vals:
+        return False
+    return all(0.0 <= v <= 1.0 for v in vals) and any(v < 1.0 for v in vals)
+
+
+def _board_html(rows, head_color, empty="无数据", rank_as_percent=None):
     if not rows:
         return f"<div style='color:#888;padding:8px'>{empty}</div>"
+    if rank_as_percent is None:
+        rank_as_percent = _ranks_look_percentile(rows)
+    head_rank = "全市场分位" if rank_as_percent else "排名"
     # T-269：名称映射（同 54 页 T-259 范式——本地股票库零网络，P1 代码尾 6 位归一）
     name_map = {}
     try:
@@ -166,7 +218,7 @@ def _board_html(rows, head_color, empty="无数据", rank_as_percent=False):
     return (
         "<table style='width:100%;border-collapse:collapse;font-size:14px'>"
         f"<thead><tr style='color:{head_color};text-align:left'>"
-        "<th>#</th><th>代码</th><th>名称</th><th>预测得分</th><th>排名</th></tr></thead>"
+        f"<th>#</th><th>代码</th><th>名称</th><th>预测得分</th><th>{head_rank}</th></tr></thead>"
         f"<tbody>{body}</tbody></table>"
     )
 
@@ -215,10 +267,13 @@ def _top1_summary(rows: list) -> str:
 
 
 with ss_fold_useful("📈 看多榜", _top1_summary(long_rows), expanded=False, icon="📈"):
-    st.markdown(_board_html(long_rows, "#ff5c5c", rank_as_percent=False), unsafe_allow_html=True)  # ui_audit_exempt: unsafe-allow_html
+    st.markdown(_board_html(long_rows, "#ff5c5c"), unsafe_allow_html=True)  # ui_audit_exempt: unsafe-allow_html
 
 with ss_fold_useful("📉 看空榜", _top1_summary(short_rows), expanded=False, icon="📉"):
-    st.markdown(_board_html(short_rows, "#19c37d", rank_as_percent=True), unsafe_allow_html=True)  # ui_audit_exempt: unsafe-allow_html
+    st.markdown(_board_html(short_rows, "#19c37d"), unsafe_allow_html=True)  # ui_audit_exempt: unsafe-allow_html
+
+st.caption("预测得分 = 模型给的相对强弱（×100 展示），不是预期涨跌幅；"
+           "全市场分位 = 在 1427 只样本中的位置（看多越接近 100%、看空越接近 0% 越靠前）。")
 
 # ───────────────────────── 三信号 A/B 对比 ─────────────────────────
 if len(models) >= 2:
