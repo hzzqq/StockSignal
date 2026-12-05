@@ -75,6 +75,12 @@ with st.sidebar:
     sel_label = st.selectbox("信号模型", list(label_to_key.keys()), index=default_idx)
     model = label_to_key[sel_label]
     n = st.slider("榜单只数", 5, 30, 20, 5)
+    beginner_mode = st.toggle(
+        "新手模式",
+        value=True,
+        help="只显示新手引导和看多/看空榜；关闭后显示三信号 A/B 对比、"
+             "个股信号查询、组合构建诊断等进阶内容。",
+    )
     if st.button("🔄", key="p1_refresh",
                  help="刷新信号：清除缓存并重新读取信号文件（P1 重新导出后点此立即生效）"):
         loader.invalidate()
@@ -275,8 +281,12 @@ with ss_fold_useful("📉 看空榜", _top1_summary(short_rows), expanded=False,
 st.caption("预测得分 = 模型给的相对强弱（×100 展示），不是预期涨跌幅；"
            "全市场分位 = 在 1427 只样本中的位置（看多越接近 100%、看空越接近 0% 越靠前）。")
 
+if beginner_mode:
+    st.caption("已开启新手模式：只显示新手引导和双榜。关闭左侧「新手模式」可查看 "
+               "三信号 A/B 对比、个股信号查询和组合构建诊断。")
+
 # ───────────────────────── 三信号 A/B 对比 ─────────────────────────
-if len(models) >= 2:
+if not beginner_mode and len(models) >= 2:
     st.markdown("### 🔬 三信号 A/B 对比（看多榜重叠度）")
     st.caption("Jaccard = 两模型看多榜交集 / 并集；重叠越低说明信号越互补。"
                "EV 与 GRU/融合高重叠属正常（同源 GRU），差异主要体现在湍流期的 regime 收缩。")
@@ -310,29 +320,30 @@ if len(models) >= 2:
              "事件因子增强版，而非独立新信号。",
     )
 
-# ───────────────────────── 个股信号查询 ─────────────────────────
-st.markdown("### 🔍 个股信号查询")
-sym = st.text_input("输入 P1 代码（如 sh600000 / sz000001）", "")
-if sym:
-    df = loader.daily_df(model)
-    if df is not None and not df.empty:
-        sub = df[df["symbol"] == sym].copy()
-        if sub.empty:
-            st.info(f"信号文件中无 `{sym}` 的逐日记录（可能不在 1427 只池内或近期无预测）。")
+# ───────────────────────── 个股信号查询（进阶，新手模式隐藏） ─────────────────────────
+if not beginner_mode:
+    st.markdown("### 🔍 个股信号查询")
+    sym = st.text_input("输入 P1 代码（如 sh600000 / sz000001）", "")
+    if sym:
+        df = loader.daily_df(model)
+        if df is not None and not df.empty:
+            sub = df[df["symbol"] == sym].copy()
+            if sub.empty:
+                st.info(f"信号文件中无 `{sym}` 的逐日记录（可能不在 1427 只池内或近期无预测）。")
+            else:
+                sub["date"] = pd.to_datetime(sub["date"])
+                sub = sub.sort_values("date").tail(40)
+                st.line_chart(sub.set_index("date")[["score"]], height=220,
+                              width="stretch")
+                st.dataframe(sub[["date", "symbol", "score", "signal"]].rename(
+                    columns={"score": "预测得分", "signal": "信号"}), width="stretch")
         else:
-            sub["date"] = pd.to_datetime(sub["date"])
-            sub = sub.sort_values("date").tail(40)
-            st.line_chart(sub.set_index("date")[["score"]], height=220,
-                          width="stretch")
-            st.dataframe(sub[["date", "symbol", "score", "signal"]].rename(
-                columns={"score": "预测得分", "signal": "信号"}), width="stretch")
-    else:
-        st.info("无法加载 daily 明细（pandas 不可用或文件解析失败）。")
-
-st.markdown("---")
+            st.info("无法加载 daily 明细（pandas 不可用或文件解析失败）。")
 
 # A 方向 L2：组合构建诊断折叠区（只读离线快照，不改动生产信号）
-render_portfolio_diag_fold(dark=dark)
+if not beginner_mode:
+    st.markdown("---")
+    render_portfolio_diag_fold(dark=dark)
 
 st.markdown("---")
 st.caption("口径与来源：P1-QuantFactor 信号文件（data/p1_signals/ 的 signal_*.json 离线导出，"
