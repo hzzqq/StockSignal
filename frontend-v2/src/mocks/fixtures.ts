@@ -845,6 +845,52 @@ export const watch = {
   note: '本页为 V2 只读盯盘聚合：自选股 + 板块资金异动 + 逐只个股主力资金流。实时现价/涨跌幅未在此只读端点聚合（实时行情取数依赖 Streamlit 单例，Flask 上下文不可用），需看实时价请用个股分时/行情端点或 v1 盯盘页；资金流预警基于主力净流入占比阈值，非价格。数据为加载时点快照，非实时，非投资建议。',
 }
 
+// 每日晨报自选股快照（morning-watchlist）Mock：行情 + 市盈率TTM + 资产负债率。
+// null = 该字段取不到（前端「—」），数值为演示、非真实行情。
+export const morningWatchlist = {
+  items: [
+    {
+      code: '600519', name: '贵州茅台', price: 1500.0, change_amt: 20.0,
+      change_pct: 1.35, amplitude: 2.36, volume: 12000, amount: 1.8e9,
+      pe: 28.5, alr: 18.7, date: '2026-12-04',
+    },
+    {
+      code: '000001', name: '平安银行', price: null, change_amt: null,
+      change_pct: null, amplitude: null, volume: null, amount: null,
+      pe: null, alr: null, date: null,
+    },
+  ],
+  count: 2,
+  unavailable: [],
+  note: '演示数据（MSW），非真实行情；真值以后端 /morning-watchlist 为准。',
+}
+
+// 个股相关新闻（news）Mock：available=false 表示资讯源不可用，items 必为空。
+export const news = {
+  keyword: '贵州茅台',
+  items: [
+    {
+      title: '贵州茅台发布年度经营公告',
+      url: 'https://example.com/news/1',
+      date: '2026-12-04',
+      source: 'eastmoney_web',
+    },
+  ],
+  count: 1,
+  available: true,
+  reason: null,
+  note: '演示数据（MSW），非真实新闻；真值以后端 /news 为准。',
+}
+
+export const newsUnavailable = {
+  keyword: '贵州茅台',
+  items: [],
+  count: 0,
+  available: false,
+  reason: '资讯源暂不可用：TimeoutError',
+  note: '演示数据（MSW）：资讯源不可用时如实降级，不编造条目。',
+}
+
 // 行情看板（quote-board）Mock：指数（日线快照，日期为权威数据日）+ 行业板块涨跌榜
 // + 市场状态（服务器时间真实计算的样例）。null = 该字段取不到，数值为演示、非真实行情。
 export const quoteBoard = {
@@ -1305,6 +1351,9 @@ export const diagnosticsEndpoints = [
   { path: '/api/v2/read/paper-trades', needs_params: false, probe_path: '/api/v2/read/paper-trades', required_query: [], sample_query: null },
   { path: '/api/v2/read/index-kline', needs_params: true, probe_path: null, required_query: ['code'], sample_query: 'code=sh000001' },
   { path: '/api/v2/read/review-notes', needs_params: true, probe_path: null, required_query: ['date'], sample_query: 'date=2026-09-21' },
+  // 51 每日晨报补全：news 缺 keyword 即 400（需参）；morning-watchlist 的 limit 可选。
+  { path: '/api/v2/read/news', needs_params: true, probe_path: null, required_query: ['keyword'], sample_query: 'keyword=茅台' },
+  { path: '/api/v2/read/morning-watchlist', needs_params: false, probe_path: '/api/v2/read/morning-watchlist', required_query: [], sample_query: null },
   { path: '/api/v2/read/fundamentals', needs_params: true, probe_path: null, required_query: ['code'], sample_query: 'code=600519' },
   { path: '/api/v2/read/stock-kline', needs_params: true, probe_path: null, required_query: ['code'], sample_query: 'code=600519' },
   { path: '/api/v2/read/compare-one', needs_params: true, probe_path: null, required_query: ['code'], sample_query: 'code=600519' },

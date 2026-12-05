@@ -179,4 +179,58 @@ export const QuoteBoardSchema = z
   .catchall(z.unknown())
 export type QuoteBoard = z.infer<typeof QuoteBoardSchema>
 
+// ───────── 每日晨报自选股快照（morning-watchlist / 51 页 v2 补全）─────────
+// 逐只：实时行情（现价/涨跌额/涨跌幅/振幅/成交量/成交额）+ 市盈率TTM + 资产负债率。
+// 任一字段取不到为 null（前端「—」），绝不补 0；date 为行情自带时间戳的数据日，缺失为 null。
+export const MorningWatchItemSchema = z
+  .object({
+    code: z.string(),
+    name: z.string().nullable(),
+    price: z.number().nullable(),
+    change_amt: z.number().nullable(),
+    change_pct: z.number().nullable(),
+    amplitude: z.number().nullable(),
+    volume: z.number().nullable(),
+    amount: z.number().nullable(),
+    pe: z.number().nullable(),
+    alr: z.number().nullable(),
+    date: z.string().nullable(),
+  })
+  .catchall(z.unknown())
+export type MorningWatchItem = z.infer<typeof MorningWatchItemSchema>
+
+export const MorningWatchlistSchema = z
+  .object({
+    items: z.array(MorningWatchItemSchema),
+    count: z.number(),
+    unavailable: z.array(z.unknown()).optional(),
+    note: z.string().nullable().optional(),
+  })
+  .catchall(z.unknown())
+export type MorningWatchlist = z.infer<typeof MorningWatchlistSchema>
+
+// ───────── 个股相关新闻（news / 51 页 v2 补全）─────────
+// 资讯源不可用 / 超时：available=false + reason，items=[]；绝不编造标题。
+export const NewsItemSchema = z
+  .object({
+    title: z.string(),
+    url: z.string().nullable(),
+    date: z.string().nullable(),
+    source: z.string().nullable(),
+  })
+  .catchall(z.unknown())
+export type NewsItem = z.infer<typeof NewsItemSchema>
+
+export const NewsSchema = z
+  .object({
+    keyword: z.string(),
+    items: z.array(NewsItemSchema),
+    count: z.number(),
+    available: z.boolean(),
+    reason: z.string().nullable().optional(),
+    note: z.string().nullable().optional(),
+  })
+  .catchall(z.unknown())
+export type News = z.infer<typeof NewsSchema>
+
 

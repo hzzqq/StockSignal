@@ -54,6 +54,8 @@ import type {
   MarketSentiment,
   MarketTemperature,
   MarketTemperatureWindow,
+  MorningWatchlist,
+  News,
   DecisionLoopHealth,
   EventBacktest,
   StockEvent,
@@ -448,6 +450,27 @@ export function useQuoteBoard(): UseQueryResult<QuoteBoard> {
     queryKey: ['read', 'quote-board'],
     queryFn: api.getQuoteBoard,
     staleTime: THIRTY_MIN,
+  })
+}
+
+// ───────── 每日晨报（51 页 v2 补全）─────────
+// 自选股快照：行情 + PE + 资产负债率，逐字段缺失为 null（页面「—」，不补 0）。
+export function useMorningWatchlist(limit = 30): UseQueryResult<MorningWatchlist> {
+  return useQuery({
+    queryKey: ['read', 'morning-watchlist', limit],
+    queryFn: () => api.getMorningWatchlist(limit),
+    staleTime: FIVE_MIN,
+  })
+}
+
+// 个股相关新闻：空关键词不发请求；资讯源失败由后端 available=false 如实透出。
+export function useNews(keyword: string, limit = 15): UseQueryResult<News> {
+  return useQuery({
+    queryKey: ['read', 'news', keyword, limit],
+    queryFn: () => api.getNews(keyword, limit),
+    enabled: keyword.trim().length > 0,
+    staleTime: FIVE_MIN,
+    retry: false,
   })
 }
 

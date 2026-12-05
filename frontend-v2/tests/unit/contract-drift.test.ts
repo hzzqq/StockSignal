@@ -113,6 +113,9 @@ const fixturePairs: Pair[] = [
   { name: 'sector-rotation', schema: R.SectorRotationSchema, samples: [F.sectorRotation] },
   { name: 'watch', schema: R.WatchSchema, samples: [F.watch] },
   { name: 'quote-board', schema: R.QuoteBoardSchema, samples: [F.quoteBoard] },
+  // 51 每日晨报补全：自选股快照（含全 null 行）+ 新闻（含资讯源不可用变体）
+  { name: 'morning-watchlist', schema: R.MorningWatchlistSchema, samples: [F.morningWatchlist] },
+  { name: 'news', schema: R.NewsSchema, samples: [F.news, F.newsUnavailable] },
   // 事件因子回测：含 z 有值 + z=null 小样本两种变体，锁定 z 可空契约（诚实空态不补零）
   { name: 'event-backtest', schema: R.EventBacktestSchema, samples: [F.eventBacktest, F.eventBacktestSmallSample] },
   // W4-A/B/C/D 个股域：含 null/empty 变体，确保契约接受诚实空态（不补零）

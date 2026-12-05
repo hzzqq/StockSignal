@@ -197,7 +197,7 @@ def _ranks_look_percentile(rows) -> bool:
         try:
             vals.append(float(r.get("rank")))
         except (TypeError, ValueError):
-            continue
+            continue  # ui_audit_exempt: 榜单 rank 非数值属脏数据，跳过该行；纯过滤逻辑不吞业务故障
     if not vals:
         return False
     return all(0.0 <= v <= 1.0 for v in vals) and any(v < 1.0 for v in vals)

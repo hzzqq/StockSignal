@@ -105,6 +105,9 @@ _VALIDATION_ONLY_400 = {
     # user 才 403；函数体 _safe_file 失败分支的 400 是非法路径校验，非缺参 400。
     # 2026-11-30 diagnostics 契约漂移收口补登记。
     "/api/v2/read/paper-trades",
+    # morning-watchlist 的 limit 缺省 30（合法），400 只在显式传非法值时触发；
+    # 缺参请求照样 200，属 validation-only。
+    "/api/v2/read/morning-watchlist",
 }
 
 

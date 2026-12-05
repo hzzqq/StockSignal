@@ -406,6 +406,24 @@ export const handlers = [
   http.get('/api/v2/read/sector-rotation', () => ok(fixtures.sectorRotation)),
   http.get('/api/v2/read/watch', () => ok(fixtures.watch)),
   http.get('/api/v2/read/quote-board', () => ok(fixtures.quoteBoard)),
+  // 51 每日晨报：自选股快照 + 相关新闻（关键词必填；limit 白名单与后端一致）。
+  http.get('/api/v2/read/morning-watchlist', ({ request }) => {
+    const raw = new URL(request.url).searchParams.get('limit')
+    if (raw !== null && raw !== '' && ![10, 20, 30, 50].includes(Number(raw))) {
+      return invalidParam('limit 非法（仅支持 10/20/30/50）')
+    }
+    return ok(fixtures.morningWatchlist)
+  }),
+  http.get('/api/v2/read/news', ({ request }) => {
+    const url = new URL(request.url)
+    const keyword = (url.searchParams.get('keyword') ?? '').trim()
+    if (!keyword) return invalidParam('keyword 不能为空')
+    const raw = url.searchParams.get('limit')
+    if (raw !== null && raw !== '' && ![10, 15, 20, 30].includes(Number(raw))) {
+      return invalidParam('limit 非法（仅支持 10/15/20/30）')
+    }
+    return ok({ ...fixtures.news, keyword })
+  }),
   // W4-A · 个股六维评分：按 code query 分派；非法/缺 code 返回 400 invalid_param 信封。
   http.get('/api/v2/read/six-dim', ({ request }) => {
     const code = new URL(request.url).searchParams.get('code')

@@ -5418,6 +5418,8 @@ _DIAG_REQUIRED_QUERY = {
     # 政策传导：缺 policy_id 即 400（32 位小写 hex 白名单，先于取数校验）。
     # 由政策上下文批次新增，此前未单跑本守卫，漏登记漂移 2026-11-20 补齐。
     "/api/v2/read/policy-transmission": {"policy_id": "0123456789abcdef0123456789abcdef"},
+    # 51 页晨报相关新闻：缺 keyword 即 400（invalid_param）；不登记会被诊断探测假报故障。
+    "/api/v2/read/news": {"keyword": "茅台"},
 }
 
 
@@ -6206,6 +6208,272 @@ def event_long_list():
         "note": "事件驱动看多榜来自 P1 EV 模型真实 top_long 信号；无信号即空榜，未做任何填充",
     }
     return ok(data=_sanitize(data), message="event-long-list")
+
+
+# ───────── 每日晨报（51 页 v2 补全）：自选股快照 + 个股相关新闻 ─────────
+# v1 pages/51 的晨报主体含「自选股快照（现价/涨跌/振幅/PE/负债率）」与「相关新闻」，
+# v2 /morning 此前只有复盘笔记读取。这里补两个只读端点，口径与 v1 一致：
+#   - morning-watchlist：当前账号自选股 + 实时行情 + 市盈率TTM + 资产负债率；
+#   - news：按关键词聚合资讯（东财搜索 / 财新 / 央视），取不到如实 available=false。
+_MORNING_WL_LIMITS = (10, 20, 30, 50)
+_MORNING_NEWS_LIMITS = (10, 15, 20, 30)
+_MORNING_WL_NOTE = (
+    "自选股快照 = 当前账号自选列表 + 实时行情（新浪）+ 市盈率TTM（东财/akshare）"
+    "+ 资产负债率（资产负债表最新报告期）。任一字段取不到为 null，前端显示「—」，绝不补 0；"
+    "行情为加载时点快照，非实时逐笔，非投资建议。"
+)
+_MORNING_NEWS_NOTE = (
+    "相关新闻来自资讯源自动聚合（东财搜索 + 财新 + 央视），按关键词过滤；"
+    "源不可用 / 超时时 available=false 并带出原因，绝不编造条目。"
+)
+
+
+def _morning_quote(code: str):
+    from ..api.market_routes import get_fetcher
+    try:
+        return get_fetcher().get_realtime_quote(code)
+    except Exception as exc:  # noqa: BLE001 - 单只行情失败只让该行缺失，不 500
+        logging.getLogger(__name__).debug("[morning-watchlist] %s 行情失败: %s", code, exc)
+        return None
+
+
+def _morning_fund(code: str):
+    from ..api.market_routes import get_fetcher
+    try:
+        d = get_fetcher().get_fundamentals(code)
+        return d if isinstance(d, dict) else None
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).debug("[morning-watchlist] %s 基本面失败: %s", code, exc)
+        return None
+
+
+def _morning_alr(code: str):
+    try:
+        from ..api.market_routes import get_fetcher
+        from modules.fundamental_helpers import calc_alr
+        return calc_alr(code, get_fetcher())
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).debug("[morning-watchlist] %s 资产负债率失败: %s", code, exc)
+        return None
+
+
+def _run_with_timeout(fn, seconds: float):
+    """在守护线程内执行 fn，超时抛 TimeoutError（新闻抓取兜底，避免请求线程被网络挂死）。"""
+    result: dict = {}
+
+    def _worker():
+        try:
+            result["v"] = fn()
+        except BaseException as exc:  # noqa: BLE001 - 原样回传给调用线程
+            result["e"] = exc
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    t.join(seconds)
+    if t.is_alive():
+        raise TimeoutError(f"资讯源超时（>{seconds:.0f}s）")
+    if "e" in result:
+        raise result["e"]
+    return result.get("v")
+
+
+def _morning_news_items(df, limit: int) -> list[dict]:
+    """DataFrame[date,title,content,source,url] → 契约 items（缺失为 null，不编造）。"""
+    if df is None or getattr(df, "empty", True):
+        return []
+    out: list[dict] = []
+    for _, r in df.head(limit).iterrows():
+        title = r.get("title")
+        if title is None or (isinstance(title, float) and math.isnan(title)):
+            continue
+        raw_date = r.get("date")
+        date_s = None
+        if raw_date is not None and not pd.isna(raw_date):
+            date_s = str(raw_date)[:10] or None
+        src = r.get("source")
+        url = r.get("url") or r.get("link")
+        out.append({
+            "title": str(title),
+            "url": str(url) if url not in (None, "") else None,
+            "date": date_s,
+            "source": str(src) if src not in (None, "") else None,
+        })
+    return out
+
+
+@bp.get("/morning-watchlist")
+@jwt_required
+def morning_watchlist():
+    """GET /api/v2/read/morning-watchlist?limit=30 —— 51 页晨报自选股快照。
+
+    返回 items[]（code/name/price/change_amt/change_pct/amplitude/volume/amount/
+    pe/alr/date）+ count + unavailable + note。逐只行情 / 基本面 / 负债率独立降级，
+    任一缺失为 null（前端「—」），绝不补 0；无自选股返回 items=[] 而非报错。
+    """
+    raw_limit = request.args.get("limit")
+    if raw_limit is None or raw_limit == "":
+        limit = 30
+    else:
+        try:
+            limit = int(raw_limit)
+        except (TypeError, ValueError):
+            return fail(message="limit 非法（仅支持 10/20/30/50）",
+                        code="invalid_param", http_status=400)
+        if limit not in _MORNING_WL_LIMITS:
+            return fail(message="limit 非法（仅支持 10/20/30/50）",
+                        code="invalid_param", http_status=400)
+
+    unavailable: list[str] = []
+    wl: list[dict] = []
+    try:
+        from sqlalchemy import select as _select
+
+        from ..extensions import db
+        from ..models import Stock, Watchlist
+
+        rows = db.session.execute(
+            _select(Watchlist)
+            .where(Watchlist.user_id == g.current_user.id)
+            .order_by(Watchlist.created_at.desc())
+        ).scalars()
+        for w in rows:
+            stock = db.session.execute(
+                _select(Stock).where(Stock.code == w.stock_code)
+            ).scalar_one_or_none()
+            wl.append({
+                "code": w.stock_code,
+                "name": (stock.name if stock else None) or w.stock_code,
+            })
+    except Exception as exc:  # noqa: BLE001 - DB 查询异常：降级为空，不 500
+        logging.getLogger(__name__).warning("[morning-watchlist] 自选股查询失败: %s", exc)
+        wl = []
+        unavailable.append("watchlist_query_failed")
+
+    codes = [w["code"] for w in wl[:limit] if w.get("code")]
+    quotes: dict = {}
+    basics: dict = {}
+    alrs: dict = {}
+    if codes:
+        try:
+            from modules.fetch_parallel import fetch_many
+
+            tasks = []
+            for c in codes:
+                tasks.append((f"q:{c}", lambda c=c: _morning_quote(c)))
+                tasks.append((f"b:{c}", lambda c=c: _morning_fund(c)))
+                tasks.append((f"a:{c}", lambda c=c: _morning_alr(c)))
+            res = fetch_many(tasks, max_workers=6, timeout=25) or {}
+            for c in codes:
+                quotes[c] = res.get(f"q:{c}")
+                basics[c] = res.get(f"b:{c}")
+                alrs[c] = res.get(f"a:{c}")
+        except Exception as exc:  # noqa: BLE001 - 并行取数整体失败：全部字段留空
+            logging.getLogger(__name__).warning("[morning-watchlist] 并行取数失败: %s", exc)
+            unavailable.append("morning_quote_failed")
+
+    items: list[dict] = []
+    for w in wl[:limit]:
+        code = w["code"]
+        qd = quotes.get(code) if isinstance(quotes.get(code), dict) else None
+        price = _flt(qd.get("current")) if qd else None
+        prev = _flt(qd.get("prev_close")) if qd else None
+        high = _flt(qd.get("high")) if qd else None
+        low = _flt(qd.get("low")) if qd else None
+        change_amt = None
+        change_pct = None
+        amplitude = None
+        if price is not None and prev not in (None, 0):
+            change_amt = round(price - prev, 4)
+            change_pct = round((price - prev) / prev * 100, 2)
+        if prev not in (None, 0) and high is not None and low is not None:
+            amplitude = round((high - low) / prev * 100, 2)
+        basic = basics.get(code) if isinstance(basics.get(code), dict) else None
+        pe = _flt(basic.get("pe_ttm")) if basic else None
+        alr = _flt(alrs.get(code)) if alrs.get(code) is not None else None
+        dt = qd.get("datetime") if qd else None
+        items.append({
+            "code": code,
+            "name": w.get("name"),
+            "price": price,
+            "change_amt": change_amt,
+            "change_pct": change_pct,
+            "amplitude": amplitude,
+            "volume": _flt(qd.get("volume")) if qd else None,
+            "amount": _flt(qd.get("amount")) if qd else None,
+            "pe": pe,
+            "alr": alr,
+            "date": (str(dt)[:10] or None) if dt else None,
+        })
+
+    data = {
+        "items": items,
+        "count": len(items),
+        "unavailable": unavailable,
+        "note": _MORNING_WL_NOTE,
+    }
+    return ok(data=_sanitize(data), message="morning-watchlist")
+
+
+@bp.get("/news")
+@jwt_required
+def news():
+    """GET /api/v2/read/news?keyword=贵州茅台&limit=15 —— 个股相关新闻（51 页）。
+
+    keyword 必填（≤30 字）；limit 白名单 10/15/20/30，缺省 15。抓取走
+    modules.news.NewsFetcher（东财搜索 + 财新 + 央视），进程内 5 分钟缓存 +
+    25s 超时兜底。源不可用 / 超时返回 available=false + reason，绝不编造条目。
+    """
+    keyword = (request.args.get("keyword") or "").strip()
+    if not keyword:
+        return fail(message="keyword 不能为空", code="invalid_param", http_status=400)
+    if len(keyword) > 30:
+        return fail(message="keyword 过长（≤30 字）", code="invalid_param", http_status=400)
+
+    raw_limit = request.args.get("limit")
+    if raw_limit is None or raw_limit == "":
+        limit = 15
+    else:
+        try:
+            limit = int(raw_limit)
+        except (TypeError, ValueError):
+            return fail(message="limit 非法（仅支持 10/15/20/30）",
+                        code="invalid_param", http_status=400)
+        if limit not in _MORNING_NEWS_LIMITS:
+            return fail(message="limit 非法（仅支持 10/15/20/30）",
+                        code="invalid_param", http_status=400)
+
+    available = True
+    reason = None
+    items: list[dict] = []
+    try:
+        from modules.cache_utils import TTL_TIERS, cached_ttl
+
+        def _fetch():
+            from modules.news import NewsFetcher
+            return _run_with_timeout(
+                lambda: NewsFetcher().fetch(keyword=keyword, source="auto", limit=limit),
+                25,
+            )
+
+        df = cached_ttl(
+            TTL_TIERS["sentiment"], f"v2_morning_news_{keyword}_{limit}",
+            _fetch, skip_empty=True,
+        )
+        items = _morning_news_items(df, limit)
+    except Exception as exc:  # noqa: BLE001 - 资讯源失败：如实降级，不 500
+        logging.getLogger(__name__).warning("[news] 取数失败: %s", exc)
+        available = False
+        reason = f"资讯源暂不可用：{exc}"
+
+    data = {
+        "keyword": keyword,
+        "items": items,
+        "count": len(items),
+        "available": available,
+        "reason": reason,
+        "note": _MORNING_NEWS_NOTE,
+    }
+    return ok(data=_sanitize(data), message="news")
 
 
 # ───────────────────── 毕设证据（v2 /thesis 只读聚合，v1 冻结不迁）──────────────────────

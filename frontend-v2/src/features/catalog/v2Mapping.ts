@@ -62,11 +62,11 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '24_个股研究.py': { to: '/stock/research' },
   // 决策 / 复盘 / 晨报 / 信号
   '36_每日荐股.py': { to: '/recommend' },
-  // 2026-12-05 诚实纠偏：v2 /morning 只有日期选择 + 复盘笔记读取；v1 的晨报主体
-  // （指数速览 / 板块 KPI / 领涨领跌 / 自选股快照 / 相关新闻 / 事件驱动看多榜）未迁移。
-  // 复盘笔记段由 /review-notes 的 PUT 承接按日期保存，图片上传已承接（POST /review-images）。
-  // 详见 docs/frontend-v2/V1-V2-MIGRATION-BACKLOG.md P0。
-  '51_每日晨报.py': { to: '/morning', note: '仅复盘笔记已迁移（/review-notes 的 PUT + 图片上传）；晨报主体（指数速览 / 板块 KPI / 领涨领跌 / 自选股快照 / 相关新闻 / 事件驱动看多榜）尚未迁移，v2 /morning 目前只有日期选择 + 复盘笔记读取；详见 docs/frontend-v2/V1-V2-MIGRATION-BACKLOG.md P0' },
+  // 2026-12-05 B1 补全：v2 /morning 已承接 v1 晨报主体六块——指数速览、板块 KPI
+  // （涨/跌/平/自选数）、领涨领跌 Top5、自选股快照（现价/涨跌/振幅/量额/PE/负债率）、
+  // 个股相关新闻（GET /api/v2/read/news）、事件驱动看多榜（P1 EV Top20 + Markdown 导出）。
+  // 复盘笔记读写仍由 /review-notes 承接，本页保留只读入口。
+  '51_每日晨报.py': { to: '/morning', note: '已迁移（2026-12-05 B1）：晨报主体六块（指数速览 / 板块 KPI / 领涨领跌 / 自选股快照 / 相关新闻 / 事件驱动看多榜 + Markdown 导出）已由 /morning 承接；复盘笔记读写由 /review-notes 承接，本页保留只读入口；缺失字段如实显示「—」，不补 0' },
   '54_今日决策面板.py': { to: '/decision' },
   '55_P1量化信号.py': { to: '/p1' },
   '97_决策回放.py': { to: '/replay' },

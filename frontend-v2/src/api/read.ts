@@ -48,6 +48,8 @@ import {
   LimitUpReviewSchema,
   MarketSentimentSchema,
   MarketTemperatureSchema,
+  MorningWatchlistSchema,
+  NewsSchema,
   StockEventSchema,
   EventFactorSignalSchema,
   EventLongListSchema,
@@ -97,6 +99,8 @@ import {
   type MarketSentiment,
   type MarketTemperature,
   type MarketTemperatureWindow,
+  type MorningWatchlist,
+  type News,
   type DecisionLoopHealth,
   type PublicOverview,
   type PublicIndexIntraday,
@@ -471,6 +475,19 @@ export function getWatch(): Promise<Watch> {
 /** GET /api/v2/read/quote-board —— 行情看板（10 页 V2 化：指数 + 板块涨跌榜 + 市场状态） */
 export function getQuoteBoard(): Promise<QuoteBoard> {
   return readValidated('quote-board', QuoteBoardSchema)
+}
+
+/** GET /api/v2/read/morning-watchlist —— 51 页晨报自选股快照（行情 + PE + 负债率，缺失为 null）。
+ * limit 只认后端白名单 10/20/30/50；非法值后端 400，前端不静默兜底。 */
+export function getMorningWatchlist(limit = 30): Promise<MorningWatchlist> {
+  return readValidated(`morning-watchlist?limit=${encodeURIComponent(String(limit))}`, MorningWatchlistSchema)
+}
+
+/** GET /api/v2/read/news?keyword=&limit= —— 51 页个股相关新闻（关键词必填）。
+ * 资讯源不可用时后端 available=false + reason，页面如实展示，不静默空态。 */
+export function getNews(keyword: string, limit = 15): Promise<News> {
+  const q = new URLSearchParams({ keyword, limit: String(limit) })
+  return readValidated(`news?${q.toString()}`, NewsSchema)
 }
 
 
