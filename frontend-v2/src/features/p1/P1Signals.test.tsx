@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { P1Signals, signalFileTitle } from './P1Signals'
@@ -54,13 +54,17 @@ describe('P1Signals 四态', () => {
     expect(screen.getByText('空头 TOP')).toBeTruthy()
     // 表头出现「名称」（多头/空头两张表各一列）
     expect(screen.getAllByText('名称')).toHaveLength(2)
-    // 股票名称文本被渲染
-    expect(screen.getByText('浦发银行')).toBeTruthy()
-    expect(screen.getByText('邯郸钢铁')).toBeTruthy()
-    expect(screen.getByText('600000')).toBeTruthy()
+    // 股票名称/代码在榜单与「一句话结论」中都会出现，用 getAllByText 证明渲染
+    expect(screen.getAllByText('浦发银行').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('邯郸钢铁').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('600000').length).toBeGreaterThan(0)
     expect(screen.getByText('0.1234')).toBeTruthy()
     expect(screen.getByText('1.500')).toBeTruthy()
-    expect(screen.getByText('600001')).toBeTruthy()
+    expect(screen.getAllByText('600001').length).toBeGreaterThan(0)
+    // 新手模式默认开启：显示 3 步引导；关闭后隐藏
+    expect(screen.getByTestId('p1-beginner-guide')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('新手模式'))
+    expect(screen.queryByTestId('p1-beginner-guide')).toBeNull()
   })
 
   it('空对象 → 暂无 P1 信号文件（诚实空态）', async () => {
@@ -84,8 +88,8 @@ describe('P1Signals 四态', () => {
     expect(await screen.findByText('signal_nullname')).toBeTruthy()
     // pred/rank 均为有效数值，出现的「—」只能来自 name（null 与缺失各一处）
     expect(screen.getAllByText('—')).toHaveLength(2)
-    expect(screen.getByText('600000')).toBeTruthy()
-    expect(screen.getByText('600001')).toBeTruthy()
+    expect(screen.getAllByText('600000').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('600001').length).toBeGreaterThan(0)
   })
 
   it('signal_<模型>_h<窗口>.json 文件名 → 中文卡片标题（用户可读）；解析不出原样保留', async () => {
