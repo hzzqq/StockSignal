@@ -2,6 +2,8 @@
 
 > **「完全做到」≠ 改标签。** 本轮以「v2 逐页、逐端点真实源码」为唯一判据，不采信 `v2Mapping.ts` 里的 `native` 标签，不把只读壳当成等价实现，也不把已完整承接的页面继续钉在 v1。
 >
+> **2026-12-05 更新**：未迁移功能清单见 [`V1-V2-MIGRATION-BACKLOG.md`](./V1-V2-MIGRATION-BACKLOG.md)。`native` 只代表 v2 有路由，不代表功能完整；`51_每日晨报` 的晨报主体已确认未迁移（v2 `/morning` 目前只有日期选择 + 复盘笔记读取）。
+>
 > 单一真理源：
 > - 页面映射：`frontend-v2/src/features/catalog/v2Mapping.ts`（74 页精确匹配，四档状态）
 > - 路由 / 导航：`src/app/router.tsx`、`src/nav/nav.ts`

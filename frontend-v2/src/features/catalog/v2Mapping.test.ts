@@ -82,6 +82,8 @@ describe('v2Mapping · v1→v2 双向失真防复发守卫', () => {
       '41_组合收益.py',
       '45_持仓中心.py',
       '46_自选股监控.py',
+      // 2026-12-05：v2 /morning 只有复盘笔记，晨报主体未迁移；必须持续带诚实 note。
+      '51_每日晨报.py',
     ]
     for (const f of shrinkPages) {
       const m = mappingOf(mustPage(f))

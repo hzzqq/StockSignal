@@ -62,9 +62,11 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '24_个股研究.py': { to: '/stock/research' },
   // 决策 / 复盘 / 晨报 / 信号
   '36_每日荐股.py': { to: '/recommend' },
-  // parity B：GET /review-notes 已有读；PUT /review-notes 承接按日期保存 Markdown 全文。
-  // 2026-11-20：图片上传已承接（POST /review-images 上传 + markdown 链接写入笔记文本，与 v1 同语义）。
-  '51_每日晨报.py': { to: '/morning', note: '晨报主体已承接；复盘笔记段由 /review-notes 的 PUT 承接按日期保存，图片上传已承接（POST /review-images，上传后以 markdown 图片链接写入笔记文本，与 v1 同语义；历史图片为登录态链接呈现，不做匿名渲染）' },
+  // 2026-12-05 诚实纠偏：v2 /morning 只有日期选择 + 复盘笔记读取；v1 的晨报主体
+  // （指数速览 / 板块 KPI / 领涨领跌 / 自选股快照 / 相关新闻 / 事件驱动看多榜）未迁移。
+  // 复盘笔记段由 /review-notes 的 PUT 承接按日期保存，图片上传已承接（POST /review-images）。
+  // 详见 docs/frontend-v2/V1-V2-MIGRATION-BACKLOG.md P0。
+  '51_每日晨报.py': { to: '/morning', note: '仅复盘笔记已迁移（/review-notes 的 PUT + 图片上传）；晨报主体（指数速览 / 板块 KPI / 领涨领跌 / 自选股快照 / 相关新闻 / 事件驱动看多榜）尚未迁移，v2 /morning 目前只有日期选择 + 复盘笔记读取；详见 docs/frontend-v2/V1-V2-MIGRATION-BACKLOG.md P0' },
   '54_今日决策面板.py': { to: '/decision' },
   '55_P1量化信号.py': { to: '/p1' },
   '97_决策回放.py': { to: '/replay' },
