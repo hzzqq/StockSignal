@@ -108,4 +108,40 @@ describe('ConversationSidebar', () => {
     fireEvent.click(mdBtn)
     expect(exportConversationMarkdown).toHaveBeenCalledWith(7)
   })
+
+  it('导出 MD 在 300s 内复用缓存，不重复请求后端', async () => {
+    const st = useXingchenStore.getState()
+    const id = st.createSession('缓存导出')
+    useXingchenStore.setState((s) => ({
+      sessions: { ...s.sessions, [id]: { ...s.sessions[id], convId: 8 } },
+    }))
+    vi.mocked(exportConversationMarkdown).mockResolvedValue('# cached\n')
+    render(<ConversationSidebar />)
+    const mdBtn = screen.getAllByText('MD')[0]
+    fireEvent.click(mdBtn)
+    await waitFor(() => expect(exportConversationMarkdown).toHaveBeenCalledTimes(1))
+    fireEvent.click(mdBtn)
+    // 第二次点击命中 300s 缓存，不重复打后端
+    await new Promise((r) => setTimeout(r, 0))
+    expect(exportConversationMarkdown).toHaveBeenCalledTimes(1)
+  })
+
+  it('7 天前的会话收进「更早」归档分组，最近会话留在主列表', () => {
+    const st = useXingchenStore.getState()
+    const recent = st.createSession('最近会话')
+    const old = st.createSession('旧会话')
+    const now = Math.floor(Date.now() / 1000)
+    useXingchenStore.setState((s) => ({
+      sessions: {
+        ...s.sessions,
+        [recent]: { ...s.sessions[recent], updatedAt: now - 60 },
+        [old]: { ...s.sessions[old], updatedAt: now - 10 * 86400 },
+      },
+    }))
+    render(<ConversationSidebar />)
+    expect(screen.getByText('📦 更早（1 个，归档）')).toBeTruthy()
+    // 折叠内容仍在 DOM（展开由浏览器 details 控制）
+    expect(screen.getByText('旧会话')).toBeTruthy()
+    expect(screen.getByText('最近会话')).toBeTruthy()
+  })
 })

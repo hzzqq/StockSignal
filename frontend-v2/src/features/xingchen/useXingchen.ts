@@ -134,6 +134,18 @@ function downloadText(filename: string, text: string, mime: string): void {
 
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
+/** 导出缓存 TTL=300s（对齐 v1 `_xc_export_cached`）：同一会话 + 格式在 5 分钟内复用，
+ *  避免每次点击都重取；过期后自然回落网络。删除/清空会话时主动失效。 */
+const EXPORT_TTL_MS = 300_000
+const exportCache = new Map<string, { exp: number; value: unknown }>()
+
+/** 会话 ISO 时间 → epoch 秒；缺省/非法回退 now（仅用于归档分组，不冒充数据日）。 */
+function parseIsoSec(s?: string): number {
+  if (!s) return nowSec()
+  const ms = Date.parse(s)
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : nowSec()
+}
+
 /**
  * 当前轮询世代。cancelCurrent 置 cancelled、新一轮提交换 taskId，
  * 让在途的 while 轮询下一轮检查即退出：不再持续打后端，也不会用迟到的
@@ -160,6 +172,8 @@ interface XingchenState {
   setModel: (m?: string) => void
   createSession: (title?: string) => string
   deleteSession: (id: string) => Promise<void>
+  /** 清空当前会话消息（后端会话同步清空；失败抛出，由页面如实提示）。 */
+  clearSession: (id: string) => Promise<void>
   clearDeleteError: () => void
   setActive: (id: string) => void
   renameSession: (id: string, title: string) => Promise<RenameSessionResult>
@@ -263,6 +277,8 @@ export const useXingchenStore = create<XingchenState>((set, get) => ({
     if (s.convId == null) return
     try {
       await deleteConversation(s.convId)
+      exportCache.delete(`${s.convId}:markdown`)
+      exportCache.delete(`${s.convId}:json`)
     } catch {
       // 后端删除失败：把会话插回原 order 位置并暴露可见错误，绝不静默吞
       set((st) => {
@@ -278,6 +294,23 @@ export const useXingchenStore = create<XingchenState>((set, get) => ({
   },
 
   clearDeleteError: () => set({ deleteError: null }),
+
+  clearSession: async (id) => {
+    const s = get().sessions[id]
+    if (!s) return
+    // 有后端会话：先写空消息（失败抛出，不假装已清空），再清本地
+    if (s.convId != null) {
+      await saveConversationMessages(s.convId, [])
+      exportCache.delete(`${s.convId}:markdown`)
+      exportCache.delete(`${s.convId}:json`)
+    }
+    set((st) => ({
+      sessions: {
+        ...st.sessions,
+        [id]: { ...st.sessions[id], messages: [], updatedAt: nowSec() },
+      },
+    }))
+  },
 
   setActive: (id) => {
     if (get().sessions[id]) set({ activeId: id })
@@ -377,8 +410,8 @@ export const useXingchenStore = create<XingchenState>((set, get) => ({
             title: c.title,
             convId: c.id,
             messages: [],
-            createdAt: nowSec(),
-            updatedAt: nowSec(),
+            createdAt: parseIsoSec(c.created_at),
+            updatedAt: parseIsoSec(c.updated_at),
             loaded: false,
           }
           order.push(id)
@@ -393,12 +426,28 @@ export const useXingchenStore = create<XingchenState>((set, get) => ({
       try {
         const hist = await getChatHistory()
         const id = 's-legacy'
+        const messages = hist.messages.map((m, i) => wireToChat(m, i))
+        // 自愈落库（对齐 v1：旧单记录有真实内容时一次性导入为「历史对话」会话）。
+        // 失败只保留本地只读，不阻断页面，也不谎称已落库。
+        let convId: number | undefined
+        if (messages.length > 0) {
+          try {
+            const conv = await createConversation('历史对话')
+            if (conv && typeof conv.id === 'number') {
+              await saveConversationMessages(conv.id, messages.map(chatToWire))
+              convId = conv.id
+            }
+          } catch {
+            convId = undefined
+          }
+        }
         set({
           sessions: {
             [id]: {
               id,
               title: '历史对话',
-              messages: hist.messages.map((m, i) => wireToChat(m, i)),
+              convId,
+              messages,
               createdAt: nowSec(),
               updatedAt: nowSec(),
               loaded: true,
@@ -418,13 +467,23 @@ export const useXingchenStore = create<XingchenState>((set, get) => ({
   exportSession: async (id, fmt) => {
     const s = get().sessions[id]
     if (!s || s.convId == null) return
+    const convId = s.convId
+    const key = `${convId}:${fmt}`
     try {
-      if (fmt === 'json') {
-        const data = await exportConversationJson(s.convId)
-        downloadText(`${s.title ?? 'conversation'}.json`, JSON.stringify(data, null, 2), 'application/json')
+      const hit = exportCache.get(key)
+      let value: unknown
+      if (hit && hit.exp > Date.now()) {
+        value = hit.value
       } else {
-        const md = await exportConversationMarkdown(s.convId)
-        downloadText(`${s.title ?? 'conversation'}.md`, md, 'text/markdown')
+        value = fmt === 'json'
+          ? await exportConversationJson(convId)
+          : await exportConversationMarkdown(convId)
+        exportCache.set(key, { exp: Date.now() + EXPORT_TTL_MS, value })
+      }
+      if (fmt === 'json') {
+        downloadText(`${s.title ?? 'conversation'}.json`, JSON.stringify(value, null, 2), 'application/json')
+      } else {
+        downloadText(`${s.title ?? 'conversation'}.md`, String(value), 'text/markdown')
       }
     } catch {
       // 导出失败不影响会话
@@ -686,6 +745,7 @@ export const useXingchenStore = create<XingchenState>((set, get) => ({
 /** 测试间复位内存态（保留 actions）。 */
 export function resetXingchen(): void {
   activePoll = null
+  exportCache.clear()
   useXingchenStore.setState({
     sessions: {},
     order: [],
@@ -718,6 +778,7 @@ export function useXingchen() {
   const createSession = useXingchenStore((s) => s.createSession)
   const setActive = useXingchenStore((s) => s.setActive)
   const deleteSession = useXingchenStore((s) => s.deleteSession)
+  const clearSession = useXingchenStore((s) => s.clearSession)
   const deleteError = useXingchenStore((s) => s.deleteError)
   const clearDeleteError = useXingchenStore((s) => s.clearDeleteError)
   const renameSession = useXingchenStore((s) => s.renameSession)
@@ -745,6 +806,7 @@ export function useXingchen() {
     createSession,
     setActive,
     deleteSession,
+    clearSession,
     deleteError,
     clearDeleteError,
     renameSession,

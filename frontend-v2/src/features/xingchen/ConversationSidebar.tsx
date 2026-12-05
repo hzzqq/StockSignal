@@ -42,6 +42,14 @@ export function ConversationSidebar() {
     if (editingId) renameInputRef.current?.focus()
   }, [editingId])
 
+  // 归档分组（对齐 v1：最近 7 天 / 更早折叠）。updatedAt 由后端 updated_at 解析，
+  // 缺失/非法回退当前时间，不冒充数据日。
+  const [nowSec] = useState(() => Math.floor(Date.now() / 1000))
+  const RECENT_SECONDS = 7 * 86400
+  const validIds = order.filter((id) => !!sessions[id])
+  const recentIds = validIds.filter((id) => sessions[id].updatedAt >= nowSec - RECENT_SECONDS)
+  const olderIds = validIds.filter((id) => sessions[id].updatedAt < nowSec - RECENT_SECONDS)
+
   const beginEdit = (s: ChatSession) => {
     finishedRef.current = false
     setEditingId(s.id)
@@ -77,6 +85,123 @@ export function ConversationSidebar() {
       })
     }
   }
+
+  const renderSession = (id: string) => {
+    const s = sessions[id]
+    if (!s) return null
+    const active = id === activeId
+    return (
+      <div
+        key={id}
+        className={`group rounded-lg border px-2 py-2 ${
+          active
+            ? 'border-brand-1 bg-brand-1/10'
+            : 'border-sf-line bg-sf-surface hover:border-sf-accent'
+        }`}
+      >
+        <div className="flex items-center gap-1">
+          {editingId === id ? (
+            <input
+              ref={renameInputRef}
+              value={draft}
+              maxLength={40}
+              aria-label="重命名输入"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  void commitEdit(id)
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  cancelEdit()
+                }
+              }}
+              onBlur={() => {
+                void commitEdit(id)
+              }}
+              className="min-w-0 flex-1 rounded border border-sf-accent bg-sf-bg px-2 py-1 text-sm text-sf-ink-2 outline-none"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => (s.convId != null ? openConversation(s.convId) : undefined)}
+              className="block min-w-0 flex-1 truncate text-left text-sm text-sf-ink-2"
+              title={sessionLabel(s)}
+            >
+              {sessionLabel(s)}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={editingId === id}
+            onClick={() => beginEdit(s)}
+            aria-label="重命名对话"
+            title="重命名"
+            className="shrink-0 rounded px-1 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
+          >
+            ✎
+          </button>
+        </div>
+        <div className="mt-1 flex items-center gap-1 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 group-focus-within:opacity-100">
+          <button
+            type="button"
+            onClick={() => exportSession(id, 'markdown')}
+            className="rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
+          >
+            MD
+          </button>
+          <button
+            type="button"
+            onClick={() => exportSession(id, 'json')}
+            className="rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
+          >
+            JSON
+          </button>
+          {confirmingDeleteId === id ? (
+            <div className="ml-auto flex items-center gap-1">
+              <span className="text-xs text-sf-ink-2">确认删除？</span>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                aria-label="确认删除对话"
+                onClick={() => {
+                  setConfirmingDeleteId(null)
+                  void deleteSession(id)
+                }}
+              >
+                确认删除
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirmingDeleteId(null)}
+              >
+                取消
+              </Button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmingDeleteId(id)}
+              aria-label="删除对话"
+              className="ml-auto rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-warn hover:border-sf-warn"
+            >
+              🗑
+            </button>
+          )}
+        </div>
+        {hint?.id === id && (
+          <div
+            role={hint.error ? 'alert' : undefined}
+            className={`mt-1 text-xs ${hint.error ? 'text-sf-danger' : 'text-sf-ink-3'}`}
+          >
+            {hint.text}
+          </div>
+        )}
+      </div>
+    )  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -116,123 +241,17 @@ export function ConversationSidebar() {
             暂无对话，点击「新对话」开始
           </div>
         ) : (
-          order.map((id) => {
-            const s = sessions[id]
-            if (!s) return null
-            const active = id === activeId
-            return (
-              <div
-                key={id}
-                className={`group rounded-lg border px-2 py-2 ${
-                  active
-                    ? 'border-brand-1 bg-brand-1/10'
-                    : 'border-sf-line bg-sf-surface hover:border-sf-accent'
-                }`}
-              >
-                <div className="flex items-center gap-1">
-                  {editingId === id ? (
-                    <input
-                      ref={renameInputRef}
-                      value={draft}
-                      maxLength={40}
-                      aria-label="重命名输入"
-                      onChange={(e) => setDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          void commitEdit(id)
-                        } else if (e.key === 'Escape') {
-                          e.preventDefault()
-                          cancelEdit()
-                        }
-                      }}
-                      onBlur={() => {
-                        void commitEdit(id)
-                      }}
-                      className="min-w-0 flex-1 rounded border border-sf-accent bg-sf-bg px-2 py-1 text-sm text-sf-ink-2 outline-none"
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => (s.convId != null ? openConversation(s.convId) : undefined)}
-                      className="block min-w-0 flex-1 truncate text-left text-sm text-sf-ink-2"
-                      title={sessionLabel(s)}
-                    >
-                      {sessionLabel(s)}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={editingId === id}
-                    onClick={() => beginEdit(s)}
-                    aria-label="重命名对话"
-                    title="重命名"
-                    className="shrink-0 rounded px-1 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
-                  >
-                    ✎
-                  </button>
-                </div>
-                <div className="mt-1 flex items-center gap-1 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 group-focus-within:opacity-100">
-                  <button
-                    type="button"
-                    onClick={() => exportSession(id, 'markdown')}
-                    className="rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
-                  >
-                    MD
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => exportSession(id, 'json')}
-                    className="rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
-                  >
-                    JSON
-                  </button>
-                  {confirmingDeleteId === id ? (
-                    <div className="ml-auto flex items-center gap-1">
-                      <span className="text-xs text-sf-ink-2">确认删除？</span>
-                      <Button
-                        type="button"
-                        variant="danger"
-                        size="sm"
-                        aria-label="确认删除对话"
-                        onClick={() => {
-                          setConfirmingDeleteId(null)
-                          void deleteSession(id)
-                        }}
-                      >
-                        确认删除
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setConfirmingDeleteId(null)}
-                      >
-                        取消
-                      </Button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmingDeleteId(id)}
-                      aria-label="删除对话"
-                      className="ml-auto rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-warn hover:border-sf-warn"
-                    >
-                      🗑
-                    </button>
-                  )}
-                </div>
-                {hint?.id === id && (
-                  <div
-                    role={hint.error ? 'alert' : undefined}
-                    className={`mt-1 text-xs ${hint.error ? 'text-sf-danger' : 'text-sf-ink-3'}`}
-                  >
-                    {hint.text}
-                  </div>
-                )}
-              </div>
-            )
-          })
+          <>
+            {recentIds.map((id) => renderSession(id))}
+            {olderIds.length > 0 && (
+              <details className="mt-2">
+                <summary className="cursor-pointer rounded px-1 py-1 text-xs text-sf-ink-3 hover:text-sf-accent">
+                  📦 更早（{olderIds.length} 个，归档）
+                </summary>
+                <div className="mt-1 space-y-1">{olderIds.map((id) => renderSession(id))}</div>
+              </details>
+            )}
+          </>
         )}
       </div>
     </div>

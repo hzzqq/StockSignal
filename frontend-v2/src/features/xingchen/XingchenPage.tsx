@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useXingchen } from './useXingchen'
 import { ConversationSidebar } from './ConversationSidebar'
 import { ChatPanel } from './ChatPanel'
@@ -6,9 +6,14 @@ import { RetestButton } from '@/shared/ui/RetestButton'
 
 /** 星辰 AI 页面容器：左侧会话侧栏 + 右侧对话面板。 */
 export function XingchenPage() {
-  const { bootstrap, active, style, mode, model, isRunning, booting, setStyle, setMode, submitQuestion, cancelCurrent } =
-    useXingchen()
+  const {
+    bootstrap, active, style, mode, model, isRunning, booting,
+    setStyle, setMode, submitQuestion, cancelCurrent, clearSession,
+  } = useXingchen()
   const booted = useRef(false)
+  // 清空确认态绑定具体会话 id：切换会话即自然失效，无需 effect 里 setState。
+  const [confirmingClearId, setConfirmingClearId] = useState<string | null>(null)
+  const [clearError, setClearError] = useState<{ id: string; msg: string } | null>(null)
 
   useEffect(() => {
     if (!booted.current) {
@@ -18,6 +23,21 @@ export function XingchenPage() {
   }, [bootstrap])
 
   const messages = active?.messages ?? []
+
+  const confirmingClear = !!active && confirmingClearId === active.id
+
+  async function doClear() {
+    if (!active?.id) return
+    const id = active.id
+    try {
+      await clearSession(id)
+      setClearError(null)
+    } catch (e) {
+      setClearError({ id, msg: e instanceof Error ? e.message : '清空失败，请重试' })
+    } finally {
+      setConfirmingClearId(null)
+    }
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -33,6 +53,40 @@ export function XingchenPage() {
           onRetest={() => { void bootstrap() }}
           hint="重取会话列表；不改写历史消息"
         />
+        {active && messages.length > 0 && (
+          confirmingClear ? (
+            <span className="flex items-center gap-2 text-label text-sf-ink-2">
+              确认清空当前对话？
+              <button
+                type="button"
+                aria-label="确认清空当前对话"
+                onClick={() => { void doClear() }}
+                className="rounded-md border border-sf-warn px-2 py-1 text-sf-warn hover:bg-sf-warn/10"
+              >
+                确认清空
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingClearId(null)}
+                className="rounded-md border border-sf-line px-2 py-1 text-sf-ink-2 hover:border-sf-accent"
+              >
+                取消
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              aria-label="清空当前对话"
+              onClick={() => { if (active?.id) setConfirmingClearId(active.id) }}
+              className="rounded-md border border-sf-line px-2 py-1 text-label text-sf-ink-2 hover:border-sf-warn hover:text-sf-warn"
+            >
+              🗑️ 清空当前对话
+            </button>
+          )
+        )}
+        {clearError && clearError.id === active?.id && (
+          <span role="alert" className="text-label text-sf-danger">{clearError.msg}</span>
+        )}
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="w-64 shrink-0 border-r border-sf-line bg-sf-surface">

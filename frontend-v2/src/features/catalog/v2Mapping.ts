@@ -199,8 +199,10 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   '50_市场情绪.py': { to: '/market-sentiment' },
   // —— 本批双向失真纠正：以下两页 v2 已完整实现，此前被低估为 pinned，纠正为 native ——
   // 53 星辰 AI：多会话 CRUD / 四种回应风格 / 问题分析卡 / 追问 chips / 模型徽标 /
-  // Markdown+JSON 导出 / 取消生成已承接；模型分层路由选择器与 1.5s 任务轮询由 React Query 轮询等价替代。
-  '53_星辰AI.py': { to: '/xingchen', note: 'v2 多会话 CRUD / 四种回应风格 / 问题分析卡 / 追问 chips / 模型徽标 / Markdown+JSON 导出 / 取消生成已承接；v1 的模型分层路由选择器与 1.5s 任务轮询在 v2 由 React Query 轮询等价替代' },
+  // Markdown+JSON 导出 / 取消生成已承接；模型分层路由选择器与轮询由 React 等价替代。
+  // 2026-12-05 B4 补齐：会话归档分组（7 天内 / 更早）、导出 300s 缓存、
+  // 清空当前对话二次确认、多会话 404 回退旧历史并自愈落库。
+  '53_星辰AI.py': { to: '/xingchen', note: 'v2 多会话 CRUD / 四种回应风格 / 问题分析卡 / 追问 chips / 模型徽标 / Markdown+JSON 导出 / 取消生成已承接；B4 补齐归档分组（7 天内/更早）、导出 300s 缓存、清空二次确认、多会话 404 自愈落库；模型分层路由与轮询在 v2 由 React 等价替代' },
   // 52 股吧：列表/详情/发帖/评论/点赞/删除/按股票筛选已承接，后端同为 /api/forum；
   // 旧 pinned 注记「社区抓取，低频遗留」失实 —— 52 页明写纯前端聚合走后端 /api/forum，后端为完整 CRUD。
   '52_股吧.py': { to: '/forum', note: 'v2 列表/详情/发帖/评论/点赞/删除/按股票筛选已承接，后端同为 /api/forum；失实更正：旧 PINNED 注记「社区抓取，低频遗留，留 v1」有误，pages/52_股吧.py:6 明写纯前端聚合走后端 /api/forum，backend/api/forum_routes.py 为完整 CRUD，非抓取遗留' },
