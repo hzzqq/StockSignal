@@ -25,7 +25,14 @@ import pandas as pd
 import streamlit as st
 
 from modules.page_utils import render_standard_page
-from modules.ui_kit import xc_warn_box, xc_success_box, ss_fold_useful, ss_hover_preview, xc_kpi_grid
+from modules.ui_kit import (
+    xc_warn_box,
+    xc_success_box,
+    xc_info_banner,
+    ss_fold_useful,
+    ss_hover_preview,
+    xc_kpi_grid,
+)
 from modules.p1_signal import P1SignalLoader, format_rank
 from modules.p1_portfolio_diag import (render_alpha_decay_badge, render_portfolio_diag_fold)  # A 方向 L1/L2：组合构建诊断（只读快照）
 from modules.risk_gate import scan_and_gate  # T-245 二道闸
@@ -106,35 +113,40 @@ _info_html = (
 )
 ss_hover_preview("ℹ️ 口径与用法", _info_html)
 
-# ───────────────────────── 选中模型概览 ─────────────────────────
+# ───────────────────────── 状态区：先确认数据能不能用 ─────────────────────────
 s = loader.summary().get(model, {})
+_h = s.get("horizon", "?")
+_h_disp = f"{_h} 个交易日" if str(_h).isdigit() else "—"
+_age = loader.signal_age_days(model) or 0
+_fresh_meta = f"⚠️ 滞后 {_age} 天，只当参考" if _age >= 15 else "新鲜"
 xc_kpi_grid([
-    {"label": "数据日期", "value": str(s.get("latest_date", "—"))},
-    {"label": "预测周期", "value": f"h{s.get('horizon', '?')}"},
-    {"label": "看多/看空", "value": f"{s.get('n_top_long', 0)}/{s.get('n_top_short', 0)}"},
-    {"label": "逐日样本", "value": f"{s.get('n_daily', 0):,}"},
+    {"label": "数据日期", "value": str(s.get("latest_date", "—")), "icon": "📅",
+     "meta": _fresh_meta},
+    {"label": "信号模型", "value": sel_label, "icon": "🧠"},
+    {"label": "预测窗口", "value": _h_disp, "icon": "⏳",
+     "meta": "约 1 个月" if str(_h) == "20" else ""},
+    {"label": "看多/看空", "value": f"{s.get('n_top_long', 0)}/{s.get('n_top_short', 0)} 只",
+     "icon": "📊"},
 ])
 
 
-# ───────────────────────── 新手引导（默认可见，先讲人话再上数据） ─────────────────────────
-st.info(
-    "**📖 新手 30 秒看懂**\n\n"
-    "**一句话**：这是模型给 1427 只 A 股打的「未来 20 个交易日相对强弱分」，"
-    "不是明天涨跌预测。\n\n"
-    "**怎么看**\n"
-    "- **预测得分**：正数=更可能跑赢大盘，负数=更可能跑输；"
-    "+7.8% 不是预期涨 7.8%，只是强弱排序。\n"
-    "- **看多榜**：候选观察池，不是买入清单；**看空榜**：尽量避开，"
-    "别因为跌得多就抄底。\n"
-    "- **全市场分位**：在 1427 只样本里的位置。看多榜越接近 100%、"
-    "看空榜越接近 0%，代表模型越极端看好/看空。\n"
-    "- **先看数据日期**：滞后 ≥15 天时本页只当参考（侧边栏会提示）。\n\n"
-    "**怎么用（3 步）**\n"
-    "1. 从看多榜挑 3–5 只你认识的股票；\n"
-    "2. 去「24 个股研究」复核基本面、估值、风险，别只看信号；\n"
-    "3. 分散买入 + 设好止损，单票别重仓。\n\n"
-    "⚠️ 这是统计信号，不保证涨跌，不构成投资建议；A 股散户通常只看多头侧。"
-)
+# ───────────────────────── 新手阅读顺序（先讲怎么用，再上数据） ─────────────────────────
+_g1, _g2, _g3 = st.columns(3, gap="medium")
+with _g1:
+    with st.container(border=True):
+        st.markdown("##### ① 先看数据日期")
+        st.markdown("上方卡片和侧边栏会显示信号日期。**滞后 ≥15 天**时，"
+                    "本页只当参考，别重仓。")
+with _g2:
+    with st.container(border=True):
+        st.markdown("##### ② 再看双榜")
+        st.markdown("**看多榜**=候选观察池，不是买入清单；**看空榜**=尽量避开，"
+                    "别因为跌得多就抄底。得分是相对强弱，不是预期涨幅。")
+with _g3:
+    with st.container(border=True):
+        st.markdown("##### ③ 最后去复核")
+        st.markdown("挑 3–5 只你认识的 → 去「24 个股研究」看基本面、估值、风险 → "
+                    "分散买入 + 设止损。")
 
 with st.expander("📚 术语小抄（看不懂的词点这里）", expanded=False):
     st.markdown(
@@ -272,11 +284,29 @@ def _top1_summary(rows: list) -> str:
     return f"Top1 {r0.get('symbol', '—')}（{pred*100:+.2f}%）· 共 {len(rows)} 只"
 
 
-with ss_fold_useful("📈 看多榜", _top1_summary(long_rows), expanded=False, icon="📈"):
-    st.markdown(_board_html(long_rows, "#ff5c5c"), unsafe_allow_html=True)  # ui_audit_exempt: unsafe-allow_html
+def _top1_name(rows: list) -> str:
+    if not rows:
+        return "暂无"
+    r0 = rows[0]
+    nm = _nm.get(str(r0.get("symbol", ""))[-6:].zfill(6), "—")
+    pred = float(r0.get("pred", 0.0) or 0.0)
+    return f"{nm}（{r0.get('symbol', '—')}，{pred*100:+.2f}%）"
 
-with ss_fold_useful("📉 看空榜", _top1_summary(short_rows), expanded=False, icon="📉"):
-    st.markdown(_board_html(short_rows, "#19c37d"), unsafe_allow_html=True)  # ui_audit_exempt: unsafe-allow_html
+
+_fresh_sentence = (f"信号已滞后 {_age} 天，只当参考。" if _age >= 15
+                   else "信号新鲜，可直接参考。")
+xc_info_banner(
+    f"模型今天最看好 {_top1_name(long_rows)}；最不看好 {_top1_name(short_rows)}。{_fresh_sentence}",
+    kind="info", icon="🎯",
+)
+
+_bc1, _bc2 = st.columns(2, gap="medium")
+with _bc1:
+    with ss_fold_useful("📈 看多榜", _top1_summary(long_rows), expanded=True, icon="📈"):
+        st.markdown(_board_html(long_rows, "#ff5c5c"), unsafe_allow_html=True)  # ui_audit_exempt: unsafe-allow_html
+with _bc2:
+    with ss_fold_useful("📉 看空榜", _top1_summary(short_rows), expanded=True, icon="📉"):
+        st.markdown(_board_html(short_rows, "#19c37d"), unsafe_allow_html=True)  # ui_audit_exempt: unsafe-allow_html
 
 st.caption("预测得分 = 模型给的相对强弱（×100 展示），不是预期涨跌幅；"
            "全市场分位 = 在 1427 只样本中的位置（看多越接近 100%、看空越接近 0% 越靠前）。")
