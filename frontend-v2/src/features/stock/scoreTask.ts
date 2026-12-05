@@ -61,6 +61,20 @@ const TaskStatusSchema = z.object({
  * analysis 任务 result 中前端消费的评分键（run_analysis result 全集的子集，
  * 逐键 optional + nullable：后端某项算不出会缺键或为 null，前端如实缺失）。
  */
+const CompositeTrendSchema = z
+  .object({
+    arrangement: z.string().nullable().optional(),
+    trend_score: z.number().nullable().optional(),
+  })
+  .catchall(z.unknown())
+
+const CompositeSectorSchema = z
+  .object({
+    rank: z.number().nullable().optional(),
+    total: z.number().nullable().optional(),
+  })
+  .catchall(z.unknown())
+
 export const CompositeResultSchema = z.object({
   ticker: z.string().optional(),
   display_name: z.string().nullable().optional(),
@@ -71,6 +85,22 @@ export const CompositeResultSchema = z.object({
   macro_score: z.number().nullable().optional(),
   vol_score: z.number().nullable().optional(),
   sector_score: z.number().nullable().optional(),
+  // ── 20/24 五维加权雷达 + 作战计划（2026-12-05 补）──
+  // 与 analysis_engine.run_analysis result 同名键；逐键 optional+nullable，
+  // 缺失即「未返回」，页面显示「—/不生成」而非补 0。
+  current_price: z.number().nullable().optional(),
+  change_pct: z.number().nullable().optional(),
+  support: z.number().nullable().optional(),
+  resistance: z.number().nullable().optional(),
+  entry_price: z.number().nullable().optional(),
+  target_price: z.number().nullable().optional(),
+  stop_price: z.number().nullable().optional(),
+  atr14: z.number().nullable().optional(),
+  position_advice: z.string().nullable().optional(),
+  pos_pct: z.number().nullable().optional(),
+  neg_pct: z.number().nullable().optional(),
+  trend: CompositeTrendSchema.nullable().optional(),
+  sector_analysis: CompositeSectorSchema.nullable().optional(),
 })
 export type CompositeResult = z.infer<typeof CompositeResultSchema>
 

@@ -3734,6 +3734,22 @@ export const analysisTaskResult = {
   macro_score: 60.0,
   vol_score: 55.3,
   sector_score: 68.9,
+  // 20/24 五维加权雷达 + 作战计划演示字段（结构与 analysis_engine.run_analysis 同键；
+  // 数值为演示数据，非真实行情）。
+  current_price: 1520.5,
+  change_pct: 1.2,
+  support: 1450.0,
+  resistance: 1600.0,
+  entry_price: 1510.0,
+  target_price: 1660.0,
+  stop_price: 1430.0,
+  atr14: 28.4,
+  position_advice:
+    '分批低吸，建议首仓在现价附近，回踩 ¥1510.00 补第二笔；目标 ¥1660.00 分批兑现，止损 ¥1430.00',
+  pos_pct: 70,
+  neg_pct: 20,
+  trend: { arrangement: '多头排列', trend_score: 68 },
+  sector_analysis: { rank: 3, total: 52 },
 }
 
 /**

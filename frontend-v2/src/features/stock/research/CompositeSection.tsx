@@ -1,6 +1,8 @@
 import { ScoreBar } from '@/shared/ui/ScoreBar'
 import { LeadText } from '@/shared/ui/EmphasisText'
 import { submitAnalysisTask, useCompositeTask } from '../scoreTask'
+import { FiveDimPanel } from './FiveDimRadar'
+import { BattlePlan } from './BattlePlan'
 
 // ───────── 五维综合（analysis 异步任务，scoreTask.ts 模块级轮询）─────────
 
@@ -128,24 +130,32 @@ export function CompositeSection({ code }: { code: string }) {
   }
   const color = verdictColor(composite)
   return (
-    <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-      <h4 className="text-body font-semibold text-sf-ink mb-2">五维综合评分</h4>
-      <div className="flex flex-wrap items-center gap-4">
-        <ScoreRing score={composite} color={color} />
-        <span
-          className="rounded-full border px-3 py-1 text-body font-semibold"
-          style={{ color, borderColor: color }}
-        >
-          {verdictText({ verdict: r.verdict, composite })}
-        </span>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
-        <ScoreBar label="技术分" value={r.tech_score ?? null} color={color} />
-        <ScoreBar label="新闻情绪分" value={r.news_score ?? null} color={color} />
-        <ScoreBar label="宏观分" value={r.macro_score ?? null} color={color} />
-        <ScoreBar label="量能分" value={r.vol_score ?? null} color={color} />
-        <ScoreBar label="板块分" value={r.sector_score ?? null} color={color} />
-      </div>
-    </section>
+    <>
+      <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
+        <h4 className="text-body font-semibold text-sf-ink mb-2">五维综合评分</h4>
+        <div className="flex flex-wrap items-center gap-4">
+          <ScoreRing score={composite} color={color} />
+          <span
+            className="rounded-full border px-3 py-1 text-body font-semibold"
+            style={{ color, borderColor: color }}
+          >
+            {verdictText({ verdict: r.verdict, composite })}
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+          <ScoreBar label="技术分" value={r.tech_score ?? null} color={color} />
+          <ScoreBar label="新闻情绪分" value={r.news_score ?? null} color={color} />
+          <ScoreBar label="宏观分" value={r.macro_score ?? null} color={color} />
+          <ScoreBar label="量能分" value={r.vol_score ?? null} color={color} />
+          <ScoreBar label="板块分" value={r.sector_score ?? null} color={color} />
+        </div>
+        {/* 五维加权雷达 + 权重表（2026-12-05 补，口径同 v1 信号归因） */}
+        <div className="mt-4 border-t border-sf-line pt-3">
+          <FiveDimPanel result={r} />
+        </div>
+      </section>
+      {/* 作战计划（2026-12-05 补）：价格刻度 + A/B 方案 + 风控清单 + 风险铁律 */}
+      <BattlePlan result={r} />
+    </>
   )
 }
