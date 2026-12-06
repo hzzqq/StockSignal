@@ -11,6 +11,7 @@ import type { KlineBar } from './klineMath'
  *
  * 诚实红线：
  *  - 所需窗口内任一价格缺失 → 该指标返回 null，绝不跨缺口臆造、绝不补 0；
+ *  - 历史缺口落在窗口之外时，只取「尾部连续有效段」计算，不让旧缺口整块置空；
  *  - 样本不足 → null；
  *  - 入参按 date 升序排序后再计算，不依赖调用方的行序。
  */
@@ -47,6 +48,13 @@ export interface QuantIndicators {
 
 function finite(v: number | null): v is number {
   return v !== null && Number.isFinite(v)
+}
+
+/** 取尾部连续有效收盘段（从最后一根往前，遇到缺失即停）。 */
+function trailingValidNums(values: (number | null)[]): number[] {
+  let start = values.length
+  while (start > 0 && finite(values[start - 1])) start--
+  return values.slice(start) as number[]
 }
 
 function mean(values: number[]): number {
@@ -96,9 +104,9 @@ function computeRsi(closes: (number | null)[]): number | null {
 }
 
 function computeMacd(closes: (number | null)[]): MacdSnapshot | null {
-  if (closes.length < 26) return null
-  if (!closes.every((v) => v !== null && Number.isFinite(v))) return null
-  const nums = closes as number[]
+  // 只用尾部连续有效段：历史单点缺口不该让整块指标失效，但也绝不跨缺口计算。
+  const nums = trailingValidNums(closes)
+  if (nums.length < 26) return null
   const emaFast = ewmAdjustFalse(nums, 12)
   const emaSlow = ewmAdjustFalse(nums, 26)
   const dif = nums.map((_, i) => emaFast[i] - emaSlow[i])
@@ -112,14 +120,22 @@ function computeMacd(closes: (number | null)[]): MacdSnapshot | null {
 }
 
 function computeKdj(bars: KlineBar[]): KdjSnapshot | null {
-  if (bars.length < 9) return null
-  const highs = bars.map((b) => b.high)
-  const lows = bars.map((b) => b.low)
-  const closes = bars.map((b) => b.close)
-  if (![...highs, ...lows, ...closes].every((v) => finite(v))) return null
+  // 只用尾部「高/低/收三者同时有效」的连续段：历史缺口不影响当前 KDJ，
+  // 但当前 9 日窗口内一旦有缺失就返回 null，绝不跨缺口臆造。
+  let start = bars.length
+  while (start > 0) {
+    const b = bars[start - 1]
+    if (!finite(b.high) || !finite(b.low) || !finite(b.close)) break
+    start--
+  }
+  const tail = bars.slice(start)
+  if (tail.length < 9) return null
+  const highs = tail.map((b) => b.high) as number[]
+  const lows = tail.map((b) => b.low) as number[]
+  const closes = tail.map((b) => b.close) as number[]
 
   const rsv: number[] = []
-  for (let i = 8; i < bars.length; i++) {
+  for (let i = 8; i < tail.length; i++) {
     let low9 = lows[i] as number
     let high9 = highs[i] as number
     for (let j = i - 8; j <= i; j++) {

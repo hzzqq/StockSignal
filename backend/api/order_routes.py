@@ -72,12 +72,17 @@ def trade_account_update():
         cfg = data.get("broker_config")
         if cfg is not None and not isinstance(cfg, dict):
             return fail(message="broker_config 须为对象", code="invalid_param", http_status=400)
-        # 保留旧密码：前端传 ****** 时不覆盖
+        # 保留旧密码：前端传 ****** 时不覆盖。
+        # 若旧配置里本就没有该字段（首次保存），占位符必须丢弃，
+        # 绝不把 ****** 当成真实密码写进券商配置。
         old = acc.config_dict()
         merged = dict(cfg or {})
         for k, v in list(merged.items()):
-            if isinstance(v, str) and v.strip("*") == "" and v and k in old:
-                merged[k] = old[k]
+            if isinstance(v, str) and v and v.strip("*") == "":
+                if k in old:
+                    merged[k] = old[k]
+                else:
+                    merged.pop(k, None)
         acc.broker_config = json.dumps(merged, ensure_ascii=False)
     if "live_mode" in data:
         live = bool(data.get("live_mode"))

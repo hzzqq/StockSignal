@@ -104,6 +104,7 @@ function AccountSection({ acc }: { acc: RealAccount }) {
   const [exePath, setExePath] = useState(str(cfg.exe_path))
   const [prepareFile, setPrepareFile] = useState(str(cfg.prepare_file))
   const [password, setPassword] = useState(str(cfg.password) || '******')
+  const [confirmClear, setConfirmClear] = useState(false)
 
   const isLive = acc.live_mode && acc.broker_type !== 'sim'
   const pausedDate = acc.risk_paused_date || ''
@@ -242,14 +243,27 @@ function AccountSection({ acc }: { acc: RealAccount }) {
             className="rounded-tile border border-sf-line px-3 py-1.5 text-body text-sf-ink-2 hover:border-sf-accent disabled:opacity-50">
             {health.isPending ? '自检中…' : '券商通道自检'}
           </button>
-          {pausedDate && (
+          {pausedDate && (!confirmClear ? (
             <button type="button"
-              onClick={() => save.mutate({ clear_risk_pause: true })}
+              onClick={() => setConfirmClear(true)}
               disabled={save.isPending}
               className="rounded-tile border border-sf-warn px-3 py-1.5 text-body text-sf-warn disabled:opacity-50">
               清除停手标记
             </button>
-          )}
+          ) : (
+            <>
+              <button type="button"
+                onClick={() => save.mutate({ clear_risk_pause: true }, { onSettled: () => setConfirmClear(false) })}
+                disabled={save.isPending}
+                className="rounded-tile border border-sf-warn px-3 py-1.5 text-body text-sf-warn disabled:opacity-50">
+                确认清除（解除停手）
+              </button>
+              <button type="button" onClick={() => setConfirmClear(false)}
+                className="rounded-tile border border-sf-line px-3 py-1.5 text-body text-sf-ink-2 hover:border-sf-accent">
+                取消
+              </button>
+            </>
+          ))}
         </div>
         {save.error && <div role="alert" className="mt-2 text-body text-sf-warn">保存失败：{save.error.message}</div>}
         {health.data && (
@@ -277,10 +291,12 @@ function OrderForm({ acc }: { acc: RealAccount }) {
   const isLive = acc.live_mode && acc.broker_type !== 'sim'
   const codeOk = /^\d{6}$/.test(code.trim())
   const qtyOk = Number.isInteger(quantity) && quantity > 0 && quantity % 100 === 0
+  // 负价/非数值是输入错误：禁用提交并提示，绝不悄悄回落成市价单。
+  const priceOk = Number.isFinite(price) && price >= 0
   // 确认签名含账户模式与全部下单字段：改代码/方向/数量/价格或账户模式后自动失效。
   const formSig = `${isLive}|${code.trim()}|${side}|${quantity}|${price}`
   const liveConfirmed = isLive && confirmedSig === formSig
-  const canSubmit = codeOk && qtyOk && (!isLive || liveConfirmed) && !place.isPending
+  const canSubmit = codeOk && qtyOk && priceOk && (!isLive || liveConfirmed) && !place.isPending
 
   const submit = () => {
     if (!canSubmit) return
@@ -289,7 +305,7 @@ function OrderForm({ acc }: { acc: RealAccount }) {
         stock_code: code.trim(),
         side,
         quantity,
-        price: price > 0 ? price : null,
+        price: price === 0 ? null : price,
       },
       { onSuccess: () => setConfirmedSig(null) },
     )
@@ -336,6 +352,7 @@ function OrderForm({ acc }: { acc: RealAccount }) {
       )}
       {!codeOk && <div className="mt-1 text-label text-sf-warn">股票代码须为 6 位数字。</div>}
       {!qtyOk && <div className="mt-1 text-label text-sf-warn">数量须为 100 的正整数倍。</div>}
+      {!priceOk && <div className="mt-1 text-label text-sf-warn">限价须为 0（市价）或正数。</div>}
       <button type="button" onClick={submit} disabled={!canSubmit}
         className="mt-3 rounded-tile border border-sf-accent bg-sf-surface-2 px-4 py-1.5 text-body text-sf-ink hover:border-sf-accent disabled:opacity-50">
         {place.isPending ? '提交中…' : isLive ? '提交真实委托' : '提交模拟委托'}

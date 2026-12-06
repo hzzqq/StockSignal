@@ -131,4 +131,36 @@ describe('DeepView · 56 键异步深度分析', () => {
     expect(await screen.findByText('观望', {}, FIND)).toBeTruthy()
     expect(screen.queryByText('分析元信息与数据来源')).toBeNull()
   })
+
+  it('轮询遇到瞬时网络失败 → 自动重试后成功，不误报失败', async () => {
+    setPollTiming(20, 5000)
+    let calls = 0
+    server.use(
+      http.post('/api/tasks/', () => ok({ task_id: 't-retry', status: 'pending' })),
+      http.get('/api/tasks/t-retry', () => {
+        calls += 1
+        if (calls === 1) {
+          return HttpResponse.json(
+            { status: 'error', code: 'transient', message: '网络抖动', data: null },
+            { status: 502 },
+          )
+        }
+        return ok({
+          task_id: 't-retry',
+          task_type: 'analysis',
+          status: 'success',
+          progress: 1,
+          stage: 'done',
+          logs: [],
+          result: { ticker: '600522', composite: 60, verdict: '观望' },
+          error: null,
+        })
+      }),
+    )
+    renderDeep('600522')
+    fireEvent.click(await screen.findByRole('button', { name: /生成深度分析/ }, FIND))
+
+    expect(await screen.findByText('观望', {}, FIND)).toBeTruthy()
+    expect(calls).toBeGreaterThanOrEqual(2)
+  })
 })

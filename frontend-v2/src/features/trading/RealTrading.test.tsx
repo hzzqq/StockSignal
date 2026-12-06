@@ -39,6 +39,7 @@ const liveAcc: RealAccount = {
   ...simAcc, broker_type: 'qmt', broker_config: { qmt_path: 'C:/QMT', account_id: '123' },
   live_mode: true,
 }
+const pausedAcc: RealAccount = { ...simAcc, risk_paused_date: '2026-12-05' }
 
 function install(acc: RealAccount) {
   const saveMutate = vi.fn()
@@ -124,6 +125,30 @@ describe('RealTrading · 页面', () => {
       max_order_amount: 50000, daily_loss_limit: 20000,
     }))
     expect((saveMutate.mock.calls[0][0] as Record<string, unknown>).broker_config).toBeUndefined()
+  })
+
+  it('负价禁止提交，不静默回落为市价单', () => {
+    const { placeMutate } = install(simAcc)
+    render(<RealTrading />)
+    fireEvent.change(screen.getByLabelText(/限价/), { target: { value: '-5' } })
+    const btn = screen.getByRole('button', { name: '提交模拟委托' }) as HTMLButtonElement
+    expect(btn.disabled).toBe(true)
+    expect(screen.getByText(/限价须为 0（市价）或正数/)).toBeTruthy()
+    fireEvent.click(btn)
+    expect(placeMutate).not.toHaveBeenCalled()
+  })
+
+  it('清除停手标记需二次确认', () => {
+    const { saveMutate } = install(pausedAcc)
+    render(<RealTrading />)
+    fireEvent.click(screen.getByRole('button', { name: '清除停手标记' }))
+    expect(saveMutate).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: /确认清除/ }))
+    expect(saveMutate).toHaveBeenCalledWith(
+      { clear_risk_pause: true },
+      expect.objectContaining({ onSettled: expect.any(Function) }),
+    )
   })
 
   it('持仓与订单流水正常渲染', () => {

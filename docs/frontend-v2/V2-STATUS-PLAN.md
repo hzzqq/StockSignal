@@ -1799,3 +1799,21 @@ A 批已把「后端已有写端点」整批接进 v2；本批只做此前登记
 
 - `CondOrders.test.tsx` 6→10 例、`RealTrading.test.tsx` 7→8 例；全量 `vitest run` **196 文件 / 1523 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 323.60 kB / gzip 102.70 kB。
 - 未改后端实盘风控与订单流水；后端 `execute_order` 仍强制交易时段/单笔上限/亏损停手。
+
+## 55. v2 缺陷巡检 P2 修复（2026-12-06）
+
+> 继 P1 三项真实资金安全修复后，按优先级修 6 个 P2 缺陷（含 1 个后端配置安全、1 个 K 线指标缺口口径）。
+
+### 55.1 交付内容
+
+- **券商密码占位符不再入库**：`PUT /api/trade/account` 合并配置时，前端回传的全 `*` 占位符若旧配置无对应字段则直接丢弃，绝不把 `******` 当真实密码保存；旧配置已有密码时仍沿用。新增后端 2 例。
+- **分析任务轮询超时放宽**：`scoreTask` 总时长 60s → 180s，避免冷启动/取数慢的正常任务被误判超时。
+- **轮询抗瞬时抖动**：单次 `GET /api/tasks/<id>` 失败不再立即终止，连续失败 3 次才报错；中间保留轮询态并展示重试次数。
+- **MACD/KDJ 缺口口径**：只取尾部连续有效段计算，历史单点缺口不再让整块指标置空；缺口落在所需窗口内仍返回 null，不跨缺口臆造。
+- **手动下单负价**：限价为负/非数值时禁用提交并提示，不再静默回落成市价单。
+- **清除停手标记二次确认**：「清除停手标记」改为两步点击，确认后才调用 `clear_risk_pause`，并带取消。
+
+### 55.2 验收
+
+- `RealTrading.test.tsx` 8→10 例、`QuantIndicatorPanel.test.tsx` 9→11 例、`DeepView.test.tsx` 3→4 例；后端 `test_trade_broker.py` 16→18 例。全量 `vitest run` **196 文件 / 1528 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 323.60 kB / gzip 102.71 kB。
+- 未改真实下单风控与订单流水语义；`execute_order` 仍强制交易时段/单笔上限/亏损停手。

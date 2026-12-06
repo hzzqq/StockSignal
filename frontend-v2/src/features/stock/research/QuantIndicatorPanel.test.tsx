@@ -74,6 +74,25 @@ describe('computeQuantIndicators · 原始指标纯函数', () => {
     expect(qi.boll).toBeNull()
   })
 
+  it('历史单点缺口在窗口外 → 不影响尾部指标，也不整块置空', () => {
+    const bars = rising()
+    bars[3] = { ...bars[3], close: null } // 距末尾第 26 根，落在尾部连续段之外
+    const qi = computeQuantIndicators(bars)
+    expect(qi.macd).not.toBeNull() // 尾部连续 26 根正好够 MACD
+    expect(qi.kdj).not.toBeNull()
+    expect(qi.rsi).not.toBeNull()
+    expect(qi.boll).not.toBeNull()
+    expect(qi.sampleCount).toBe(30)
+  })
+
+  it('缺口落在所需窗口内 → 该指标为 null，不跨缺口', () => {
+    const bars = rising()
+    bars[10] = { ...bars[10], close: null } // 距末尾第 19 根
+    const qi = computeQuantIndicators(bars)
+    expect(qi.macd).toBeNull() // 尾部有效段 19 < 26
+    expect(qi.kdj).not.toBeNull() // 尾部有效段 19 ≥ 9
+  })
+
   it('入参倒序也按 date 升序计算，结果与升序一致', () => {
     const asc = rising()
     const desc = [...asc].reverse()

@@ -23,9 +23,13 @@ import { apiMutate } from '@/api/write'
  * 刷新页面后内存态清空属可接受（结果可在服务端 task 缓存内重查，不造假分）。
  */
 
-// ───────────── 轮询节奏（默认 1.5s / 上限 60s；测试可用 setPollTiming 加速）─────────────
+// ───────────── 轮询节奏（默认 1.5s / 上限 180s；测试可用 setPollTiming 加速）─────────────
 let POLL_INTERVAL_MS = 1500
-let POLL_TIMEOUT_MS = 60_000
+// analysis 任务在冷启动/取数慢时可能远超 1 分钟，60s 会把正常任务误判超时。
+let POLL_TIMEOUT_MS = 180_000
+
+/** 连续轮询失败达到该次数才终止；单次网络抖动不应误杀仍在跑的任务。 */
+const MAX_POLL_FAILURES = 3
 
 /** 仅测试用：调整轮询间隔与总时长上限。生产代码不得调用。 */
 export function setPollTiming(intervalMs: number, timeoutMs: number): void {
@@ -281,14 +285,25 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** 模块级轮询循环：与组件生命周期完全解耦，切页不打断。 */
 async function pollLoop(code: string, taskId: string, startedAt: number): Promise<void> {
+  let failures = 0
   while (Date.now() - startedAt < POLL_TIMEOUT_MS) {
     await sleep(POLL_INTERVAL_MS)
     let raw: unknown
     try {
       raw = await apiFetch<unknown>(`/tasks/${encodeURIComponent(taskId)}`)
+      failures = 0
     } catch (e) {
-      patchState(code, { phase: 'error', error: `轮询任务状态失败：${errMsg(e)}` })
-      return
+      failures += 1
+      if (failures >= MAX_POLL_FAILURES) {
+        patchState(code, {
+          phase: 'error',
+          error: `轮询任务状态连续失败 ${failures} 次：${errMsg(e)}`,
+        })
+        return
+      }
+      // 瞬时网络抖动：保留轮询态，下一拍重试，如实展示重试计数。
+      patchState(code, { phase: 'polling', stage: `状态轮询失败（第 ${failures} 次），正在重试…` })
+      continue
     }
     const parsed = TaskStatusSchema.safeParse(raw)
     if (!parsed.success) {

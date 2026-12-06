@@ -38,6 +38,7 @@ from backend.broker import (
 )
 from backend.broker.base import OrderResult
 from backend.conditional_engine import evaluate_order, scan_and_execute
+from backend.auth.service import issue_token
 
 
 @pytest.fixture
@@ -280,3 +281,49 @@ def test_scan_and_execute_fills_conditional(app, monkeypatch):
         # 模拟账本应已建仓
         pos = RealPosition.query.filter_by(user_id=acc.user_id, stock_code="600900").first()
         assert pos and pos.quantity == 100
+
+
+# ================================================================== 7) 账户密码占位符
+def _auth_headers(app):
+    with app.app_context():
+        u = User.query.filter_by(username="trader").first()
+        tok = issue_token(u)
+    return {"Authorization": f"Bearer {tok}"}
+
+
+def test_account_update_drops_placeholder_password_without_old(app):
+    """首次保存前端回传 ****** → 直接丢弃，不把占位符当真实密码写库。"""
+    client = app.test_client()
+    resp = client.put(
+        "/api/trade/account",
+        json={"broker_type": "easytrader",
+              "broker_config": {"use": "ths", "exe_path": "C:/x.exe", "password": "******"}},
+        headers=_auth_headers(app),
+    )
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        cfg = acc.config_dict()
+        assert cfg.get("use") == "ths"
+        assert "password" not in cfg
+
+
+def test_account_update_keeps_old_password_on_placeholder(app):
+    """已保存密码 + 前端回传 ****** → 沿用旧密码，不覆盖成占位符。"""
+    with app.app_context():
+        acc = RealAccount(
+            user_id=app.config["_uid"], broker_type="easytrader",
+            broker_config='{"use":"ths","exe_path":"C:/x.exe","password":"secret"}',
+        )
+        db.session.add(acc)
+        db.session.commit()
+    client = app.test_client()
+    resp = client.put(
+        "/api/trade/account",
+        json={"broker_config": {"use": "ths", "exe_path": "C:/x.exe", "password": "******"}},
+        headers=_auth_headers(app),
+    )
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        assert acc.config_dict().get("password") == "secret"
