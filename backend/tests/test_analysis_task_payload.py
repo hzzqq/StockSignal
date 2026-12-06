@@ -47,3 +47,25 @@ def test_handle_analysis_include_df_false_strips_df(monkeypatch):
     out = worker._handle_analysis({"ticker": "600519", "include_df": False})
     assert out["composite"] == 60
     assert "df" not in out
+
+
+def test_handle_analysis_include_df_false_does_not_mutate_cached_source(monkeypatch):
+    """include_df=False 不得原地 pop 污染 run_analysis 的 TTL 缓存对象。
+
+    真实故障链：run_analysis 把 result 同一 dict 放进 _ANALYSIS_CACHE；
+    若 handler 直接 pop('df')，90 秒内 v1 默认请求会拿到无 df 结果并 KeyError。
+    """
+    import modules.analysis_engine as ae
+    import modules.fetcher as fetcher_mod
+
+    shared = {"ticker": "600519", "composite": 60, "df": [{"date": "2026-01-01"}]}
+    monkeypatch.setattr(ae, "run_analysis", lambda ticker, fetcher=None: shared)
+    monkeypatch.setattr(fetcher_mod, "StockFetcher", lambda: object())
+
+    stripped = worker._handle_analysis({"ticker": "600519", "include_df": False})
+    assert "df" not in stripped
+    # 源对象（模拟 TTL 缓存里的那份）必须保持完整
+    assert "df" in shared
+    # 随后 v1 默认请求仍能拿到 df
+    full = worker._handle_analysis({"ticker": "600519"})
+    assert "df" in full

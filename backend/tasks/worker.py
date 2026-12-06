@@ -330,7 +330,9 @@ def _handle_analysis(payload: Dict[str, Any]) -> Dict[str, Any]:  # noqa: UP006
     fetcher = StockFetcher()
     result = run_analysis(ticker, fetcher=fetcher)
     if payload.get("include_df") is False and isinstance(result, dict):
-        result.pop("df", None)
+        # 必须返回副本：run_analysis 会把同一 dict 放进 90s TTL 缓存，
+        # 直接 pop 会污染缓存，导致随后 v1 默认请求拿到没有 df 的结果。
+        result = {k: v for k, v in result.items() if k != "df"}
     return result
 
 
