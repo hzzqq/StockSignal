@@ -55,6 +55,45 @@ def _is_masked_value(value: object) -> bool:
     return bool(s) and set(s) == {"*"}
 
 
+def _merge_password_fields(incoming: dict, old: dict) -> dict:
+    """处理密码类字段的占位符/保留/清除，返回新配置 dict。
+
+    规则（仅密码类字段，键名大小写不敏感）：
+      - 缺省未传 → 沿用旧真实值，避免局部更新把已存密码丢掉；
+      - 全 * 占位符（******）→ 沿用旧真实值，旧无 / 旧也是占位符则删除；
+      - 空串 / null → 显式清除；
+      - 其它值 → 视为新密码。
+    非密码字段按传入值替换；嵌套 dict 递归处理。
+    """
+    old_by_lower = {str(k).lower(): v for k, v in old.items()}
+    merged = dict(incoming)
+    handled: set[str] = set()
+    for k, v in list(merged.items()):
+        old_val = old_by_lower.get(str(k).lower())
+        if isinstance(v, dict):
+            merged[k] = _merge_password_fields(v, old_val if isinstance(old_val, dict) else {})
+        elif _is_password_key(k):
+            # 本请求显式出现的密码字段一律标记为「已处理」，避免下面的兜底又把旧值带回来。
+            handled.add(str(k).lower())
+            if v is None or v == "":
+                merged.pop(k, None)
+            elif _is_masked_value(v):
+                if old_val is not None and not _is_masked_value(old_val):
+                    merged[k] = old_val
+                else:
+                    merged.pop(k, None)
+
+    for old_k, old_v in old.items():
+        if isinstance(old_v, dict) or not _is_password_key(old_k):
+            continue
+        if str(old_k).lower() in handled:
+            continue
+        if old_v is None or old_v == "" or _is_masked_value(old_v):
+            continue
+        merged[old_k] = old_v
+    return merged
+
+
 def _get_or_create_account(user_id: int) -> RealAccount:
     acc = RealAccount.query.filter_by(user_id=user_id).first()
     if acc is None:
@@ -85,24 +124,14 @@ def trade_account_update():
         acc.broker_type = bt
     if "broker_config" in data:
         cfg = data.get("broker_config")
-        if cfg is not None and not isinstance(cfg, dict):
+        if cfg is None:
+            # 显式 null = 不修改：避免把含密码的券商配置误清空（要清空请传 {}）。
+            pass
+        elif not isinstance(cfg, dict):
             return fail(message="broker_config 须为对象", code="invalid_param", http_status=400)
-        # 密码占位符处理：前端把已保存密码回传成 ****** 表示「不修改」。
-        # 仅对密码类字段生效（与 to_dict 脱敏口径一致）：
-        #  - 旧配置有真实密码 → 沿用旧值（键名大小写不敏感）；
-        #  - 旧配置没有、或旧值本身也是占位符 → 丢弃，绝不把 ****** 入库。
-        old = acc.config_dict()
-        old_by_lower = {str(k).lower(): v for k, v in old.items()}
-        merged = dict(cfg or {})
-        for k, v in list(merged.items()):
-            if not _is_password_key(k) or not _is_masked_value(v):
-                continue
-            old_val = old_by_lower.get(str(k).lower())
-            if old_val is not None and not _is_masked_value(old_val):
-                merged[k] = old_val
-            else:
-                merged.pop(k, None)
-        acc.broker_config = json.dumps(merged, ensure_ascii=False)
+        else:
+            acc.broker_config = json.dumps(
+                _merge_password_fields(cfg, acc.config_dict()), ensure_ascii=False)
     if "live_mode" in data:
         raw_live = data.get("live_mode")
         # 严格布尔：拒绝字符串 "false"/"true" 等被 bool() 误判（"false" 真值会开启实盘）。

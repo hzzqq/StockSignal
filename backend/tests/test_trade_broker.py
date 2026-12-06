@@ -387,6 +387,96 @@ def test_account_update_password_key_case_insensitive(app):
         assert "Password" not in cfg
 
 
+# ================================================================== 7b) 密码占位符边界
+def test_account_update_null_config_keeps_password(app):
+    """broker_config 显式 null = 不修改，不得清空含密码的配置。"""
+    with app.app_context():
+        db.session.add(RealAccount(
+            user_id=app.config["_uid"], broker_type="easytrader",
+            broker_config='{"use":"ths","exe_path":"C:/x.exe","password":"secret"}',
+        ))
+        db.session.commit()
+    client = app.test_client()
+    resp = client.put("/api/trade/account", json={"broker_config": None},
+                      headers=_auth_headers(app))
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        cfg = acc.config_dict()
+        assert cfg.get("password") == "secret"
+        assert cfg.get("use") == "ths"
+
+
+def test_account_update_partial_config_keeps_password(app):
+    """只传部分字段（不带 password）时，旧密码保留，不因整体替换而丢失。"""
+    with app.app_context():
+        db.session.add(RealAccount(
+            user_id=app.config["_uid"], broker_type="easytrader",
+            broker_config='{"use":"ths","exe_path":"C:/x.exe","password":"secret"}',
+        ))
+        db.session.commit()
+    client = app.test_client()
+    resp = client.put("/api/trade/account",
+                      json={"broker_config": {"use": "universal"}},
+                      headers=_auth_headers(app))
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        cfg = acc.config_dict()
+        assert cfg.get("use") == "universal"
+        assert cfg.get("password") == "secret"
+        assert "exe_path" not in cfg  # 非密码字段仍按替换语义
+
+
+def test_account_update_empty_or_null_password_clears(app):
+    """空串 / null 是显式清除，不能把旧密码带回来。"""
+    client = app.test_client()
+    with app.app_context():
+        db.session.add(RealAccount(
+            user_id=app.config["_uid"], broker_type="easytrader",
+            broker_config='{"use":"ths","password":"secret"}',
+        ))
+        db.session.commit()
+    r1 = client.put("/api/trade/account",
+                    json={"broker_config": {"use": "ths", "password": ""}},
+                    headers=_auth_headers(app))
+    assert r1.status_code == 200, r1.get_data(as_text=True)
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        assert "password" not in acc.config_dict()
+    client.put("/api/trade/account",
+               json={"broker_config": {"password": "secret2"}},
+               headers=_auth_headers(app))
+    client.put("/api/trade/account",
+               json={"broker_config": {"password": None}},
+               headers=_auth_headers(app))
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        assert "password" not in acc.config_dict()
+
+
+def test_account_update_nested_password_placeholder(app):
+    """嵌套配置里的 ****** 也要识别，不能把占位符当真实密码存进嵌套结构。"""
+    with app.app_context():
+        db.session.add(RealAccount(
+            user_id=app.config["_uid"], broker_type="easytrader",
+            broker_config='{"auth":{"user":"u1","password":"secret"}}',
+        ))
+        db.session.commit()
+    client = app.test_client()
+    resp = client.put(
+        "/api/trade/account",
+        json={"broker_config": {"auth": {"user": "u2", "password": "******"}}},
+        headers=_auth_headers(app),
+    )
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        auth = acc.config_dict()["auth"]
+        assert auth["user"] == "u2"
+        assert auth["password"] == "secret"
+
+
 # ================================================================== 8) 输入校验（实盘安全）
 def _in_window(monkeypatch):
     monkeypatch.setattr("backend.broker._now_bj",
