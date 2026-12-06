@@ -36,12 +36,17 @@ const pending = {
   last_checked_at: null, created_at: null,
 }
 
-function install(over: Record<string, unknown> = {}) {
+function install(over: Record<string, unknown> = {}, accOver: Record<string, unknown> = {}) {
   const createMutate = vi.fn()
   const toggleMutate = vi.fn()
   const deleteMutate = vi.fn()
   const scanMutate = vi.fn()
-  mAcc.mockReturnValue(asState({ data: { live_mode: false, broker_type: 'sim' } }))
+  mAcc.mockReturnValue(asState({
+    data: { live_mode: false, broker_type: 'sim' },
+    isLoading: false,
+    isError: false,
+    ...accOver,
+  }))
   mList.mockReturnValue(asState({ data: [pending], isLoading: false, isError: false, ...over }))
   mCreate.mockReturnValue(asState({ mutate: createMutate, isPending: false, error: null, data: null }))
   mToggle.mockReturnValue(asState({ mutate: toggleMutate, isPending: false, error: null }))
@@ -105,9 +110,57 @@ describe('CondOrders · 页面', () => {
   })
 
   it('实盘账户显示真实资金警告', () => {
-    install()
-    mAcc.mockReturnValue(asState({ data: { live_mode: true, broker_type: 'qmt' } }))
+    install({}, { data: { live_mode: true, broker_type: 'qmt' } })
     render(<CondOrders />)
     expect(screen.getByText(/当前为实盘，将触发真实资金委托/)).toBeTruthy()
+  })
+
+  it('实盘创建条件单必须先勾选确认，改字段后自动失效', () => {
+    const { createMutate } = install({}, { data: { live_mode: true, broker_type: 'qmt' } })
+    render(<CondOrders />)
+    const btn = screen.getByRole('button', { name: '创建条件单' }) as HTMLButtonElement
+    expect(btn.disabled).toBe(true)
+
+    fireEvent.click(screen.getByLabelText(/我确认这是实盘条件单/))
+    expect(btn.disabled).toBe(false)
+
+    // 改数量 → 确认签名变化，自动取消勾选并重新禁用
+    fireEvent.change(screen.getByLabelText(/数量/), { target: { value: '200' } })
+    expect(btn.disabled).toBe(true)
+    expect((screen.getByLabelText(/我确认这是实盘条件单/) as HTMLInputElement).checked).toBe(false)
+
+    fireEvent.click(screen.getByLabelText(/我确认这是实盘条件单/))
+    fireEvent.click(btn)
+    expect(createMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: 200 }),
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    )
+  })
+
+  it('账户未就绪时不谎报模拟，创建与扫描均禁用', () => {
+    install({}, { data: undefined, isLoading: false, isError: false })
+    render(<CondOrders />)
+    expect(screen.getByText(/账户模式未知/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: '创建条件单' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: '立即扫描一轮' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('账户加载失败同样禁用并提示，不显示模拟账本', () => {
+    install({}, { data: undefined, isError: true, error: new Error('account down') })
+    render(<CondOrders />)
+    expect(screen.getByText(/账户模式加载失败/)).toBeTruthy()
+    expect(screen.queryByText(/当前为模拟账本/)).toBeNull()
+    expect((screen.getByRole('button', { name: '创建条件单' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('实盘手动扫描需二次点击确认', () => {
+    const { scanMutate } = install({}, { data: { live_mode: true, broker_type: 'qmt' } })
+    render(<CondOrders />)
+    fireEvent.click(screen.getByRole('button', { name: '立即扫描一轮' }))
+    expect(scanMutate).not.toHaveBeenCalled()
+    expect(screen.getByText(/再次点击将立即扫描/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /确认扫描/ }))
+    expect(scanMutate).toHaveBeenCalled()
   })
 })

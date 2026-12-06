@@ -272,20 +272,27 @@ function OrderForm({ acc }: { acc: RealAccount }) {
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
   const [quantity, setQuantity] = useState(100)
   const [price, setPrice] = useState<number>(0)
-  const [confirmLive, setConfirmLive] = useState(false)
+  const [confirmedSig, setConfirmedSig] = useState<string | null>(null)
 
   const isLive = acc.live_mode && acc.broker_type !== 'sim'
   const codeOk = /^\d{6}$/.test(code.trim())
   const qtyOk = Number.isInteger(quantity) && quantity > 0 && quantity % 100 === 0
-  const canSubmit = codeOk && qtyOk && (!isLive || confirmLive) && !place.isPending
+  // 确认签名含账户模式与全部下单字段：改代码/方向/数量/价格或账户模式后自动失效。
+  const formSig = `${isLive}|${code.trim()}|${side}|${quantity}|${price}`
+  const liveConfirmed = isLive && confirmedSig === formSig
+  const canSubmit = codeOk && qtyOk && (!isLive || liveConfirmed) && !place.isPending
 
   const submit = () => {
-    place.mutate({
-      stock_code: code.trim(),
-      side,
-      quantity,
-      price: price > 0 ? price : null,
-    })
+    if (!canSubmit) return
+    place.mutate(
+      {
+        stock_code: code.trim(),
+        side,
+        quantity,
+        price: price > 0 ? price : null,
+      },
+      { onSuccess: () => setConfirmedSig(null) },
+    )
   }
 
   return (
@@ -319,7 +326,11 @@ function OrderForm({ acc }: { acc: RealAccount }) {
       </div>
       {isLive && (
         <label className="mt-3 flex items-center gap-2 text-label text-sf-warn">
-          <input type="checkbox" checked={confirmLive} onChange={(e) => setConfirmLive(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={liveConfirmed}
+            onChange={(e) => setConfirmedSig(e.target.checked ? formSig : null)}
+          />
           我确认这是真实资金下单，并已核对代码/方向/数量/价格
         </label>
       )}

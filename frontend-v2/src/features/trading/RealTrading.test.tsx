@@ -87,18 +87,32 @@ describe('RealTrading · 页面', () => {
     fireEvent.click(screen.getByLabelText(/我确认这是真实资金下单/))
     expect(btn.disabled).toBe(false)
     fireEvent.click(btn)
-    expect(placeMutate).toHaveBeenCalledWith({
-      stock_code: '600519', side: 'buy', quantity: 100, price: null,
-    })
+    expect(placeMutate).toHaveBeenCalledWith(
+      { stock_code: '600519', side: 'buy', quantity: 100, price: null },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    )
+  })
+
+  it('live 下单改字段后确认自动失效，必须重新勾选', () => {
+    install(liveAcc)
+    render(<RealTrading />)
+    const btn = screen.getByRole('button', { name: '提交真实委托' }) as HTMLButtonElement
+    fireEvent.click(screen.getByLabelText(/我确认这是真实资金下单/))
+    expect(btn.disabled).toBe(false)
+
+    fireEvent.change(screen.getByLabelText(/股票代码/), { target: { value: '600000' } })
+    expect(btn.disabled).toBe(true)
+    expect((screen.getByLabelText(/我确认这是真实资金下单/) as HTMLInputElement).checked).toBe(false)
   })
 
   it('sim 下单直接提交正确 payload', () => {
     const { placeMutate } = install(simAcc)
     render(<RealTrading />)
     fireEvent.click(screen.getByRole('button', { name: '提交模拟委托' }))
-    expect(placeMutate).toHaveBeenCalledWith({
-      stock_code: '600519', side: 'buy', quantity: 100, price: null,
-    })
+    expect(placeMutate).toHaveBeenCalledWith(
+      { stock_code: '600519', side: 'buy', quantity: 100, price: null },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    )
   })
 
   it('保存配置提交当前券商参数（sim 不带 broker_config）', () => {

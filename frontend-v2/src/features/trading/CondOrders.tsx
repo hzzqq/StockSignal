@@ -52,17 +52,29 @@ export function CondOrders() {
   const [confirmPct, setConfirmPct] = useState(0)
   const [quantity, setQuantity] = useState(100)
   const [expireDate, setExpireDate] = useState('')
+  const [confirmedCreateSig, setConfirmedCreateSig] = useState<string | null>(null)
+  const [scanArmedSig, setScanArmedSig] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState<number | null>(null)
 
-  const isLive = !!acc.data && acc.data.live_mode && acc.data.broker_type !== 'sim'
+  const accData = acc.data ?? null
+  const accountReady = accData !== null
+  const isLive = accData !== null && accData.live_mode === true && accData.broker_type !== 'sim'
+  const accountLoading = !!acc.isLoading
+  const accountError = !!acc.isError
+  const accountSig = `${isLive}|${accData?.broker_type ?? ''}|${accData?.live_mode ?? ''}`
   const codeOk = /^\d{6}$/.test(code.trim())
   const qtyOk = Number.isInteger(quantity) && quantity > 0 && quantity % 100 === 0
   const paramOk = triggerType === 'margin_stock' || triggerType === 'margin_market'
     ? threshold > 0
     : confirmPct >= 0
-  const canCreate = codeOk && qtyOk && paramOk && !create.isPending
+  // 确认签名包含账户模式与全部下单字段：任一字段或模式变化都会自动失效，无需手动重置。
+  const formSig = `${accountSig}|${code.trim()}|${triggerType}|${action}|${threshold}|${confirmPct}|${quantity}|${expireDate.trim()}`
+  const createConfirmed = isLive && confirmedCreateSig === formSig
+  const canCreate = accountReady && codeOk && qtyOk && paramOk && (!isLive || createConfirmed) && !create.isPending
+  const scanArmed = isLive && scanArmedSig === accountSig
 
   const submit = () => {
+    if (!canCreate) return
     const params: Record<string, number> = triggerType === 'margin_stock' || triggerType === 'margin_market'
       ? { threshold }
       : { confirm_pct: confirmPct }
@@ -75,8 +87,17 @@ export function CondOrders() {
         quantity,
         expire_date: expireDate.trim() || null,
       },
-      { onSuccess: () => setCode('600519') },
+      { onSuccess: () => { setCode('600519'); setConfirmedCreateSig(null) } },
     )
+  }
+
+  const runScan = () => {
+    if (!accountReady) return
+    if (isLive && !scanArmed) {
+      setScanArmedSig(accountSig)
+      return
+    }
+    scan.mutate(undefined, { onSettled: () => setScanArmedSig(null) })
   }
 
   return (
@@ -88,7 +109,15 @@ export function CondOrders() {
         </span>
       </div>
       <div role="alert" className="rounded-tile border border-sf-warn bg-sf-surface px-3 py-2 text-body text-sf-warn">
-        ⚠️ 触发后按账户当前模式下单：{isLive ? '当前为实盘，将触发真实资金委托。' : '当前为模拟账本，仅虚拟撮合。'}
+        {accountLoading
+          ? '账户模式加载中：暂不能创建或扫描条件单。'
+          : accountError
+            ? '账户模式加载失败：为避免误判模拟/实盘，暂不能创建或扫描条件单。'
+            : !accountReady
+              ? '账户模式未知：暂不能创建或扫描条件单，请先到「实盘交易」确认账户。'
+              : isLive
+                ? '当前为实盘，将触发真实资金委托。'
+                : '当前为模拟账本，仅虚拟撮合。'}
         条件单创建后由后台调度器在交易时段自动扫描。
       </div>
 
@@ -144,6 +173,16 @@ export function CondOrders() {
         {!codeOk && <div className="mt-1 text-label text-sf-warn">股票代码须为 6 位数字。</div>}
         {!qtyOk && <div className="mt-1 text-label text-sf-warn">数量须为 100 的正整数倍。</div>}
         {!paramOk && <div className="mt-1 text-label text-sf-warn">阈值须为正数。</div>}
+        {isLive && (
+          <label className="mt-3 flex items-center gap-2 text-label text-sf-warn">
+            <input
+              type="checkbox"
+              checked={createConfirmed}
+              onChange={(e) => setConfirmedCreateSig(e.target.checked ? formSig : null)}
+            />
+            我确认这是实盘条件单，触发后将用真实资金下单
+          </label>
+        )}
         <button type="button" onClick={submit} disabled={!canCreate}
           className="mt-3 rounded-tile border border-sf-accent bg-sf-surface-2 px-4 py-1.5 text-body text-sf-ink hover:border-sf-accent disabled:opacity-50">
           {create.isPending ? '创建中…' : '创建条件单'}
@@ -154,10 +193,15 @@ export function CondOrders() {
 
       <Card title="条件单列表">
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <button type="button" onClick={() => scan.mutate()} disabled={scan.isPending}
+          <button type="button" onClick={runScan} disabled={!accountReady || scan.isPending}
             className="rounded-tile border border-sf-line px-3 py-1.5 text-body text-sf-ink-2 hover:border-sf-accent disabled:opacity-50">
-            {scan.isPending ? '扫描中…' : '立即扫描一轮'}
+            {scan.isPending ? '扫描中…' : scanArmed ? '确认扫描（实盘将触发真实委托）' : '立即扫描一轮'}
           </button>
+          {scanArmed && (
+            <span role="status" className="text-label text-sf-warn">
+              再次点击将立即扫描；实盘账户可能触发真实委托。
+            </span>
+          )}
           <span className="text-label text-sf-ink-3">
             调度器交易时段自动扫描；手动扫描会立即检查全部待触发条件单。
           </span>

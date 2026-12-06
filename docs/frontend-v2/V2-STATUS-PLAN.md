@@ -1783,3 +1783,19 @@ A 批已把「后端已有写端点」整批接进 v2；本批只做此前登记
 
 - 新增 `DeepView.test.tsx` 3 例（提交 include_df:false + 成功渲染、失败如实报错、缺可选键元信息卡不渲染）+ 后端 payload 2 例；全量 `vitest run` **196 文件 / 1518 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 323.60 kB / gzip 102.69 kB。
 - `v2Mapping` 20/24 note 与 backlog 已移除 DeepView 豁免，标记为完整迁移。
+
+## 54. v2 真实资金安全 P1 修复（2026-12-06）
+
+> 全量缺陷巡检后优先修 3 个真实资金安全项。
+
+### 54.1 交付内容
+
+- **条件单账户态诚实**：`CondOrders` 不再在 `acc.data` 缺失时谎报「模拟账本」。加载中/加载失败/未知分别提示，并禁用创建与扫描；只有明确 `live_mode=false` 才显示模拟。
+- **实盘创建二次确认**：live 模式下创建条件单必须勾选「我确认这是实盘条件单，触发后将用真实资金下单」；确认签名包含账户模式与全部表单字段，改任一字段自动失效。
+- **实盘手动扫描二次确认**：live 模式下「立即扫描一轮」改为两步点击，第二步才真正调用扫描，并提示可能触发真实委托；账户模式变化自动解除待确认态。
+- **手动下单确认失效**：`RealTrading` 的 live 确认改为签名匹配，改代码/方向/数量/价格或账户模式后自动取消勾选并禁用提交。
+
+### 54.2 验收
+
+- `CondOrders.test.tsx` 6→10 例、`RealTrading.test.tsx` 7→8 例；全量 `vitest run` **196 文件 / 1523 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 323.60 kB / gzip 102.70 kB。
+- 未改后端实盘风控与订单流水；后端 `execute_order` 仍强制交易时段/单笔上限/亏损停手。
