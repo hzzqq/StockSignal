@@ -40,6 +40,20 @@ _BROKER_TYPES = ("sim", "qmt", "easytrader")
 _TRIGGER_TYPES = ("margin_stock", "margin_market", "ma5_break_up", "ma5_break_down")
 
 
+def _is_password_key(key: object) -> bool:
+    """与 RealAccount.to_dict 的脱敏口径一致：key 含 pass/pwd 视为密码类字段。"""
+    k = str(key).lower()
+    return "pass" in k or "pwd" in k
+
+
+def _is_masked_value(value: object) -> bool:
+    """前端脱敏占位符：去掉首尾空白后全部是 *（如 ******）。"""
+    if not isinstance(value, str):
+        return False
+    s = value.strip()
+    return bool(s) and set(s) == {"*"}
+
+
 def _get_or_create_account(user_id: int) -> RealAccount:
     acc = RealAccount.query.filter_by(user_id=user_id).first()
     if acc is None:
@@ -72,17 +86,21 @@ def trade_account_update():
         cfg = data.get("broker_config")
         if cfg is not None and not isinstance(cfg, dict):
             return fail(message="broker_config 须为对象", code="invalid_param", http_status=400)
-        # 保留旧密码：前端传 ****** 时不覆盖。
-        # 若旧配置里本就没有该字段（首次保存），占位符必须丢弃，
-        # 绝不把 ****** 当成真实密码写进券商配置。
+        # 密码占位符处理：前端把已保存密码回传成 ****** 表示「不修改」。
+        # 仅对密码类字段生效（与 to_dict 脱敏口径一致）：
+        #  - 旧配置有真实密码 → 沿用旧值（键名大小写不敏感）；
+        #  - 旧配置没有、或旧值本身也是占位符 → 丢弃，绝不把 ****** 入库。
         old = acc.config_dict()
+        old_by_lower = {str(k).lower(): v for k, v in old.items()}
         merged = dict(cfg or {})
         for k, v in list(merged.items()):
-            if isinstance(v, str) and v and v.strip("*") == "":
-                if k in old:
-                    merged[k] = old[k]
-                else:
-                    merged.pop(k, None)
+            if not _is_password_key(k) or not _is_masked_value(v):
+                continue
+            old_val = old_by_lower.get(str(k).lower())
+            if old_val is not None and not _is_masked_value(old_val):
+                merged[k] = old_val
+            else:
+                merged.pop(k, None)
         acc.broker_config = json.dumps(merged, ensure_ascii=False)
     if "live_mode" in data:
         live = bool(data.get("live_mode"))

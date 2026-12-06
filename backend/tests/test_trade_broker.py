@@ -327,3 +327,61 @@ def test_account_update_keeps_old_password_on_placeholder(app):
     with app.app_context():
         acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
         assert acc.config_dict().get("password") == "secret"
+
+
+def test_account_update_drops_legacy_placeholder_password(app):
+    """旧配置本身已写成 ******（历史脏数据）→ 再次回传占位符时清除，不继续认假值。"""
+    with app.app_context():
+        acc = RealAccount(
+            user_id=app.config["_uid"], broker_type="easytrader",
+            broker_config='{"use":"ths","exe_path":"C:/x.exe","password":"******"}',
+        )
+        db.session.add(acc)
+        db.session.commit()
+    client = app.test_client()
+    resp = client.put(
+        "/api/trade/account",
+        json={"broker_config": {"use": "ths", "exe_path": "C:/x.exe", "password": "******"}},
+        headers=_auth_headers(app),
+    )
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        assert "password" not in acc.config_dict()
+
+
+def test_account_update_keeps_non_password_asterisk_value(app):
+    """非密码字段即便是全 * 也照常保存（占位符只针对密码类字段）。"""
+    client = app.test_client()
+    resp = client.put(
+        "/api/trade/account",
+        json={"broker_config": {"qmt_path": "C:/QMT", "account_id": "******"}},
+        headers=_auth_headers(app),
+    )
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        assert acc.config_dict().get("account_id") == "******"
+
+
+def test_account_update_password_key_case_insensitive(app):
+    """旧键名大小写不同（Password）也能沿用真实密码，与脱敏口径保持一致。"""
+    with app.app_context():
+        acc = RealAccount(
+            user_id=app.config["_uid"], broker_type="easytrader",
+            broker_config='{"use":"ths","exe_path":"C:/x.exe","Password":"secret"}',
+        )
+        db.session.add(acc)
+        db.session.commit()
+    client = app.test_client()
+    resp = client.put(
+        "/api/trade/account",
+        json={"broker_config": {"use": "ths", "exe_path": "C:/x.exe", "password": "******"}},
+        headers=_auth_headers(app),
+    )
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        cfg = acc.config_dict()
+        assert cfg.get("password") == "secret"
+        assert "Password" not in cfg
