@@ -74,9 +74,11 @@ function AnalysisMeta({ code }: { code: string }) {
   ).filter(([, v]) => typeof v === 'string' && v.trim() !== '') as Array<[string, string]>
   const quotes: Array<[string, number | null | undefined]> = [
     ['昨收', r.prev_close],
+    ['行情昨收', r.q_prev],
     ['今开', r.q_open],
     ['今日最高', r.q_high],
     ['今日最低', r.q_low],
+    ['昨日成交量', r.vol_prev],
   ]
   const hasQuote = quotes.some(([, v]) => typeof v === 'number')
   const warnings = r._warnings ?? []

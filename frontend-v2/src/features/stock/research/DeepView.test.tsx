@@ -69,6 +69,9 @@ describe('DeepView · 56 键异步深度分析', () => {
     expect(screen.getByText('74.2')).toBeTruthy()
     expect(screen.getAllByText(/白酒/).length).toBeGreaterThan(0)
     expect(screen.getAllByText('1502.50').length).toBeGreaterThan(0)
+    expect(screen.getByText('行情昨收')).toBeTruthy()
+    expect(screen.getByText('昨日成交量')).toBeTruthy()
+    expect(screen.getByText('28000')).toBeTruthy()
     expect(submitted).toEqual({
       type: 'analysis',
       payload: { ticker: '600519', include_df: false },
