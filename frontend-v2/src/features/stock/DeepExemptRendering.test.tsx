@@ -7,13 +7,11 @@ import type { ResearchDeep } from '@/api/schemas/stock'
 /**
  * 「深度分析」tab 诚实红线守卫。
  *
- * deep_analysis_available=false 只表示「旧版 56 键 analysis_engine 异步分析未接入」，
- * 不得借此把后端已如实返回的轻量同步技术字段（price/pe_ttm/market_cap/ma5/...）
- * 全部藏掉。正确行为：真实字段表照常在前，诚实说明追加在后；缺源 null 显示「—」不补 0。
+ * 2026-12-06 起 56 键异步深度分析已由下方 /tasks type=analysis 任务承接，
+ * DeepBody 只负责同步 research-deep 技术字段：有字段就渲染，没字段就诚实空态；
+ * 不再显示「V2 暂未接入」豁免文案；缺源 null 显示「—」不补 0。
  */
-const EXEMPT_NOTE = '56 键深度分析（旧版 analysis_engine 异步任务）V2 暂未接入，可走 /legacy 查看旧版'
-
-/** 真后端 research-deep(600519) 的形态：有技术字段 + 诚实标注未接入 + 两处 null。 */
+// 真后端 research-deep(600519) 的形态：有技术字段 + 两处 null。
 const dataWithTech: ResearchDeep = {
   code: '600519',
   name: '贵州茅台',
@@ -36,7 +34,7 @@ function fieldRow(key: string): HTMLElement {
   return row
 }
 
-describe('DeepBody · 未接入态不得藏起真实技术字段（诚实红线）', () => {
+describe('DeepBody · 同步技术字段诚实渲染', () => {
   it('⚠️ deep_analysis_available=false 且含 price/ma5/ma20 → 字段行必须渲染', () => {
     // mutation 反证：若仍按旧逻辑短路只显示豁免卡，则查不到 table / price 行，本例红。
     render(<DeepBody data={dataWithTech} />)
@@ -49,22 +47,18 @@ describe('DeepBody · 未接入态不得藏起真实技术字段（诚实红线�
     expect(within(fieldRow('ma5')).getByText('1508')).toBeTruthy()
   })
 
-  it('⚠️ 同一情形仍显示诚实说明文案（不因展示数据而丢掉「未接入」标注）', () => {
+  it('不再显示「56 键暂未接入」豁免文案（改由下方异步任务承接）', () => {
     render(<DeepBody data={dataWithTech} />)
 
-    expect(screen.getByText(EXEMPT_NOTE)).toBeTruthy()
-    expect(screen.getByText('已预选 code：600519')).toBeTruthy()
-    // 说明在字段表下方（DOM 顺序：table 先、说明段落后）。
-    const table = screen.getByRole('table')
-    const note = screen.getByText(EXEMPT_NOTE)
-    expect(table.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText(/V2 暂未接入/)).toBeNull()
+    expect(screen.getByRole('table')).toBeTruthy()
   })
 
-  it('deep_analysis_available 缺失且无任何技术字段 → 只显示诚实说明/空态，不伪造数据', () => {
+  it('无任何技术字段 → 诚实空态「暂无同步技术快照」，不伪造数据', () => {
     const data: ResearchDeep = { code: '600519', name: '贵州茅台', date: null, note: null }
     render(<DeepBody data={data} />)
 
-    expect(screen.getByText(EXEMPT_NOTE)).toBeTruthy()
+    expect(screen.getByText('暂无同步技术快照')).toBeTruthy()
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.queryByRole('cell')).toBeNull()
     expect(screen.queryByText('—')).toBeNull()

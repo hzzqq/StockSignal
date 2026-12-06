@@ -1,0 +1,49 @@
+"""analysis 后台任务 payload 契约：include_df 开关不破坏 v1 默认行为。
+
+v2 DeepView 复用 type=analysis 任务，但用不到 365 行日线 df；
+payload.include_df=False 时应剔除 df，默认（不传/True）保持 v1 全量结果。
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_ROOT = os.path.dirname(BACKEND_DIR)
+for _p in (PROJECT_ROOT, BACKEND_DIR):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import backend.tasks.worker as worker  # noqa: E402
+
+
+def _fake_result() -> dict:
+    return {
+        "ticker": "600519",
+        "composite": 60,
+        "df": [{"date": "2026-01-01", "close": 1500.0}],
+    }
+
+
+def _patch_analysis(monkeypatch) -> None:
+    import modules.analysis_engine as ae
+    import modules.fetcher as fetcher_mod
+
+    monkeypatch.setattr(ae, "run_analysis", lambda ticker, fetcher=None: _fake_result())
+    monkeypatch.setattr(fetcher_mod, "StockFetcher", lambda: object())
+
+
+def test_handle_analysis_default_keeps_df(monkeypatch):
+    """默认不传 include_df：保持 v1 全量结果（含 df）。"""
+    _patch_analysis(monkeypatch)
+    out = worker._handle_analysis({"ticker": "600519"})
+    assert out["composite"] == 60
+    assert "df" in out
+
+
+def test_handle_analysis_include_df_false_strips_df(monkeypatch):
+    """include_df=False：剔除 df 大对象，其余字段原样保留。"""
+    _patch_analysis(monkeypatch)
+    out = worker._handle_analysis({"ticker": "600519", "include_df": False})
+    assert out["composite"] == 60
+    assert "df" not in out

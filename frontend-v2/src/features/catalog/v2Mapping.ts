@@ -64,17 +64,17 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 「数据透视（多周期/价格位置/乖离/52周/量能/筹码）」「新闻情绪明细」「板块分析（行情/定位/领涨与更强个股）」
   // 「情报面 · 利好/利空清单（强度星级）+ 多空逻辑 + 致命风险」「相关视频（四平台搜索 + 白名单 iframe 内联）」；
   // /stock/compare 的 compare-one 透出入场/目标/止损/52 周，/stock/fundamentals 承接财务三表与多期趋势。
-  // 唯一未迁：DeepView 的 56 键异步深度任务（旧版 analysis_engine 未 API 化，明确豁免）。
+  // DeepView 的 56 键异步深度任务已接入（复用 /tasks type=analysis；include_df=false 减包）。
   '20_个股分析.py': {
     to: '/stock/research',
-    note: '已迁移（2026-12-05，DeepView 56 键异步任务明确豁免）：K线/分时/技术面评分/六维雷达/五维综合评分、五维加权雷达（含权重表）、作战计划、数据透视、新闻情绪明细、板块分析、利好/利空清单与多空逻辑/致命风险、相关视频（B站/百度/YouTube/抖音搜索 + 白名单 iframe 内联，非 http(s) 仅纯文本），compare-one 入场/目标/止损/52周、/stock/fundamentals 财务三表与多期趋势；DeepView 的 56 键异步深度任务明确豁免未接入',
+    note: '已迁移（2026-12-05，2026-12-06 DeepView 56 键异步任务已接入）：K线/分时/技术面评分/六维雷达/五维综合评分、五维加权雷达（含权重表）、作战计划、数据透视、新闻情绪明细、板块分析、利好/利空清单与多空逻辑/致命风险、相关视频（B站/百度/YouTube/抖音搜索 + 白名单 iframe 内联，非 http(s) 仅纯文本），compare-one 入场/目标/止损/52周、/stock/fundamentals 财务三表与多期趋势；DeepView 56 键异步深度任务已接入（复用 /tasks type=analysis，生成按钮触发，include_df=false 减包）',
   },
   '21_多股对比.py': { to: '/stock/compare' },
   '22_基本面分析.py': { to: '/stock/fundamentals' },
   '23_事件追踪.py': { to: '/stock-events', note: '个股事件爬取/时间轴/五档好坏判定' },
   '24_个股研究.py': {
     to: '/stock/research',
-    note: '已迁移（2026-12-05，DeepView 56 键异步任务明确豁免）：v1 24 是 11 快速选取 + 20 深度分析的合并壳；v2 /stock/research 已承接搜索/日期/K线周期/K线+分时/技术面评分/六维雷达/五维综合评分、五维加权雷达、作战计划、数据透视、新闻情绪明细、板块分析、多空归因、相关视频（搜索 + 白名单 iframe），自选/垃圾股/打分在 /watch；DeepView 的 56 键异步深度任务明确豁免未接入',
+    note: '已迁移（2026-12-05，2026-12-06 DeepView 56 键异步任务已接入）：v1 24 是 11 快速选取 + 20 深度分析的合并壳；v2 /stock/research 已承接搜索/日期/K线周期/K线+分时/技术面评分/六维雷达/五维综合评分、五维加权雷达、作战计划、数据透视、新闻情绪明细、板块分析、多空归因、相关视频（搜索 + 白名单 iframe），自选/垃圾股/打分在 /watch；DeepView 56 键异步深度任务已接入（复用 /tasks type=analysis，生成按钮触发，include_df=false 减包）',
   },
   // 决策 / 复盘 / 晨报 / 信号
   '36_每日荐股.py': { to: '/recommend' },

@@ -116,6 +116,11 @@ const CompositeTechProfileSchema = z
 const CompositeVolumeSchema = z
   .object({
     vol_ratio: z.number().nullable().optional(),
+    vol_today: z.number().nullable().optional(),
+    vol_avg5: z.number().nullable().optional(),
+    vol_change_pct: z.number().nullable().optional(),
+    consecutive_direction: z.string().nullable().optional(),
+    consecutive_days: z.number().nullable().optional(),
     volume_price_label: z.string().nullable().optional(),
     volume_price_score: z.number().nullable().optional(),
   })
@@ -152,8 +157,12 @@ const CompositePatternSchema = z.union([
 export const CompositeResultSchema = z.object({
   ticker: z.string().optional(),
   display_name: z.string().nullable().optional(),
+  industry: z.string().nullable().optional(),
+  board: z.string().nullable().optional(),
   composite: z.number().nullable().optional(),
   verdict: z.string().nullable().optional(),
+  verdict_color: z.string().nullable().optional(),
+  verdict_cls: z.string().nullable().optional(),
   tech_score: z.number().nullable().optional(),
   news_score: z.number().nullable().optional(),
   macro_score: z.number().nullable().optional(),
@@ -163,6 +172,7 @@ export const CompositeResultSchema = z.object({
   // 与 analysis_engine.run_analysis result 同名键；逐键 optional+nullable，
   // 缺失即「未返回」，页面显示「—/不生成」而非补 0。
   current_price: z.number().nullable().optional(),
+  prev_close: z.number().nullable().optional(),
   change_pct: z.number().nullable().optional(),
   support: z.number().nullable().optional(),
   resistance: z.number().nullable().optional(),
@@ -190,9 +200,18 @@ export const CompositeResultSchema = z.object({
   pos52: z.number().nullable().optional(),
   trapped: z.number().nullable().optional(),
   vol_now: z.number().nullable().optional(),
+  vol_prev: z.number().nullable().optional(),
   vol_avg: z.number().nullable().optional(),
   vol_chg: z.number().nullable().optional(),
+  q_open: z.number().nullable().optional(),
+  q_high: z.number().nullable().optional(),
+  q_low: z.number().nullable().optional(),
+  q_prev: z.number().nullable().optional(),
   q_amount: z.number().nullable().optional(),
+  data_src: z.string().nullable().optional(),
+  quote_src: z.string().nullable().optional(),
+  _warnings: z.array(z.string()).optional(),
+  signal: z.record(z.string(), z.unknown()).nullable().optional(),
 })
 export type CompositeResult = z.infer<typeof CompositeResultSchema>
 
@@ -344,7 +363,7 @@ export function submitAnalysisTask(code: string): void {
     try {
       const data = await apiMutate<unknown>('/tasks/', 'POST', {
         type: 'analysis',
-        payload: { ticker: code },
+        payload: { ticker: code, include_df: false },
       })
       const submit = TaskSubmitResultSchema.parse(data)
       patchState(code, { phase: 'polling', taskId: submit.task_id })

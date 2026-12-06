@@ -529,3 +529,12 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
 - **结果**：**2/2 成功**（dark/light），失败 0，退出码 0；报告 `E:/tmp/ss_shot_event_marks/report.json`。
 - **目视结论**：K 线控件区出现「标注事件（利好↑ / 利空↓）」复选框，默认勾选；MSW 事件夹具为空时旁边如实显示「暂无可用事件」，未编造事件标注；均线控件与图表布局无回归。
 - **边界**：MSW 演示数据、单视口、非真人可用性测试；利好/利空箭头、非交易日回落与 markPoint 结构由 `KLineChart.test.tsx` / `ResearchView.test.tsx` 覆盖。
+
+---
+
+## 第十次实跑 · 全路由双主题 + DeepView 深链（2026-12-06）
+
+- **命令**：`python scripts/shoot_frontend_v2.py --start-app --out E:/tmp/ss_shot_full_deep`
+- **结果**：**152/152 成功**，失败 0，退出码 0；`summary` = `{"total":152,"ok":152,"failed":0,"all_checks_pass":true,"cross_theme_evaluated":true}`。
+- **重点覆盖**：`/stock/research?view=deep&code=600519` 深链（W4-C 真实深度内容）双主题 PASS；同步技术快照 + 异步深度分析 CTA 正常渲染；全站两主题表面色不同、A 股 4 个价格变量两主题恒等。
+- **边界**：MSW 演示数据、单视口、非真人可用性测试；异步任务提交/轮询/失败态由 `DeepView.test.tsx` 与 `backend/tests/test_analysis_task_payload.py` 覆盖（截图不触发真实任务）。

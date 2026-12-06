@@ -9,12 +9,12 @@
 - v1 共 **74 页**：官方映射为 **74 native + 0 data + 0 v1-only + 0 v1-pinned**（2026-12-06 老板明确授权后 43/44 迁入 v2）。
 - 但 74 个 native 里，本轮实扫确认：
   - **P0 主体缺失：0 页** —— `51_每日晨报.py` 的晨报主体已于 **2026-12-05 B1 补全**（详见 §1）。
-  - **P1 部分迁移：0 页**；**20/24 已迁移**（仅 DeepView 56 键异步任务明确豁免）；**15 已真迁移**（180 天原始面板 + 上证参考线）；**11 已拆分迁移**（选股/技术面 → `/stock/research`，自选/垃圾股/打分 → `/watch`）；**主功能缺口：0 页**（32 已迁 `/smart-screener`、99 已迁 `/decision-qa`）；30/34/60 已补核心能力。
+  - **P1 部分迁移：0 页**；**20/24 已迁移**（含 DeepView 56 键异步任务，已接入 `/tasks` type=analysis）；**15 已真迁移**（180 天原始面板 + 上证参考线）；**11 已拆分迁移**（选股/技术面 → `/stock/research`，自选/垃圾股/打分 → `/watch`）；**主功能缺口：0 页**（32 已迁 `/smart-screener`、99 已迁 `/decision-qa`）；30/34/60 已补核心能力。
   - **有意不迁的已知边界：2 页**（短信验证码登录、教学视频/快捷键）。
   - **有完整性备注：见映射表 note**（映射声明已承接，但本轮未逐页复跑 UI）。
   - **其余 native 页：B5 已做源码级对照，未发现缺口；浏览器级回归待第二轮。**
 - **0 页 v1-pinned**：2026-12-06 老板明确授权后，43 实盘交易 / 44 智能条件单已迁入 v2；资金安全改由后端 live_mode 默认关闭 + 风控 + 订单流水强制。
-- **P0 已清零**；**B2/B3/B4 已收口**；**B5 第一轮抽检完成并整改**：32/99 降级 v1-only，34 并入 `/watch`，60 核心并入 `/events`，30 补齐 GMMA+批量回测；**2026-12-05：11 已拆分迁移（`/stock/research` + `/watch`），15 已真迁移（180 天面板 + 上证参考线），20/24 已迁移（深度分析主体 + 视频内嵌；DeepView 56 键异步任务明确豁免）**；B5 第二轮浏览器级回归已完成（2026-12-06，134/134 两主题全绿，见 VISUAL-AUDIT.md）；**13/33/83/25/87/17/32/99 已于 2026-12-06 迁为 native（`/market-strength`、`/etf-screener`、`/rules`、`/quantagent`、`/voice-events`、`/market-cube`、`/smart-screener`、`/decision-qa`）**；**43/44 经老板明确授权迁入 `/real-trading`、`/cond-orders`**；v1-only 与 pinned 均归零。
+- **P0 已清零**；**B2/B3/B4 已收口**；**B5 第一轮抽检完成并整改**：32/99 降级 v1-only，34 并入 `/watch`，60 核心并入 `/events`，30 补齐 GMMA+批量回测；**2026-12-05：11 已拆分迁移（`/stock/research` + `/watch`），15 已真迁移（180 天面板 + 上证参考线），20/24 已迁移（深度分析主体 + 视频内嵌 + DeepView 56 键异步任务）**；B5 第二轮浏览器级回归已完成（2026-12-06，134/134 两主题全绿，见 VISUAL-AUDIT.md）；**13/33/83/25/87/17/32/99 已于 2026-12-06 迁为 native（`/market-strength`、`/etf-screener`、`/rules`、`/quantagent`、`/voice-events`、`/market-cube`、`/smart-screener`、`/decision-qa`）**；**43/44 经老板明确授权迁入 `/real-trading`、`/cond-orders`**；v1-only 与 pinned 均归零。
 
 ### 判定口径
 
@@ -98,7 +98,7 @@
 
 - **主功能缺口 0 页**：`32 智能选股` 已迁 `/smart-screener`、`99 决策问答` 已迁 `/decision-qa`（2026-12-06）。
 - **已补 3 页**：`34 体检扫描` 并入 `/watch` 批量体检；`60 事件对比分析` 核心并入 `/events`；`30 策略回测` 补齐 GMMA + 每日选股批量回测。
-- **部分迁移 0 页**：`20 个股分析`、`24 个股研究` 已迁移（深度分析主体 + 视频内嵌；仅 DeepView 56 键异步任务明确豁免）；`15 市场驱动力` 已真迁移（180 天原始面板 + 上证参考线）；`11 股票选取` 已拆分迁移到 `/stock/research` + `/watch`；`60` 已迁移（信号×广度 + 公告速览）。
+- **部分迁移 0 页**：`20 个股分析`、`24 个股研究` 已迁移（深度分析主体 + 视频内嵌 + DeepView 56 键异步任务）；`15 市场驱动力` 已真迁移（180 天原始面板 + 上证参考线）；`11 股票选取` 已拆分迁移到 `/stock/research` + `/watch`；`60` 已迁移（信号×广度 + 公告速览）。
 - **其余页未发现源码级缺口**（映射目标、组件、端点一致；细节见下表）。
 
 ### 3.2 逐页判定
@@ -108,10 +108,10 @@
 | 10 | 行情看板 | `/quote-board` | 未发现缺口 | `QuoteBoard.tsx` + `GET /read/quote-board`（指数/板块/市场状态） |
 | 12 | 板块轮动 | `/sector-rotation` | 未发现缺口 | `SectorRotation.tsx` + `GET /read/sector-rotation` |
 | 16 | 财报日历 | `/earnings-calendar` | 未发现缺口 | `EarningsCalendar.tsx` + 行内 `EarningsFinancialModal`（三表/同比/9 项业绩指标）；多期利润表趋势图在 `/stock/fundamentals` 的 `FinancialTrendChart`，未内嵌日历弹窗 |
-| 20 | 个股分析 | `/stock/research` | **已迁移（豁免项）** | 2026-12-05：`QuickView` 含技术面评分/六维雷达/五维综合评分；深度分析主体（五维加权雷达/作战计划/数据透视/新闻情绪/板块分析/多空归因）已补；相关视频已补（四平台搜索 + 白名单 iframe 内联，非 http(s) 纯文本）；`compare-one` 透出入场/目标/止损/52周，财务三表在 `/stock/fundamentals`；唯一未迁：DeepView 56 键异步任务（明确豁免） |
+| 20 | 个股分析 | `/stock/research` | **已迁移** | 2026-12-05：`QuickView` 含技术面评分/六维雷达/五维综合评分；深度分析主体（五维加权雷达/作战计划/数据透视/新闻情绪/板块分析/多空归因）已补；相关视频已补（四平台搜索 + 白名单 iframe 内联，非 http(s) 纯文本）；`compare-one` 透出入场/目标/止损/52周，财务三表在 `/stock/fundamentals`；DeepView 56 键异步任务已接入（`/tasks` type=analysis） |
 | 21 | 多股对比 | `/stock/compare` | 未发现缺口 | `CompareView.tsx` + `compare-one` 端点 |
 | 22 | 基本面分析 | `/stock/fundamentals` | 未发现缺口 | `FundamentalsView.tsx` + `fundamentals/financials` |
-| 24 | 个股研究 | `/stock/research` | **已迁移（豁免项）** | 2026-12-05：v1 24 = 11 快速选取 + 20 深度分析的合并壳；v2 已承接搜索/日期/K线周期/K线+分时/技术面评分/六维雷达/五维综合评分，并补齐雷达/作战计划/数据透视/新闻情绪/板块分析/多空归因/相关视频，自选/垃圾股/打分在 `/watch`；唯一未迁：DeepView 56 键任务（明确豁免） |
+| 24 | 个股研究 | `/stock/research` | **已迁移** | 2026-12-05：v1 24 = 11 快速选取 + 20 深度分析的合并壳；v2 已承接搜索/日期/K线周期/K线+分时/技术面评分/六维雷达/五维综合评分，并补齐雷达/作战计划/数据透视/新闻情绪/板块分析/多空归因/相关视频，自选/垃圾股/打分在 `/watch`；DeepView 56 键异步任务已接入（`/tasks` type=analysis） |
 | 30 | 策略回测 | `/backtest` | **已补（B5 整改）** | 四策略含 GMMA 双趋势；新增每日选股批量回测（`GET /read/backtest-daily-picker`，multi_factor/dual_trend） |
 | 32 | 智能选股 | `/smart-screener` | **已补（2026-12-06）** | 12 策略 + AND/OR/SCORE + 自选/板块/全市场池 + 高级阈值 + 二道闸；自选股后端按用户读取 |
 | 34 | 体检扫描 | `/watch` 批量体检面板 | **已补（B5 整改）** | `/watch` 新增「批量体检（六维评分）」，复用 `six-dim`，最多 20 只；缺失维如实标注 |
@@ -174,7 +174,7 @@
 | **B2 · 已完成 2026-12-05** | `11/14/46` 实时现价与涨跌幅 | 自选股/盯盘的核心体验 | `/watch` 端点聚合逐只实时行情 + 页面「自选股涨跌榜」；11 选股入口仍待产品确认 |
 | **B3 · 已核对 2026-12-05** | `40/41/45/42` 组合写操作语义 | 原担心写操作位置/删除回滚与 v1 不同 | 勘测结论：40/41/45 写面板本就在持仓视图内；42 v1 无单条删除（仅重置），v2 删除为增量能力。已更正 v2Mapping note，无需改码 |
 | **B4 · 已完成 2026-12-05** | `73/77/53` 剩余能力 | 组件映射、跨股财报筛选、星辰 AI 交互细节 | 73 已补（8 组件超集）；77 核对无缺口（v1 只有业绩预告扫描）；53 已补齐归档分组/导出缓存/清空确认/自愈落库 |
-| **B5 · 第一轮已完成 2026-12-05** | 33 页 native 抽检（原写 34，实点 33） | 防止「标 native 但实际缩水」继续扩散 | 已出逐页判定表；32/99 已降级 v1-only，34 并入 /watch，60 信号×广度 + 公告速览并入 /events，30 补齐 GMMA+批量回测，20/24 补齐深度分析主体 + 视频内嵌（仅 DeepView 56 键豁免），15 补齐 180 天原始面板 + 上证参考线；剩 0 个部分迁移，11 已拆分迁移（/stock/research + /watch）；第二轮浏览器级回归已完成（2026-12-06，134/134，见 VISUAL-AUDIT.md） |
+| **B5 · 第一轮已完成 2026-12-05** | 33 页 native 抽检（原写 34，实点 33） | 防止「标 native 但实际缩水」继续扩散 | 已出逐页判定表；32/99 已降级 v1-only，34 并入 /watch，60 信号×广度 + 公告速览并入 /events，30 补齐 GMMA+批量回测，20/24 补齐深度分析主体 + 视频内嵌（含 DeepView 56 键异步任务），15 补齐 180 天原始面板 + 上证参考线；剩 0 个部分迁移，11 已拆分迁移（/stock/research + /watch）；第二轮浏览器级回归已完成（2026-12-06，134/134，见 VISUAL-AUDIT.md） |
 | **B6** | 13/33/83 pinned 评估 | 需要老板拍板，不是纯技术问题 | 产品确认后再排期 |
 
 ---
@@ -204,11 +204,11 @@
 | 15 | 市场驱动力 | native | /market-sentiment | 已真迁移（180 天原始面板 + 上证参考线） |
 | 16 | 财报日历 | native | /earnings-calendar | 基本完整（三表/同比在弹窗；多期趋势图在 /stock/fundamentals，未内嵌日历弹窗） |
 | 17 | 市场魔方 | native | /market-cube | 已迁移（2026-12-06） |
-| 20 | 个股分析 | native | /stock/research | 已迁移（DeepView 56 键异步任务明确豁免） |
+| 20 | 个股分析 | native | /stock/research | 已完整迁移（含 DeepView 56 键异步任务） |
 | 21 | 多股对比 | native | /stock/compare | 待抽检（无缺口声明） |
 | 22 | 基本面分析 | native | /stock/fundamentals | 待抽检（无缺口声明） |
 | 23 | 事件追踪 | native | /stock-events | 声明完整（有备注） |
-| 24 | 个股研究 | native | /stock/research | 已迁移（DeepView 56 键异步任务明确豁免） |
+| 24 | 个股研究 | native | /stock/research | 已完整迁移（含 DeepView 56 键异步任务） |
 | 25 | QuantAgent投研 | native | /quantagent | 已迁移（2026-12-06） |
 | 30 | 策略回测 | native | /backtest | 已补（四策略含 GMMA + 每日选股批量回测） |
 | 31 | 形态选股 | native | /pattern-scan | 声明完整（有备注） |

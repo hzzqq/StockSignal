@@ -63,23 +63,31 @@ function ScoreRing({ score, color }: { score: number; color: string }) {
  * 完成 → 评分环 + verdict 徽标 + 5 条子分 ScoreBar；失败/超时诚实中文提示，不造假分。
  * 任务态存于模块级 store（scoreTask.ts）：切页不打断轮询，同会话切回来结果还在。
  */
-export function CompositeSection({ code }: { code: string }) {
+export function CompositeSection({
+  code,
+  title = '五维综合评分',
+  ctaLabel = '生成五维综合评分（异步约 10-30 秒）',
+  intro = '提交后由后台 analysis 引擎异步计算（技术/新闻/宏观/量能/板块五维合成），本页不自动发起。',
+}: {
+  code: string
+  title?: string
+  ctaLabel?: string
+  intro?: string
+}) {
   const st = useCompositeTask(code)
 
   if (st.phase === 'idle') {
     return (
       <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-        <h4 className="text-body font-semibold text-sf-ink mb-2">五维综合评分</h4>
+        <h4 className="text-body font-semibold text-sf-ink mb-2">{title}</h4>
         <button
           type="button"
           onClick={() => submitAnalysisTask(code)}
           className="rounded-tile border border-sf-line bg-sf-surface px-4 py-2 text-body text-sf-ink hover:border-sf-accent hover:text-sf-accent"
         >
-          生成五维综合评分（异步约 10-30 秒）
+          {ctaLabel}
         </button>
-        <p className="text-label text-sf-ink-3 mt-2">
-          提交后由后台 analysis 引擎异步计算（技术/新闻/宏观/量能/板块五维合成），本页不自动发起。
-        </p>
+        <p className="text-label text-sf-ink-3 mt-2">{intro}</p>
       </section>
     )
   }
@@ -87,7 +95,7 @@ export function CompositeSection({ code }: { code: string }) {
   if (st.phase === 'submitting' || st.phase === 'polling') {
     return (
       <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-        <h4 className="text-body font-semibold text-sf-ink mb-2">五维综合评分</h4>
+        <h4 className="text-body font-semibold text-sf-ink mb-2">{title}</h4>
         <div role="status" className="text-body text-sf-ink-2">
           {st.phase === 'submitting' ? '任务提交中…' : '后台计算中…'}
           {st.stage !== null && <span>{`（${st.stage}）`}</span>}
@@ -102,9 +110,9 @@ export function CompositeSection({ code }: { code: string }) {
   if (st.phase === 'error') {
     return (
       <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-        <h4 className="text-body font-semibold text-sf-ink mb-2">五维综合评分</h4>
+        <h4 className="text-body font-semibold text-sf-ink mb-2">{title}</h4>
         <div role="alert" className="text-body text-sf-warn">
-          {`五维综合评分失败：${st.error ?? '未知错误'}`}
+          {`${title}失败：${st.error ?? '未知错误'}`}
         </div>
         <button
           type="button"
@@ -123,7 +131,7 @@ export function CompositeSection({ code }: { code: string }) {
   if (r === null || composite === null) {
     return (
       <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-        <h4 className="text-body font-semibold text-sf-ink mb-2">五维综合评分</h4>
+        <h4 className="text-body font-semibold text-sf-ink mb-2">{title}</h4>
         <div role="status" className="text-body text-sf-ink-2">
           {`任务完成但后端未返回综合评分（composite 缺失），`}
           <LeadText>如实展示，不伪造分数</LeadText>
@@ -136,7 +144,7 @@ export function CompositeSection({ code }: { code: string }) {
   return (
     <>
       <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-        <h4 className="text-body font-semibold text-sf-ink mb-2">五维综合评分</h4>
+        <h4 className="text-body font-semibold text-sf-ink mb-2">{title}</h4>
         <div className="flex flex-wrap items-center gap-4">
           <ScoreRing score={composite} color={color} />
           <span

@@ -1767,3 +1767,19 @@ A 批已把「后端已有写端点」整批接进 v2；本批只做此前登记
 
 - 新增 `KLineChart` 事件映射 2 例（分类/回落/跳过、markPoint 方向与颜色）+ `ResearchView` 集成 2 例（默认开关 + 无事件诚实提示、事件返回时 markPoint ≥2）；全量 `vitest run` **195 文件 / 1515 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 323.60 kB / gzip 102.71 kB。
 - `v2Mapping` note 与 backlog 已清除 11 号页全部残留，标记为完整迁移。
+
+## 53. 20/24 DeepView 接入 56 键异步深度分析（2026-12-06）
+
+> 方案 A 落地：不新增后端端点，复用既有 `POST /api/tasks type=analysis` + `GET /api/tasks/<id>` 轮询；DeepView 与五维综合评分共用同一份任务态。
+
+### 53.1 交付内容
+
+- **后端**：`_handle_analysis` 支持 `payload.include_df=false`，剔除 365 行日线大对象；默认（不传/True）保持 v1 全量结果不变。新增 `backend/tests/test_analysis_task_payload.py` 两例锁定。
+- **前端任务层**：`scoreTask.ts` 提交 payload 带 `include_df:false`；`CompositeResultSchema` 补齐 `industry/board/prev_close/verdict_color/verdict_cls/q_open/q_high/q_low/q_prev/vol_prev/data_src/quote_src/_warnings/signal` 与量能完整子字段，继续逐键 optional+nullable。
+- **DeepView**：同步 `research-deep` 技术快照保留在上方；下方新增「深度分析（56 键异步任务）」区，复用 `CompositeSection`（评分环/五维雷达/作战计划/数据透视/新闻情绪/板块分析/多空清单），点「生成深度分析」才发起；新增「分析元信息与数据来源」卡（行业/板块/数据源/行情源/昨收/今开/高/低/告警）。删除「V2 暂未接入」豁免文案。
+- **复用**：`CompositeSection` 增加可选 `title/ctaLabel/intro`，默认值保持原五维评分行为；`scoreTask` 仍是模块级轮询，切页不打断。
+
+### 53.2 验收
+
+- 新增 `DeepView.test.tsx` 3 例（提交 include_df:false + 成功渲染、失败如实报错、缺可选键元信息卡不渲染）+ 后端 payload 2 例；全量 `vitest run` **196 文件 / 1518 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 323.60 kB / gzip 102.69 kB。
+- `v2Mapping` 20/24 note 与 backlog 已移除 DeepView 豁免，标记为完整迁移。

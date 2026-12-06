@@ -199,7 +199,7 @@ describe('W4-B · 个股研究页 ResearchView', () => {
     expect(await screen.findByText('open', {}, FIND)).toBeTruthy()
   })
 
-  it('首帧 view=deep：research-deep 豁免态显示「V2 暂未接入」+ 已预选 code，不渲染 K 线表', async () => {
+  it('首帧 view=deep：无同步字段时显示空态 + 异步深度分析 CTA，不再显示「未接入」', async () => {
     render(
       <Providers>
         <ResearchView search={{ view: 'deep', code: '000001' }} />
@@ -207,15 +207,14 @@ describe('W4-B · 个股研究页 ResearchView', () => {
     )
     expect(await screen.findByText('个股研究', {}, FIND)).toBeTruthy()
     expect(screen.getByRole('radio', { name: /深度分析/ }).getAttribute('aria-checked')).toBe('true')
-    // W4-C 实现：deep 子视图真实调 getResearchDeep；该码走豁免态（56 键深度分析 V2 暂未接入）。
-    expect(
-      await screen.findByText('56 键深度分析（旧版 analysis_engine 异步任务）V2 暂未接入，可走 /legacy 查看旧版', {}, FIND),
-    ).toBeTruthy()
-    expect(screen.getByText(/已预选 code：/)).toBeTruthy()
+    // 同步 research-deep 无技术字段 → 诚实空态；异步 analysis 任务由下方 CTA 发起。
+    expect(await screen.findByText('暂无同步技术快照', {}, FIND)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /生成深度分析/ })).toBeTruthy()
+    expect(screen.queryByText(/V2 暂未接入/)).toBeNull()
     expect(screen.queryByText('open')).toBeNull()
   })
 
-  it('切换分段：600519 未接入态仍显示真实技术字段 + 保留豁免说明（真后端恒 false）', async () => {
+  it('切换分段：600519 仍显示真实技术字段 + 异步深度分析 CTA，不再追加未接入说明', async () => {
     render(
       <Providers>
         <ResearchView search={{ view: 'quick', code: '600519' }} />
@@ -224,13 +223,11 @@ describe('W4-B · 个股研究页 ResearchView', () => {
     await expandKlineTable()
     expect(await screen.findByText('open', {}, FIND)).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: /深度分析/ }))
-    // 豁免态按诚实口径仍展示后端已返回的真实技术字段，下方追加未接入说明；
-    // 不造假、缺失 null 显示 —（旧断言 pe_ttm 为 null 锁的正是本次修掉的 bug）。
-    expect(
-      await screen.findByText('56 键深度分析（旧版 analysis_engine 异步任务）V2 暂未接入，可走 /legacy 查看旧版', {}, FIND),
-    ).toBeTruthy()
+    // 同步技术字段仍如实展示；56 键结果改由下方 analysis 任务提供，不再标「暂未接入」。
     expect(await screen.findByText('pe_ttm', {}, FIND)).toBeTruthy()
     expect(screen.getByText('ma5')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /生成深度分析/ })).toBeTruthy()
+    expect(screen.queryByText(/V2 暂未接入/)).toBeNull()
     expect(screen.queryByText('open')).toBeNull()
   })
 

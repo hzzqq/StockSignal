@@ -310,7 +310,7 @@ W3 的广度时序、连板明细、长周期广度 3 个端点**已落地**，�
 | 端点 | 用途 | 前端消费 | 关键红线 |
 |---|---|---|---|
 | `GET /api/v2/read/compare-one?code&period` | 单股粒度对比档案（31 字段扁平顶层级） | `CompareView` 经 `useCompareMany` 每码调一次、前端聚合 | 逐字段独立取数、取不到→`null`（**依赖分析引擎的 18 字段诚实 null，不补 0**）；`date`=权威数据日或 `null`；整批 `fetch_many` 默认 `CALL_TIMEOUT_CAP=12s` 硬边界 |
-| `GET /api/v2/read/research-deep?code` | 24 deep 轻量同步技术面 | `ResearchView` DeepView 替换占位 | `price/pe_ttm/market_cap` + 由 kline 算的 `ma5/10/20/60/amplitude`；`pb`/`turnover` 无源→`null`；`deep_analysis_available:false` 诚实豁免 56 键 `analysis_engine` 异步任务 |
+| `GET /api/v2/read/research-deep?code` | 24 deep 轻量同步技术面 | `ResearchView` DeepView 替换占位 | `price/pe_ttm/market_cap` + 由 kline 算的 `ma5/10/20/60/amplitude`；`pb`/`turnover` 无源→`null`；`deep_analysis_available:false`；DeepView 的 56 键结果改由 `/tasks` type=analysis 异步任务提供 |
 | `GET /api/v2/read/stock-intraday?code` | 个股分时薄封装 | （预留） | 复用 `get_stock_intraday_sina`（新浪分钟 K 线），`rows` 原样、缺失→`[]`、`date`=`trade_date` 或 `null`；底层存在故不走 `not_found` |
 
 三端点均 `@jwt_required` + 统一 `ok/fail` 信封（`code` 字符串业务码）+ `_sanitize()` 清洗 NaN/Inf + `re.fullmatch(r"\d{6}")` 校验（非法→`fail(400,invalid_param)`）。`read_routes.py` 仍为**单一末尾 hunk 纯增量**，既有 24 端点一字未动。

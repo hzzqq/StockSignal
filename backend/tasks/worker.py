@@ -318,13 +318,20 @@ def _serialize_for_json(obj: Any) -> Any:
 
 
 def _handle_analysis(payload: Dict[str, Any]) -> Dict[str, Any]:  # noqa: UP006
-    """执行个股分析。"""
+    """执行个股分析。
+
+    payload.include_df=False 时剔除 365 行日线大对象（v2 DeepView 用不到），
+    默认 True 保持 v1 任务结果契约不变。
+    """
     from modules.analysis_engine import run_analysis
     from modules.fetcher import StockFetcher
 
     ticker = payload.get("ticker", "")
     fetcher = StockFetcher()
-    return run_analysis(ticker, fetcher=fetcher)
+    result = run_analysis(ticker, fetcher=fetcher)
+    if payload.get("include_df") is False and isinstance(result, dict):
+        result.pop("df", None)
+    return result
 
 
 def _handle_compare(payload: Dict[str, Any]) -> List[Dict[str, Any]]:  # noqa: UP006
