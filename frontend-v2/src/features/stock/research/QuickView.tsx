@@ -49,9 +49,10 @@ export function QuickView({
       </div>
     )
   }
-  // 折叠卡摘要：最新收盘（rows[0]，后端日线按新→旧排列）/ 权威数据日 / 根数；缺失如实「—」。
+  // 折叠卡摘要：最新收盘取末行（后端 stock-kline rows 按 date 升序，旧→新）/ 权威数据日 / 根数；缺失如实「—」。
   const rows = kline.data?.rows ?? []
-  const lastClose = rows.length > 0 && typeof rows[0]?.close === 'number' ? fmtNum(rows[0].close) : '—'
+  const lastRow = rows.length > 0 ? rows[rows.length - 1] : null
+  const lastClose = lastRow !== null && typeof lastRow.close === 'number' ? fmtNum(lastRow.close) : '—'
   const dateTxt =
     kline.data === undefined ? '—' : kline.data.date === null ? '暂无权威数据日' : kline.data.date
   const tableSummary = `最新收盘 ${lastClose} · 权威数据日 ${dateTxt} · ${rows.length} 根`

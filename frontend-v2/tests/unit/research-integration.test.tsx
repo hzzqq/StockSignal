@@ -82,8 +82,8 @@ describe('①② stock-profile 信息卡（名称/简介诚实降级）', () => 
     expect(screen.getByText('白酒')).toBeTruthy()
     expect(screen.getByText('沪市主板')).toBeTruthy()
     expect(screen.getByText('600519')).toBeTruthy()
-    // 价格 / 市值（fmtNum 两位小数）
-    expect(screen.getByText('1523.50')).toBeTruthy()
+    // 价格 / 市值（fmtNum 两位小数）；1523.50 在信息卡与 K 线「最新收盘」各出现一次
+    expect(screen.getAllByText('1523.50').length).toBeGreaterThan(0)
     expect(screen.getByText('19138.20')).toBeTruthy()
     // 生产 date 恒 null → 诚实提示，不用当前日期冒充
     expect(screen.getByText('暂无权威数据日')).toBeTruthy()
@@ -140,7 +140,8 @@ describe('④⑤ 表格折叠', () => {
       { name: 'K 线 OHLC 数据表（daily）' },
       FIND,
     )
-    // 折叠态摘要（fixture klineFull：首行 close 1523.5 / date 2026-11-06 / 3 根）
+    // 折叠态摘要（fixture klineFull：rows 按 date 升序，末行 close 1523.5 / date 2026-11-06 / 3 根）
+    // 回归守卫：取末行而非首行，防止后端升序契约下把最旧一根当「最新收盘」。
     expect(region.textContent).toContain('最新收盘 1523.50')
     expect(region.textContent).toContain('权威数据日 2026-11-06')
     expect(region.textContent).toContain('3 根')

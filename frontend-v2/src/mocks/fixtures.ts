@@ -1092,11 +1092,11 @@ export const financialsDateNull = {
   date: null,
 }
 
-// ── stock-kline（OHLC，英文列原样透出）──
+// ── stock-kline（OHLC，英文列原样透出；按 date 升序，与真后端一致）──
 const w4bKlineRows = [
-  { date: '2026-11-06', open: 1510.0, high: 1535.5, low: 1502.3, close: 1523.5, volume: 32100 },
-  { date: '2026-11-05', open: 1498.0, high: 1518.0, low: 1490.0, close: 1508.0, volume: 28700 },
   { date: '2026-11-04', open: 1505.0, high: 1510.0, low: 1492.0, close: 1499.5, volume: 25400 },
+  { date: '2026-11-05', open: 1498.0, high: 1518.0, low: 1490.0, close: 1508.0, volume: 28700 },
+  { date: '2026-11-06', open: 1510.0, high: 1535.5, low: 1502.3, close: 1523.5, volume: 32100 },
 ]
 
 export const klineFull = {
