@@ -677,3 +677,27 @@ def test_scan_expiry_uses_beijing_now(app, monkeypatch):
         co = db.session.get(ConditionalOrder, oid)
         assert co.status == "expired"
         assert co.active is False
+
+
+# ================================================================== 10) 风控切日时区
+def test_risk_check_daily_loss_uses_beijing_day_boundary(app, monkeypatch):
+    """当日亏损停手按北京 0 点切日：北京 0-8 点的成交必须计入当天。"""
+    monkeypatch.setattr(
+        "backend.broker._now_bj",
+        lambda: datetime(2026, 8, 26, 9, 30, tzinfo=timezone(timedelta(hours=8))),
+    )
+    with app.app_context():
+        acc = RealAccount(user_id=app.config["_uid"], max_order_amount=0.0,
+                          daily_loss_limit=1000.0)
+        db.session.add(acc)
+        db.session.commit()
+        # 北京 2026-08-26 04:00 == UTC 2026-08-25 20:00（属北京当天）
+        db.session.add(RealOrder(
+            user_id=acc.user_id, stock_code="600900", side="buy", price=50.0,
+            quantity=100, amount=5000.0, status="filled", mode="sim", source="manual",
+            created_at=datetime(2026, 8, 25, 20, 0),
+        ))
+        db.session.commit()
+        reason = risk_check(acc, db.session, "600900", "buy", 100, 10.0)
+        assert reason and "停手" in reason
+        assert acc.risk_paused_date == "2026-08-26"
