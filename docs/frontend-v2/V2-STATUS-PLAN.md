@@ -1728,5 +1728,5 @@ A 批已把「后端已有写端点」整批接进 v2；本批只做此前登记
 ### 50.3 验收
 
 - 定向：`RealTrading.test.tsx` 7/7、`CondOrders.test.tsx` 6/6、`contract-drift` / `backend-write-coverage` / `honest-data` / `v2Mapping` 全绿。
-- 全量：`vitest run` **193 文件 / 1487 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 321.63 kB / gzip 101.72 kB。
+- 全量：`vitest run` **194 文件 / 1496 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 321.64 kB / gzip 101.75 kB。
 - 后端定向：`tests/test_order_routes_health.py`、`tests/test_calc_trade_levels_guard.py` 全绿。

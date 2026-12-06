@@ -8,6 +8,7 @@ import { KLineChart } from '../charts/KLineChart'
 import { IntradayChart } from '../charts/IntradayChart'
 import { ScoreZone } from './ScoreZone'
 import { KlineTable } from './KlineTable'
+import { QuantIndicatorPanel } from './QuantIndicatorPanel'
 
 /** K 线周期切换项：daily/weekly/monthly 为底层原生周期，yearly 由真实日线聚合（非伪造）。 */
 const KLINE_PERIOD_OPTIONS: ReadonlyArray<{ value: KlinePeriod; label: string }> = [
@@ -174,6 +175,10 @@ export function QuickView({
         <p className="text-body text-sf-ink-2 mt-3">{kline.data.note}</p>
       )}
     </Card>
+      {/* 11 股票选取的原始指标明细：与 K 线图同一份 rows，缺失/样本不足如实「—」。 */}
+      {kline.data && kline.data.rows.length > 0 ? (
+        <QuantIndicatorPanel rows={kline.data.rows} period={period} />
+      ) : null}
       {/* 多维度评分区：技术面打分 + 六维评分 + 五维综合（异步任务）。 */}
       <ScoreZone code={code} />
     </>
