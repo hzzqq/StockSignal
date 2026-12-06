@@ -4,7 +4,7 @@ import { QueryState } from '@/shared/ui/States'
 import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
 import { fmtNum } from '@/lib/format'
 import type { KlinePeriod } from '@/api/stock'
-import { useStockKline, useStockIntraday } from '@/lib/queries'
+import { useStockKline, useStockIntraday, useStockEvents } from '@/lib/queries'
 import { KLineChart } from '../charts/KLineChart'
 import { IntradayChart } from '../charts/IntradayChart'
 import { ScoreZone } from './ScoreZone'
@@ -45,6 +45,8 @@ export function QuickView({
 }) {
   const intraday = useStockIntraday(code)
   const [maPeriods, setMaPeriods] = useState<number[]>([...DEFAULT_MA])
+  const [showEvents, setShowEvents] = useState(true)
+  const eventsQ = useStockEvents(showEvents ? code : null, 50)
   if (!valid) {
     return (
       <div role="status" className="text-body text-sf-warn">
@@ -113,6 +115,26 @@ export function QuickView({
         <div className="mb-3" data-testid="ma-controls-row">
           <MaWindowControls value={maPeriods} onChange={setMaPeriods} />
         </div>
+        {/* 事件标注开关（v1 默认开启）：利好↑红 / 利空↓绿；中性事件不画。 */}
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-label text-sf-ink-2">
+          <label className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={showEvents}
+              onChange={(e) => setShowEvents(e.target.checked)}
+            />
+            标注事件（利好↑ / 利空↓）
+          </label>
+          {showEvents && eventsQ.isLoading ? (
+            <span className="text-sf-ink-3">事件加载中…</span>
+          ) : null}
+          {showEvents && eventsQ.isError ? (
+            <span role="status" className="text-sf-warn">事件加载失败</span>
+          ) : null}
+          {showEvents && eventsQ.data && !eventsQ.data.available ? (
+            <span className="text-sf-ink-3">暂无可用事件</span>
+          ) : null}
+        </div>
         {dateInvalid && (
           <p role="status" className="text-label text-sf-warn mb-3">
             {`日期范围无效（须为 YYYY-MM-DD 且起始≤终止），已按未指定日期取数`}
@@ -131,7 +153,12 @@ export function QuickView({
         )}
         {/* K 线主图（蜡烛 + MA + 成交量 + MACD），复用 KLineChart；报告体价格域（绿涨红跌）。 */}
         {kline.data && kline.data.rows.length > 0 && (
-          <KLineChart rows={kline.data.rows} priceDomain="report" maPeriods={maPeriods} />
+          <KLineChart
+            rows={kline.data.rows}
+            priceDomain="report"
+            maPeriods={maPeriods}
+            events={showEvents ? eventsQ.data?.events ?? [] : []}
+          />
         )}
         {/* 分时主图（价格线 + 均价线 + 昨收基准 + 成交量），复用 IntradayChart；
             报告体价格域（绿涨红跌）；prev_close 取不到时组件内部诚实标注「暂无昨收基准」。

@@ -62,14 +62,19 @@ const KLINE_ROWS = [
   { date: '2026-11-06', open: 10.5, high: 11.2, low: 10, close: 11, volume: 120 },
 ]
 
+type CapturedKlineOption = {
+  legend?: { data?: string[] }
+  series?: Array<{ name?: string; markPoint?: { data?: unknown[] } }>
+}
+
 /** 取最近一次 K 线图 option（以 legend 含「K线」识别，区别于分时图）。 */
-function lastKlineOption(): { legend?: { data?: string[] } } | undefined {
+function lastKlineOption(): CapturedKlineOption | undefined {
   return [...chartCapture.options]
     .reverse()
     .find((o) => {
       const data = (o as { legend?: { data?: unknown } }).legend?.data
       return Array.isArray(data) && data.includes('K线')
-    }) as { legend?: { data?: string[] } } | undefined
+    }) as CapturedKlineOption | undefined
 }
 const INTRADAY_ROWS = [
   { time: '09:30', close: 10.2, volume: 100, amount: 1020 },
@@ -338,5 +343,39 @@ describe('均线自定义叠加（11 股票选取）', () => {
     fireEvent.change(input, { target: { value: 'abc' } })
     fireEvent.click(screen.getByRole('button', { name: '添加' }))
     expect(screen.getByText(/已忽略无效均线周期：abc/)).toBeTruthy()
+  })
+
+  it('事件标注默认开启；无可用事件时如实提示', async () => {
+    renderView()
+    const checkbox = await screen.findByRole('checkbox', { name: /标注事件/ }, FIND)
+    expect((checkbox as HTMLInputElement).checked).toBe(true)
+    expect(await screen.findByText('暂无可用事件', {}, FIND)).toBeTruthy()
+  })
+
+  it('事件接口返回利好/利空时，K 线 markPoint 出现两条标注', async () => {
+    server.use(
+      http.get('/api/v2/read/stock-events', () =>
+        ok({
+          code: '600519',
+          name: '贵州茅台',
+          date: '2026-11-06',
+          available: true,
+          count: 2,
+          events: [
+            { date: '2026-11-05', title: '回购利好', source: null, url: null,
+              sentiment: '正面', level: '小利好', score: 1, is_major: false },
+            { date: '2026-11-06', title: '减持利空', source: null, url: null,
+              sentiment: '负面', level: '小利空', score: -1, is_major: false },
+          ],
+          distribution: { 正面: 1, 负面: 1, 中性: 0 },
+          note: '',
+        }),
+      ),
+    )
+    renderView()
+    await waitFor(() => {
+      const candle = lastKlineOption()?.series?.find((s) => s.name === 'K线')
+      expect(candle?.markPoint?.data?.length ?? -1).toBeGreaterThanOrEqual(2)
+    }, FIND)
   })
 })

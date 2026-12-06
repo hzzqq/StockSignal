@@ -1750,3 +1750,20 @@ A 批已把「后端已有写端点」整批接进 v2；本批只做此前登记
 ### 51.3 验收
 
 - 新增 `MaWindowControls.test.tsx` 11 例 + `KLineChart` 自定义均线 2 例 + `ResearchView` 集成 2 例；全量 `vitest run` **195 文件 / 1511 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 321.58 kB / gzip 101.82 kB。
+
+## 52. 11 股票选取补齐 K 线事件标注（2026-12-06）
+
+> 收口 §51 之后 11 号页最后一项残留。
+
+### 52.1 交付内容
+
+- **数据源**：复用既有 `GET /api/v2/read/stock-events?code=&limit=50`（东财公告 + 板块新闻，`sentiment/level/is_major` 原样透出），不新增端点、不造事件。
+- **映射规则**（新 `eventMarks.ts`）：`sentiment=正面` → 利好、`负面` → 利空，中性跳过；事件日期落在非交易日时映射到**之前最近一根** K 线；早于全部 K 线的事件跳过；颜色取事件档位单一真理源 `@/lib/eventLevels`，不借涨跌色。
+- **图表渲染**：K 线主图 `markPoint` 用向上/向下箭头标注（利好锚当日最高价、利空锚最低价，重大事件箭头更大），成交量副图用金色菱形描边高亮事件日；tooltip 追加当日事件标题。
+- **交互**：`/stock/research` K 线控件区新增「标注事件（利好↑ / 利空↓）」开关，默认开启；无可用事件时如实显示「暂无可用事件」，加载失败显示错误提示。
+- **单一真理源收口**：事件档位色从 `StockEventTracker.tsx` 抽到 `src/lib/eventLevels.ts`，原文件保留 re-export，既有导入与测试零改动。
+
+### 52.2 验收
+
+- 新增 `KLineChart` 事件映射 2 例（分类/回落/跳过、markPoint 方向与颜色）+ `ResearchView` 集成 2 例（默认开关 + 无事件诚实提示、事件返回时 markPoint ≥2）；全量 `vitest run` **195 文件 / 1515 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 323.60 kB / gzip 102.71 kB。
+- `v2Mapping` note 与 backlog 已清除 11 号页全部残留，标记为完整迁移。

@@ -520,3 +520,12 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
 - **结果**：**2/2 成功**（dark/light），失败 0，退出码 0；报告 `E:/tmp/ss_shot_ma_overlay/report.json`。
 - **目视结论**：K 线控件区出现「均线」预设按钮（5/10/20/30/60/90/120/200/250，默认 5/10/20 高亮）、自定义输入框与「添加」按钮；图例同步显示 K线/MA5/MA10/MA20/成交量/DIF/DEA/MACD，无布局溢出。
 - **边界**：MSW 演示数据（3 根 K 线）、单视口、非真人可用性测试；均线周期与自定义解析的边界值由 `MaWindowControls.test.tsx` / `KLineChart.test.tsx` 覆盖。
+
+---
+
+## 第九次实跑 · 个股研究事件标注冒烟（2026-12-06）
+
+- **命令**：`python scripts/shoot_frontend_v2.py --start-app --themes dark,light --routes research`
+- **结果**：**2/2 成功**（dark/light），失败 0，退出码 0；报告 `E:/tmp/ss_shot_event_marks/report.json`。
+- **目视结论**：K 线控件区出现「标注事件（利好↑ / 利空↓）」复选框，默认勾选；MSW 事件夹具为空时旁边如实显示「暂无可用事件」，未编造事件标注；均线控件与图表布局无回归。
+- **边界**：MSW 演示数据、单视口、非真人可用性测试；利好/利空箭头、非交易日回落与 markPoint 结构由 `KLineChart.test.tsx` / `ResearchView.test.tsx` 覆盖。

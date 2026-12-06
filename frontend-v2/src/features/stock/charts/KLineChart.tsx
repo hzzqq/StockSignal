@@ -1,11 +1,14 @@
 import { useMemo } from 'react'
 import type { EChartsOption } from 'echarts'
+import { useTheme } from '@/app/providers'
+import type { Theme } from '@/lib/theme'
 import { EChart } from '@/shared/charts/EChart'
 import { CHART } from '@/shared/charts/palette'
 import { Stat } from '@/shared/ui/Stat'
 import { EmptyStateModern } from '@/shared/ui/EmptyStateModern'
 import { DIRECTION_HEX, DIRECTION_INK, type PriceDomain } from './common'
 import { macdSeries, parseKlineRows, rollingMean } from './klineMath'
+import { mapEventsToBars, type KlineEventInput } from './eventMarks'
 
 /**
  * 个股 K 线图：蜡烛 + MA5/10/20 + 成交量副图 + MACD 副图 + dataZoom。
@@ -30,6 +33,8 @@ export interface KLineChartProps {
   priceDomain: PriceDomain
   /** 叠加均线周期（正整数，升序去重后绘制）；不传则用默认 5/10/20。 */
   maPeriods?: number[]
+  /** 事件标注（利好↑红 / 利空↓绿）；中性事件由映射层跳过。 */
+  events?: KlineEventInput[]
   height?: number
 }
 
@@ -38,14 +43,15 @@ export const DEFAULT_MA_PERIODS: readonly number[] = [5, 10, 20]
 /** 均线配色（按所选周期顺序取色，超出循环）。 */
 const MA_COLORS: readonly string[] = [CHART.warn, CHART.accent, CHART.ok, CHART.ink2, CHART.ink3]
 
-export function KLineChart({ rows, priceDomain, maPeriods = [...DEFAULT_MA_PERIODS], height = 520 }: KLineChartProps) {
+export function KLineChart({ rows, priceDomain, maPeriods = [...DEFAULT_MA_PERIODS], events = [], height = 520 }: KLineChartProps) {
+  const { theme } = useTheme()
   const model = useMemo(() => buildKlineModel(rows, maPeriods), [rows, maPeriods])
 
   if (model === null) {
     return <EmptyStateModern title="K 线图暂无数据可绘制" description="rows 为空数组，未做补零或日期兜底" />
   }
 
-  const option = buildKlineOption(model, priceDomain)
+  const option = buildKlineOption(model, priceDomain, events, theme)
   const last = model.bars.length - 1
   const ink = DIRECTION_INK[priceDomain]
   const lastBar = model.bars[last]
@@ -105,10 +111,22 @@ export function buildKlineModel(
 /**
  * 构造 K 线 option。导出以便单测直接断言 series / grid / dataZoom 结构。
  */
-export function buildKlineOption(model: KlineModel, priceDomain: PriceDomain): EChartsOption {
+export function buildKlineOption(
+  model: KlineModel,
+  priceDomain: PriceDomain,
+  events: KlineEventInput[] = [],
+  theme: Theme = 'dark',
+): EChartsOption {
   const { bars, mas, macd } = model
   const dir = DIRECTION_HEX[priceDomain]
   const dates = bars.map((b) => b.date)
+  const eventMarks = mapEventsToBars(bars, events, theme)
+  const eventsByBar = new Map<number, typeof eventMarks>()
+  for (const m of eventMarks) {
+    const list = eventsByBar.get(m.barIndex) ?? []
+    list.push(m)
+    eventsByBar.set(m.barIndex, list)
+  }
 
   const candleData = bars.map((b) =>
     b.open === null || b.close === null || b.low === null || b.high === null
@@ -152,7 +170,8 @@ export function buildKlineOption(model: KlineModel, priceDomain: PriceDomain): E
         const b = bars[idx]
         const chg = b.close !== null && b.open !== null ? b.close - b.open : null
         const chgPct = chg !== null && b.open ? (chg / b.open) * 100 : null
-        return [
+        const dayEvents = eventsByBar.get(idx)
+        const lines = [
           `<b>${b.date}</b>`,
           `开 ${fmt(b.open)}　高 ${fmt(b.high)}`,
           `低 ${fmt(b.low)}　收 ${fmt(b.close)}`,
@@ -160,7 +179,11 @@ export function buildKlineOption(model: KlineModel, priceDomain: PriceDomain): E
           `成交量 ${b.volume === null ? '--' : b.volume.toLocaleString('zh-CN')}`,
           mas.map((m) => `MA${m.period} ${fmt(m.values[idx])}`).join('　'),
           `DIF ${fmt(macd.dif[idx], 4)}　DEA ${fmt(macd.dea[idx], 4)}　MACD ${fmt(macd.hist[idx], 4)}`,
-        ].filter(Boolean).join('<br/>')
+        ]
+        if (dayEvents && dayEvents.length > 0) {
+          lines.push(`事件：${dayEvents.map((e) => e.title.slice(0, 20)).join('；')}`)
+        }
+        return lines.filter(Boolean).join('<br/>')
       },
     },
     legend: {
@@ -201,6 +224,31 @@ export function buildKlineOption(model: KlineModel, priceDomain: PriceDomain): E
           borderColor: dir.up,
           borderColor0: dir.down,
         },
+        // 事件标注：利好锚定当日最高价向上箭头（红），利空锚定最低价向下箭头（绿）。
+        // 颜色来自事件档位单一真理源，不随 priceDomain 的涨跌色反转。
+        markPoint: {
+          silent: true,
+          data: eventMarks.flatMap((m) => {
+            const bar = bars[m.barIndex]
+            const anchor = m.kind === 'bull' ? bar.high : bar.low
+            if (anchor === null) return []
+            return [{
+              name: m.title,
+              coord: [m.date, anchor],
+              symbol: 'arrow',
+              symbolSize: m.isMajor ? 16 : 12,
+              symbolRotate: m.kind === 'bull' ? 0 : 180,
+              itemStyle: { color: m.color },
+              label: {
+                show: true,
+                position: m.kind === 'bull' ? 'top' : 'bottom',
+                formatter: `${m.date.slice(5)} ${m.title.slice(0, 12)}`,
+                color: m.color,
+                fontSize: 10,
+              },
+            }]
+          }),
+        },
       },
       ...mas.map((m, i) => ({
         name: `MA${m.period}`,
@@ -211,7 +259,28 @@ export function buildKlineOption(model: KlineModel, priceDomain: PriceDomain): E
         showSymbol: false,
         lineStyle: { width: i === 0 ? 1.4 : 1.2, color: MA_COLORS[i % MA_COLORS.length] },
       })),
-      { name: '成交量', type: 'bar', xAxisIndex: 1, yAxisIndex: 1, data: volumeData },
+      {
+        name: '成交量',
+        type: 'bar',
+        xAxisIndex: 1,
+        yAxisIndex: 1,
+        data: volumeData,
+        // 事件日量能高亮：金色菱形描边（透明填充），与 v1 事件日标记同义。
+        markPoint: {
+          silent: true,
+          symbol: 'diamond',
+          symbolSize: 9,
+          data: [...new Set(eventMarks.map((m) => m.barIndex))].flatMap((i) => {
+            const volume = bars[i].volume
+            if (volume === null) return []
+            return [{
+              coord: [dates[i], volume],
+              itemStyle: { color: 'transparent', borderColor: CHART.warn, borderWidth: 2 },
+              label: { show: false },
+            }]
+          }),
+        },
+      },
       { name: 'DIF', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: macd.dif, showSymbol: false, lineStyle: { width: 1.4, color: CHART.ink2 } },
       { name: 'DEA', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: macd.dea, showSymbol: false, lineStyle: { width: 1.2, color: CHART.ink2, type: 'dashed' } },
       { name: 'MACD', type: 'bar', xAxisIndex: 2, yAxisIndex: 2, data: macdData },
