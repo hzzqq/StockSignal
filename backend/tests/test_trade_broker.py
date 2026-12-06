@@ -385,3 +385,118 @@ def test_account_update_password_key_case_insensitive(app):
         cfg = acc.config_dict()
         assert cfg.get("password") == "secret"
         assert "Password" not in cfg
+
+
+# ================================================================== 8) 输入校验（实盘安全）
+def _in_window(monkeypatch):
+    monkeypatch.setattr("backend.broker._now_bj",
+                        lambda: datetime(2026, 8, 26, 10, 0, tzinfo=timezone(timedelta(hours=8))))
+
+
+def test_place_order_rejects_negative_price(app, monkeypatch):
+    """负价必须 400，不能被下游回落成市价单（否则绕过单笔金额风控）。"""
+    _in_window(monkeypatch)
+    monkeypatch.setattr("backend.broker._server_quote", lambda code: 10.0)
+    with app.app_context():
+        db.session.add(RealAccount(user_id=app.config["_uid"], cash=100000.0))
+        db.session.commit()
+    client = app.test_client()
+    resp = client.post(
+        "/api/trade/orders",
+        json={"stock_code": "600900", "side": "buy", "quantity": 100, "price": -5},
+        headers=_auth_headers(app),
+    )
+    assert resp.status_code == 400
+    assert resp.get_json()["code"] == "invalid_param"
+    with app.app_context():
+        assert RealOrder.query.filter_by(user_id=app.config["_uid"]).count() == 0
+
+
+def test_place_order_rejects_non_finite_price(app, monkeypatch):
+    _in_window(monkeypatch)
+    with app.app_context():
+        db.session.add(RealAccount(user_id=app.config["_uid"], cash=100000.0))
+        db.session.commit()
+    client = app.test_client()
+    resp = client.post(
+        "/api/trade/orders",
+        json={"stock_code": "600900", "side": "buy", "quantity": 100, "price": 1e999},
+        headers=_auth_headers(app),
+    )
+    assert resp.status_code == 400
+    assert resp.get_json()["code"] == "invalid_param"
+
+
+def test_place_order_quantity_overflow_returns_400(app):
+    """1e999 会变成 inf，int(inf) 抛 OverflowError；必须收敛为 400 而非 500。"""
+    client = app.test_client()
+    resp = client.post(
+        "/api/trade/orders",
+        json={"stock_code": "600900", "side": "buy", "quantity": 1e999},
+        headers=_auth_headers(app),
+    )
+    assert resp.status_code == 400
+    assert resp.get_json()["code"] == "invalid_param"
+
+
+def test_account_update_rejects_string_live_mode(app):
+    """字符串 "false" 经 bool() 会变真值并开启实盘；必须拒绝（失败即关闭）。"""
+    client = app.test_client()
+    r1 = client.put("/api/trade/account", json={"broker_type": "qmt"},
+                    headers=_auth_headers(app))
+    assert r1.status_code == 200, r1.get_data(as_text=True)
+    r2 = client.put("/api/trade/account", json={"live_mode": "false"},
+                    headers=_auth_headers(app))
+    assert r2.status_code == 400
+    assert r2.get_json()["code"] == "invalid_param"
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        assert acc.live_mode is False
+
+
+def test_account_update_rejects_non_finite_risk_limit(app):
+    client = app.test_client()
+    resp = client.put("/api/trade/account", json={"max_order_amount": 1e999},
+                      headers=_auth_headers(app))
+    assert resp.status_code == 400
+    assert resp.get_json()["code"] == "invalid_param"
+    resp2 = client.put("/api/trade/account", json={"daily_loss_limit": 1e999},
+                       headers=_auth_headers(app))
+    assert resp2.status_code == 400
+
+
+def test_account_update_clear_pause_requires_boolean_true(app):
+    """clear_risk_pause 只认严格 True；"false" 等真值字符串不得误解除停手。"""
+    with app.app_context():
+        db.session.add(RealAccount(user_id=app.config["_uid"], risk_paused_date="2026-12-05"))
+        db.session.commit()
+    client = app.test_client()
+    resp = client.put("/api/trade/account", json={"clear_risk_pause": "false"},
+                      headers=_auth_headers(app))
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        assert acc.risk_paused_date == "2026-12-05"
+    client.put("/api/trade/account", json={"clear_risk_pause": True},
+               headers=_auth_headers(app))
+    with app.app_context():
+        acc = RealAccount.query.filter_by(user_id=app.config["_uid"]).first()
+        assert acc.risk_paused_date is None
+
+
+def test_cond_toggle_rejects_string_active(app):
+    """字符串 "false" 不得把条件单误启用（实盘会触发真实委托）。"""
+    with app.app_context():
+        co = ConditionalOrder(user_id=app.config["_uid"], stock_code="600900",
+                              trigger_type="ma5_break_up", action="buy",
+                              quantity=100, status="pending", active=False)
+        db.session.add(co)
+        db.session.commit()
+        oid = co.id
+    client = app.test_client()
+    resp = client.put(f"/api/cond-orders/{oid}", json={"active": "false"},
+                      headers=_auth_headers(app))
+    assert resp.status_code == 400
+    assert resp.get_json()["code"] == "invalid_param"
+    with app.app_context():
+        assert db.session.get(ConditionalOrder, oid).active is False

@@ -21,6 +21,7 @@ backend/api/order_routes.py
 from __future__ import annotations  # noqa: I001
 
 import json
+import math
 import re
 
 from flask import Blueprint, current_app, g, request  # noqa: F401
@@ -103,28 +104,32 @@ def trade_account_update():
                 merged.pop(k, None)
         acc.broker_config = json.dumps(merged, ensure_ascii=False)
     if "live_mode" in data:
-        live = bool(data.get("live_mode"))
-        if live and acc.broker_type == "sim":
+        raw_live = data.get("live_mode")
+        # 严格布尔：拒绝字符串 "false"/"true" 等被 bool() 误判（"false" 真值会开启实盘）。
+        if not isinstance(raw_live, bool):
+            return fail(message="live_mode 须为布尔值", code="invalid_param", http_status=400)
+        if raw_live and acc.broker_type == "sim":
             return fail(message="模拟账本无需开启实盘模式；请先选择并配置真实券商通道",
                         code="invalid_param", http_status=400)
-        acc.live_mode = live
+        acc.live_mode = raw_live
     if "max_order_amount" in data:
         try:
             v = float(data["max_order_amount"])
-            if v <= 0:
+            if not math.isfinite(v) or v <= 0:
                 raise ValueError
             acc.max_order_amount = v
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return fail(message="单笔金额上限须为正数", code="invalid_param", http_status=400)
     if "daily_loss_limit" in data:
         try:
             v = float(data["daily_loss_limit"])
-            if v <= 0:
+            if not math.isfinite(v) or v <= 0:
                 raise ValueError
             acc.daily_loss_limit = v
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return fail(message="当日亏损停手线须为正数", code="invalid_param", http_status=400)
-    if data.get("clear_risk_pause"):
+    # 严格 True 才清除：避免 "false" 等真值字符串误解除停手。
+    if data.get("clear_risk_pause") is True:
         acc.risk_paused_date = None
 
     db.session.commit()
@@ -173,13 +178,22 @@ def trade_place_order():
     side = (str(data.get("side") or "")).strip().lower()
     try:
         quantity = int(data.get("quantity") or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return fail(message="数量无效", code="invalid_param", http_status=400)
     price = data.get("price")
     try:
         price = float(price) if price not in (None, "", 0, "0") else None
     except (TypeError, ValueError):
         return fail(message="价格无效", code="invalid_param", http_status=400)
+    if price is not None:
+        # 负数/NaN 会被下游当作「无有效限价」回落到市价，从而绕过单笔金额风控；
+        # 这里显式拒绝，0 归一为市价。
+        if not math.isfinite(price):
+            return fail(message="价格须为有限数值（0 表示市价）", code="invalid_param", http_status=400)
+        if price == 0:
+            price = None
+        elif price < 0:
+            return fail(message="价格不能为负数（0 表示市价）", code="invalid_param", http_status=400)
 
     if not validate_stock_code(code)[0]:
         return fail(message="股票代码须为 6 位数字", code="invalid_param", http_status=400)
@@ -219,7 +233,7 @@ def cond_create():
     expire_date = (str(data.get("expire_date") or "")).strip() or None
     try:
         quantity = int(data.get("quantity") or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return fail(message="数量无效", code="invalid_param", http_status=400)
 
     if trigger_type not in _TRIGGER_TYPES:
@@ -235,9 +249,9 @@ def cond_create():
     if trigger_type in ("margin_stock", "margin_market"):
         try:
             th = float(params.get("threshold") or 0)
-            if th <= 0:
+            if not math.isfinite(th) or th <= 0:
                 raise ValueError
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return fail(message="阈值须为正数", code="invalid_param", http_status=400)
     if expire_date and not re.match(r"^\d{4}-\d{2}-\d{2}$", expire_date):
         return fail(message="到期日格式须为 YYYY-MM-DD", code="invalid_param", http_status=400)
@@ -268,7 +282,11 @@ def cond_toggle(oid: int):
     if "active" in data:
         if co.status != "pending":
             return fail(message="仅待触发状态可启停", code="invalid_state", http_status=400)
-        co.active = bool(data["active"])
+        raw_active = data["active"]
+        # 严格布尔：避免 "false" 等真值字符串把条件单误启用（实盘会触发真实委托）。
+        if not isinstance(raw_active, bool):
+            return fail(message="active 须为布尔值", code="invalid_param", http_status=400)
+        co.active = raw_active
     db.session.commit()
     return ok(data=co.to_dict(), message="已更新")
 
