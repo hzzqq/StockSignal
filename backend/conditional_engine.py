@@ -201,10 +201,11 @@ def _scan_and_execute(app, user_id: int | None = None) -> dict:
     """scan_and_execute 的实际扫描体（调用方已持锁）。"""
     from .extensions import db  # noqa: I001
     from .models import ConditionalOrder, RealAccount
-    from .broker import execute_order
+    from .broker import execute_order, _now_bj
 
     stats = {"checked": 0, "triggered": 0, "filled": 0, "failed": 0, "expired": 0}
-    today = datetime.now().strftime("%Y-%m-%d")
+    # 到期判断按北京日期：服务器时区不一定是东八区，用本地日期会晚/早一天失效。
+    today = _now_bj().strftime("%Y-%m-%d")
 
     with app.app_context():
         q = ConditionalOrder.query.filter_by(status="pending", active=True)

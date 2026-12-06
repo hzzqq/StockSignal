@@ -656,3 +656,24 @@ def test_eval_ma5_break_skips_when_quote_unavailable(monkeypatch):
     hit, info = evaluate_order(co)
     assert not hit
     assert "无法获取最新价" in info
+
+
+def test_scan_expiry_uses_beijing_now(app, monkeypatch):
+    """到期判断必须按北京日期；服务器时区不是东八区时也不能晚/早一天失效。"""
+    monkeypatch.setattr(
+        "backend.broker._now_bj",
+        lambda: datetime(2030, 1, 2, 9, 30, tzinfo=timezone(timedelta(hours=8))),
+    )
+    with app.app_context():
+        co = ConditionalOrder(user_id=app.config["_uid"], stock_code="600900",
+                              trigger_type="ma5_break_up", action="buy", quantity=100,
+                              status="pending", active=True, expire_date="2030-01-01")
+        db.session.add(co)
+        db.session.commit()
+        oid = co.id
+    stats = scan_and_execute(app, user_id=app.config["_uid"])
+    assert stats["expired"] == 1
+    with app.app_context():
+        co = db.session.get(ConditionalOrder, oid)
+        assert co.status == "expired"
+        assert co.active is False
