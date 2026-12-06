@@ -334,10 +334,12 @@ def cond_delete(oid: int):
 @bp.post("/cond-orders/scan")
 @jwt_required
 def cond_scan_now():
-    """手动触发一轮扫描（全局扫描，返回统计）。"""
+    """手动触发一轮扫描（仅当前用户的条件单，返回统计）。"""
     from ..conditional_engine import scan_and_execute
     try:
-        stats = scan_and_execute(current_app._get_current_object())
+        stats = scan_and_execute(current_app._get_current_object(), user_id=g.current_user.id)
+        if stats.get("busy"):
+            return fail(message="已有扫描在进行中，请稍后重试", code="scan_busy", http_status=409)
         return ok(data=stats, message="扫描完成")
     except Exception:
         return fail(message="服务内部错误", code="internal_error", http_status=500)

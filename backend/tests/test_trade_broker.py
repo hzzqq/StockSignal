@@ -590,3 +590,69 @@ def test_cond_toggle_rejects_string_active(app):
     assert resp.get_json()["code"] == "invalid_param"
     with app.app_context():
         assert db.session.get(ConditionalOrder, oid).active is False
+
+
+# ================================================================== 9) 条件单扫描安全
+def test_scan_and_execute_scoped_to_user(app, monkeypatch):
+    """手动扫描必须只处理当前用户的条件单，不能越权触发他人的实盘委托。"""
+    with app.app_context():
+        other = User(username="other_trader", role="user")
+        other.set_password("x")
+        db.session.add(other)
+        db.session.commit()
+        other_id = other.id
+        db.session.add_all([
+            ConditionalOrder(user_id=app.config["_uid"], stock_code="600900",
+                             trigger_type="ma5_break_up", action="buy", quantity=100,
+                             status="pending", active=True),
+            ConditionalOrder(user_id=other_id, stock_code="600901",
+                             trigger_type="ma5_break_up", action="buy", quantity=100,
+                             status="pending", active=True),
+        ])
+        db.session.commit()
+        other_order_id = ConditionalOrder.query.filter_by(user_id=other_id).first().id
+
+    monkeypatch.setattr("backend.conditional_engine.evaluate_order", lambda co: (False, "no"))
+    stats = scan_and_execute(app, user_id=app.config["_uid"])
+    assert stats["checked"] == 1
+    with app.app_context():
+        untouched = db.session.get(ConditionalOrder, other_order_id)
+        assert untouched.status == "pending"
+        assert untouched.last_checked_at is None
+
+
+def test_scan_and_execute_mutex_returns_busy(app):
+    """调度器与手动扫描并发时，后到者返回 busy，避免同一条件单被重复下单。"""
+    import backend.conditional_engine as ce
+    assert ce._SCAN_LOCK.acquire(blocking=False)
+    try:
+        stats = ce.scan_and_execute(app)
+        assert stats.get("busy") is True
+        assert stats["checked"] == 0
+    finally:
+        ce._SCAN_LOCK.release()
+
+
+def test_cond_scan_route_returns_409_when_busy(app):
+    import backend.conditional_engine as ce
+    assert ce._SCAN_LOCK.acquire(blocking=False)
+    try:
+        client = app.test_client()
+        resp = client.post("/api/cond-orders/scan", headers=_auth_headers(app))
+        assert resp.status_code == 409
+        assert resp.get_json()["code"] == "scan_busy"
+    finally:
+        ce._SCAN_LOCK.release()
+
+
+def test_eval_ma5_break_skips_when_quote_unavailable(monkeypatch):
+    """取不到现价时不得用昨收冒充现价，避免基于过期数据触发真实委托。"""
+    co = ConditionalOrder(user_id=1, stock_code="600900", trigger_type="ma5_break_up",
+                          action="buy", quantity=100)
+    # 这组数据在「用昨收当现价」的旧实现下会误判为上穿
+    monkeypatch.setattr("backend.conditional_engine._recent_closes",
+                        lambda code, n=10: [11.0, 9.9, 9.9, 9.9, 10.0])
+    monkeypatch.setattr("backend.conditional_engine._latest_price", lambda code: None)
+    hit, info = evaluate_order(co)
+    assert not hit
+    assert "无法获取最新价" in info

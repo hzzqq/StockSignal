@@ -35,6 +35,8 @@ logger = logging.getLogger("stocksignal.conditional")
 SCAN_INTERVAL_MINUTES = 3
 _SCHEDULER_STARTED = False
 _SCHEDULER_LOCK = threading.Lock()
+# 扫描互斥：调度器线程与手动扫描请求可能并发，必须串行，避免同一条件单被重复下单。
+_SCAN_LOCK = threading.Lock()
 
 
 def build_trigger_notification(stock_code, stock_name, action, quantity,
@@ -134,7 +136,11 @@ def eval_ma5_break(order, direction: str) -> tuple[bool, str]:
     closes = _recent_closes(order.stock_code, n=10)
     if not closes or len(closes) < 5:
         return False, "K 线数据不足（需至少 5 个交易日）"
-    px = _latest_price(order.stock_code) or closes[-1]
+    px = _latest_price(order.stock_code)
+    if px is None:
+        # 诚实红线：取不到现价时绝不用昨收冒充「现价」参与突破判定，
+        # 否则可能基于过期数据触发真实委托。
+        return False, "无法获取最新价，本次不评估（不使用昨收臆造）"
 
     prev_close = closes[-1]                       # 昨收
     prev_ma5 = sum(closes[-5:]) / 5.0             # 昨日 MA5
@@ -177,8 +183,22 @@ def evaluate_order(order) -> tuple[bool, str]:
 
 
 # ================================================================== 扫描 + 执行
-def scan_and_execute(app) -> dict:
-    """扫描全部待触发条件单；触发者经 broker 统一下单。返回统计 dict。"""
+def scan_and_execute(app, user_id: int | None = None) -> dict:
+    """扫描待触发条件单；触发者经 broker 统一下单。返回统计 dict。
+
+    user_id=None 扫描全部用户（后台调度器）；手动扫描传当前用户，避免越权触发
+    他人的条件单。进程内互斥：与调度器并发时后到者返回 busy，避免重复下单。
+    """
+    if not _SCAN_LOCK.acquire(blocking=False):
+        return {"checked": 0, "triggered": 0, "filled": 0, "failed": 0, "expired": 0, "busy": True}
+    try:
+        return _scan_and_execute(app, user_id)
+    finally:
+        _SCAN_LOCK.release()
+
+
+def _scan_and_execute(app, user_id: int | None = None) -> dict:
+    """scan_and_execute 的实际扫描体（调用方已持锁）。"""
     from .extensions import db  # noqa: I001
     from .models import ConditionalOrder, RealAccount
     from .broker import execute_order
@@ -187,9 +207,10 @@ def scan_and_execute(app) -> dict:
     today = datetime.now().strftime("%Y-%m-%d")
 
     with app.app_context():
-        orders = (ConditionalOrder.query
-                  .filter_by(status="pending", active=True)
-                  .all())
+        q = ConditionalOrder.query.filter_by(status="pending", active=True)
+        if user_id is not None:
+            q = q.filter_by(user_id=user_id)
+        orders = q.all()
         for co in orders:
             stats["checked"] += 1
             # 到期失效
