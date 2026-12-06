@@ -28,11 +28,18 @@ export interface KLineChartProps {
   rows: Record<string, unknown>[]
   /** 页面级价格域：market=交易屏（红涨绿跌），report=报告体/个股页（绿涨红跌）。 */
   priceDomain: PriceDomain
+  /** 叠加均线周期（正整数，升序去重后绘制）；不传则用默认 5/10/20。 */
+  maPeriods?: number[]
   height?: number
 }
 
-export function KLineChart({ rows, priceDomain, height = 520 }: KLineChartProps) {
-  const model = useMemo(() => buildKlineModel(rows), [rows])
+/** 默认均线周期：与迁移前 v2 图表一致，避免无配置时视觉突变。 */
+export const DEFAULT_MA_PERIODS: readonly number[] = [5, 10, 20]
+/** 均线配色（按所选周期顺序取色，超出循环）。 */
+const MA_COLORS: readonly string[] = [CHART.warn, CHART.accent, CHART.ok, CHART.ink2, CHART.ink3]
+
+export function KLineChart({ rows, priceDomain, maPeriods = [...DEFAULT_MA_PERIODS], height = 520 }: KLineChartProps) {
+  const model = useMemo(() => buildKlineModel(rows, maPeriods), [rows, maPeriods])
 
   if (model === null) {
     return <EmptyStateModern title="K 线图暂无数据可绘制" description="rows 为空数组，未做补零或日期兜底" />
@@ -60,9 +67,9 @@ export function KLineChart({ rows, priceDomain, height = 520 }: KLineChartProps)
           color={lastUp === null ? undefined : lastUp ? ink.up : ink.down}
           sub={lastBar.date}
         />
-        <Stat label="MA5" value={fmt(model.ma.ma5[last])} />
-        <Stat label="MA10" value={fmt(model.ma.ma10[last])} />
-        <Stat label="MA20" value={fmt(model.ma.ma20[last])} />
+        {model.mas.map((m) => (
+          <Stat key={`ma-${m.period}`} label={`MA${m.period}`} value={fmt(m.values[last])} />
+        ))}
         <Stat label="MACD" value={fmt(model.macd.hist[last], 4)} />
       </div>
     </div>
@@ -72,22 +79,25 @@ export function KLineChart({ rows, priceDomain, height = 520 }: KLineChartProps)
 /** K 线计算结果（供 option 构造与 Stat 复用）。 */
 export interface KlineModel {
   bars: ReturnType<typeof parseKlineRows>
-  ma: { ma5: (number | null)[]; ma10: (number | null)[]; ma20: (number | null)[] }
+  /** 所选均线，按 period 升序；values 与 bars 等长，样本不足为 null。 */
+  mas: Array<{ period: number; values: (number | null)[] }>
   macd: ReturnType<typeof macdSeries>
 }
 
-/** 解析 rows 并算出 MA / MACD；无可绘制数据时返回 null。 */
-export function buildKlineModel(rows: Record<string, unknown>[]): KlineModel | null {
+/** 解析 rows 并算出所选 MA / MACD；无可绘制数据时返回 null。 */
+export function buildKlineModel(
+  rows: Record<string, unknown>[],
+  maPeriods: number[] = [...DEFAULT_MA_PERIODS],
+): KlineModel | null {
   const bars = parseKlineRows(rows)
   if (bars.length === 0) return null
   const closes = bars.map((b) => b.close)
+  const periods = [...new Set(maPeriods.filter((p) => Number.isInteger(p) && p > 0))].sort(
+    (a, b) => a - b,
+  )
   return {
     bars,
-    ma: {
-      ma5: rollingMean(closes, 5),
-      ma10: rollingMean(closes, 10),
-      ma20: rollingMean(closes, 20),
-    },
+    mas: periods.map((period) => ({ period, values: rollingMean(closes, period) })),
     macd: macdSeries(closes),
   }
 }
@@ -96,7 +106,7 @@ export function buildKlineModel(rows: Record<string, unknown>[]): KlineModel | n
  * 构造 K 线 option。导出以便单测直接断言 series / grid / dataZoom 结构。
  */
 export function buildKlineOption(model: KlineModel, priceDomain: PriceDomain): EChartsOption {
-  const { bars, ma, macd } = model
+  const { bars, mas, macd } = model
   const dir = DIRECTION_HEX[priceDomain]
   const dates = bars.map((b) => b.date)
 
@@ -148,13 +158,13 @@ export function buildKlineOption(model: KlineModel, priceDomain: PriceDomain): E
           `低 ${fmt(b.low)}　收 ${fmt(b.close)}`,
           `涨跌 ${chg === null ? '--' : chg.toFixed(2)}（${chgPct === null ? '--' : `${chgPct.toFixed(2)}%`}）`,
           `成交量 ${b.volume === null ? '--' : b.volume.toLocaleString('zh-CN')}`,
-          `MA5 ${fmt(ma.ma5[idx])}　MA10 ${fmt(ma.ma10[idx])}　MA20 ${fmt(ma.ma20[idx])}`,
+          mas.map((m) => `MA${m.period} ${fmt(m.values[idx])}`).join('　'),
           `DIF ${fmt(macd.dif[idx], 4)}　DEA ${fmt(macd.dea[idx], 4)}　MACD ${fmt(macd.hist[idx], 4)}`,
-        ].join('<br/>')
+        ].filter(Boolean).join('<br/>')
       },
     },
     legend: {
-      data: ['K线', 'MA5', 'MA10', 'MA20', '成交量', 'DIF', 'DEA', 'MACD'],
+      data: ['K线', ...mas.map((m) => `MA${m.period}`), '成交量', 'DIF', 'DEA', 'MACD'],
       top: 0,
       itemGap: 12,
       textStyle: { color: CHART.ink2 },
@@ -192,9 +202,15 @@ export function buildKlineOption(model: KlineModel, priceDomain: PriceDomain): E
           borderColor0: dir.down,
         },
       },
-      { name: 'MA5', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: ma.ma5, showSymbol: false, lineStyle: { width: 1.4, color: CHART.warn } },
-      { name: 'MA10', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: ma.ma10, showSymbol: false, lineStyle: { width: 1.3, color: CHART.accent } },
-      { name: 'MA20', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: ma.ma20, showSymbol: false, lineStyle: { width: 1.2, color: CHART.ok } },
+      ...mas.map((m, i) => ({
+        name: `MA${m.period}`,
+        type: 'line' as const,
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        data: m.values,
+        showSymbol: false,
+        lineStyle: { width: i === 0 ? 1.4 : 1.2, color: MA_COLORS[i % MA_COLORS.length] },
+      })),
       { name: '成交量', type: 'bar', xAxisIndex: 1, yAxisIndex: 1, data: volumeData },
       { name: 'DIF', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: macd.dif, showSymbol: false, lineStyle: { width: 1.4, color: CHART.ink2 } },
       { name: 'DEA', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: macd.dea, showSymbol: false, lineStyle: { width: 1.2, color: CHART.ink2, type: 'dashed' } },

@@ -49,7 +49,7 @@ describe('KLineChart · 缺失数据不得臆断涨跌方向（诚实红线）',
     const candle = series.find((s) => s.name === 'K线')!.data!
     expect(candle[3]).toBeNull()
     expect(candle.slice(0, 3).every((v) => Array.isArray(v))).toBe(true)
-    expect(model.ma.ma5.slice(0, 4).every((v) => v === null)).toBe(true)
+    expect(model.mas.find((m) => m.period === 5)!.values.slice(0, 4).every((v) => v === null)).toBe(true)
     expect(model.macd.dif.every((v) => v === null)).toBe(true)
     expect(model.macd.hist.every((v) => v === null)).toBe(true)
   })
@@ -81,5 +81,23 @@ describe('KLineChart · 缺失数据不得臆断涨跌方向（诚实红线）',
     render(<KLineChart rows={[]} priceDomain="market" />)
     expect(screen.getByText('K 线图暂无数据可绘制')).toBeTruthy()
     expect(screen.getByText('rows 为空数组，未做补零或日期兜底')).toBeTruthy()
+  })
+
+  it('自定义均线：只绘制所选周期，legend/series 不含未选周期', () => {
+    const model = buildKlineModel(rows(), [5, 30])!
+    expect(model.mas.map((m) => m.period)).toEqual([5, 30])
+    const option = buildKlineOption(model, 'market')
+    const legend = ((option.legend as { data?: string[] }).data ?? [])
+    expect(legend).toContain('MA5')
+    expect(legend).toContain('MA30')
+    expect(legend).not.toContain('MA20')
+    const series = option.series as unknown as Array<{ name?: string }>
+    expect(series.some((s) => s.name === 'MA30')).toBe(true)
+    expect(series.some((s) => s.name === 'MA20')).toBe(false)
+  })
+
+  it('均线周期去重/升序/非法值过滤，不静默画出错误周期', () => {
+    const model = buildKlineModel(rows(), [20, 5, 20, 0, -3, 10.5])!
+    expect(model.mas.map((m) => m.period)).toEqual([5, 20])
   })
 })

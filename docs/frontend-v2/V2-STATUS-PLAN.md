@@ -1730,3 +1730,23 @@ A 批已把「后端已有写端点」整批接进 v2；本批只做此前登记
 - 定向：`RealTrading.test.tsx` 7/7、`CondOrders.test.tsx` 6/6、`contract-drift` / `backend-write-coverage` / `honest-data` / `v2Mapping` 全绿。
 - 全量：`vitest run` **194 文件 / 1496 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 321.64 kB / gzip 101.75 kB。
 - 后端定向：`tests/test_order_routes_health.py`、`tests/test_calc_trade_levels_guard.py` 全绿。
+
+## 51. 11 股票选取补齐原始指标明细与均线自定义叠加（2026-12-06）
+
+> 承接 §50 之后的 11 号页残留收口。v1 `pages/11_股票选取.py` 由 `modules.stock_research.render_stock_picker()` 渲染，残留两项：RSI/MACD/KDJ/BOLL 原始指标明细、均线自定义叠加。
+
+### 51.1 交付内容
+
+- **原始指标明细**：`/stock/research` K 线图下方新增「量化指标（RSI / MACD / KDJ / BOLL）」面板，复用当前 K 线同一份 rows；口径对齐 v1 `_calc_quant_indicators`（RSI(14) 简单均值 / MACD(12,26,9) EMA / KDJ(9,3,3) / BOLL(20,2)）；按日期升序计算，样本不足或价格缺失显「—」，不补 0、不跨缺口。
+- **均线自定义叠加**：K 线控件区新增均线选择，预设 `5/10/20/30/60/90/120/200/250` + 自定义逗号分隔正整数；合并去重、升序绘制，非法 token 提示后忽略；默认仍为 `5/10/20`，避免视觉突变。
+- **图表改造**：`KLineChart` 的 MA 从固定 5/10/20 改为按 `maPeriods` 动态绘制，图例、tooltip、底部均线 Stat 同步；样本不足的均线为 null（断线），不补 0。
+
+### 51.2 诚实边界
+
+- 均线周期仅接受正整数；`10.5`、`0`、`-5`、字母均被拒绝并提示，不画出错误周期。
+- 自定义周期超出 K 线样本长度时，该均线整条为 null（不画），底部 Stat 显「--」。
+- 残留：**K线事件标注**仍未迁移（依赖事件日期数据），v2Mapping note 已如实标注。
+
+### 51.3 验收
+
+- 新增 `MaWindowControls.test.tsx` 11 例 + `KLineChart` 自定义均线 2 例 + `ResearchView` 集成 2 例；全量 `vitest run` **195 文件 / 1511 passed / 2 skipped**；`tsc --noEmit` 0 错；`oxlint` 0 errors；`vite build` EXIT 0；主包 321.58 kB / gzip 101.82 kB。

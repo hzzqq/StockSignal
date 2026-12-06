@@ -30,14 +30,21 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   }
 })
 
-// jsdom 无 canvas；桩掉 EChart，用 testid 计数验证「两张图都在」。
+// jsdom 无 canvas；桩掉 EChart，用 testid 计数验证「两张图都在」，并捕获 option 供均线叠加断言。
+const chartCapture = vi.hoisted(() => ({ options: [] as unknown[] }))
 vi.mock('@/shared/charts/EChart', () => ({
-  EChart: () => <div data-testid="echart" />,
+  EChart: (props: { option: unknown }) => {
+    chartCapture.options.push(props.option)
+    return <div data-testid="echart" />
+  },
 }))
 
 const server = setupServer(...handlers)
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }))
+beforeEach(() => {
+  chartCapture.options.length = 0
+})
 afterEach(() => {
   server.resetHandlers()
   cleanup()
@@ -54,6 +61,16 @@ const KLINE_ROWS = [
   { date: '2026-11-05', open: 10, high: 11, low: 9, close: 10.5, volume: 100 },
   { date: '2026-11-06', open: 10.5, high: 11.2, low: 10, close: 11, volume: 120 },
 ]
+
+/** 取最近一次 K 线图 option（以 legend 含「K线」识别，区别于分时图）。 */
+function lastKlineOption(): { legend?: { data?: string[] } } | undefined {
+  return [...chartCapture.options]
+    .reverse()
+    .find((o) => {
+      const data = (o as { legend?: { data?: unknown } }).legend?.data
+      return Array.isArray(data) && data.includes('K线')
+    }) as { legend?: { data?: string[] } } | undefined
+}
 const INTRADAY_ROWS = [
   { time: '09:30', close: 10.2, volume: 100, amount: 1020 },
   { time: '09:31', close: 10.5, volume: 120, amount: 1260 },
@@ -290,5 +307,36 @@ describe('ResearchView · K 线周期/起止日期（蓝圈）', () => {
     expect(
       urls.slice(countAtClear).some((u) => /[?&]start=/.test(u) || /[?&]end=/.test(u)),
     ).toBe(false)
+  })
+})
+
+describe('均线自定义叠加（11 股票选取）', () => {
+  it('默认 5/10/20；点选 MA60 后 K 线图 legend 同步出现 MA60', async () => {
+    renderView()
+    const ma60 = await screen.findByRole('button', { name: 'MA60' }, FIND)
+    expect(ma60.getAttribute('aria-pressed')).toBe('false')
+    expect(lastKlineOption()?.legend?.data ?? []).not.toContain('MA60')
+
+    fireEvent.click(ma60)
+    expect(ma60.getAttribute('aria-pressed')).toBe('true')
+    await waitFor(() => {
+      expect(lastKlineOption()?.legend?.data ?? []).toContain('MA60')
+    }, FIND)
+  })
+
+  it('自定义 30,90 合并进图表 legend；无效周期提示且不新增', async () => {
+    renderView()
+    const input = await screen.findByLabelText('自定义均线', {}, FIND)
+    fireEvent.change(input, { target: { value: '30,90' } })
+    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    await waitFor(() => {
+      const data = lastKlineOption()?.legend?.data ?? []
+      expect(data).toContain('MA30')
+      expect(data).toContain('MA90')
+    }, FIND)
+
+    fireEvent.change(input, { target: { value: 'abc' } })
+    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    expect(screen.getByText(/已忽略无效均线周期：abc/)).toBeTruthy()
   })
 })

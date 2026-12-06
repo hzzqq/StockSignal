@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Card } from '@/shared/ui/Card'
 import { QueryState } from '@/shared/ui/States'
 import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
@@ -9,6 +10,7 @@ import { IntradayChart } from '../charts/IntradayChart'
 import { ScoreZone } from './ScoreZone'
 import { KlineTable } from './KlineTable'
 import { QuantIndicatorPanel } from './QuantIndicatorPanel'
+import { DEFAULT_MA, MaWindowControls } from './MaWindowControls'
 
 /** K 线周期切换项：daily/weekly/monthly 为底层原生周期，yearly 由真实日线聚合（非伪造）。 */
 const KLINE_PERIOD_OPTIONS: ReadonlyArray<{ value: KlinePeriod; label: string }> = [
@@ -42,6 +44,7 @@ export function QuickView({
   onEndChange: (v: string) => void
 }) {
   const intraday = useStockIntraday(code)
+  const [maPeriods, setMaPeriods] = useState<number[]>([...DEFAULT_MA])
   if (!valid) {
     return (
       <div role="status" className="text-body text-sf-warn">
@@ -106,6 +109,10 @@ export function QuickView({
             </button>
           )}
         </div>
+        {/* 均线自定义叠加：预设周期 + 自定义逗号分隔正整数，合并去重后交给图表。 */}
+        <div className="mb-3" data-testid="ma-controls-row">
+          <MaWindowControls value={maPeriods} onChange={setMaPeriods} />
+        </div>
         {dateInvalid && (
           <p role="status" className="text-label text-sf-warn mb-3">
             {`日期范围无效（须为 YYYY-MM-DD 且起始≤终止），已按未指定日期取数`}
@@ -124,7 +131,7 @@ export function QuickView({
         )}
         {/* K 线主图（蜡烛 + MA + 成交量 + MACD），复用 KLineChart；报告体价格域（绿涨红跌）。 */}
         {kline.data && kline.data.rows.length > 0 && (
-          <KLineChart rows={kline.data.rows} priceDomain="report" />
+          <KLineChart rows={kline.data.rows} priceDomain="report" maPeriods={maPeriods} />
         )}
         {/* 分时主图（价格线 + 均价线 + 昨收基准 + 成交量），复用 IntradayChart；
             报告体价格域（绿涨红跌）；prev_close 取不到时组件内部诚实标注「暂无昨收基准」。
