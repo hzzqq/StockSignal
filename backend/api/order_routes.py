@@ -241,6 +241,27 @@ def trade_place_order():
     return fail(message=result.message or "下单未成功", code="order_failed", http_status=400)
 
 
+@bp.post("/trade/orders/sync")
+@jwt_required
+def trade_orders_sync():
+    """手动同步券商委托回报（仅 live 账户；券商不可用时如实返回原因）。"""
+    from ..broker.reconcile import sync_order_status
+    acc = _get_or_create_account(g.current_user.id)
+    try:
+        stats = sync_order_status(acc, db.session)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception("同步券商委托回报失败")
+        return fail(message="同步失败，请稍后重试", code="internal_error", http_status=500)
+    if not stats.get("ok"):
+        busy = bool(stats.get("busy"))
+        return fail(message=stats.get("message") or "同步失败",
+                    code="sync_busy" if busy else "broker_unavailable",
+                    http_status=409 if busy else 503)
+    return ok(data=stats, message=stats.get("message") or "同步完成")
+
+
 # ================================================================== 条件单
 @bp.get("/cond-orders")
 @jwt_required

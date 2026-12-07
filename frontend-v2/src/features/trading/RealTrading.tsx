@@ -7,6 +7,7 @@ import {
   useRealOrders,
   useRealPositions,
   useSaveRealAccount,
+  useSyncRealOrders,
 } from '@/lib/queries/realTrading'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
@@ -28,7 +29,8 @@ const BROKER_LABEL: Record<string, string> = {
   easytrader: '同花顺客户端',
 }
 const STATUS_LABEL: Record<string, string> = {
-  filled: '已成交', submitted: '已提交', rejected: '已拒绝', failed: '失败',
+  filled: '已成交', partial: '部分成交', submitted: '已提交',
+  cancelled: '已撤单', rejected: '已拒绝', failed: '失败',
 }
 
 function money(v: unknown): string {
@@ -85,7 +87,10 @@ export function RealTrading() {
       {accQ.data && <OrderForm acc={accQ.data} />}
 
       <PositionsCard q={posQ} />
-      <OrdersCard q={ordQ} />
+      <OrdersCard
+        q={ordQ}
+        isLive={Boolean(accQ.data && accQ.data.live_mode && accQ.data.broker_type !== 'sim')}
+      />
     </div>
   )
 }
@@ -411,9 +416,27 @@ function PositionsCard({ q }: { q: ReturnType<typeof useRealPositions> }) {
   )
 }
 
-function OrdersCard({ q }: { q: ReturnType<typeof useRealOrders> }) {
+function OrdersCard({ q, isLive }: { q: ReturnType<typeof useRealOrders>; isLive: boolean }) {
+  const sync = useSyncRealOrders()
   return (
     <Card title={`订单流水（${q.data?.length ?? '—'}）`}>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        {isLive && (
+          <button type="button" onClick={() => sync.mutate()} disabled={sync.isPending}
+            className="rounded-tile border border-sf-accent bg-sf-surface-2 px-3 py-1.5 text-body text-sf-ink hover:border-sf-accent disabled:opacity-50">
+            {sync.isPending ? '同步中…' : '同步委托'}
+          </button>
+        )}
+        {sync.data && (
+          <span className={`text-label ${sync.data.ok === false ? 'text-sf-warn' : 'text-sf-ink-2'}`}>
+            {sync.data.message || `同步 ${sync.data.synced} 笔`}
+          </span>
+        )}
+        {sync.error && <span role="alert" className="text-label text-sf-warn">同步失败：{sync.error.message}</span>}
+        {isLive && !sync.data && !sync.error && (
+          <span className="text-label text-sf-ink-3">成交/撤单以券商回报为准，可手动同步或等待交易时段自动同步。</span>
+        )}
+      </div>
       <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error}
         isEmpty={q.data?.length === 0} emptyLabel="暂无订单" emptyHint="下单后会写入订单流水（含拒绝/失败）"
         onRetry={() => q.refetch()} retrying={q.isRefetching}>
@@ -422,7 +445,7 @@ function OrdersCard({ q }: { q: ReturnType<typeof useRealOrders> }) {
             <table className="w-full text-label">
               <thead className="bg-sf-surface-2 text-sf-ink-3">
                 <tr>
-                  {['时间', '代码', '名称', '方向', '价格', '数量', '金额', '状态', '模式', '来源'].map((h) => (
+                  {['时间', '代码', '名称', '方向', '价格', '数量', '成交', '金额', '状态', '模式', '来源'].map((h) => (
                     <th key={h} className="whitespace-nowrap px-2 py-1.5 text-left font-normal">{h}</th>
                   ))}
                 </tr>
@@ -436,6 +459,7 @@ function OrdersCard({ q }: { q: ReturnType<typeof useRealOrders> }) {
                     <td className="px-2 py-1" style={{ color: sideColor(o.side) }}>{sideText(o.side)}</td>
                     <td className="px-2 py-1">{num(o.price)}</td>
                     <td className="px-2 py-1">{num(o.quantity)}</td>
+                    <td className="px-2 py-1">{o.filled_qty ? `${num(o.filled_qty)}/${num(o.quantity)}` : '—'}</td>
                     <td className="px-2 py-1">{money(o.amount)}</td>
                     <td className="px-2 py-1">{STATUS_LABEL[o.status] ?? o.status}</td>
                     <td className="px-2 py-1">{o.mode}</td>

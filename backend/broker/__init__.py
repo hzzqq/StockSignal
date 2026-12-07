@@ -144,7 +144,20 @@ def execute_order(account, db_session, *, code: str, name: str, side: str,
     order.broker_order_id = result.broker_order_id
     if result.ok:
         order.price = result.price or (price or 0.0)
-        filled = result.filled_qty or int(quantity)
-        order.amount = round(order.price * filled, 2)
+        order.filled_qty = int(result.filled_qty or 0)
+        if result.status == "filled":
+            # 即时成交（模拟撮合 / 券商即时回报）：记录真实成交额。
+            order.filled_qty = order.filled_qty or int(quantity)
+            order.filled_amount = round(order.price * order.filled_qty, 2)
+            order.amount = order.filled_amount
+        elif order.filled_qty > 0:
+            # 部分成交：只记已成交部分，后续由对账按增量补齐。
+            order.filled_amount = round(order.price * order.filled_qty, 2)
+            order.amount = order.filled_amount
+        else:
+            # submitted 只是「已报」，委托名义额不是成交额，绝不计入 amount。
+            order.amount = 0.0
+            order.filled_qty = 0
+            order.filled_amount = 0.0
     db_session.add(order)
     return order, result

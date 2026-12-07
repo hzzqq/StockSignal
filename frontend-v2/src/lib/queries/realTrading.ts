@@ -8,6 +8,7 @@ import {
 import * as api from '@/api/realTrading'
 import type {
   BrokerHealth,
+  BrokerSyncStats,
   CondOrder,
   RealAccount,
   RealOrder,
@@ -57,6 +58,19 @@ export function usePlaceRealOrder(): UseMutationResult<RealOrder, Error, RealOrd
   const qc = useQueryClient()
   return useMutation({
     mutationFn: api.placeRealOrder,
+    onSuccess: () => {
+      for (const k of [ACCOUNT, POSITIONS, ORDERS]) {
+        void qc.invalidateQueries({ queryKey: [...k] })
+      }
+    },
+  })
+}
+
+/** 同步券商委托回报：成交/撤单回写后刷新持仓与订单。 */
+export function useSyncRealOrders(): UseMutationResult<BrokerSyncStats, Error, void> {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.syncRealOrders,
     onSuccess: () => {
       for (const k of [ACCOUNT, POSITIONS, ORDERS]) {
         void qc.invalidateQueries({ queryKey: [...k] })

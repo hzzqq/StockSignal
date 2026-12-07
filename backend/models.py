@@ -549,6 +549,10 @@ class RealOrder(db.Model):
     source = db.Column(db.String(16), nullable=False, default="manual")  # manual / conditional
     cond_order_id = db.Column(db.Integer, nullable=True)               # 来源条件单 id
     broker_order_id = db.Column(db.String(64), nullable=True)          # 券商侧委托编号（live 时）
+    filled_qty = db.Column(db.Integer, nullable=False, default=0)      # 已回写的累计成交数量（股）
+    filled_amount = db.Column(db.Float, nullable=False, default=0.0)   # 已回写的累计成交金额（元）
+    broker_status = db.Column(db.String(32), nullable=True)            # 券商原始状态码/文案
+    synced_at = db.Column(db.DateTime, nullable=True)                  # 最近一次券商回报同步时间
     message = db.Column(db.String(255), nullable=True)                 # 失败/风控拒绝原因
     created_at = db.Column(db.DateTime, default=_utcnow, nullable=False, index=True)
 
@@ -566,6 +570,10 @@ class RealOrder(db.Model):
             "source": self.source,
             "cond_order_id": self.cond_order_id,
             "broker_order_id": self.broker_order_id,
+            "filled_qty": self.filled_qty or 0,
+            "filled_amount": round(self.filled_amount or 0.0, 2),
+            "broker_status": self.broker_status,
+            "synced_at": self.synced_at.isoformat() + "Z" if self.synced_at else None,
             "message": self.message,
             "created_at": self.created_at.isoformat() + "Z" if self.created_at else None,
         }

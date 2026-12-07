@@ -11,6 +11,7 @@ vi.mock('@/lib/queries/realTrading', () => ({
   useSaveRealAccount: vi.fn(),
   useBrokerHealth: vi.fn(),
   usePlaceRealOrder: vi.fn(),
+  useSyncRealOrders: vi.fn(),
 }))
 
 import {
@@ -20,6 +21,7 @@ import {
   useRealOrders,
   useRealPositions,
   useSaveRealAccount,
+  useSyncRealOrders,
 } from '@/lib/queries/realTrading'
 
 const mA = vi.mocked(useRealAccount)
@@ -28,6 +30,7 @@ const mO = vi.mocked(useRealOrders)
 const mSave = vi.mocked(useSaveRealAccount)
 const mHealth = vi.mocked(useBrokerHealth)
 const mPlace = vi.mocked(usePlaceRealOrder)
+const mSync = vi.mocked(useSyncRealOrders)
 const asState = <T,>(o: Record<string, unknown>) => o as unknown as T
 
 const simAcc: RealAccount = {
@@ -45,13 +48,15 @@ function install(acc: RealAccount) {
   const saveMutate = vi.fn()
   const placeMutate = vi.fn()
   const healthMutate = vi.fn()
+  const syncMutate = vi.fn()
   mA.mockReturnValue(asState({ data: acc, isLoading: false, isError: false }))
   mP.mockReturnValue(asState({ data: [], isLoading: false, isError: false }))
   mO.mockReturnValue(asState({ data: [], isLoading: false, isError: false }))
   mSave.mockReturnValue(asState({ mutate: saveMutate, isPending: false, error: null }))
   mHealth.mockReturnValue(asState({ mutate: healthMutate, isPending: false, data: null, error: null }))
   mPlace.mockReturnValue(asState({ mutate: placeMutate, isPending: false, data: null, error: null }))
-  return { saveMutate, placeMutate, healthMutate }
+  mSync.mockReturnValue(asState({ mutate: syncMutate, isPending: false, data: null, error: null }))
+  return { saveMutate, placeMutate, healthMutate, syncMutate }
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -78,6 +83,14 @@ describe('RealTrading · 页面', () => {
     expect(screen.getByText('模拟账本')).toBeTruthy()
     expect(screen.getByText('提交模拟委托')).toBeTruthy()
     expect(screen.queryByText(/我确认这是真实资金下单/)).toBeNull()
+    expect(screen.queryByRole('button', { name: '同步委托' })).toBeNull()
+  })
+
+  it('live 账户显示同步委托按钮并触发同步', () => {
+    const { syncMutate } = install(liveAcc)
+    render(<RealTrading />)
+    fireEvent.click(screen.getByRole('button', { name: '同步委托' }))
+    expect(syncMutate).toHaveBeenCalledTimes(1)
   })
 
   it('live 账户下单必须先勾选真实资金确认', () => {

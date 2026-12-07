@@ -64,6 +64,10 @@ export const RealOrderSchema = z
     source: z.string(),
     cond_order_id: z.number().nullable().optional(),
     broker_order_id: z.string().nullable().optional(),
+    filled_qty: z.number().optional(),
+    filled_amount: z.number().optional(),
+    broker_status: z.string().nullable().optional(),
+    synced_at: z.string().nullable().optional(),
     message: z.string().nullable().optional(),
     created_at: z.string().nullable().optional(),
   })
@@ -104,3 +108,17 @@ export const ScanStatsSchema = z
   })
   .passthrough()
 export type ScanStats = z.infer<typeof ScanStatsSchema>
+
+export const BrokerSyncStatsSchema = z
+  .object({
+    ok: z.boolean().optional(),
+    available: z.boolean().optional(),
+    busy: z.boolean().optional(),
+    synced: z.number(),
+    matched: z.number(),
+    unmatched: z.number(),
+    booked_qty: z.number(),
+    message: z.string().optional(),
+  })
+  .passthrough()
+export type BrokerSyncStats = z.infer<typeof BrokerSyncStatsSchema>

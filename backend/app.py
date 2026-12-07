@@ -146,6 +146,13 @@ def create_app(config_object: type = Config) -> Flask:
     except Exception as e:  # noqa: BLE001
         app.logger.warning("启动条件单调度器失败（不影响主服务）：%s", e)
 
+    # ---- 券商委托回报对账调度器（交易时段守护线程，测试/禁用环境自动跳过）----
+    try:
+        from .broker.reconcile import start_reconcile_scheduler
+        start_reconcile_scheduler(app)
+    except Exception as e:  # noqa: BLE001
+        app.logger.warning("启动委托回报对账调度器失败（不影响主服务）：%s", e)
+
     # ---- 自驱研究调度器（H1+ 方向 B，守护线程，测试/禁用环境自动跳过）----
     # 盯到市场异动 → 自驱发起只读研究 → 落库 research_runs（复用 H1 只读红线 + 有界 clamp）
     try:

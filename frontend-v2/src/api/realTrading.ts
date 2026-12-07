@@ -2,6 +2,7 @@ import { apiFetch } from './client'
 import { apiMutate } from './write'
 import {
   BrokerHealthSchema,
+  BrokerSyncStatsSchema,
   CondOrderListSchema,
   CondOrderSchema,
   RealAccountSchema,
@@ -10,6 +11,7 @@ import {
   RealPositionListSchema,
   ScanStatsSchema,
   type BrokerHealth,
+  type BrokerSyncStats,
   type CondOrder,
   type RealAccount,
   type RealOrder,
@@ -64,6 +66,11 @@ export interface RealOrderRequest {
 
 export function placeRealOrder(body: RealOrderRequest): Promise<RealOrder> {
   return apiMutate('/trade/orders', 'POST', body, RealOrderSchema)
+}
+
+/** 手动同步券商委托回报（仅 live 账户；券商不可用时后端如实返回错误）。 */
+export function syncRealOrders(): Promise<BrokerSyncStats> {
+  return apiMutate('/trade/orders/sync', 'POST', undefined, BrokerSyncStatsSchema)
 }
 
 // ── 44 智能条件单 ──
