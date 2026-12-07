@@ -1690,6 +1690,139 @@ def market_strength():
     return ok(data=_sanitize(data), message="market-strength")
 
 
+# 自选股均值叠加：最多取前 15 只，逐只收盘价按区间首值=100 归一化后按日求均值。
+_WATCHLIST_AVG_MAX = 15
+
+
+def _watchlist_avg_unavailable(reason: str, requested: int = 0, covered: int = 0,
+                               missing: list | None = None) -> dict:
+    return {
+        "available": False,
+        "reason": reason,
+        "start": None,
+        "end": None,
+        "dates": [],
+        "values": [],
+        "requested": requested,
+        "covered": covered,
+        "missing": missing or [],
+        "note": "自选股均值叠加失败，未编造任何序列。",
+    }
+
+
+@bp.get("/watchlist-avg")
+@jwt_required
+def watchlist_avg():
+    """13 市场强弱 · 自选股区间归一化均值（起点=100），用于图表叠加。
+
+    契约：
+      - 只读当前用户自选股，最多前 15 只；JWT 隔离。
+      - start/end 可选（YYYY-MM-DD），都缺省时按 days（默认 180，上限 365）回推。
+      - 单只失败跳过并在 missing 中如实列出；全部失败 → available=false + reason。
+      - 缺失日期不补 0；区间首值为 0/缺失的股票跳过，不参与均值。
+    """
+    from modules.fetch_parallel import fetch_many
+
+    start = (request.args.get("start") or "").strip()
+    end = (request.args.get("end") or "").strip()
+    days_raw = (request.args.get("days") or "").strip()
+    days = 180
+    if days_raw:
+        try:
+            days = int(days_raw)
+        except ValueError:
+            return fail(message="days 非法（须为正整数）", code="validation_error", http_status=400)
+        if days <= 0:
+            return fail(message="days 必须为正整数", code="validation_error", http_status=400)
+        days = min(days, 365)
+    if bool(start) != bool(end):
+        return fail(message="start 与 end 须同时提供或同时缺省", code="validation_error", http_status=422)
+    if start:
+        try:
+            s_date = pd.to_datetime(start, format="%Y-%m-%d")
+            e_date = pd.to_datetime(end, format="%Y-%m-%d")
+        except (TypeError, ValueError):
+            return fail(message="start/end 须为 YYYY-MM-DD", code="validation_error", http_status=422)
+        if s_date > e_date:
+            return fail(message="start 不能晚于 end", code="validation_error", http_status=422)
+        s_str, e_str = s_date.strftime("%Y-%m-%d"), e_date.strftime("%Y-%m-%d")
+    else:
+        e_str = pd.Timestamp.now().strftime("%Y-%m-%d")
+        s_str = (pd.Timestamp.now() - pd.Timedelta(days=days)).strftime("%Y-%m-%d")
+
+    from ..extensions import db
+    from ..models import Watchlist
+
+    rows = db.session.execute(
+        db.select(Watchlist)
+        .where(Watchlist.user_id == g.current_user.id)
+        .order_by(Watchlist.created_at.desc())
+    ).scalars().all()
+    codes = [str(r.stock_code).strip().zfill(6) for r in rows if r.stock_code]
+    if not codes:
+        return ok(data=_watchlist_avg_unavailable("自选股为空，先在自选页添加股票再叠加"),
+                  message="watchlist-avg")
+
+    picked = codes[:_WATCHLIST_AVG_MAX]
+    try:
+        from ..api.market_routes import get_fetcher
+
+        fetcher = get_fetcher()
+        raw = fetch_many([
+            (code, (lambda c=code: fetcher.get_daily(c, start=s_str, end=e_str)))
+            for code in picked
+        ])
+    except Exception as exc:  # noqa: BLE001
+        return ok(data=_watchlist_avg_unavailable(
+            f"自选股行情获取失败：{type(exc).__name__}: {exc}", len(picked)),
+            message="watchlist-avg")
+
+    frames = []
+    missing: list[str] = []
+    for code in picked:
+        d = (raw or {}).get(code)
+        if d is None or getattr(d, "empty", True):
+            missing.append(code)
+            continue
+        col = next((c for c in ("close", "收盘", "收盘价") if c in getattr(d, "columns", [])), None)
+        if col is None or "date" not in getattr(d, "columns", []):
+            missing.append(code)
+            continue
+        try:
+            ser = pd.to_numeric(d[col], errors="coerce")
+            idx = pd.to_datetime(d["date"], errors="coerce").dt.strftime("%Y-%m-%d")
+            ser.index = idx
+            ser = ser[~ser.index.isna()]
+            ser = ser[~ser.index.duplicated(keep="last")].dropna()
+            first = ser.iloc[0] if len(ser) else None
+            if not first:
+                missing.append(code)
+                continue
+            frames.append((ser / float(first) * 100.0).round(2))
+        except Exception:  # noqa: BLE001
+            missing.append(code)
+
+    if not frames:
+        return ok(data=_watchlist_avg_unavailable(
+            "自选股行情全部不可用（网络或数据源异常），未编造均值",
+            len(picked), 0, missing), message="watchlist-avg")
+
+    merged = pd.concat(frames, axis=1).mean(axis=1, skipna=True).dropna().sort_index()
+    out = {
+        "available": True,
+        "reason": None,
+        "start": s_str,
+        "end": e_str,
+        "dates": [str(x) for x in merged.index.tolist()],
+        "values": [round(float(v), 2) for v in merged.tolist()],
+        "requested": len(picked),
+        "covered": len(frames),
+        "missing": missing,
+        "note": "自选股收盘价各自按区间首个有效值=100 归一化后按日求均值；失败股票已跳过并列入 missing，不补 0。",
+    }
+    return ok(data=_sanitize(out), message="watchlist-avg")
+
+
 _CUBE_TABS = ("global", "korea", "metals", "ai")
 
 
@@ -7347,8 +7480,9 @@ def _morning_fund(code: str):
 
 def _morning_alr(code: str):
     try:
-        from ..api.market_routes import get_fetcher
         from modules.fundamental_helpers import calc_alr
+
+        from ..api.market_routes import get_fetcher
         return calc_alr(code, get_fetcher())
     except Exception as exc:  # noqa: BLE001
         logging.getLogger(__name__).debug("[morning-watchlist] %s 资产负债率失败: %s", code, exc)

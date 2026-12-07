@@ -55,6 +55,7 @@ import type {
   MarketSentiment,
   MarketDriversHistory,
   MarketStrength,
+  WatchlistAvg,
   EtfScreener,
   QuantAgentFlow,
   MarketCube,
@@ -660,6 +661,21 @@ export function useMarketStrength(days = 180): UseQueryResult<MarketStrength> {
     queryKey: ['read', 'market-strength', days],
     queryFn: () => api.getMarketStrength(days),
     staleTime: FIVE_MIN,
+    retry: false,
+  })
+}
+
+// ───────── 13 市场强弱 · 自选股区间归一化均值叠加（仅开启时请求）─────────
+export function useWatchlistAvg(
+  start: string | null,
+  end: string | null,
+  enabled: boolean,
+): UseQueryResult<WatchlistAvg> {
+  return useQuery({
+    queryKey: ['read', 'watchlist-avg', start, end],
+    queryFn: () => api.getWatchlistAvg(start ?? undefined, end ?? undefined),
+    enabled: enabled && Boolean(start && end),
+    staleTime: 120_000,
     retry: false,
   })
 }

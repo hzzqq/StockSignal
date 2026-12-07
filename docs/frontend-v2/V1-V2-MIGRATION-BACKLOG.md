@@ -199,7 +199,7 @@
 | 10 | 行情看板 | native | /quote-board | 待抽检（无缺口声明） |
 | 11 | 股票选取 | native | /stock/research + /watch | 已完整迁移（原始指标/均线自定义/事件标注均已补） |
 | 12 | 板块轮动 | native | /sector-rotation | 待抽检（无缺口声明） |
-| 13 | 市场强弱 | native | /market-strength | 已迁移（2026-12-06） |
+| 13 | 市场强弱 | native | /market-strength | 已迁移（2026-12-06；2026-12-07 补齐均线叠加 MA5/10/20/60 + 自选股区间归一化均值叠加） |
 | 14 | 智能盯盘 | native | /watch | P1 部分迁移 |
 | 15 | 市场驱动力 | native | /market-sentiment | 已真迁移（180 天原始面板 + 上证参考线） |
 | 16 | 财报日历 | native | /earnings-calendar | 基本完整（三表/同比在弹窗；多期趋势图在 /stock/fundamentals，未内嵌日历弹窗） |

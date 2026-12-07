@@ -2,28 +2,35 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import type { MarketStrength as MarketStrengthData } from '@/api/schemas/read'
 import {
   MarketStrength,
   buildStrengthCsv,
   computePercentile,
   computeSignal,
+  movingAverage,
   normalizeWindow,
 } from './MarketStrength'
 
-vi.mock('@/lib/queries', () => ({ useMarketStrength: vi.fn() }))
+vi.mock('@/lib/queries', () => ({
+  useMarketStrength: vi.fn(),
+  useWatchlistAvg: vi.fn(),
+}))
 vi.mock('@/shared/charts/EChart', () => ({
   EChart: ({ ariaLabel }: { ariaLabel?: string }) => (
     <div data-testid="echart" aria-label={ariaLabel} />
   ),
 }))
 
-import { useMarketStrength } from '@/lib/queries'
+import { useMarketStrength, useWatchlistAvg } from '@/lib/queries'
 
 const mocked = vi.mocked(useMarketStrength)
+const mockedWl = vi.mocked(useWatchlistAvg)
 const setState = (o: Record<string, unknown>) =>
   o as unknown as ReturnType<typeof useMarketStrength>
+const setWl = (o: Record<string, unknown>) =>
+  o as unknown as ReturnType<typeof useWatchlistAvg>
 
 const okData: MarketStrengthData = {
   available: true,
@@ -49,7 +56,12 @@ const unavailableData: MarketStrengthData = {
   note: '市场强弱序列加载失败，未编造任何序列。',
 }
 
-beforeEach(() => mocked.mockReset())
+beforeEach(() => {
+  mocked.mockReset()
+  mockedWl.mockReset().mockReturnValue(
+    setWl({ data: undefined, isLoading: false, isError: false, error: null }),
+  )
+})
 
 describe('MarketStrength · 页面四态', () => {
   it('loading 显示加载占位（role=status）', () => {
@@ -81,6 +93,30 @@ describe('MarketStrength · 页面四态', () => {
     // 深证成指最后一日 null → 表格显示「—」
     expect(screen.getAllByText('—').length).toBeGreaterThan(0)
     expect(screen.queryByText('0')).toBeNull()
+  })
+
+  it('开启自选股均值叠加后展示覆盖数量，失败股票如实提示', async () => {
+    mocked.mockReturnValue(setState({ data: okData }))
+    mockedWl.mockReturnValue(setWl({
+      data: {
+        available: true,
+        dates: ['2026-02-27', '2026-02-28', '2026-03-01'],
+        values: [100, 101, 102],
+        requested: 3,
+        covered: 2,
+        missing: ['000002'],
+        note: '',
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+    }))
+    render(<MarketStrength />)
+    fireEvent.click(screen.getByLabelText('叠加我的自选股区间归一化均值'))
+    expect(await screen.findByText(/已叠加 2\/3 只/)).toBeTruthy()
+    expect(screen.getByText(/1 只取数失败已跳过/)).toBeTruthy()
+    // 自选股均值只叠加到图表/表格，不参与信号灯（信号仍按原序列计算）
+    expect(screen.getByText('综合信号灯')).toBeTruthy()
   })
 
   it('源码不回流禁用 class，且含 .flow 与派生说明', () => {
@@ -158,5 +194,19 @@ describe('MarketStrength · 纯函数', () => {
     const line = csv.split('\n').find((l) => l.startsWith('2026-03-01')) ?? ''
     expect(line).toBe('2026-03-01,3060,,18120')
     expect(csv).not.toContain('null')
+  })
+
+  it('movingAverage：SMA 在有效值上滚动，null 位置保持断线', () => {
+    // min_periods=max(2,floor(3/2))=2
+    expect(movingAverage([100, 110, 120, 130], 3)).toEqual([null, 105, 110, 120])
+    // null 不参与计算，也不补 0
+    expect(movingAverage([100, null, 120, 130], 2)).toEqual([null, null, 110, 125])
+    // period<=1 不产出均线
+    expect(movingAverage([100, 110], 1)).toEqual([null, null])
+  })
+
+  it('movingAverage：EMA(span=p, adjust=False) 以首值为种子，min_periods 前为 null', () => {
+    // p=3 → alpha=0.5；有效值 [10,20,30] → 10, 15, 22.5
+    expect(movingAverage([10, 20, 30], 3, 'ema')).toEqual([null, 15, 22.5])
   })
 })

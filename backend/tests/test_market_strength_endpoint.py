@@ -22,10 +22,10 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
 from backend.app import create_app  # noqa: E402
+from backend.auth.service import issue_token  # noqa: E402
 from backend.config import Config  # noqa: E402
 from backend.extensions import db  # noqa: E402
-from backend.models import User  # noqa: E402
-from backend.auth.service import issue_token  # noqa: E402
+from backend.models import User, Watchlist  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -142,3 +142,97 @@ def test_days_validation_and_clamp(client, token, fake_strength):
 def test_requires_auth(client):
     resp = client.get("/api/v2/read/market-strength")
     assert resp.status_code == 401
+
+
+# =====================================================================
+# GET /watchlist-avg —— 自选股区间归一化均值叠加
+# =====================================================================
+@pytest.fixture()
+def watchlist_rows(app):
+    with app.app_context():
+        uid = User.query.filter_by(username="msuser").first().id
+
+    def _add(codes):
+        with app.app_context():
+            for c in codes:
+                db.session.add(Watchlist(user_id=uid, stock_code=c))
+            db.session.commit()
+
+    yield _add
+    with app.app_context():
+        db.session.query(Watchlist).filter_by(user_id=uid).delete()
+        db.session.commit()
+
+
+def _fake_fetch_many(monkeypatch, frames):
+    import modules.fetch_parallel as fp
+
+    monkeypatch.setattr(fp, "fetch_many", lambda tasks: dict(frames))
+    monkeypatch.setattr("backend.api.market_routes.get_fetcher", lambda: object())
+
+
+def test_watchlist_avg_empty_is_honest(client, token):
+    resp = client.get("/api/v2/read/watchlist-avg", headers=_auth(token))
+    body = resp.get_json()
+    assert body["status"] == "ok"
+    data = body["data"]
+    assert data["available"] is False
+    assert "自选股为空" in data["reason"]
+    assert data["values"] == [] and data["dates"] == []
+
+
+def test_watchlist_avg_normalizes_and_aligns(client, token, watchlist_rows, monkeypatch):
+    watchlist_rows(["600519", "000001"])
+    frames = {
+        "600519": pd.DataFrame({
+            "date": ["2026-03-01", "2026-03-02", "2026-03-03"],
+            "close": [10.0, 11.0, 12.0],
+        }),
+        "000001": pd.DataFrame({
+            "date": ["2026-03-01", "2026-03-02"],
+            "close": [20.0, 20.0],
+        }),
+    }
+    _fake_fetch_many(monkeypatch, frames)
+    resp = client.get(
+        "/api/v2/read/watchlist-avg?start=2026-03-01&end=2026-03-03",
+        headers=_auth(token),
+    )
+    data = resp.get_json()["data"]
+    assert data["available"] is True
+    assert data["dates"] == ["2026-03-01", "2026-03-02", "2026-03-03"]
+    # d1: (100+100)/2；d2: (110+100)/2；d3 只有一只股票 → 120（不补 0）
+    assert data["values"] == [100.0, 105.0, 120.0]
+    assert data["requested"] == 2 and data["covered"] == 2
+    assert data["missing"] == []
+
+
+def test_watchlist_avg_skips_failed_stock_honestly(client, token, watchlist_rows, monkeypatch):
+    watchlist_rows(["600519", "000001"])
+    frames = {
+        "600519": pd.DataFrame({
+            "date": ["2026-03-01", "2026-03-02"],
+            "close": [10.0, 10.5],
+        }),
+    }
+    _fake_fetch_many(monkeypatch, frames)
+    resp = client.get("/api/v2/read/watchlist-avg", headers=_auth(token))
+    data = resp.get_json()["data"]
+    assert data["available"] is True
+    assert data["covered"] == 1
+    assert data["missing"] == ["000001"]
+    assert data["values"] == [100.0, 105.0]
+
+
+def test_watchlist_avg_all_failed_reports_reason(client, token, watchlist_rows, monkeypatch):
+    watchlist_rows(["600519"])
+    _fake_fetch_many(monkeypatch, {})
+    resp = client.get("/api/v2/read/watchlist-avg", headers=_auth(token))
+    data = resp.get_json()["data"]
+    assert data["available"] is False
+    assert "全部不可用" in data["reason"]
+    assert data["values"] == []
+
+
+def test_watchlist_avg_requires_auth(client):
+    assert client.get("/api/v2/read/watchlist-avg").status_code == 401

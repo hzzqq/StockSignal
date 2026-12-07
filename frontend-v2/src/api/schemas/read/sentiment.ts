@@ -97,4 +97,21 @@ export const MarketStrengthSchema = z.object({
 })
 export type MarketStrength = z.infer<typeof MarketStrengthSchema>
 
+// ───────── 13 市场强弱 · 自选股区间归一化均值（GET /watchlist-avg）─────────
+// 每只自选股收盘价各自按区间首个有效值=100 归一化后按日求均值；
+// 单只失败跳过并列入 missing，全部失败 available=false，缺失值 null 不补 0。
+export const WatchlistAvgSchema = z.object({
+  available: z.boolean(),
+  reason: z.string().nullable().optional(),
+  start: z.string().nullable().optional(),
+  end: z.string().nullable().optional(),
+  dates: z.array(z.string()),
+  values: z.array(NumOrNull),
+  requested: z.number(),
+  covered: z.number(),
+  missing: z.array(z.string()).optional(),
+  note: z.string().optional(),
+})
+export type WatchlistAvg = z.infer<typeof WatchlistAvgSchema>
+
 

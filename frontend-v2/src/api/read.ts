@@ -52,6 +52,7 @@ import {
   MarketSentimentSchema,
   MarketDriversHistorySchema,
   MarketStrengthSchema,
+  WatchlistAvgSchema,
   EtfScreenerSchema,
   SkillsResponseSchema,
   SkillsPreviewSchema,
@@ -115,6 +116,7 @@ import {
   type MarketSentiment,
   type MarketDriversHistory,
   type MarketStrength,
+  type WatchlistAvg,
   type EtfScreener,
   type SkillsResponse,
   type SkillsPreview,
@@ -288,6 +290,16 @@ export function getMarketDriversHistory(days = 180): Promise<MarketDriversHistor
 export function getMarketStrength(days = 180): Promise<MarketStrength> {
   const q = new URLSearchParams({ days: String(days) })
   return readValidated(`market-strength?${q.toString()}`, MarketStrengthSchema)
+}
+
+/** GET /api/v2/read/watchlist-avg?start=&end= —— 自选股区间归一化均值叠加。
+ *  只读当前用户自选股（最多 15 只）；失败股票进 missing，全部失败 available=false。 */
+export function getWatchlistAvg(start?: string, end?: string): Promise<WatchlistAvg> {
+  const q = new URLSearchParams()
+  if (start) q.set('start', start)
+  if (end) q.set('end', end)
+  const qs = q.toString()
+  return readValidated(`watchlist-avg${qs ? `?${qs}` : ''}`, WatchlistAvgSchema)
 }
 
 /** GET /api/v2/read/etf-screener —— 33 ETF 实时行情快照。
