@@ -231,9 +231,10 @@ def _eval_alert(a):
         pname = ''
         try:
             pname = json.loads(a.get('params') or '{}').get('pattern_name', '')
-        except Exception:
-            # ui_audit_exempt: except-pass 历史条件单 params JSON 损坏，按 pname 为空走"未配置形态"提示分支
-            pass
+        except Exception as e:
+            # 历史条件单 params JSON 损坏：按空形态名走「未配置形态」，留痕便于定位脏数据。
+            logger.debug("[47_价格预警.py] 条件单 %s params 解析失败（pattern），按未配置处理：%s",
+                         a.get('id'), e)
         if not pname:
             return (None, '未配置形态')
         return _eval_pattern(code, pname)
@@ -241,17 +242,19 @@ def _eval_alert(a):
         vr = 2.0
         try:
             vr = float(json.loads(a.get('params') or '{}').get('volume_ratio', 2.0))
-        except Exception:
-            # ui_audit_exempt: except-pass 历史条件单 params JSON 损坏，量比回退默认 2.0×
-            pass
+        except Exception as e:
+            # 历史条件单 params JSON 损坏：量比回退默认 2.0×，留痕便于定位脏数据。
+            logger.debug("[47_价格预警.py] 条件单 %s params 解析失败（volume），回退 2.0×：%s",
+                         a.get('id'), e)
         return _eval_volume(code, vr)
     elif atype == 'announcement':
         kw = ''
         try:
             kw = json.loads(a.get('params') or '{}').get('keyword', '')
-        except Exception:
-            # ui_audit_exempt: except-pass 历史条件单 params JSON 损坏，按 kw 为空走"未配置关键词"提示分支
-            pass
+        except Exception as e:
+            # 历史条件单 params JSON 损坏：按空关键词走「未配置关键词」，留痕便于定位脏数据。
+            logger.debug("[47_价格预警.py] 条件单 %s params 解析失败（announcement），按未配置处理：%s",
+                         a.get('id'), e)
         if not kw:
             return (None, '未配置关键词')
         return _eval_announcement(code, kw)
@@ -391,25 +394,28 @@ def fragment_alerts():
             pname = ''
             try:
                 pname = json.loads(a.get('params') or '{}').get('pattern_name', '')
-            except Exception:
-                # ui_audit_exempt: except-pass 历史条件单 params JSON 损坏，描述按空形态名展示
-                pass
+            except Exception as e:
+                # 历史条件单 params JSON 损坏：描述按空形态名展示，留痕便于定位脏数据。
+                logger.debug("[47_价格预警.py] 条件单 %s params 解析失败（desc/pattern）：%s",
+                             a.get('id'), e)
             desc = f'出现形态 **{pname}**'
         elif atype == 'volume':
             vr = 2.0
             try:
                 vr = float(json.loads(a.get('params') or '{}').get('volume_ratio', 2.0))
-            except Exception:
-                # ui_audit_exempt: except-pass 历史条件单 params JSON 损坏，量比描述回退默认 2.0×
-                pass
+            except Exception as e:
+                # 历史条件单 params JSON 损坏：量比描述回退默认 2.0×，留痕便于定位脏数据。
+                logger.debug("[47_价格预警.py] 条件单 %s params 解析失败（desc/volume）：%s",
+                             a.get('id'), e)
             desc = f'量比 ≥ **{vr:.2f}×**'
         elif atype == 'announcement':
             kw = ''
             try:
                 kw = json.loads(a.get('params') or '{}').get('keyword', '')
-            except Exception:
-                # ui_audit_exempt: except-pass 历史条件单 params JSON 损坏，公告关键词描述按空展示
-                pass
+            except Exception as e:
+                # 历史条件单 params JSON 损坏：公告关键词描述按空展示，留痕便于定位脏数据。
+                logger.debug("[47_价格预警.py] 条件单 %s params 解析失败（desc/announcement）：%s",
+                             a.get('id'), e)
             desc = f'新闻含「**{kw}**」'
         else:
             desc = ''

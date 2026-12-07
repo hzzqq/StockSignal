@@ -136,8 +136,9 @@ def _build_movers():
         # 不再因任意一条非数字标题就让整个排序静默失效
         msgs.sort(key=lambda m: abs(extract_pct(m["title"])), reverse=True)
     # ui_audit_exempt: except-pass 排序失败=个别消息字段畸形，按原序展示即可（不拖垮整个消息列表）
-    except Exception:
-        pass
+    except Exception as e:
+        # 个别消息字段畸形时排序失败，按原序展示；留痕避免排序静默失效。
+        logger.warning("[94_消息中心.py] 消息排序失败，按原序展示：%s", e)
     return msgs
 
 

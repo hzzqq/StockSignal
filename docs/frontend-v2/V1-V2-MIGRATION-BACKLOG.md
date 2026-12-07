@@ -196,17 +196,17 @@
 
 | # | v1 页面 | v2 状态 | v2 落点 | 本轮判定 |
 |---|---|---|---|---|
-| 10 | 行情看板 | native | /quote-board | 待抽检（无缺口声明） |
+| 10 | 行情看板 | native | /quote-board | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
 | 11 | 股票选取 | native | /stock/research + /watch | 已完整迁移（原始指标/均线自定义/事件标注均已补） |
-| 12 | 板块轮动 | native | /sector-rotation | 待抽检（无缺口声明） |
+| 12 | 板块轮动 | native | /sector-rotation | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
 | 13 | 市场强弱 | native | /market-strength | 已迁移（2026-12-06；2026-12-07 补齐均线叠加 MA5/10/20/60 + 自选股区间归一化均值叠加） |
-| 14 | 智能盯盘 | native | /watch | P1 部分迁移 |
+| 14 | 智能盯盘 | native | /watch | 已补（B2 实时行情聚合） |
 | 15 | 市场驱动力 | native | /market-sentiment | 已真迁移（180 天原始面板 + 上证参考线） |
 | 16 | 财报日历 | native | /earnings-calendar | 基本完整（三表/同比在弹窗；多期趋势图在 /stock/fundamentals，未内嵌日历弹窗） |
 | 17 | 市场魔方 | native | /market-cube | 已迁移（2026-12-06） |
 | 20 | 个股分析 | native | /stock/research | 已完整迁移（含 DeepView 56 键异步任务） |
-| 21 | 多股对比 | native | /stock/compare | 待抽检（无缺口声明） |
-| 22 | 基本面分析 | native | /stock/fundamentals | 待抽检（无缺口声明） |
+| 21 | 多股对比 | native | /stock/compare | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 22 | 基本面分析 | native | /stock/fundamentals | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
 | 23 | 事件追踪 | native | /stock-events | 声明完整（有备注） |
 | 24 | 个股研究 | native | /stock/research | 已完整迁移（含 DeepView 56 键异步任务） |
 | 25 | QuantAgent投研 | native | /quantagent | 已迁移（2026-12-06） |
@@ -215,58 +215,58 @@
 | 32 | 智能选股 | native | /smart-screener | 已迁移（2026-12-06，12 策略 + 二道闸） |
 | 33 | ETF筛选 | native | /etf-screener | 已迁移（2026-12-06） |
 | 34 | 体检扫描 | native | /watch | 已补（B5：批量体检面板） |
-| 35 | 资金流向 | native | /fund-flow | 待抽检（无缺口声明） |
-| 36 | 每日荐股 | native | /recommend | 待抽检（无缺口声明） |
-| 40 | 仓位管理 | native | /portfolio | P1 部分迁移 |
-| 41 | 组合收益 | native | /portfolio | P1 部分迁移 |
-| 42 | 模拟交易 | native | /paper | P1 部分迁移 |
+| 35 | 资金流向 | native | /fund-flow | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 36 | 每日荐股 | native | /recommend | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 40 | 仓位管理 | native | /portfolio | 已核对（B3）无缺口 |
+| 41 | 组合收益 | native | /portfolio | 已核对（B3）无缺口 |
+| 42 | 模拟交易 | native | /paper | 已核对（B3）无缺口（v2 多单条删除为增量能力） |
 | 43 | 实盘交易 | native | /real-trading | 已迁移（2026-12-06 老板明确授权；默认模拟、实盘显式开启 + 二次确认 + 后端风控/流水） |
 | 44 | 智能条件单 | native | /cond-orders | 已迁移（2026-12-06 同上授权与安全边界） |
-| 45 | 持仓中心 | native | /portfolio | P1 部分迁移 |
-| 46 | 自选股监控 | native | /watch | P1 部分迁移 |
+| 45 | 持仓中心 | native | /portfolio | 已核对（B3）三 Tab 无缺口 |
+| 46 | 自选股监控 | native | /watch | 已补（B2 实时行情聚合） |
 | 47 | 价格预警 | native | /alerts | 声明完整（有备注） |
-| 50 | 市场情绪 | native | /market-sentiment | 待抽检（无缺口声明） |
+| 50 | 市场情绪 | native | /market-sentiment | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
 | 51 | 每日晨报 | native | /morning | 已补全（2026-12-05 B1） |
 | 52 | 股吧 | native | /forum | 声明完整（有备注） |
-| 53 | 星辰AI | native | /xingchen | P1 部分迁移 |
-| 54 | 今日决策面板 | native | /decision | 待抽检（无缺口声明） |
-| 55 | P1量化信号 | native | /p1 | 待抽检（无缺口声明） |
+| 53 | 星辰AI | native | /xingchen | 已复核并补齐（B4） |
+| 54 | 今日决策面板 | native | /decision | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 55 | P1量化信号 | native | /p1 | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
 | 56 | 市场状态机 | native | /panorama | 声明完整（有备注） |
-| 57 | 市场全景 | native | /panorama | 待抽检（无缺口声明） |
-| 58 | 连板龙头共振 | native | /ladder | 待抽检（无缺口声明） |
+| 57 | 市场全景 | native | /panorama | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 58 | 连板龙头共振 | native | /ladder | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
 | 59 | 市场温度计 | native | /breadth | 声明完整（有备注） |
 | 60 | 事件对比分析 | native | /events | 已迁移（信号×广度对照 + 公告速览） |
 | 61 | 广度分化 | native | /breadth-divergence | 声明完整（有备注） |
 | 62 | 动量广度共振 | native | /sentiment-clock | 声明完整（有备注） |
 | 63 | 温度回测 | native | /temperature-backtest | 声明完整（有备注） |
 | 64 | 投研圆桌 | native | /predictions | 声明完整（有备注） |
-| 65 | 投机情绪周期时钟 | native | /sentiment-clock | 待抽检（无缺口声明） |
+| 65 | 投机情绪周期时钟 | native | /sentiment-clock | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
 | 66 | 维度领先滞后矩阵 | native | /matrix | 声明完整（有备注） |
 | 67 | 历史相似日聚类前向分布 | native | /sentiment-clock | 声明完整（有备注） |
 | 68 | 情绪拐点扫描器 | native | /sentiment-clock | 声明完整（有备注） |
 | 69 | 温度持续期与回归时长 | native | /sentiment-clock | 声明完整（有备注） |
-| 70 | 涨停复盘 | native | /limit-up-review | 待抽检（无缺口声明） |
-| 71 | 因子分析 | native | /factor | 待抽检（无缺口声明） |
-| 72 | 六维评分 | native | /stock/six-dim | 待抽检（无缺口声明） |
-| 73 | 自定义看板 | native | /dashboard-custom | P1 部分迁移 |
-| 74 | 告警引擎 | native | /alerts | 待抽检（无缺口声明） |
-| 75 | 题材热点 | native | /theme | 待抽检（无缺口声明） |
-| 76 | 实时强势榜 | native | /strong | 待抽检（无缺口声明） |
-| 77 | 财报猎手 | native | /financial-hunter | P1 部分迁移 |
+| 70 | 涨停复盘 | native | /limit-up-review | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 71 | 因子分析 | native | /factor | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 72 | 六维评分 | native | /stock/six-dim | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 73 | 自定义看板 | native | /dashboard-custom | 已补（B4）v1 六块超集 |
+| 74 | 告警引擎 | native | /alerts | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 75 | 题材热点 | native | /theme | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 76 | 实时强势榜 | native | /strong | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 77 | 财报猎手 | native | /financial-hunter | 已核对（B4）无缺口 |
 | 81 | 自然语言选股 | native | /stock/screener | 声明完整（有备注） |
 | 82 | 数据时效性看板 | native | /ops | 声明完整（有备注） |
 | 83 | 分析规则库 | native | /rules | 已迁移（2026-12-06） |
-| 84 | 宏观数据 | native | /macro-data | 待抽检（无缺口声明） |
-| 85 | 龙虎榜 | native | /dragon-tiger | 待抽检（无缺口声明） |
-| 86 | 网页作品集 | native | /webapps | 待抽检（无缺口声明） |
+| 84 | 宏观数据 | native | /macro-data | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 85 | 龙虎榜 | native | /dragon-tiger | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 86 | 网页作品集 | native | /webapps | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
 | 87 | 语音事件 | native | /voice-events | 已迁移（2026-12-06） |
 | 90 | 登录 | native | /login | 有意不迁 |
 | 91 | 我的 | native | /me | 声明完整（有备注） |
-| 92 | 用户管理 | native | /users | 待抽检（无缺口声明） |
-| 93 | 系统配置 | native | /settings | 待抽检（无缺口声明） |
-| 94 | 消息中心 | native | /alerts | 待抽检（无缺口声明） |
+| 92 | 用户管理 | native | /users | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 93 | 系统配置 | native | /settings | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 94 | 消息中心 | native | /alerts | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
 | 95 | 数据导出 | native | /export | 声明完整（有备注） |
 | 96 | 新手教程 | native | /guide | 有意不迁 |
-| 97 | 决策回放 | native | /replay | 待抽检（无缺口声明） |
-| 98 | 仓位落地 | native | /decision | 待抽检（无缺口声明） |
+| 97 | 决策回放 | native | /replay | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
+| 98 | 仓位落地 | native | /decision | 已抽检（第五次全路由浏览器回归 146/146，2026-12-06；MSW 夹具，数据正确性另由契约/单测守） |
 | 99 | 决策问答 | native | /decision-qa | 已迁移（2026-12-06，本地引擎 + 溯源） |

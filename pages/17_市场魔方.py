@@ -19,20 +19,22 @@
 数据纪律（铁律五）：每路独立 try/except + st.cache_data(300s)；取数失败 → unavailable
 显性标注，绝不编造、绝不默认 0。A股红涨绿跌（与小程序语义一致）+ ▲▼ 双编码。
 """
-import streamlit as st  # noqa: I001
+import logging
 from datetime import datetime
 
+import streamlit as st  # noqa: I001
+
+from modules.page_guard import render_data_degradation_banner, safe_fragment
 from modules.page_utils import render_standard_page
+from modules.session import trading_autorefresh
 from modules.ui_kit import (
+    xc_bento_kpi,
     xc_empty_box,
     xc_error_box,
     xc_info_banner,
-    xc_bento_kpi,
     xc_section_header,
     xc_warn_box,
 )
-from modules.page_guard import safe_fragment, render_data_degradation_banner
-from modules.session import trading_autorefresh
 
 dark = render_standard_page(
     title="市场魔方",
@@ -276,9 +278,9 @@ def _load_concept_board() -> tuple:
         df = ak.stock_board_concept_spot_em()
         if df is not None and not df.empty and "板块名称" in df.columns and "涨跌幅" in df.columns:
             return df[["板块名称", "涨跌幅"]], None
-    except Exception:  # noqa: BLE001
-        # ui_audit_exempt: except-pass 东财概念实时源对运行环境间歇断连（见 docstring），回退同花顺概念资金流
-        pass
+    except Exception as e:  # noqa: BLE001
+        # 东财概念实时源对运行环境间歇断连（见 docstring），回退同花顺；留痕便于观测两源健康度。
+        logging.getLogger(__name__).debug("[17_市场魔方.py] 东财概念实时源失败，回退同花顺：%s", e)
     try:
         df = ak.stock_fund_flow_concept()
         if df is not None and not df.empty and "行业" in df.columns and "行业-涨跌幅" in df.columns:

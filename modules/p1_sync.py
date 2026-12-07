@@ -246,8 +246,9 @@ def apply_plan(plan: dict, dry_run: bool = False) -> dict:
                 except OSError:
                     try:
                         tmp.unlink(missing_ok=True)
-                    except OSError:
-                        pass  # ui_audit_exempt: 临时文件清理兜底，不得掩盖原始写入异常
+                    except OSError as ce:
+                        # 临时文件清理兜底，不得掩盖原始写入异常；留痕便于排查残留文件。
+                        logger.debug("[p1_sync] 临时文件清理失败（保留原始写入异常）：%s", ce)
                     raise
                 written.append(str(dst))
             except OSError as e:

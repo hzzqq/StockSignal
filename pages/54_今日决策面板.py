@@ -320,12 +320,12 @@ def _render_hero(df, today, prev, meta=None):
                     st.dataframe(_attr_df, width="stretch", hide_index=True, key="shap_attr_tbl")
                     st.caption("归因基于决策闭环单一真理源 derive_position 的 contributions，"
                                "标准化为 SHAP 式因子贡献表——对应开题改进清单 #4 可解释 AI(XAI)。")
-            except Exception:  # noqa: BLE401
-                # ui_audit_exempt: except-pass SHAP 式归因表为可解释性附加视图，失败不阻塞仓位主卡
-                pass
-    except Exception:  # noqa: BLE001
-        # ui_audit_exempt: except-pass 归因块整体 best-effort，失败仅不展示归因表，不拖崩决策面板
-        pass
+            except Exception as e:  # noqa: BLE401
+                # SHAP 式归因表是可解释性附加视图，失败不阻塞仓位主卡；留痕便于定位推导异常。
+                logger.warning("[54_今日决策面板.py] SHAP 式因子归因表生成失败，跳过该表：%s", e)
+    except Exception as e:  # noqa: BLE001
+        # 归因块整体 best-effort，失败仅不展示归因表；留痕避免归因静默消失。
+        logger.warning("[54_今日决策面板.py] 仓位归因块渲染失败，仅跳过归因视图：%s", e)
 
     # S4 事件驱动多头池下钻：实时卡可见具体标的，透明可解释（与事件催化同源）。
     # 信号可用（多头池非空）才展示；读不到/异常则静默降级，不拖崩卡片。
@@ -549,9 +549,9 @@ def fragment_p1_ev():
             jac, inter = ld.top_overlap(model, "gru", 15)
             st.caption(f"稳定性：与纯 GRU 看多榜重叠 {inter}/15（Jaccard={jac:.2f}）——"
                        f"同源 GRU 的高重叠属正常，差异主要在湍流期 regime 收缩。")
-        except Exception:  # noqa: BLE401
-            # ui_audit_exempt: except-pass 与 GRU 看多榜重叠为附加 caption，未加载时跳过避免拉 55MB 模型
-            pass
+        except Exception as e:  # noqa: BLE401
+            # 与 GRU 看多榜重叠为附加 caption；未加载模型时跳过是预期，留 debug 便于排查真实异常。
+            logger.debug("[54_今日决策面板.py] GRU 重叠 caption 跳过（模型未加载或计算失败）：%s", e)
 
     # ── 个股事件因子查询（事件因子适配器端到端可用）──
     st.divider()
