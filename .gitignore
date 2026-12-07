@@ -71,5 +71,8 @@ scripts/verify_legu_fallback.py
 /thesis/素材/毕设素材/毕设_陈老师面谈准备包.md
 /thesis/素材/毕设素材/毕设_导师邀请邮件草稿.md
 
+# 论文 Word 产物（大二进制，本地保留、不入库；已追踪的初稿不受影响）
+/thesis/正文/*.docx
+
 # 本机端口分配文件（port-doctor skill 生成，按机器不同，不入库）
 .port.env
