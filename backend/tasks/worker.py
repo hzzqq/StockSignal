@@ -285,6 +285,12 @@ class TaskWorker:
                 task.progress = int(item.get("progress", 0))
                 task.result = item.get("result")
                 task.error = item.get("error")
+                # 重启后恢复进度阶段与 timeline 日志：_persist 已落盘，
+                # 只恢复 result 会让任务详情在重启后丢失过程记录。
+                task.stage = item.get("stage") or ""
+                restored_logs = item.get("logs")
+                if isinstance(restored_logs, list):
+                    task.logs = [x for x in restored_logs if isinstance(x, dict)]
                 self._tasks[task.task_id] = task
                 # 如果加载时仍在 running，说明上次进程被中断，标记为 error
                 if task.status == TaskStatus.RUNNING:

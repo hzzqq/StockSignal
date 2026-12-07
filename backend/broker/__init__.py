@@ -13,7 +13,8 @@ backend/broker
 from __future__ import annotations  # noqa: I001
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
+from ..utils.timeutil import now_bj
 
 from .base import BrokerAdapter, BrokerUnavailable, OrderResult
 from .sim import SimulatedBroker
@@ -23,12 +24,9 @@ logger = logging.getLogger("stocksignal.broker")
 __all__ = ["BrokerAdapter", "BrokerUnavailable", "OrderResult",
            "SimulatedBroker", "get_broker", "execute_order", "risk_check"]
 
-_BJ_TZ = timezone(timedelta(hours=8))
-
-
 def _now_bj() -> datetime:
-    return datetime.now(_BJ_TZ)
-
+    """保留私有名作为内部/测试接缝；实现统一走 timeutil.now_bj()。"""
+    return now_bj()
 
 def in_trading_window(now: datetime | None = None) -> bool:
     """北京时区 A 股连续竞价时段（含集合竞价缓冲）：周一~周五 9:15-11:35 / 12:55-15:05。"""

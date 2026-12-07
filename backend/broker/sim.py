@@ -6,7 +6,7 @@ backend/broker/sim.py
 """
 from __future__ import annotations  # noqa: I001
 
-from ..utils.timeutil import utc_now
+from ..utils.timeutil import utc_now, now_bj_date
 
 from .base import BrokerAdapter, OrderResult
 
@@ -35,6 +35,16 @@ class SimulatedBroker(BrokerAdapter):
         except Exception:
             return None  # ui_audit_exempt(T-239R2): except 内优雅降级哨兵-已审
 
+    def _unlock_t1(self, pos) -> None:
+        """跨日后把 locked_qty 解禁到 available（按北京自然日）。"""
+        if pos is None or not pos.locked_qty:
+            return
+        today = now_bj_date()
+        if pos.locked_date and pos.locked_date < today:
+            pos.available = (pos.available or 0) + (pos.locked_qty or 0)
+            pos.locked_qty = 0
+            pos.locked_date = None
+
     def place_order(self, code: str, side: str, quantity: int,
                     price: float | None = None) -> OrderResult:
         from ..models import RealPosition
@@ -50,6 +60,9 @@ class SimulatedBroker(BrokerAdapter):
         pos = (self.session.query(RealPosition)
                .filter_by(user_id=self.account.user_id, stock_code=code)
                .first())
+        # T+1：先解锁已跨日的持仓，再判断买卖。
+        self._unlock_t1(pos)
+        today = now_bj_date()
 
         if side == "buy":
             # cash 可能为 None（全新/迁移账户未初始化余额），统一按 0 处理，
@@ -65,17 +78,19 @@ class SimulatedBroker(BrokerAdapter):
                 self.session.add(pos)
             total_cost = pos.avg_cost * pos.quantity + amount
             pos.quantity += quantity
-            # T+1：当日买入不可卖（available 不加，次日由刷新逻辑补齐；简化为直接可用可改配置）
+            # 当日买入计入锁定，次日（北京自然日）首次下单时解禁。
+            pos.locked_qty = (pos.locked_qty or 0) + quantity
+            pos.locked_date = today
             pos.avg_cost = round(total_cost / pos.quantity, 4) if pos.quantity else 0.0
             pos.last_price = px
             pos.updated_at = utc_now()
         elif side == "sell":
-            sellable = pos.quantity if pos else 0  # 模拟账本简化：全部持仓可卖
+            sellable = (pos.available or 0) if pos else 0
             if not pos or sellable < quantity:
                 return OrderResult(ok=False, status="rejected",
-                                   message=f"可卖数量不足（持有 {sellable}，欲卖 {quantity}）")
+                                   message=f"可卖数量不足（可用 {sellable}，欲卖 {quantity}；当日买入需 T+1 后可卖）")
             pos.quantity -= quantity
-            pos.available = max(0, pos.available - quantity)
+            pos.available -= quantity
             pos.last_price = px
             pos.updated_at = utc_now()
             self.account.cash = round(self.account.cash + amount, 2)

@@ -11,13 +11,26 @@
 """
 from __future__ import annotations  # noqa: I001
 
-from datetime import datetime, timezone, date
+from datetime import datetime, timedelta, timezone, date
 from typing import Iterable, Optional  # noqa: UP035
 
 
 def utc_now() -> datetime:
     """返回 naive UTC 时间（等价于已弃用的 ``datetime.utcnow()``）。"""
     return datetime.now(timezone.utc).replace(tzinfo=None)  # noqa: UP017
+
+
+_BJ_TZ = timezone(timedelta(hours=8))
+
+
+def now_bj() -> datetime:
+    """返回北京时区（UTC+8）当前时间（timezone-aware）。"""
+    return datetime.now(_BJ_TZ)
+
+
+def now_bj_date() -> str:
+    """返回北京时区当天日期 ``YYYY-MM-DD``（用于 T+1 等按自然日切分）。"""
+    return now_bj().strftime("%Y-%m-%d")
 
 
 def utc_fromtimestamp(ts: float) -> datetime:

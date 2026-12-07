@@ -78,6 +78,9 @@ def test_sim_buy_and_sell(app):
         assert acc.cash == 100000.0 - 100 * 10.0
         pos = RealPosition.query.filter_by(user_id=acc.user_id, stock_code="600900").first()
         assert pos and pos.quantity == 100 and pos.avg_cost == 10.0
+        # T+1：模拟跨日解锁后再卖（当日买入不可卖）
+        pos.locked_date = "2000-01-01"
+        db.session.commit()
         # 卖出
         r2 = br.place_order("600900", "sell", 100)
         assert r2.ok and r2.status == "filled"
@@ -701,3 +704,117 @@ def test_risk_check_daily_loss_uses_beijing_day_boundary(app, monkeypatch):
         reason = risk_check(acc, db.session, "600900", "buy", 100, 10.0)
         assert reason and "停手" in reason
         assert acc.risk_paused_date == "2026-08-26"
+
+
+# ================================================================== 11) 模拟账本 T+1
+def test_sim_t1_same_day_buy_not_sellable(app):
+    with app.app_context():
+        acc = RealAccount(user_id=app.config["_uid"], cash=100000.0)
+        db.session.add(acc)
+        db.session.commit()
+        br = SimulatedBroker(acc, db.session, quote_fn=_quote(10.0))
+        assert br.place_order("600900", "buy", 100).ok
+        pos = RealPosition.query.filter_by(user_id=acc.user_id, stock_code="600900").first()
+        assert pos.quantity == 100 and pos.available == 0 and pos.locked_qty == 100
+        r = br.place_order("600900", "sell", 100)
+        assert not r.ok and "可卖" in r.message
+
+
+def test_sim_t1_next_day_sellable(app):
+    with app.app_context():
+        acc = RealAccount(user_id=app.config["_uid"], cash=100000.0)
+        db.session.add(acc)
+        db.session.commit()
+        br = SimulatedBroker(acc, db.session, quote_fn=_quote(10.0))
+        assert br.place_order("600900", "buy", 100).ok
+        pos = RealPosition.query.filter_by(user_id=acc.user_id, stock_code="600900").first()
+        pos.locked_date = "2000-01-01"  # 模拟已跨日
+        db.session.commit()
+        assert br.place_order("600900", "sell", 100).ok
+        assert RealPosition.query.filter_by(user_id=acc.user_id, stock_code="600900").first() is None
+
+
+def test_sim_t1_multi_day_partial(app):
+    with app.app_context():
+        acc = RealAccount(user_id=app.config["_uid"], cash=100000.0)
+        db.session.add(acc)
+        db.session.commit()
+        br = SimulatedBroker(acc, db.session, quote_fn=_quote(10.0))
+        assert br.place_order("600900", "buy", 100).ok
+        pos = RealPosition.query.filter_by(user_id=acc.user_id, stock_code="600900").first()
+        pos.locked_date = "2000-01-01"  # 跨日
+        db.session.commit()
+
+        # 跨日再买 100：先解锁旧 100，再锁新 100
+        assert br.place_order("600900", "buy", 100).ok
+        pos = RealPosition.query.filter_by(user_id=acc.user_id, stock_code="600900").first()
+        assert pos.quantity == 200 and pos.available == 100 and pos.locked_qty == 100
+
+        # 可用只有 100，卖 200 拒绝；卖 100 成功，剩 100 仍锁定
+        r = br.place_order("600900", "sell", 200)
+        assert not r.ok and "可卖" in r.message
+        assert br.place_order("600900", "sell", 100).ok
+        pos = RealPosition.query.filter_by(user_id=acc.user_id, stock_code="600900").first()
+        assert pos.quantity == 100 and pos.available == 0 and pos.locked_qty == 100
+
+
+def test_position_to_dict_shows_unlocked_available_without_write(app):
+    with app.app_context():
+        pos = RealPosition(user_id=app.config["_uid"], stock_code="600900",
+                           quantity=100, available=0, locked_qty=100,
+                           locked_date="2000-01-01", avg_cost=10.0, last_price=0.0)
+        db.session.add(pos)
+        db.session.commit()
+        pid = pos.id
+        assert pos.to_dict()["available"] == 100
+        # 只读计算：DB 里的 available 仍是 0，等下次下单才落库
+        db.session.expire_all()
+        assert db.session.get(RealPosition, pid).available == 0
+
+
+def test_sim_legacy_position_without_lock_is_sellable(app):
+    with app.app_context():
+        acc = RealAccount(user_id=app.config["_uid"], cash=1000.0)
+        db.session.add(acc)
+        db.session.add(RealPosition(user_id=acc.user_id, stock_code="600900",
+                                    quantity=100, available=100, avg_cost=10.0,
+                                    last_price=10.0))
+        db.session.commit()
+        br = SimulatedBroker(acc, db.session, quote_fn=_quote(10.0))
+        assert br.place_order("600900", "sell", 100).ok
+
+
+def test_migrate_position_t1_adds_columns_and_backfills(tmp_path):
+    import sqlite3
+
+    from backend.scripts.migrate_add_position_t1 import migrate
+
+    db_file = tmp_path / "old.db"
+    conn = sqlite3.connect(db_file)
+    conn.execute(
+        "CREATE TABLE real_positions (id INTEGER PRIMARY KEY, user_id INTEGER, "
+        "stock_code TEXT, quantity INTEGER, available INTEGER)"
+    )
+    conn.execute(
+        "INSERT INTO real_positions (user_id, stock_code, quantity, available) "
+        "VALUES (1, '600900', 100, 0)"
+    )
+    conn.commit()
+    conn.close()
+
+    class _AppLike:
+        config = {"SQLALCHEMY_DATABASE_URI": f"sqlite:///{db_file}"}
+
+    assert migrate(_AppLike()) is True
+    conn = sqlite3.connect(db_file)
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(real_positions)")}
+        assert {"locked_qty", "locked_date"} <= cols
+        # 回填：老数据全部可卖
+        assert conn.execute(
+            "SELECT available, locked_qty FROM real_positions"
+        ).fetchone() == (100, 0)
+    finally:
+        conn.close()
+    # 幂等：列已存在时不再改动
+    assert migrate(_AppLike()) is False

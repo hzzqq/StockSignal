@@ -13,7 +13,7 @@ import json
 import logging
 from werkzeug.security import check_password_hash, generate_password_hash
 from .extensions import db
-from .utils.timeutil import utc_now as _utcnow
+from .utils.timeutil import utc_now as _utcnow, now_bj_date as _now_bj_date
 
 
 # ------------------------------------------------------------------ User
@@ -485,6 +485,8 @@ class RealPosition(db.Model):
     stock_name = db.Column(db.String(64), nullable=False, default="")
     quantity = db.Column(db.Integer, nullable=False, default=0)        # 总持仓（股）
     available = db.Column(db.Integer, nullable=False, default=0)       # 可卖数量（T+1）
+    locked_qty = db.Column(db.Integer, nullable=False, default=0)      # 当日买入未解禁数量（T+1）
+    locked_date = db.Column(db.String(10), nullable=True)              # 锁定对应的北京日期 YYYY-MM-DD
     avg_cost = db.Column(db.Float, nullable=False, default=0.0)        # 摊薄成本
     last_price = db.Column(db.Float, nullable=False, default=0.0)      # 最近一次刷新价
     updated_at = db.Column(db.DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
@@ -510,12 +512,17 @@ class RealPosition(db.Model):
             market_value_out = None
             pnl_out = None
             pnl_pct_out = None
+        # T+1：已跨日但尚未经下单解锁的持仓，展示可用 = available + locked_qty。
+        # 只读计算，不回写；真正落库在下一次下单解锁时。
+        available_out = self.available
+        if self.locked_qty and self.locked_date and self.locked_date < _now_bj_date():
+            available_out = (self.available or 0) + self.locked_qty
         return {
             "id": self.id,
             "stock_code": self.stock_code,
             "stock_name": self.stock_name,
             "quantity": self.quantity,
-            "available": self.available,
+            "available": available_out,
             "avg_cost": round(self.avg_cost or 0.0, 3),
             "last_price": last_price_out,
             "market_value": market_value_out,

@@ -19,6 +19,8 @@ class FakeRealPosition:
         self.stock_code = stock_code
         self.quantity = quantity
         self.available = available
+        self.locked_qty = 0
+        self.locked_date = None
         self.avg_cost = avg_cost
         self.last_price = None
         self.updated_at = None
@@ -134,6 +136,8 @@ def test_sell_without_position_rejected():
 def test_sell_success_updates_cash_and_removes_position_when_empty():
     broker, acct, sess = _broker(cash=100000.0, quote=lambda c: 10.0)
     broker.place_order("600519", "buy", 200)
+    # T+1：模拟跨日解禁后再卖（当日买入不可卖）
+    sess._positions["600519"].locked_date = "2000-01-01"
     res = broker.place_order("600519", "sell", 200)
     assert res.ok is True
     assert acct.cash == pytest.approx(100000.0)  # 买 2000 + 卖回 2000

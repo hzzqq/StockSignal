@@ -69,3 +69,36 @@ def test_handle_analysis_include_df_false_does_not_mutate_cached_source(monkeypa
     # 随后 v1 默认请求仍能拿到 df
     full = worker._handle_analysis({"ticker": "600519"})
     assert "df" in full
+
+
+def test_load_from_disk_restores_stage_and_logs(tmp_path, monkeypatch):
+    """服务重启后，任务详情不能只剩 result；stage 与 timeline 日志必须恢复。"""
+    import json
+    import time
+
+    store = tmp_path / "tasks.json"
+    now = time.time()
+    task_id = "t-reload"
+    store.write_text(json.dumps([{
+        "task_id": task_id,
+        "task_type": "analysis",
+        "payload": {"ticker": "600519"},
+        "created_at": now,
+        "updated_at": now,
+        "status": "success",
+        "progress": 100,
+        "stage": "done",
+        "logs": [{"stage": "analyze", "message": "步骤1", "ts": now}],
+        "result": {"composite": 60},
+        "error": None,
+    }], ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(worker, "_TASK_STORE_FILE", store)
+
+    w = worker.TaskWorker()
+    try:
+        state = w.status(task_id)
+        assert state is not None
+        assert state["stage"] == "done"
+        assert state["logs"] and state["logs"][0]["message"] == "步骤1"
+    finally:
+        w._executor.shutdown(wait=False)

@@ -31,6 +31,7 @@ from backend.scripts.migrate_add_avatar import migrate as migrate_avatar  # noqa
 from backend.scripts.migrate_add_settings import migrate as migrate_settings  # noqa: E402
 from backend.scripts.migrate_add_alert_type import migrate as migrate_alert_type  # noqa: E402
 from backend.scripts.migrate_add_trading import migrate as migrate_trading  # noqa: E402
+from backend.scripts.migrate_add_position_t1 import migrate as migrate_position_t1  # noqa: E402
 from backend.scripts.migrate_add_research_run import migrate as migrate_research_run  # noqa: E402
 from backend.scripts.migrate_add_chat_conversations import migrate as migrate_chat_conversations  # noqa: E402
 
@@ -58,6 +59,8 @@ def main() -> None:
         migrate_alert_type(app)
         # 实盘交易 & 智能条件单 4 张表（幂等建表）
         migrate_trading(app)
+        # 持仓 T+1 锁定列（locked_qty / locked_date，幂等加列 + 回填）
+        migrate_position_t1(app)
         # 自驱研究记录表（H1+ 幂等建表）
         migrate_research_run(app)
         # 星辰 AI 多会话表（T-311 幂等建表 + 首建时一次性导入旧单记录）
