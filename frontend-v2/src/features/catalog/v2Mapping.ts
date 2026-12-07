@@ -190,11 +190,11 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 2026-11-19 诚实标注：/predictions 是 prediction_log 校准日志 + 温度时序，
   // 与 v1 的静态投研圆桌交付物（本地 MD 报告 + 内嵌 HTML 仪表盘片段 + MD/HTML 双下载 + KPI 带）
   // 数据源不同。2026-11-21 parity 补批：/predictions 顶部新增「投研圆桌 · 静态报告」卡片，
-  // 承接 v1 的 MD 正文 + 内嵌 HTML 仪表盘 + MD/HTML 双预览双下载（GET /api/v2/read/stock-report，
+  // 承接 v1 的 MD 正文 + 内嵌 HTML 仪表盘 + MD/HTML 双预览双下载（GET /api/v2/read/roundtable-report，
   // 白名单目录固定为 deliverables/stock-partner/2026-09-11/，KPI 带同款正则提取）。
   '64_投研圆桌.py': {
     to: '/predictions',
-    note: '已承接（2026-11-21 parity 补批）：/predictions 是 prediction_log 校准日志 + 温度时序；v1 静态投研圆桌报告（deliverables/stock-partner/2026-09-11/ 的 MD 正文 + 内嵌 HTML 仪表盘 + MD/HTML 双下载 + KPI 带）由页面顶部静态报告卡承接（GET /api/v2/read/stock-report）',
+    note: '已承接（2026-11-21 parity 补批）：/predictions 是 prediction_log 校准日志 + 温度时序；v1 静态投研圆桌报告（deliverables/stock-partner/2026-09-11/ 的 MD 正文 + 内嵌 HTML 仪表盘 + MD/HTML 双下载 + KPI 带）由页面顶部静态报告卡承接（GET /api/v2/read/roundtable-report?format=meta|md|html）',
   },
   // 告警 / 系统 / 教学
   '74_告警引擎.py': { to: '/alerts' },

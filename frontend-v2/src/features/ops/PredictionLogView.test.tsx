@@ -119,6 +119,8 @@ describe('PredictionLogView · 64 静态报告双预览 + 双下载', () => {
     expect(await screen.findByText('报告正文')).toBeTruthy()
     expect(screen.getByRole('button', { name: /报告 MD/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /仪表盘 HTML/ })).toBeTruthy()
+    // 静态报告已承接，页面不得再出现「未迁移」的自相矛盾说明
+    expect(screen.queryByText(/未迁移/)).toBeNull()
   })
 
   it('切到仪表盘预览走 iframe 沙箱，不注入不可信脚本', async () => {

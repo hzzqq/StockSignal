@@ -196,7 +196,7 @@ describe('v2Mapping · v1→v2 双向失真防复发守卫', () => {
     expect(r.note).toMatch(/已承接/)
     expect(r.note).toMatch(/prediction_log/)
     expect(r.note).toMatch(/MD|HTML/)
-    expect(r.note).toMatch(/stock-report/)
+    expect(r.note).toMatch(/roundtable-report/)
   })
 
   it('2026-11-22 减臃肿：15 市场驱动力 native 目标并入 /market-sentiment（tab），不再 pinned，note 标明派生', () => {

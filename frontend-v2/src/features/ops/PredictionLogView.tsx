@@ -16,7 +16,7 @@ import { Markdown } from '@/features/xingchen/Markdown'
 import { EChart } from '@/shared/charts/EChart'
 import { CHART } from '@/shared/charts/palette'
 import { fmtNum } from '@/lib/format'
-import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
+import { SectionTitle } from '@/shared/ui/EmphasisText'
 
 /**
  * W3 后续簇 · 预测校准日志页（/predictions）。
@@ -255,21 +255,6 @@ function PredictionBody({ rows }: { rows: PredictionLogRow[] }) {
         <p className="text-label text-sf-ink-3 mt-2">
           最新一条：{latest?.date ?? '—'} · 温度 {fmtNum(latest?.temp)} · 倾向 {latest?.bias ?? '—'}。
           本页是决策闭环的历史自评记录，不构成未来预测。
-        </p>
-      </Card>
-
-      <Card title="v1 投研圆桌静态报告（未迁移）">
-        <p className="text-body text-sf-ink-2">
-          本页数据源是 <code>prediction_log</code> 校准日志与温度时序，与 v1《投研圆桌》的静态交付物
-          <strong>不是同一数据源、也不是同一功能</strong>：v1 读取
-          <code> deliverables/stock-partner/2026-09-11/ </code> 下的 Markdown 报告正文与内嵌 HTML 仪表盘片段，
-          提供 MD / HTML 双下载与 KPI 带。v2 目前没有承接该静态报告的读取端点，
-          因此报告展示与双下载<strong>尚未迁移</strong>，此处不以校准日志冒充等价功能。
-        </p>
-        <p className="text-label text-sf-ink-3 mt-2">
-          {`如需查看 2026-09-11 收盘的投研圆桌原文，请从 v1 页面打开；`}
-          <LeadText>本页仅作决策闭环的历史自评记录</LeadText>
-          {`。`}
         </p>
       </Card>
 

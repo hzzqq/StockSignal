@@ -134,6 +134,9 @@
 ## 7. 口径校正记录（以源码实测推翻旧表述）
 
 - `64_投研圆桌.py` **不是**多角色讨论，是读本地 HTML 仪表盘片段 + MD/HTML 双导出；v2 `/predictions` 只有 prediction-log 校准日志。（2026-11-19 收口：`v2Mapping.ts` 已为 64 补 note，明示「数据源不同、静态报告展示与双下载未迁移」；`/predictions` 页面新增同款诚实说明，不再标 native 零说明。）
+  - **纠偏（2026-12-07）**：静态报告已承接。`/predictions` 顶部「投研圆桌 · 静态报告（2026-09-11）」卡
+    通过 `GET /api/v2/read/roundtable-report?format=meta|md|html` 读取同一交付物，支持 MD/HTML 双预览与双下载；
+    上句「未迁移」为 2026-11-19 时点结论，页面内旧「未迁移」说明已删除。
 - `59_市场温度计.py` 是牧羊人 8 指标 0–100 + 五档 + 极端区信号 + 历史情境类比 + 侧栏基准窗口；`50_市场情绪.py` 才是 12–15 个 `_*_sig` 信号函数。v2 `/market-sentiment` 对应 50，不是 59。（2026-11-19 收口：`v2Mapping.ts` 已为 59 补 note；`/breadth` 只按 v1 五档阈值从快照温度**派生**当前档位标签，8 指标贡献分解 / 极端区信号 / 历史情境类比 / 基准窗口切换仍未迁移，页面如实标注并给出相关 v2 视角链接。）
 - `15_市场驱动力.py`（2026-11-19 由 v1-pinned 升 native）：新页 `/market-drivers` 复用现成端点 `/api/v2/read/market-sentiment` 的 21 指标五维 `dims`；五维归一化叠加、相关性热力、CSV 导出均由端点近 40 点 `spark` **派生**（起点=100 / Pearson / 本地 Blob），页面与映射 note 均显式标注「派生、口径不同」；v1 的上证参考线与全 180 天原始归一化面板端点未提供，未编造。`v2Mapping.test.ts` 新增守卫锁 59/64 note 非空与 15 的 native 派生口径。
 - `22↔24` 深链**已闭合**：`/legacy?pick_stock=...` → `lib/deeplink.ts` → `/stock/research?code=...`；出边回 `/stock/fundamentals?code=...`。缺口是 11/20 子页算法能力，不是深链。
