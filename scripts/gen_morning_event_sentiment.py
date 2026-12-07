@@ -320,11 +320,23 @@ def main():
     else:
         if ev_stale:
             down_pct = (pos_with_event["pct"] - pos_no_event["pct"])
+            # 诚实口径：档位/归因必须动态。历史文案硬编码「防御结论」「防御完全由牧羊人驱动」，
+            # 但牧羊人偏多日 raw 推导本就激进（如 72%/偏多），对外中性仓位实为 stale 封顶压出，
+            # 硬编码「防御」会失真。按「封顶是否实际约束」动态归因（与第五节 _freshness_cap_note 同口径）。
+            from modules.decision import FRESHNESS_CAPS as _CAPS_ev
+            _cap_ev = _CAPS_ev.get(freshness_status)
+            _cap_bound_ev = bool(_cap_ev is not None and pos_raw["pct"] > _cap_ev and eff_pos["pct"] == _cap_ev)
+            if _cap_bound_ev:
+                _ev_attrib = (f"**{eff_pos['band']} {eff_pos['pct']}% 结论不变**；对外仓位由整体数据陈旧封顶决定"
+                              f"（原始推导 {pos_raw['pct']}% 被压到 {int(_cap_ev)}%），"
+                              f"陈旧催化剔除与否的 {down_pct}pt 差值已被封顶压平，未因过期催化抬高仓位")
+            else:
+                _ev_attrib = (f"**{eff_pos['band']} {eff_pos['pct']}% 结论不变**；对外仓位由当日推导本身决定"
+                              f"（剔除陈旧催化后 raw {pos_raw['pct']}%），未因过期催化抬高仓位")
             lines.append(f"> ⚠️ **诚实口径（事件因子降权）**：事件因子截至 **{ev_as_of}**（滞后 **{ev_lag}** 天，{'超过' if ev_lag > FRESH_STALE_DAYS else '已达'} {FRESH_STALE_DAYS} 天陈旧阈值），"
                          f"其名义 +{ev_adj_nominal}pt 催化基于过期数据。本早报将其**视为降权至≈失效（贡献≈0）**。"
                          f"对照：施加陈旧催化仓位={pos_with_event['pct']}%，剔除后={pos_no_event['pct']}%，"
-                         f"差值 {down_pct}pt——**防御结论（{pos_no_event['band']} {pos_no_event['pct']}%）不变**，"
-                         f"说明今日防御完全由牧羊人情绪驱动，未因陈旧事件因子给出激进/满仓建议。")
+                         f"差值 {down_pct}pt——{_ev_attrib}。")
         elif ev_failed:
             # 事件因子已降权(lag>4) 或 被 detect_stall 判停更，但 lag 尚未达 8 天陈旧阈值：
             # 仍属「不可信/已降权」区间，按失效处理，不计入共振、不施加其催化（红线一致口径）。
@@ -482,9 +494,14 @@ def main():
     lines.append(f"- 事件因子方向：**{fmt(ev_dir)}**（{_ev_dir_lag_note}）")
     lines.append("")
     if resonance.startswith("同向"):
-        lines.append("**可执行解读**：两信号同向偏多，可互为印证；但需注意——当前推荐仓位 60% 是**被整体数据偏旧（warn）封顶压低**"
-                     "的结果（原始推导 86% 被压到 60%），并非基于当日全新鲜信号的满仓绿灯；"
-                     "在市场温度/快照/校准回测三源刷新至新鲜前，建议维持封顶仓位、不盲目加仓。")
+        # 红线：同向分支不得硬编码「60%/86%/warn」——那是 10-27 旧场景残留，
+        # 任何非该数值的组合（stale 封顶40%、raw 其它值）都会失真。改为动态引用当日真实仓位/封顶状态。
+        _same_cap = _freshness_cap_note(
+            freshness_status, eff_pos["pct"], pos_raw["pct"],
+            f"bias={fmt(bias)}、cycle={fmt(cycle)}、温度={fmt(temp)}")
+        lines.append(f"**可执行解读**：牧羊人情绪（{fmt(shepherd_dir)}）与事件因子（{fmt(ev_dir)}）同向，可互为印证；"
+                     f"当日仓位 {eff_pos['pct']}% / {eff_pos['band']}，{_same_cap}。"
+                     f"同向仅提升方向置信度，仍需按上述时效口径执行，不盲目加仓。")
     elif resonance.startswith("背离"):
         if ev_failed:
             # 事件因子陈旧/降权/停更：背离由「新鲜牧羊人 vs 过期事件」构成，过期信号不可信
@@ -650,7 +667,9 @@ def main():
     elif resonance == "事件因子缺位":
         _res4 = "事件因子缺位，仓位完全由牧羊人情绪驱动，未施加任何事件催化（不臆造）。"
     elif resonance.startswith("事件因子陈旧失效"):
-        _res4 = "事件因子陈旧不参与当日决策，今日以牧羊人单一有效信号防守。"
+        # 红线：不得硬编码「防守」——今日档位为「中性」，防守说法失真；改按真实档位动态表述。
+        _res4 = (f"事件因子陈旧不参与当日决策，今日以牧羊人单一有效信号为准，"
+                 f"档位 {eff_pos['band']}（{eff_pos['pct']}%）。")
     else:
         _res4 = "一方缺位/中性，决策以有效信号为准，不强行合成共振。"
     lines.append(f"4. **共振**：{resonance}——{_res4}")
