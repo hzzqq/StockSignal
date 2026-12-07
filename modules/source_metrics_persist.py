@@ -78,8 +78,8 @@ def _load_day(p: Path) -> dict | None:
         d = json.loads(p.read_text(encoding="utf-8"))
         if isinstance(d, dict) and d.get("date"):
             return d
-    except Exception:  # ui_audit_exempt: except-pass 单日快照损坏/缺字段时容错跳过返回 None，趋势拼接不编造缺失日
-        pass
+    except Exception as e:  # 单日快照损坏/缺字段时容错跳过，不编造缺失日；留痕便于定位坏文件。
+        logger.warning("[metrics_persist] 单日快照读取失败，跳过 %s：%s", p.name, e)
     return None
 
 

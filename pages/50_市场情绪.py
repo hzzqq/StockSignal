@@ -704,9 +704,9 @@ def fragment_shepherd_review():
                 acc = float(s.iloc[-1] - s.iloc[-2])
                 word = "上涨加速" if acc > 0.1 else ("下跌加速" if acc < -0.1 else "走平")
                 st.caption(f"⚡ 中位数涨跌加速：{word}（今日 {s.iloc[-1]:+.2f}% vs 昨日 {s.iloc[-2]:+.2f}%，Δ {acc:+.2f}pct）")
-    except Exception:  # noqa: BLE001
-        # ui_audit_exempt: except-pass 中位数涨跌加速为附加 caption，指标卡主体渲染不依赖该推导
-        pass
+    except Exception as e:  # noqa: BLE001
+        # 中位数涨跌加速是风险相关附加信号，推导失败时跳过并留痕，不阻塞指标卡主体。
+        logger.warning("[50_市场情绪.py] 中位数涨跌加速推导失败，跳过该信号：%s", e)
 
     # 新增指标卡（两行 × 4 列）
     for row_start in (0, 4):

@@ -91,9 +91,9 @@ try:
         # 5 卡（总数+4 类型）走 xc_bento_kpi 默认自适应模板（G4 白名单预设），
         # 窄屏自动折行，不锁死列数。
         xc_bento_kpi(_ba_cards)
-except Exception:  # noqa: BLE001 — 后端不可达时整带不渲染，不臆造
-    # ui_audit_exempt: except-pass 预警 KPI 带依赖后端 /api/alerts，不可达时整带跳过渲染，不臆造数字
-    pass
+except Exception as e:  # noqa: BLE001 — 后端不可达时整带不渲染，不臆造
+    # 诚实降级：KPI 带依赖后端 /api/price-alerts，失败时整带跳过并留痕，不臆造数字。
+    logger.warning("[47_价格预警.py] 预警 KPI 取数失败，整带跳过：%s", e)
 fetcher = get_fetcher()
 PATTERN_OPTIONS = ['均线金叉', '均线死叉', 'MACD金叉', 'MACD死叉', 'KDJ金叉', 'KDJ死叉', '底背离', '顶背离', '放量突破', '缩量回调', '一阳穿多线', '十字星', '红三兵', '乌云盖顶', '锤头线', '倒锤头']
 ALERT_TYPE_LABEL = {'price': '💲 价格', 'pattern': '📐 技术形态', 'volume': '📊 成交量异动', 'announcement': '📢 公告'}

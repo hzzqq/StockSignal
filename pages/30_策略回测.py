@@ -10,6 +10,7 @@
 """
 
 import streamlit as st  # noqa: I001
+import logging
 from datetime import datetime, timedelta
 
 from modules.page_utils import render_standard_page
@@ -25,6 +26,8 @@ from modules.page_guard import safe_fragment
 from modules.page_widgets import _empty_info
 # P0 可插拔：策略列表从注册表动态读取（新增策略无需改页面）
 from modules.strategies import list_strategies
+
+logger = logging.getLogger(__name__)
 
 bt = Backtester()
 
@@ -230,9 +233,9 @@ def fragment_manual_backtest():
                         status="success",
                         summary=s,
                     )
-                except Exception:  # noqa: BLE001
-                    # ui_audit_exempt: except-pass 回测记录写入为旁路遥测（可回溯用），失败不阻塞结果展示
-                    pass
+                except Exception as e:  # noqa: BLE001
+                    # 回测记录写入是旁路遥测，失败不阻塞结果展示；留痕避免运行历史静默缺失。
+                    logger.warning("[30_策略回测.py] 回测记录写入失败，结果仍正常展示：%s", e)
                 # 加法式健壮性：summary() 字典字段若因上游 schema 漂移缺失（如 'win_rate_pct'），
                 # 直接 s['win_rate_pct'] 会抛 KeyError 让整个回测结果 fragment 崩溃。
                 # 统一用 .get 兜底为 0/None，保证指标卡始终可渲染。

@@ -4,6 +4,7 @@
 - 复盘笔记：当日复盘记录，本地按日期持久化（data/review_notes_<date>.md）。
 """
 import html  # noqa: I001
+import logging
 import os
 import streamlit as st
 import streamlit.components.v1 as components  # noqa: F401
@@ -19,6 +20,9 @@ from modules.page_utils import fmt_rel as _fmt_rel
 from modules.page_widgets import _empty_info, _section_title
 from modules.ui_kit import xc_handle_error, xc_success_box, xc_warn_box, xc_info_banner, xc_content_card, xc_bento_kpi, xc_kpi_grid
 from modules.event_factor import event_driven_long_list  # 事件驱动看多榜（真实 P1 EV 信号选股池）
+
+logger = logging.getLogger(__name__)
+
 today = date.today().strftime('%Y-%m-%d')
 dark = render_standard_page(title='每日晨报 / 复盘笔记', icon='🌅', caption=f'生成日期：{today}（数据来源：板块行情 + 自选股 + 新闻；开盘前速览，非投资建议）', layout='wide')
 from modules.widgets import render_index_compact  # noqa: I001
@@ -118,18 +122,18 @@ def _kpi_band():
                           'meta': '今日收盘跌幅 < 0', 'tone': 'down'})
             cards.append({'label': '平/无数据板块', 'value': str(flat),
                           'meta': f'板块总数 {len(sector_df)}'})
-    except Exception:  # noqa: BLE001 — 取不到就少一张卡，不臆造
-        # ui_audit_exempt: except-pass 板块涨跌统计卡依赖 sector 数据，取不到时少渲染一张卡，不臆造数字
-        pass
+    except Exception as e:  # noqa: BLE001 — 取不到就少一张卡，不臆造
+        # 板块数据失败会少一张 KPI 卡；留痕便于区分「无数据」与「取数异常」。
+        logger.warning("[51_每日晨报.py] 板块涨跌统计卡取数失败，跳过该卡：%s", e)
     try:
         sc, body = api_get('/api/watchlist')
         if sc == 200 and isinstance(body, dict) and (body.get('status') == 'ok'):
             n_wl = len(body.get('data', []) or [])
             cards.append({'label': '自选股', 'value': str(n_wl),
                           'meta': '快照与新闻按自选股生成'})
-    except Exception:  # noqa: BLE001 — 后端不可达时跳过该卡
-        # ui_audit_exempt: except-pass 自选股计数卡依赖后端 /api/watchlist，不可达时跳过该卡
-        pass
+    except Exception as e:  # noqa: BLE001 — 后端不可达时跳过该卡
+        # 自选股计数卡失败不阻塞晨报主体；留痕避免把接口故障误判成「自选股为空」。
+        logger.warning("[51_每日晨报.py] 自选股计数卡取数失败，跳过该卡：%s", e)
     if cards:
         xc_bento_kpi(cards, template="1fr 1fr 1fr 1fr")
 

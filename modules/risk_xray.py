@@ -18,8 +18,11 @@
 
 from __future__ import annotations
 
+import logging
 import math
 from typing import Any  # noqa: F401
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "concentration",
@@ -179,8 +182,10 @@ def _group_by_sector(weights: dict, returns: dict, sectors: dict | None) -> dict
         if r is not None:
             try:
                 d["wr"] += w * float(r)
-            except (TypeError, ValueError):  # ui_audit_exempt: except-pass 非数值行业收益按 0 参与加权聚合（数据质量容忍）
-                pass
+            except (TypeError, ValueError) as e:
+                # 非数值行业收益按 0 参与加权聚合，但必须留痕，避免脏数据静默扭曲归因。
+                logger.warning("[risk_xray] 行业收益非数值（code=%s, sector=%s），按 0 聚合：%s",
+                               code, sec, e)
     for d in agg.values():
         d["r"] = (d["wr"] / d["w"]) if d["w"] else None
     return agg
@@ -212,8 +217,9 @@ def brinson(port_weights: dict | None, bench_weights: dict | None,
         if r is not None:
             try:
                 rb_total += w * float(r)
-            except (TypeError, ValueError):  # ui_audit_exempt: except-pass 非数值基准收益按 0 计入 rb_total（数据质量容忍）
-                pass
+            except (TypeError, ValueError) as e:
+                # 非数值基准收益按 0 计入 rb_total，但必须留痕，避免静默低估基准收益。
+                logger.warning("[risk_xray] 基准收益非数值（code=%s），按 0 计入：%s", k, e)
 
     rows: list = []
     tot_alloc = tot_sel = tot_inter = 0.0

@@ -22,6 +22,9 @@ from modules.page_guard import safe_section, safe_fragment, render_data_degradat
 from modules.page_widgets import _empty_info, UP, DOWN
 
 from modules.ui_kit import xc_success_box, xc_warn_box, xc_content_card
+
+logger = logging.getLogger(__name__)
+
 dark = render_standard_page(
     title="板块轮动热力图", icon="🔥",
     caption="红涨绿跌；热力图块大小代表资金净流入，颜色代表涨跌幅。各视图独立取数。",
@@ -38,8 +41,8 @@ def _load_flow():
         df = get_industry_fund_flow()
         if df is not None and not df.empty:
             return df, "行业资金流(akshare)"
-    except Exception:
-        logging.getLogger(__name__).warning("[12_板块轮动.py] try 体危险操作被吞")
+    except Exception as e:
+        logger.warning("[12_板块轮动.py] 行业资金流取数失败，降级板块涨跌列表：%s", e)
     # 降级：仅涨跌幅
     try:
         s = FETCHER.get_sector_list()
@@ -47,9 +50,9 @@ def _load_flow():
             s = s.rename(columns={"sector": "行业", "change_pct": "涨跌幅"})
             s["净额"] = np.nan
             return s, "板块涨跌列表"
-    except Exception:
-        # ui_audit_exempt: except-pass 第二回退源（板块涨跌列表）也失败，双源降级链穷尽后返回空表，上层展示"无数据"
-        pass
+    except Exception as e:
+        # 双源降级链穷尽：返回空表，上层展示「无数据」，不臆造行情。
+        logger.warning("[12_板块轮动.py] 板块涨跌列表降级源也失败，返回空表：%s", e)
     return pd.DataFrame(), "无数据"
 
 
