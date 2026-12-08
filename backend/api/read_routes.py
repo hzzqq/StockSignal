@@ -7158,10 +7158,10 @@ def upload_review_image():
     except OSError:
         try:
             _os.remove(tmp)
-        except OSError:
-            # ui_audit_exempt：tmp 清理失败不影响主流程（落盘失败已由外层 log.exception 留痕），
-            # 残留 tmp 文件由 cache_maintenance 之类的磁盘维护路径兜底。
-            pass
+        except OSError as e:
+            # tmp 清理失败不影响主流程（落盘失败已由外层 log.exception 留痕）；
+            # 留 debug 便于排查残留 tmp，最终由磁盘维护路径兜底。
+            log.debug("[review-images] 临时文件清理失败（%s）：%s", tmp, e)
         log.exception("[review-images] 写入失败: %s", target)
         return fail(message="图片保存失败", code="internal_error", http_status=500)
 

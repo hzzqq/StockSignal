@@ -275,8 +275,8 @@ def analyze_history(df) -> dict:
                     v = float(cur[k])
                     if v == v:
                         today[k] = v
-                except Exception:  # ui_audit_exempt: except-pass 历史回测逐列转 float，非数值/NaN 列跳过（已由 v==v 过滤 NaN）
-                    pass
+                except Exception as e:  # 历史回测逐列转 float，非数值/NaN 列跳过
+                    logger.debug("[shepherd_note] 第 %d 行字段 %s 转数值失败，跳过：%s", i, k, e)
             prev = {}
             if i > 0:
                 for k in keys:
@@ -284,8 +284,8 @@ def analyze_history(df) -> dict:
                         v = float(work.iloc[i - 1][k])
                         if v == v:
                             prev[k] = v
-                    except Exception:  # ui_audit_exempt: except-pass 上一期值转 float 同上，非数值列跳过参与周期定位
-                        pass
+                    except Exception as e:  # 上一期值转 float 同上，非数值列跳过参与周期定位
+                        logger.debug("[shepherd_note] 第 %d 行上期字段 %s 转数值失败，跳过：%s", i - 1, k, e)
             try:
                 cyc = locate_cycle(today, prev or None)
                 sc = score_next_day(today, prev or None)

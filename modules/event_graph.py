@@ -69,8 +69,8 @@ def _word_lists():
         neg = tuple(str(w) for w in NEGATIVE_WORDS) if NEGATIVE_WORDS else ()
         if pos and neg:
             return pos, neg
-    except Exception:  # ui_audit_exempt: except-pass 项目词库导入失败时回退内置兜底词表，函数设计即容忍
-        pass
+    except Exception as e:  # 项目词库导入失败时回退内置兜底词表，函数设计即容忍
+        logger.debug("[event_graph] 项目情绪词库导入失败，回退内置词表：%s", e)
     return _FALLBACK_BULLISH, _FALLBACK_BEARISH
 
 

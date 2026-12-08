@@ -233,8 +233,8 @@ def _request(method: str, url: str, **kwargs):
             logger.debug("代理出口失败，准备轮换: %s", e)
             try:
                 pool.rotate_on_failure()
-            except Exception:  # ui_audit_exempt: except-pass 代理池轮换为尽力而为，轮换失败直接 continue 用现有出口重试
-                pass
+            except Exception as e:  # 代理池轮换为尽力而为，失败直接 continue 用现有出口重试
+                logger.debug("[request_utils] 请求异常后代理池轮换失败（继续用现有出口）：%s", e)
             continue
         code = getattr(resp, "status_code", 200)
         # 这些状态码通常意味着当前出口 IP 被限/被封 → 换 IP 重试
@@ -242,8 +242,8 @@ def _request(method: str, url: str, **kwargs):
             logger.debug("代理出口返回 %s，准备轮换", code)
             try:
                 pool.rotate_on_failure()
-            except Exception:  # ui_audit_exempt: except-pass 限流/错误出口后的代理池轮换同上，失败不阻断重试循环
-                pass
+            except Exception as e:  # 限流/错误出口后的轮换同上，失败不阻断重试循环
+                logger.debug("[request_utils] 限流/错误码后代理池轮换失败（继续重试）：%s", e)
             continue
         _account(resp, host)
         return resp

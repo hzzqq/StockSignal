@@ -108,8 +108,8 @@ def collect_candidates(source_dirs: list[str] | None = None,
         try:
             if p.resolve() == tgt_resolved:
                 continue  # 目标目录自身不是源
-        except OSError:  # ui_audit_exempt: except-pass resolve 失败（权限/断链）时无法判定是否为目标目录，按候选源继续（不排除、不删改）
-            pass
+        except OSError as e:  # resolve 失败（权限/断链）时无法判定是否为目标目录，按候选源继续
+            logger.debug("[p1_sync] 源目录 resolve 失败（%s），按候选源继续：%s", d, e)
         if not p.is_dir():
             continue
         for f in sorted(p.glob("signal_*.json")):
