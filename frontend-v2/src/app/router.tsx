@@ -66,7 +66,15 @@ export const searchSerialization = {
   stringifySearch: stringifySearchAsStrings,
 }
 
-export const router = createRouter({ routeTree, ...searchSerialization })
+export const router = createRouter({
+  routeTree,
+  ...searchSerialization,
+  /**
+   * 路由意图预加载：鼠标悬停/触摸导航项即预取对应页面分包（只加载 JS 模块，
+   * 不触发数据查询），点击时 chunk 已就绪，切换更快。默认 50ms 延迟防误触。
+   */
+  defaultPreload: 'intent',
+})
 
 // 类型安全路由注册（TanStack Router v1 标准）
 declare module '@tanstack/react-router' {

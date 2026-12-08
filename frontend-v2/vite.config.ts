@@ -42,6 +42,13 @@ export default defineConfig({
         manualChunks(id: string) {
           if (id.includes('node_modules/echarts') || id.includes('node_modules/zrender')) return 'echarts'
           if (id.includes('node_modules/@tanstack')) return 'tanstack'
+          // React 运行时单独成块：版本不变时跨发版命中浏览器缓存，
+          // 入口 index 只留业务外壳，发版后 index 变更不再让 React 重新下载。
+          if (
+            id.includes('node_modules/react-dom') ||
+            id.includes('node_modules/react/') ||
+            id.includes('node_modules/scheduler')
+          ) return 'vendor-react'
           return undefined
         },
       },
