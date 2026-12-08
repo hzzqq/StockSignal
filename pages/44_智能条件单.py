@@ -15,6 +15,7 @@
 import html  # noqa: I001
 import json  # noqa: F401
 from datetime import datetime, timedelta
+import logging
 import streamlit as st
 from modules.page_utils import render_standard_page
 import modules.scroll_nav as sn
@@ -23,15 +24,17 @@ from modules.search_ui import stock_search_input
 from modules.page_widgets import _empty_info, _toast
 from modules.page_guard import safe_fragment  # noqa: F401
 from modules.ui_kit import xc_success_box, xc_warn_box  # noqa: F401
+
+logger = logging.getLogger(__name__)
 dark = render_standard_page(title='智能条件单', icon='🤖', caption='融资买入额阈值 / 5 日均线突破破位 → 自动下单（交易时段后台扫描 + 可手动触发）')
 
 st.caption('⚠️ 数据仅供参考，不构成投资建议；触发后按账户实盘/模拟模式真实下单')
 try:
     from modules.fundflow import _ensure_proxy_and_ssl
     _ensure_proxy_and_ssl()
-except Exception:
-    # ui_audit_exempt: except-pass 代理/SSL 预热为可选增强，条件单触发走后端扫描，失败不影响主流程
-    pass
+except Exception as e:
+    # 代理/SSL 预热为可选增强，失败不影响条件单主流程；留痕便于排查客户端网络环境。
+    logger.debug("[44_智能条件单.py] 代理/SSL 预热失败（不影响触发）：%s", e)
 TRIGGER_LABELS = {'margin_stock': '💰 单股融资买入额 ≥ 阈值（万元）', 'margin_market': '🌐 全市场融资买入额 ≥ 阈值（亿元）', 'ma5_break_up': '📈 沿 5 日均线上涨突破（上穿 MA5）', 'ma5_break_down': '📉 沿 5 日均线下跌破位（跌破 MA5）'}
 STATUS_LABELS = {'pending': '⏳ 待触发', 'triggered': '⚡ 已触发待成交', 'filled': '✅ 已成交', 'failed': '❌ 触发失败', 'cancelled': '🚫 已撤销', 'expired': '⌛ 已过期'}
 with st.expander('💡 触发类型说明', expanded=False, key='cond_help'):
@@ -70,9 +73,9 @@ with st.expander('➕ 新建条件单', expanded=True, key='new_cond_exp'):
             try:
                 from modules.fetcher import StockFetcher
                 name = StockFetcher().get_name_only(cond_code) or ''
-            except Exception:
-                # ui_audit_exempt: except-pass 股票名称仅为条件单备注装饰，取不到时 payload 用空名
-                pass
+            except Exception as e:
+                # 股票名称仅为条件单备注装饰，取不到时用空名；留痕便于排查名称源异常。
+                logger.debug("[44_智能条件单.py] 建单前取股票名称失败（%s），按空名提交：%s", cond_code, e)
             payload = {'stock_code': cond_code, 'stock_name': name, 'trigger_type': trigger_type, 'action': action, 'trigger_params': params, 'quantity': int(quantity), 'expire_date': expire_str}
             sc, body = api_post('/api/cond-orders', payload)
             if sc == 200 and isinstance(body, dict) and (body.get('status') == 'ok'):

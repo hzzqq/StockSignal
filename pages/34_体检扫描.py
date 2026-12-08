@@ -301,9 +301,9 @@ def classify(patterns, main_net, composite=None):
                 has_bull = True
             if b == "看跌" or any(k in n for k in BEARISH_KW):
                 has_bear = True
-    except Exception:
-        # ui_audit_exempt: except-pass 形态命中项字典解析为 best-effort，单项异常跳过不影响整体排雷结果
-        pass
+    except Exception as e:
+        # 形态命中项为 best-effort 解析，单项异常跳过；留痕便于排查上游形态数据结构异常。
+        logger.debug("[34_体检扫描.py] 形态命中项解析失败，已跳过该项：%s", e)
 
     mn = None
     try:

@@ -325,16 +325,16 @@ def load_latest_snapshot() -> 'dict | None':  # noqa: UP037
         main = os.path.join(_resolve('_SHEPHERD_DATA_DIR'), 'daily_snapshot.json')
         if os.path.exists(main):
             candidates.append(main)
-    except Exception:  # ui_audit_exempt: except-pass 主快照路径探测失败则跳过，继续探测 snapshots 目录（调用方整体降级）
-        pass
+    except Exception as e:  # 主快照路径探测失败则跳过，继续探测 snapshots 目录
+        logging.getLogger(__name__).debug("[shepherd_history] 主快照路径探测失败，继续尝试 snapshots：%s", e)
     try:
         snap_dir = os.path.join(_resolve('_SHEPHERD_DATA_DIR'), 'snapshots')
         if os.path.isdir(snap_dir):
             files = [os.path.join(snap_dir, f) for f in os.listdir(snap_dir) if f.endswith('.json') and os.path.isfile(os.path.join(snap_dir, f))]
             files.sort(key=lambda p: os.path.getmtime(p), reverse=True)
             candidates.extend(files)
-    except Exception:  # ui_audit_exempt: except-pass snapshots 目录探测失败则返回已收集候选（可空），由调用方降级
-        pass
+    except Exception as e:  # snapshots 目录探测失败则返回已收集候选（可空），由调用方降级
+        logging.getLogger(__name__).debug("[shepherd_history] snapshots 目录探测失败，返回已收集候选：%s", e)
     for path in candidates:
         try:
             with open(path, 'r', encoding='utf-8') as f:  # noqa: UP015

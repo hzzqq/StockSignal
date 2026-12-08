@@ -15,6 +15,7 @@
 import html  # noqa: I001
 import json  # noqa: F401
 from datetime import datetime, timedelta  # noqa: F401
+import logging
 import streamlit as st
 from modules import colors
 from modules.page_utils import render_standard_page
@@ -25,14 +26,16 @@ from modules.page_widgets import _empty_info, _toast
 from modules.page_guard import safe_fragment  # noqa: F401
 from modules.format_helpers import safe_int
 from modules.ui_kit import xc_kpi_grid, xc_success_box, xc_warn_box
+
+logger = logging.getLogger(__name__)
 dark = render_standard_page(title='实盘交易', icon='💰', caption='真实券商 / 模拟账本 下单入口 · 全量订单落库可审计')
 xc_warn_box('⚠️ **资金安全提示**：默认「模拟账本」模式仅做虚拟撮合、**不涉及真实资金**。\n只有当您在下方选择真实券商（QMT / 同花顺客户端）并显式开启「实盘模式」后，系统才会尝试真实下单——请务必确认券商配置与策略无误再开启。', icon='🔒')
 try:
     from modules.fundflow import _ensure_proxy_and_ssl
     _ensure_proxy_and_ssl()
-except Exception:
-    # ui_audit_exempt: except-pass 代理/SSL 预热为可选增强，交易接口走后端直连，失败不影响下单主流程
-    pass
+except Exception as e:
+    # 代理/SSL 预热为可选增强，失败不影响下单主流程；留痕便于排查客户端网络环境。
+    logger.debug("[43_实盘交易.py] 代理/SSL 预热失败（不影响下单）：%s", e)
 
 def _load_account() -> dict | None:
     sc, body = api_get('/api/trade/account')
@@ -147,9 +150,9 @@ with st.container(border=True):
             try:
                 from modules.fetcher import StockFetcher
                 name = StockFetcher().get_name_only(order_code) or ''
-            except Exception:
-                # ui_audit_exempt: except-pass 股票名称仅为订单备注装饰，取不到时 payload 用空名，后端按代码下单
-                pass
+            except Exception as e:
+                # 股票名称仅为订单备注装饰，取不到时用空名；留痕便于排查名称源异常。
+                logger.debug("[43_实盘交易.py] 下单前取股票名称失败（%s），按空名提交：%s", order_code, e)
             payload = {'stock_code': order_code, 'stock_name': name, 'side': side, 'quantity': int(quantity), 'price': price if price > 0 else None}
             sc, body = api_post('/api/trade/orders', payload)
             if sc == 200 and isinstance(body, dict) and (body.get('status') == 'ok'):
