@@ -11,21 +11,25 @@
   下拉结果选择，并可「加入扫描池」批量管理。
 - 结果展示改为「形态概述（名称·偏向）」，更易读。
 """
-import pandas as pd  # noqa: I001
-import streamlit as st
+import logging
 import re
 from datetime import datetime, timedelta
 
-from modules.session import api_get, api_kline, get_user_setting, save_user_setting, trading_autorefresh
-from modules.cleaner import DataCleaner
-from modules.technical import full_analysis as technical_full_analysis
-from modules.signal import SignalEngine
-from modules.search_ui import multi_stock_search_input, stock_search_input
-from modules.page_utils import render_standard_page, get_fetcher
-from modules.page_widgets import _empty_info
+import pandas as pd  # noqa: I001
+import streamlit as st
 
-from modules.ui_kit import xc_success_box, xc_warn_box
+from modules.cleaner import DataCleaner
+from modules.page_utils import get_fetcher, render_standard_page
 from modules.page_utils import section_title as _section_title
+from modules.page_widgets import _empty_info
+from modules.search_ui import multi_stock_search_input, stock_search_input
+from modules.session import api_get, api_kline, get_user_setting, save_user_setting, trading_autorefresh
+from modules.signal import SignalEngine
+from modules.technical import full_analysis as technical_full_analysis
+from modules.ui_kit import xc_success_box, xc_warn_box
+
+logger = logging.getLogger(__name__)
+
 dark = render_standard_page(
     title="技术形态选股器", icon="🧭",
     caption="在股票池中扫描技术形态并给出多维技术评分；结果仅供参考，非投资建议。",
@@ -339,9 +343,10 @@ def _detect_advanced_patterns(df: pd.DataFrame) -> list:
                 if ph > prev_high and dif.iloc[-1] < dif.iloc[idx_high]:
                     pats.append({"date": df["date"].iloc[-1], "name": "顶背离", "bias": "看跌",
                                  "desc": "价格新高而 MACD 未新高，上涨动能衰竭"})
-    except Exception:
-        # ui_audit_exempt: except-pass 顶底背离等高级形态为 best-effort 增补检测，异常时返回已命中的基础形态
-        pass
+    except Exception as e:
+        # 顶底背离等高级形态为 best-effort 增补检测，异常时返回已命中的基础形态；
+        # 留痕便于定位上游 K 线结构异常，不伪造、不外抛。
+        logger.debug("[31_形态选股] 高级形态检测失败，保留基础形态：%s", e)
     return pats
 
 

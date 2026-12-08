@@ -85,9 +85,9 @@ def _append(record: dict) -> None:
         try:
             if os.path.exists(path) and os.path.getsize(path) > _MAX_FILE_BYTES:
                 os.replace(path, path + ".1")
-        except OSError:
-            # ui_audit_exempt: 日志轮转失败不阻断本条写入（最多文件继续变大，不丢数据、不影响用户）
-            pass
+        except OSError as e:
+            # 日志轮转失败不阻断本条写入（最多文件继续变大，不丢数据、不影响用户）；留痕便于排查磁盘/句柄问题
+            current_app.logger.debug("[client-log] 日志轮转失败（%s）：%s", path, e)
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(line + "\n")
 
