@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { setupServer } from 'msw/node'
+import { handlers } from '@/mocks/handlers'
+import { Providers } from '@/app/providers'
+import { EarningsFinancialModal } from './EarningsFinancialModal'
+
+/**
+ * 财报弹窗 · 利润表趋势内嵌守卫（16 财报日历补齐项）。
+ *
+ * 数据全部走 MSW 默认夹具（600519 → financialsFull 两期 income；000002 → 指标全 null；
+ * 000003 → rows 空），不触网。EChart 换轻量替身（jsdom 无 canvas）。
+ * 诚实红线：指标无有效数值时不画图、只给提示；rows 空时不渲染趋势块。
+ */
+vi.mock('@/shared/charts/EChart', () => ({
+  EChart: ({ ariaLabel }: { ariaLabel?: string }) => (
+    <div data-testid="echart" data-aria={ariaLabel ?? null} />
+  ),
+}))
+
+const server = setupServer(...handlers)
+
+beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }))
+afterEach(() => {
+  server.resetHandlers()
+  cleanup()
+})
+afterAll(() => server.close())
+
+const FIND = { timeout: 5000 }
+
+function renderModal(code: string, name?: string) {
+  return render(
+    <Providers>
+      <EarningsFinancialModal open onClose={() => {}} code={code} name={name} />
+    </Providers>,
+  )
+}
+
+describe('EarningsFinancialModal · 利润表趋势内嵌', () => {
+  it('income 默认展示三指标与营业总收入趋势图', async () => {
+    renderModal('600519', '贵州茅台')
+    expect(await screen.findByTestId('income-trend', {}, FIND)).toBeTruthy()
+    const group = screen.getByRole('radiogroup', { name: '选择趋势指标' })
+    expect(within(group).getAllByRole('radio')).toHaveLength(3)
+    expect(screen.getByTestId('trend-metric-营业总收入').getAttribute('aria-checked')).toBe('true')
+    expect(await screen.findByTestId('echart', {}, FIND)).toBeTruthy()
+  })
+
+  it('切换指标后选中态跟随且图表仍在', async () => {
+    renderModal('600519', '贵州茅台')
+    await screen.findByTestId('income-trend', {}, FIND)
+    fireEvent.click(screen.getByTestId('trend-metric-归母净利润'))
+    expect(screen.getByTestId('trend-metric-归母净利润').getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByTestId('trend-metric-营业总收入').getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByTestId('echart')).toBeTruthy()
+  })
+
+  it('指标全 null → 不绘图，只给诚实提示', async () => {
+    renderModal('000002')
+    await screen.findByTestId('income-trend', {}, FIND)
+    expect(screen.queryByTestId('echart')).toBeNull()
+    expect(screen.getByText(/无有效数值/)).toBeTruthy()
+  })
+
+  it('rows 空 → 财报表空态，不渲染趋势块', async () => {
+    renderModal('000003')
+    await screen.findByText('暂无财报数据', {}, FIND)
+    expect(screen.queryByTestId('income-trend')).toBeNull()
+  })
+
+  it('切到资产负债表 → 趋势块隐藏', async () => {
+    renderModal('600519', '贵州茅台')
+    await screen.findByTestId('income-trend', {}, FIND)
+    fireEvent.click(screen.getByTestId('fin-tab-balance'))
+    expect(screen.queryByTestId('income-trend')).toBeNull()
+  })
+})

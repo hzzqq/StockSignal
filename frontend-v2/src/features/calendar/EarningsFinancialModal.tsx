@@ -7,6 +7,7 @@ import { classifyDomain, inkForCell } from '@/lib/domainColor'
 import { QueryState } from '@/shared/ui/States'
 import { openKLine } from '@/features/stock/charts/klineOverlayStore'
 import { FinancialTable, PERF_LABELS } from '../stock/FundamentalsView'
+import { FinancialTrendChart, hasFinite } from '../stock/FinancialTrendChart'
 
 /**
  * 财报弹窗（财报日历行点击详情），壳形态完全仿 KLineModal：
@@ -42,6 +43,13 @@ type ReportKey = (typeof REPORT_TABS)[number]['key']
 
 const PERF_KEYS = Object.keys(PERF_LABELS) as (keyof FundamentalsPerf)[]
 
+/**
+ * 利润表趋势指标（仅 income 报表展示，与 /stock/fundamentals 趋势图同源同口径）。
+ * 三个指标均含后端算好的「_同比」列；缺失期由 FinancialTrendChart 整期剔除、不补 0。
+ */
+const INCOME_TREND_METRICS = ['营业总收入', '归母净利润', '扣非净利润'] as const
+type IncomeTrendMetric = (typeof INCOME_TREND_METRICS)[number]
+
 /** 涨跌色闸门：仅 price 域字段走 inkForCell（market 红涨绿跌）；其余中性墨色。 */
 function valueInk(field: string, value: unknown): string {
   return classifyDomain(field) === 'price' ? inkForCell(field, value) : 'var(--color-sf-ink)'
@@ -64,6 +72,7 @@ function HeadStat({ label, field, value }: { label: string; field?: string; valu
 
 export function EarningsFinancialModal({ open, onClose, code, name }: EarningsFinancialModalProps) {
   const [report, setReport] = useState<ReportKey>('income')
+  const [trendMetric, setTrendMetric] = useState<IncomeTrendMetric>('营业总收入')
   const fund = useFundamentals(code ?? '')
   const fin = useFinancialsReport(code ?? '', report)
 
@@ -181,6 +190,41 @@ export function EarningsFinancialModal({ open, onClose, code, name }: EarningsFi
             emptyHint="rows 为空数组，未做填充"
           >
             <FinancialTable rows={finRows} />
+            {/* 利润表趋势：与 /stock/fundamentals 共用同一份 income rows 与图表组件；
+                缺失指标不绘图、不补 0（hasFinite 为 false 时只给诚实提示）。 */}
+            {report === 'income' && (
+              <div className="mt-4 border-t border-sf-line pt-3" data-testid="income-trend">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <span className="text-label text-sf-ink-3">利润趋势</span>
+                  <div role="radiogroup" aria-label="选择趋势指标" className="flex flex-wrap gap-2">
+                    {INCOME_TREND_METRICS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={trendMetric === m}
+                        data-testid={`trend-metric-${m}`}
+                        onClick={() => setTrendMetric(m)}
+                        className={`rounded-full border px-3 py-1 text-label transition-colors ${
+                          trendMetric === m
+                            ? 'border-sf-accent text-sf-accent'
+                            : 'border-sf-line text-sf-ink-3 hover:text-sf-ink-2'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {hasFinite(finRows, trendMetric) ? (
+                  <FinancialTrendChart rows={finRows} metric={trendMetric} height={200} />
+                ) : (
+                  <p role="status" className="text-label text-sf-ink-3">
+                    {`「${trendMetric}」在财报 rows 中无有效数值，不绘图、不补零`}
+                  </p>
+                )}
+              </div>
+            )}
           </QueryState>
         </div>
 

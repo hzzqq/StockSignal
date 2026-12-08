@@ -261,7 +261,10 @@ const NATIVE: Record<string, { to: AppPath; note?: string }> = {
   // 98 仓位落地：v2 等价实现 /decision（今日决策快照），非新建页。
   '98_仓位落地.py': { to: '/decision' },
   // 16 财报日历：v2 等价实现 /earnings-calendar（新增只读端点，真实 akshare 披露日历）。
-  '16_财报日历.py': { to: '/earnings-calendar' },
+  '16_财报日历.py': {
+    to: '/earnings-calendar',
+    note: '已完整迁移（2026-12-08）：财报弹窗内嵌多期利润趋势（营业总收入/归母净利润/扣非净利润，与 /stock/fundamentals 同源同口径；缺失期不绘图、不补 0）',
+  },
   // 91 我的：v2 等价实现 /me（账户+看板偏好），note 如实声明。
   '91_我的.py': { to: '/me', note: 'token 信息 / 登录历史 / 偏好设置持久化 / 头像 / 登出已承接' },
   // 2026-12-06 迁移：v2 新增 /decision-qa，走 GET /read/decision-qa（本地引擎）。

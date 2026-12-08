@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { setupServer } from 'msw/node'
@@ -19,6 +19,14 @@ import { EarningsCalendar } from '@/features/calendar/EarningsCalendar'
  * MSW 复用现有 handlers：/earnings-calendar 夹具含 600519 贵州茅台行（披露时间最小值 2026-03-20）；
  * /fundamentals、/financials 已按 code 分派（600519 → fundamentalsFull / financialsFull），零新夹具。
  */
+
+// 弹窗内嵌利润趋势图后，jsdom 无 canvas 会让真实 EChart 初始化抛错；
+// 与本项目其他图表测试一致换轻量替身，不改变任何取数/交互断言。
+vi.mock('@/shared/charts/EChart', () => ({
+  EChart: ({ ariaLabel }: { ariaLabel?: string }) => (
+    <div data-testid="echart" data-aria={ariaLabel ?? null} />
+  ),
+}))
 
 const server = setupServer(...handlers)
 
