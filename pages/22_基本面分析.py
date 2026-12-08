@@ -450,15 +450,15 @@ def _fetch_financial_reports(code: str) -> dict:
     out = {}
     with _ssl_bypass():
         try:
-            out['income'] = ak.stock_financial_report_sina(stock=f'sh{code}', symbol='利润表')
+            out['income'] = ak.stock_financial_report_sina(symbol=f'sh{code}', indicator='利润表')
         except Exception:
             out['income'] = None
         try:
-            out['balance'] = ak.stock_financial_report_sina(stock=f'sh{code}', symbol='资产负债表')
+            out['balance'] = ak.stock_financial_report_sina(symbol=f'sh{code}', indicator='资产负债表')
         except Exception:
             out['balance'] = None
         try:
-            out['cash'] = ak.stock_financial_report_sina(stock=f'sh{code}', symbol='现金流量表')
+            out['cash'] = ak.stock_financial_report_sina(symbol=f'sh{code}', indicator='现金流量表')
         except Exception:
             out['cash'] = None
     return out

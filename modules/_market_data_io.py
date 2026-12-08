@@ -455,5 +455,5 @@ def fetch_financial(fetcher, symbol="600519", report_type="income", limit=8):
         "cash": ak.stock_financial_report_sina,
     }
     report_map = {"income": "利润表", "balance": "资产负债表", "cash": "现金流量表"}
-    df = func_map[report_type](stock=f"sh{symbol}", symbol=report_map[report_type])
+    df = func_map[report_type](symbol=f"sh{symbol}", indicator=report_map[report_type])
     return df.head(limit)

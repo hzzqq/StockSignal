@@ -603,7 +603,7 @@ def fetch_balance_sheet(code: str):
     """资产负债表关键项 → ``{"goodwill","equity","report_date"}``；失败 ``None``。"""
     try:
         import akshare as ak
-        df = ak.stock_financial_report_sina(stock=_sina_symbol(code), symbol="资产负债表")
+        df = ak.stock_financial_report_sina(symbol=_sina_symbol(code), indicator="资产负债表")
     except Exception as e:  # noqa: BLE001
         logger.info("[stock_risk] 资产负债表取数失败(%s): %s", code, e)
         return None

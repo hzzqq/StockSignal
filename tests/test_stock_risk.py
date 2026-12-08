@@ -205,7 +205,7 @@ def fake_ak(monkeypatch):
         })
 
     mod.stock_restricted_release_queue_em = _queue
-    mod.stock_financial_report_sina = lambda stock, symbol: pd.DataFrame({
+    mod.stock_financial_report_sina = lambda symbol, indicator: pd.DataFrame({
         "报告日": ["20260331", "20260630"], "商誉": [7e8, 8e8],
         "归属于母公司股东权益合计": [100e8, 110e8],
     })

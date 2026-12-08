@@ -221,8 +221,9 @@ def test_financial_report_type_map_and_head8(tmp_path, monkeypatch):
     fake_ak = types.ModuleType("akshare")
     calls = {}
 
-    def _sina(stock, symbol):
+    def _sina(symbol, indicator):
         calls["symbol"] = symbol
+        calls["indicator"] = indicator
         return pd.DataFrame({"报告日期": [f"2024Q{i}" for i in range(12)], "净利润": range(12)})
 
     fake_ak.stock_financial_report_sina = _sina
@@ -231,7 +232,8 @@ def test_financial_report_type_map_and_head8(tmp_path, monkeypatch):
     fetcher = _make_fetcher(tmp_path)
 
     out = fetcher.get_financial("600519", "income")
-    assert calls.get("symbol") == "利润表", f"report_type 映射错误: {calls.get('symbol')}"
+    assert calls.get("symbol") == "sh600519", f"股票代码未按 sh 前缀传入: {calls.get('symbol')}"
+    assert calls.get("indicator") == "利润表", f"report_type 映射错误: {calls.get('indicator')}"
     assert len(out) == 8, f"head(8) 默认未生效: {len(out)}"
     out12 = fetcher.get_financial("600519", "income", limit=12)
     assert len(out12) == 12, f"limit=12 深取未生效: {len(out12)}"
