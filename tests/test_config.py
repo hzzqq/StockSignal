@@ -17,7 +17,7 @@ import backend.config as cfg_mod
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 _ENV_KEYS = [
-    "JWT_EXPIRES_SECONDS", "RATE_LIMIT_MAX", "RATE_LIMIT_WINDOW",
+    "JWT_EXPIRES_SECONDS", "RATE_LIMIT_MAX", "RATE_LIMIT_IP_MAX", "RATE_LIMIT_WINDOW",
     "STOCKSIGNAL_RATE_LIMIT_ENABLED", "STOCKSIGNAL_SECRET", "CORS_ORIGINS",
 ]
 
@@ -42,6 +42,7 @@ def test_defaults(fresh_config):
     assert fresh_config.JWT_EXPIRES_SECONDS == 3600
     assert fresh_config.JWT_REFRESH_SECONDS == 604800
     assert fresh_config.RATE_LIMIT_MAX == 5
+    assert fresh_config.RATE_LIMIT_IP_MAX == 30
     assert fresh_config.RATE_LIMIT_WINDOW == 60
     assert fresh_config.RATE_LIMIT_ENABLED is True
     # T-144 缺陷③②修复后的新默认：SECRET_KEY 不再是公开弱默认（随机持久化），
@@ -58,8 +59,9 @@ def test_jwt_expires_override(fresh_config, monkeypatch):
 
 
 def test_rate_limit_override(fresh_config, monkeypatch):
-    C = _reload(monkeypatch, RATE_LIMIT_MAX="20", RATE_LIMIT_WINDOW="120")
+    C = _reload(monkeypatch, RATE_LIMIT_MAX="20", RATE_LIMIT_IP_MAX="40", RATE_LIMIT_WINDOW="120")
     assert C.RATE_LIMIT_MAX == 20
+    assert C.RATE_LIMIT_IP_MAX == 40
     assert C.RATE_LIMIT_WINDOW == 120
 
 

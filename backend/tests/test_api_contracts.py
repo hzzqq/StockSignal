@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 
 # 把项目根（StockSignal）加入 sys.path，保证 `import backend...` 可行
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,20 +29,18 @@ for _p in (PROJECT_ROOT, BACKEND_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from flask import current_app                          # noqa: E402
-from werkzeug.security import generate_password_hash  # noqa: E402
 
-from backend.app import create_app                    # noqa: E402
-from backend.extensions import db                    # noqa: E402
-from backend.config import Config                    # noqa: E402
-from backend.models import User, Stock, Watchlist  # noqa: E402
-from backend.utils.ratelimit import (                 # noqa: E402
-    reset_rate_limit,
+import pytest  # noqa: E402
+
+from backend.app import create_app  # noqa: E402
+from backend.config import Config  # noqa: E402
+from backend.extensions import db  # noqa: E402
+from backend.models import Stock, User  # noqa: E402
+from backend.utils.ratelimit import (  # noqa: E402
     get_hit_count,
     make_key,
+    reset_rate_limit,
 )
-
-import pytest                                            # noqa: E402
 
 
 # ---------------------------------------------------------------- fixtures
@@ -143,7 +140,7 @@ class TestRateLimit:
         key = make_key(ip, user)
 
         statuses = []
-        for i in range(6):
+        for _i in range(6):
             r = _login(client, user, password="wrong")
             statuses.append(r.status_code)
 
@@ -178,6 +175,36 @@ class TestRateLimit:
 
         # user B 仍可正常（独立计数）
         assert _login(client, "userB", password="wrong").status_code == 401
+        reset_rate_limit()
+
+    def test_ip_global_limit_blocks_username_rotation(self, app, client):
+        """同一 IP 轮换用户名：IP 全局桶兜底，超过 RATE_LIMIT_IP_MAX 后 429。"""
+        app.config["RATE_LIMIT_ENABLED"] = True
+        app.config["RATE_LIMIT_IP_MAX"] = 3
+        app.config["RATE_LIMIT_MAX"] = 5
+        reset_rate_limit()
+
+        # 3 个不同用户名各 1 次：均在 IP 桶额度内 -> 401
+        for i in range(3):
+            assert _login(client, f"rot_{i}", password="wrong").status_code == 401
+        # 第 4 个新用户名：用户名桶干净，但 IP 桶已满 -> 429
+        assert _login(client, "rot_3", password="wrong").status_code == 429
+        reset_rate_limit()
+
+    def test_progressive_delay_after_repeated_failures(self, app, client, monkeypatch):
+        """同一用户名连续失败：第 3/4 次认证前分别延迟 0.25s / 0.5s（上限 1.5s）。"""
+        from backend.auth import routes as auth_routes
+
+        app.config["RATE_LIMIT_ENABLED"] = True
+        app.config["RATE_LIMIT_IP_MAX"] = 30
+        reset_rate_limit()
+
+        sleeps: list[float] = []
+        monkeypatch.setattr(auth_routes.time, "sleep", lambda s: sleeps.append(s))
+
+        for _ in range(4):
+            assert _login(client, "delay_user", password="wrong").status_code == 401
+        assert sleeps == [0.25, 0.5], sleeps
         reset_rate_limit()
 
 

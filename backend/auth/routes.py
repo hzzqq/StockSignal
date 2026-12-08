@@ -4,13 +4,14 @@ auth/routes.py
 所有接口严格走 utils.response.ok/fail，禁止直接返回字符串、HTML。
 """
 from __future__ import annotations  # noqa: I001
+import time
 from flask import Blueprint, request, g, current_app
 from sqlalchemy import select
 from ..extensions import db
 from ..utils.response import ok, fail
 from ..utils.errors import ValidationError, AuthError
 from ..utils.params import parse_int_param
-from ..utils.ratelimit import is_allowed, make_key
+from ..utils.ratelimit import is_allowed, is_allowed_ip, backoff_seconds, make_key
 from ..models import OperationLog, User
 from .service import (
     authenticate,
@@ -79,6 +80,29 @@ def _parse_json() -> dict:
     return body
 
 
+def _auth_rate_guard(ip: str, username: str):
+    """登录/注册两级限流 + 渐进延迟。
+
+    ① IP+用户名桶（5 次/60s）防单账号爆破；
+    ② IP 全局桶（30 次/60s）兜住同一 IP 轮换用户名；
+    ③ 同一用户名桶命中超过 2 次后，认证前渐进延迟（0.25s/次，上限 1.5s）。
+    超限返回统一 429 响应；放行返回 None。
+    """
+    key = make_key(ip, username)
+    user_ok = is_allowed(key)
+    ip_ok = is_allowed_ip(ip)
+    if not (user_ok and ip_ok):
+        return fail(
+            message="请求过于频繁，请稍后再试",
+            code="rate_limited",
+            http_status=429,
+        )
+    delay = backoff_seconds(key)
+    if delay:
+        time.sleep(delay)
+    return None
+
+
 @bp.post("/login")
 def login():
     """
@@ -93,13 +117,10 @@ def login():
     if len(username) > 64 or len(password) > 128:
         raise ValidationError("用户名或密码长度不合法")
 
-    # 认证限流：同 IP+用户名 60s 内最多 5 次，防爆破
-    if not is_allowed(make_key(request.remote_addr or "", username)):
-        return fail(
-            message="请求过于频繁，请稍后再试",
-            code="rate_limited",
-            http_status=429,
-        )
+    # 认证限流：IP+用户名 60s/5 次 + IP 全局桶 60s/30 次 + 渐进延迟，防爆破
+    guarded = _auth_rate_guard(request.remote_addr or "", username)
+    if guarded is not None:
+        return guarded
 
     user = authenticate(username, password)
     token = issue_token(user)
@@ -139,13 +160,10 @@ def register():
     password = body.get("password") or ""
     confirm = body.get("confirm") or body.get("confirm_password") or ""
 
-    # 注册限流：同 IP+用户名 60s 内最多 5 次，防批量注册/爆破
-    if not is_allowed(make_key(request.remote_addr or "", username)):
-        return fail(
-            message="请求过于频繁，请稍后再试",
-            code="rate_limited",
-            http_status=429,
-        )
+    # 注册限流：同 IP+用户名 60s/5 次 + IP 全局桶，防批量注册/爆破
+    guarded = _auth_rate_guard(request.remote_addr or "", username)
+    if guarded is not None:
+        return guarded
 
     user = register_user(username, password, confirm)
     return ok(

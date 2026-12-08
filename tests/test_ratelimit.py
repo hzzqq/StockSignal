@@ -82,3 +82,43 @@ def test_negative_max_does_not_lock_out(ctx):
     flask.current_app.config["RATE_LIMIT_MAX"] = -1
     for _ in range(5):
         assert rl.is_allowed("a|u") is True
+
+
+# ───────────── IP 全局桶（跨用户名防轮换爆破） ─────────────
+def test_ip_bucket_blocks_username_rotation(ctx):
+    flask.current_app.config["RATE_LIMIT_IP_MAX"] = 3
+    for _ in range(3):
+        assert rl.is_allowed_ip("1.2.3.4") is True
+    # 同一 IP 第 4 次（换任何用户名）都被 IP 桶拒绝
+    assert rl.is_allowed_ip("1.2.3.4") is False
+    # 另一个 IP 独立计数
+    assert rl.is_allowed_ip("5.6.7.8") is True
+
+
+def test_reset_clears_ip_bucket(ctx):
+    flask.current_app.config["RATE_LIMIT_IP_MAX"] = 1
+    assert rl.is_allowed_ip("1.2.3.4") is True
+    assert rl.is_allowed_ip("1.2.3.4") is False
+    rl.reset_rate_limit()
+    assert rl.is_allowed_ip("1.2.3.4") is True
+
+
+def test_ip_max_zero_does_not_lock_out(ctx):
+    flask.current_app.config["RATE_LIMIT_IP_MAX"] = 0
+    for _ in range(5):
+        assert rl.is_allowed_ip("1.2.3.4") is True
+
+
+# ───────────── 渐进延迟 ─────────────
+def test_backoff_seconds_schedule(ctx):
+    """前 2 次无延迟，之后 0.25s/次递增，上限 1.5s。"""
+    flask.current_app.config["RATE_LIMIT_MAX"] = 100
+    key = "a|u"
+    assert rl.backoff_seconds(key) == 0.0  # 尚未命中
+    expected = (0.0, 0.0, 0.25, 0.5)
+    for exp in expected:
+        assert rl.is_allowed(key) is True
+        assert rl.backoff_seconds(key) == exp
+    for _ in range(10):
+        rl.is_allowed(key)
+    assert rl.backoff_seconds(key) == 1.5
