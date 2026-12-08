@@ -25,14 +25,13 @@ for _p in (PROJECT_ROOT, BACKEND_DIR):
 
 import pytest  # noqa: E402
 
+import modules.fetch_parallel as fp  # noqa: E402
 from backend.app import create_app  # noqa: E402
 from backend.config import Config  # noqa: E402
 from backend.extensions import db  # noqa: E402
 from backend.models import User  # noqa: E402
-
-import modules.fetch_parallel as fp  # noqa: E402
 from backend.tasks import worker as w  # noqa: E402
-from backend.tasks.progress_bus import register, clear  # noqa: E402
+from backend.tasks.progress_bus import clear, register  # noqa: E402
 
 
 # ── 合成确定性 K 线夹具（非真实行情）：长期平稳 + 末端 V 形，稳定触发 MACD金叉 ──
@@ -115,6 +114,11 @@ def test_handler_honest_degradation_on_fetch_failure(monkeypatch):
 
 def test_handler_mixed_outcome_does_not_abort(monkeypatch):
     # 一只失败一只成功：整批照常完成，失败股诚实降级
+    # 取数隔离：成功股直接返回合成 K 线，不依赖真实网络/缓存（离线守卫下同样可复现）
+    import backend.api.pattern_routes as pattern_routes
+
+    monkeypatch.setattr(pattern_routes, "_load_klines", lambda code, days: list(FLAT_V))
+
     def fake_fetch_many(tasks, max_workers=None, timeout=None):
         out = {}
         for key, fn in tasks:
