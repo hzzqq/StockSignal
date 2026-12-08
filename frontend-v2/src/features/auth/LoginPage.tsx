@@ -217,7 +217,7 @@ export function LoginPage() {
                 type="password"
                 autoComplete={isRegister ? 'new-password' : 'current-password'}
                 className="w-full px-3.5 py-2.5 rounded-tile bg-sf-surface-2 border border-sf-line outline-none focus:border-sf-accent"
-                placeholder={isRegister ? '至少 8 位' : '请输入密码'}
+                placeholder={isRegister ? '至少 6 位' : '请输入密码'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={error ? true : undefined}
