@@ -125,7 +125,7 @@ export function ResearchView({ search }: ResearchViewProps) {
       {/* 代码输入：统一 StockSearchInput（代码/名称/拼音召回）。选中后回写并回显
           name(code)；未匹配到名称时如实只显代码。非法码不发请求（useStockKline enabled=false）。 */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="w-72">
+        <div className="w-full sm:w-72">
           <StockSearchInput
             value={input}
             label="搜索股票（代码 / 名称 / 首字母）"

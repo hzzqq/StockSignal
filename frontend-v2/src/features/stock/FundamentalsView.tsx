@@ -108,7 +108,7 @@ export function FundamentalsView({ search }: FundamentalsViewProps) {
         </Link>
       </div>
 
-      <div className="w-72">
+      <div className="w-full sm:w-72">
         <StockSearchInput
           value={code}
           label="切换股票（代码 / 名称 / 首字母）"

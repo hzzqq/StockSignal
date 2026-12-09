@@ -206,7 +206,7 @@ export function ForumView() {
           <div className="flow">
             <Card title="按股票筛选">
               <div className="flex flex-wrap items-end gap-3">
-                <div className="w-72">
+                <div className="w-full sm:w-72">
                   <StockSearchInput
                     label="按股票筛选（代码 / 名称 / 首字母）"
                     value={stockCode}

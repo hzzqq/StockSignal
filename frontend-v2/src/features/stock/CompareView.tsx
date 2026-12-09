@@ -274,7 +274,7 @@ export function CompareView({ search }: CompareViewProps) {
         </div>
       )}
 
-      <div className="w-72">
+      <div className="w-full sm:w-72">
         <StockSearchInput
           label="添加对比股票（代码 / 名称 / 首字母）"
           placeholder="搜索后加入对比"

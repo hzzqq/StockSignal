@@ -60,7 +60,7 @@ export function SixDimView() {
           合法性由选择路径保证（下拉选中或 6 位直接查询均回写合法码）；
           {!valid} 校验提示保留为防御分支（防御性：非法码不发起任何请求）。 */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="w-72">
+        <div className="w-full sm:w-72">
           <StockSearchInput
             value={input}
             label="搜索股票（代码 / 名称 / 首字母）"

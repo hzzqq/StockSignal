@@ -548,3 +548,16 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
 - **结果**：**69/69 路由通过**——`documentElement.scrollWidth == innerWidth`（零横向溢出）、零未捕获 JS 错误、无页面被踢回 /login；关键 8 页（dashboard/decision/watch/market-strength/earnings-calendar/portfolio/xingchen/login）截图抽检。
 - **发现并修复**：① 顶栏在 390px 三枚主题按钮与副标题挤成多行 → 副标题 `<md` 隐藏、主题改窄屏单按钮循环（桌面仍三态 radiogroup）；② 星辰 AI 两栏未堆叠，`w-64` 左栏把聊天区压到几十像素、右侧被裁切 → 窄屏 `flex-col`（列表限高 38vh 可滚动），桌面维持两栏；③ Composer 的「快速/深度研究」被样式选择器挤压成竖排 → 窄屏纵向排；④ 会话操作行（MD/JSON/🗑）仅 hover 显示，触屏不可发现 → 窄屏常显，触控目标提到 ≥28px。
 - **边界**：headless 单视口（未覆盖 320/414/平板）、非真人触控手势测试、真实网络抖动与字体/系统渲染差异不在覆盖内；数值型断言只证明「无横向溢出 / 无 JS 异常」，不等于审美验收。
+
+---
+
+## 第十二次实跑 · 320px 小屏 + 平板 768/1024 全路由巡检（2026-12-09）
+
+- **方式**：Playwright（Chromium headless）三视口 **320×568 / 768×1024 / 1024×768**、deviceScaleFactor=2、`has_touch`、真登录；同一套独立后端 5051（独立 SQLite、限流关）+ dev 5182，结束后释放。
+- **结果**：**三视口各 69/69 通过**——`documentElement.scrollWidth == innerWidth`（零横向溢出）、零未捕获 JS 错误、无页面被踢回 /login。
+- **越界元素归因**（额外探测越过视口右边界的元素及其祖先）：w768/w1024 为 0；w320 的 78 个越界节点中，**表格类全部位于 `overflow-x:auto` 容器内**（breadth-divergence/thesis/ops/market-sentiment/predictions/events/fund-flow），属宽表横向滚动设计，可滚动可达；其余是真缺陷，已修：
+  - ① **今日决策面板 / 决策回放**：`grid-cols-2 md:grid-cols-4` 在 320 每卡内容宽仅 ~90px、768 四列仅 ~110px，「中位涨跌幅」「连板高度 / 总数」逐字换行 → 改 `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`（手机单列、平板 2×2、宽屏四列）。
+  - ② **768 顶栏拥挤**：三态主题按钮把「深色/浅色/跟随系统/退出登录」挤成竖排，副标题折两行 → 主题切换断点 `md→lg`（平板竖屏用单按钮循环）、副标题与退出登录 `lg:inline` + `whitespace-nowrap`。
+  - ③ **320 页面级横向滚动**：9 处股票搜索框固定 `w-72`（288px）超过 320 内容宽（forum/compare/fundamentals/research/backtest/financial-hunter/factor/six-dim/pattern-scan）→ `w-full sm:w-72`；决策问答输入框 `min-w-72` → `min-w-0`。
+- **复验**：上述 7 个代表用例（320 决策/股吧/对比/决策问答、768 决策/仪表盘、1024 决策）越界元素均降为 **0**，截图逐张目视无挤压。
+- **边界**：`full_page` 截图对 `main` 内部滚动容器只截到首屏（空白下半屏是截图方式伪影，非空内容）；未覆盖 414/横屏手机；未做真人触控与读屏测试；表格横向滚动属刻意设计，未纳入缺陷。

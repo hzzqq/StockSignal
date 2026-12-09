@@ -57,7 +57,7 @@ export function FinancialHunter({ search }: FinancialHunterProps) {
 
       {/* 代码输入：统一 StockSearchInput；选中即 setCodeInput + setApplied（无手输 + 查询按钮双轨）。 */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="w-72">
+        <div className="w-full sm:w-72">
           <StockSearchInput
             value={codeInput}
             label="搜索股票（代码 / 名称 / 首字母）"

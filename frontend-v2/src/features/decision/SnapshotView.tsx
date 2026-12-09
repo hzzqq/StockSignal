@@ -111,7 +111,9 @@ export function SnapshotView({ snapshot }: { snapshot: DailySnapshot }) {
         )}
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {/* 320/768 实测：2 列时卡片内容宽仅 ~90px，「中位涨跌幅」等标签逐字换行；
+          手机单列、平板 2 列、宽屏 4 列。 */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Card title="仓位建议">
           <PositionGauge pct={pos?.pct ?? null} color={pos?.color ?? null} />
           {pos?.band && <div className="text-sm text-sf-ink-2 text-center -mt-2">{pos.band}</div>}

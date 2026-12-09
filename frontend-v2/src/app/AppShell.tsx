@@ -282,7 +282,7 @@ export function AppShell() {
           >
             跳到主内容
           </a>
-          <span className="hidden text-label text-sf-ink-3 md:inline">决策中枢 · 只读视图</span>
+          <span className="hidden whitespace-nowrap text-label text-sf-ink-3 lg:inline">决策中枢 · 只读视图</span>
           <div className="flex min-w-0 items-center gap-2 md:gap-3">
             <SearchCluster />
             <MobileSearch />
@@ -291,7 +291,7 @@ export function AppShell() {
             <ThemeToggle />
             <button
               onClick={onLogout}
-              className="text-label text-sf-ink-2 hover:text-sf-ink transition-colors"
+              className="whitespace-nowrap text-label text-sf-ink-2 hover:text-sf-ink transition-colors"
             >
               退出登录
             </button>

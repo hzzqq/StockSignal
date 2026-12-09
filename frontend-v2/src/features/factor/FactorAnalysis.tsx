@@ -118,7 +118,7 @@ export function FactorAnalysis() {
             />
           </label>
         </div>
-        <div className="mt-3 w-72">
+        <div className="mt-3 w-full sm:w-72">
           <StockSearchInput
             label="追加分析标的（代码 / 名称 / 首字母）"
             placeholder="搜索后追加到代码列表"

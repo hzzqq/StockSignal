@@ -14,17 +14,18 @@ export function ThemeToggle() {
   const next: ThemePref = pref === 'dark' ? 'light' : pref === 'light' ? 'system' : 'dark'
   return (
     <>
-      {/* 窄屏（<768px）：三枚文字按钮会把顶栏挤成多行，收成单按钮循环切换。 */}
+      {/* 窄屏 / 平板竖屏（<1024px）：三枚文字按钮会把顶栏挤成多行（768px 实测「深色」都被拆两行），
+          收成单按钮循环切换；宽屏才展开三态。 */}
       <button
         type="button"
         aria-label={`切换主题（当前：${current}）`}
         title={`当前主题：${current}`}
         onClick={() => setPref(next)}
-        className="rounded-tile border border-sf-line bg-sf-surface-2 px-2 py-1 text-label text-sf-ink-2 transition-colors hover:text-sf-ink md:hidden"
+        className="rounded-tile border border-sf-line bg-sf-surface-2 px-2 py-1 text-label text-sf-ink-2 transition-colors hover:text-sf-ink lg:hidden"
       >
         {current}
       </button>
-      <div role="radiogroup" aria-label="主题" className="hidden items-center gap-1 md:flex">
+      <div role="radiogroup" aria-label="主题" className="hidden items-center gap-1 lg:flex">
         {OPTIONS.map((o) => {
           const active = pref === o.value
           return (

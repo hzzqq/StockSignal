@@ -82,7 +82,7 @@ export function PatternScan() {
           {/* 统一股票搜索：代码 / 名称 / 拼音首字母召回，选中即追加到扫描池（去重）。
               与批量手输共存——手输适合粘贴清单，搜索适合按名称查找，不破坏原语义。 */}
           <div className="pt-1">
-            <div className="w-72">
+            <div className="w-full sm:w-72">
               <StockSearchInput
                 label="搜索追加扫描标的（代码 / 名称 / 首字母）"
                 placeholder="搜索后追加到扫描池，如 600519、茅台、gzmt"

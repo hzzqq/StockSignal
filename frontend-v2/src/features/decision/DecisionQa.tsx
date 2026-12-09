@@ -57,7 +57,7 @@ export function DecisionQa() {
               if (e.key === 'Enter') ask(input)
             }}
             placeholder="例：今天仓位多少？为什么？"
-            className="min-w-72 flex-1 rounded-tile border border-sf-line bg-sf-surface-2 px-3 py-1.5 text-body text-sf-ink"
+            className="min-w-0 flex-1 rounded-tile border border-sf-line bg-sf-surface-2 px-3 py-1.5 text-body text-sf-ink"
           />
           <button
             type="button"

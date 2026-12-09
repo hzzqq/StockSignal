@@ -95,7 +95,7 @@ export function Backtest() {
             ))}
           </Select>
         </div>
-        <div className="mt-3 w-72">
+        <div className="mt-3 w-full sm:w-72">
           <StockSearchInput
             value={form.ticker}
             label="标的代码 / 搜索（代码 / 名称 / 首字母）"
