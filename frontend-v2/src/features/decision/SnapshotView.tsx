@@ -20,8 +20,12 @@ function HeadValue({ value, badge, badgeColor }: { value: string; badge?: string
           className="text-xs font-semibold px-2 py-0.5 rounded-full text-white whitespace-nowrap"
           style={
             badgeColor
-              ? { background: badgeColor }
-              : { background: 'linear-gradient(90deg, var(--color-brand-1), var(--color-brand-2))' }
+              ? // 压深 22%：白字在亮色 ink 红/绿与暗色原色上都 ≥4.5:1
+                { background: `color-mix(in srgb, ${badgeColor} 78%, black)` }
+              : {
+                  background:
+                    'linear-gradient(90deg, color-mix(in srgb, var(--color-brand-1) 78%, black), color-mix(in srgb, var(--color-brand-2) 78%, black))',
+                }
           }
         >
           {badge}

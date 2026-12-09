@@ -34,7 +34,7 @@ export function Me() {
               <span className="text-sf-ink">{user.username}</span>
               <span
                 className={`rounded px-1.5 py-0.5 text-xs ${
-                  user.role === 'admin' ? 'bg-sf-accent text-white' : 'bg-sf-surface-2 text-sf-ink-2'
+                  user.role === 'admin' ? 'bg-[var(--color-btn-bg)] text-[var(--color-btn-ink)]' : 'bg-sf-surface-2 text-sf-ink-2'
                 }`}
               >
                 {user.role === 'admin' ? '管理员' : '普通用户'}

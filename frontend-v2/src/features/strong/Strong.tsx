@@ -134,7 +134,7 @@ export function Strong() {
         </Select>
         <button
           type="button"
-          className={`rounded px-3 py-1 text-xs font-medium border ${onlyUp ? 'bg-sf-accent text-white border-sf-accent' : 'bg-sf-surface text-sf-ink-3 border-sf-line'}`}
+          className={`rounded px-3 py-1 text-xs font-medium border ${onlyUp ? 'bg-[var(--color-btn-bg)] text-[var(--color-btn-ink)] border-[var(--color-btn-bg)]' : 'bg-sf-surface text-sf-ink-3 border-sf-line'}`}
           onClick={() => setOnlyUp((v) => !v)}
         >
           {onlyUp ? '仅看上涨：开' : '仅看上涨：关'}

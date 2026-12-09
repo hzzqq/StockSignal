@@ -63,7 +63,7 @@ export function LimitUpReview() {
             />
           </label>
           <button
-            className="rounded-tile bg-sf-accent px-3 py-1.5 text-sm text-white"
+            className="rounded-tile bg-[var(--color-btn-bg)] px-3 py-1.5 text-sm text-[var(--color-btn-ink)]"
             onClick={submit}
           >
             查询

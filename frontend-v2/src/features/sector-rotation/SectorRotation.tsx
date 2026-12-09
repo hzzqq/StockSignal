@@ -220,7 +220,7 @@ export function SectorRotation() {
                 <button
                   key={t}
                   type="button"
-                  className={`rounded px-3 py-1 text-xs font-medium border ${tab === t ? 'bg-sf-accent text-white border-sf-accent' : 'bg-sf-surface text-sf-ink-3 border-sf-line'}`}
+                  className={`rounded px-3 py-1 text-xs font-medium border ${tab === t ? 'bg-[var(--color-btn-bg)] text-[var(--color-btn-ink)] border-[var(--color-btn-bg)]' : 'bg-sf-surface text-sf-ink-3 border-sf-line'}`}
                   onClick={() => setTab(t)}
                 >
                   {t}

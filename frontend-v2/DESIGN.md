@@ -121,7 +121,7 @@ WCAG AA 正文要求 ≥4.5，三级全部达标（最弱的 `sf-ink-3` 在内�
 `echarts` 独立 1124 kB / gzip 373 kB（懒加载，不进首屏）。
 
 2026-12-06 构建实测（当前口径，单一真理源 [METRICS.md](../docs/frontend-v2/METRICS.md)）：
-主包 119.90 kB / gzip 40.28 kB（React 运行时拆为独立缓存块 205.60 kB / gzip 63.33 kB，版本不变时跨发版复用）；`echarts` 681.05 kB / gzip 223.48 kB。
+主包 119.88 kB / gzip 40.28 kB（React 运行时拆为独立缓存块 205.60 kB / gzip 63.33 kB，版本不变时跨发版复用）；`echarts` 681.05 kB / gzip 223.48 kB。
 改分包策略、升级依赖或新增页面后，请重跑 `python scripts/gen_frontend_v2_metrics.py`
 刷新 METRICS.md，`tests/test_frontend_v2_docs_metrics.py` 会校验各文档与它一致。
 
@@ -196,6 +196,12 @@ WCAG AA 正文要求 ≥4.5，三级全部达标（最弱的 `sf-ink-3` 在内�
   两主题恒等，是全站硬红线（旧体系 `docs/ui_deferred_next_round.md` D5 已定此口径）。
 - 需要 ≥4.5:1 的**细字**时用 4 个增量别名 `--ss-up-ink / --ss-down-ink /
   --doc-up-ink / --doc-down-ink`（`color-mix` 派生，比例 75/55/75/75）。
+- 品牌**文字**用 `--color-brand-ink`（暗 `#9aa6e8` / 亮 `#4553c0`），主操作按钮用成对令牌
+  `--color-btn-bg` / `--color-btn-ink`（暗 `#4f46e5` / 亮 `#4657c8` + 白字）。
+- `palette.ts` 的 `DOM_COLOR` 是 **DOM 文本专用** CSS 令牌映射；ECharts option 必须继续用
+  `CHART.*` hex（canvas 不认 CSS 变量，由 `remapChartColors` 按主题换 hex），两者不可混用。
+- 两主题均已用 Playwright 自动巡检（各 69 路由、文本对比度不达标 0，见 `docs/frontend-v2/VISUAL-AUDIT.md`
+  第十五/十六次实跑）；仍不等同真人审美验收。
   ⚠️ 别名**刻意不加 `--color-` 前缀**，避免 Tailwind 生成 `text-ss-up-ink` 类
   被 `design-language.test.tsx` 的 `includes` 子串守卫误判为「涨跌色借作 UI 色」；
   且只允许以 `var(...)` 或 palette 字面 hex 形式出现，绝不进 `FreshnessBadge.tsx`。
@@ -264,5 +270,5 @@ ECharts 是 canvas，吃不到 CSS 变量，故 `palette.ts` 独立维护 `CHART
 - 等价 `<table>` 文本替代列为 **P2，本轮不做**，保留 `role=img` + `sr-only` + Stat。
 - 未新增第 5 种 `degraded` 状态，继续用 `FreshnessBadge` 表达数据新鲜度。
 - `system` 模式在 jsdom 无 `matchMedia` 时回落 dark，这是测试环境守卫，不是产品行为缺失。
-- 亮色主题已完成 **Playwright 真浏览器自动巡检**（2026-12-09：1024×768 与 414×896 各 69 路由、真登录；零横向溢出 / 零未捕获 JS；文本对比度 AA 扫描从 38~39 个路由不达标降到 **0**，整改含 `--color-brand-ink`、`--color-btn-*`、`DOM_COLOR` 与热力/档位色的「色点 + 墨字」，详见 VISUAL-AUDIT 第十五次实跑）。
+- 亮色 / 暗色主题均已完成 **Playwright 真浏览器自动巡检**（2026-12-09：1024×768 与 414×896 各 69 路由、真登录；两主题文本对比度 AA 扫描均 **0 个路由不达标**、零横向溢出、零未捕获 JS；整改含 `--color-brand-ink`、`--color-btn-*`、`DOM_COLOR` 与热力/档位色的「色点 + 墨字」，详见 VISUAL-AUDIT 第十五/十六次实跑）。
   仍不等同真人审美验收：渐变 / 图片底 / 阴影叠色未纳入自动对比度计算。

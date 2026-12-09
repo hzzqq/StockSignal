@@ -598,3 +598,13 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
 - **修复**：①新增 `--color-brand-ink`（亮色 `#4553c0`，5.8:1）与主按钮令牌对 `--color-btn-bg/--color-btn-ink`（暗 `#4f46e5`、亮 `#4657c8`，白字 6.1~6.3:1），替换 Markdown `strong`、LeadText、首页 Hero、主操作按钮、主题选择器选中态；②新增 `DOM_COLOR`（`var(--ss-up-ink)` 等）并把 Backtest/FundFlow/MacroData/MorningReport/Watch/Theme/SectorRotation/DragonTiger/EventPoolView/QuoteBoard/EventFactorBacktest/ConstructionDiagnostics 等 13 个组件的 **DOM 文本色**从 `CHART.*` 暗色画布常量切到 CSS 令牌（ECharts option 仍用 `CHART.*`，由 `remapChartColors` 换亮色 hex）；③色块/档位改为「色点 + 墨字」（TemperatureBacktest、Theme 生命周期与传导方向、PolicyTransmission 方向）；④热力格上限从 0.80 降到 0.55 并统一墨字；⑤情绪温度圆环底色压到 45% + 黑，白字最差也 ≥4.5:1；⑥`DashboardCustom` 的硬编码 hex 改令牌。
 - **结果（复扫）**：**1024 / 414 各 69/69，`ROUTES_WITH_CONTRAST_FAIL=0`，横向溢出 0、零未捕获 JS**；同时确认暗色主题未回退（`--ss-up-ink` 在暗色等价原色，`DOM_COLOR` 仅走变量）。
 - **边界**：headless 计算对比度不等于真人审美验收（渐变、阴影、图片底仍跳过）；图表 canvas 内文字由 `CHART_LIGHT` 映射，不在本 DOM 扫描范围（已有 `theme-contrast.test.ts` 守卫）；41~43px 的告警档沿用第十四次结论。`full_page` 内部滚动截图伪影同前。
+
+---
+
+## 第十六次实跑 · 暗色主题全路由实扫 + 文本对比度 AA（1024/414，2026-12-09）
+
+- **方式**：同第十五次的文本对比度扫描，localStorage 置 `ss_theme=dark`；1024×768 与 414×896 各 69 路由，真登录 + 独立后端 5051 + dev 5182（验后释放）。
+- **修复前**：**1024 / 414 各有 8 个路由不达标，共 18 条记录**（两视口同集）：①白字铺 `bg-sf-accent`（#9aa6e8）2.33:1——预测日志 MD/HTML 切换、龙虎榜/涨停复盘「查询」、题材「生成传导图谱」、强势「仅看上涨」、板块轮动「热力图」共 6 处；②`bg-brand-1` 品牌色当文字 3.81:1——首页能力标签「历史验证」；③白字铺纯红 #ff4d4f 徽章 3.27:1——决策「偏向 偏多」。
+- **修复**：①6 处 `bg-sf-accent text-white` 改主按钮令牌对（暗 `#4f46e5` + 白字 6.29:1）；②`--color-brand-ink` 暗色值从 `brand-1` 改为 `#9aa6e8`（深色面上 5.5~6.9:1，亮色仍 `#4553c0`）；③`HeadValue` 徽章底色统一 `color-mix(… 78%, black)`（暗色红底白字 4.8:1，品牌渐变徽章同步压深）。
+- **结果（复扫）**：**1024 / 414 各 69/69，`ROUTES_WITH_CONTRAST_FAIL=0`，横向溢出 0、零未捕获 JS**；同步重跑亮色第十五次口径确认**两主题均 0 不达标**，无主题回退。
+- **边界**：与亮色扫描一致——headless 自动对比度≠真人审美，渐变/图片底/阴影仍跳过；canvas 文字走 `CHART`↔`CHART_LIGHT` 映射，不在 DOM 扫描内。

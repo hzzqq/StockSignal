@@ -280,7 +280,7 @@ export function Theme() {
         </div>
         <button
           type="button"
-          className="mt-2 px-4 py-1.5 rounded-md bg-sf-accent text-white text-sm font-medium disabled:opacity-60"
+          className="mt-2 px-4 py-1.5 rounded-md bg-[var(--color-btn-bg)] text-[var(--color-btn-ink)] text-sm font-medium disabled:opacity-60"
           disabled={tx.isFetching}
           onClick={() => tx.refetch()}
         >

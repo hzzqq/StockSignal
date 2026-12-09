@@ -130,7 +130,7 @@ export function DragonTiger() {
         </div>
         <button
           type="button"
-          className="px-4 py-1.5 rounded-md bg-sf-accent text-white text-sm font-medium"
+          className="px-4 py-1.5 rounded-md bg-[var(--color-btn-bg)] text-[var(--color-btn-ink)] text-sm font-medium"
           onClick={() => setQueryDate(dateInput || undefined)}
         >
           查询

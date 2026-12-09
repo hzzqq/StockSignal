@@ -164,7 +164,7 @@ export function EarningsCalendar() {
                       <td className="py-2 pr-3">
                         <span
                           className={`rounded px-1.5 py-0.5 text-xs ${
-                            disclosed ? 'bg-sf-accent text-white' : 'bg-sf-surface-2 text-sf-ink-3'
+                            disclosed ? 'bg-[var(--color-btn-bg)] text-[var(--color-btn-ink)]' : 'bg-sf-surface-2 text-sf-ink-3'
                           }`}
                         >
                           {status}

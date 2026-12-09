@@ -139,7 +139,7 @@ function RoundtableReport() {
               role="tab"
               aria-selected={view === 'md'}
               onClick={() => setView('md')}
-              className={`text-label px-3 py-1 rounded-tile ${view === 'md' ? 'bg-sf-accent text-white' : 'border border-sf-line text-sf-ink-2'}`}
+              className={`text-label px-3 py-1 rounded-tile ${view === 'md' ? 'bg-[var(--color-btn-bg)] text-[var(--color-btn-ink)]' : 'border border-sf-line text-sf-ink-2'}`}
             >
               报告正文 (MD)
             </button>
@@ -148,7 +148,7 @@ function RoundtableReport() {
               role="tab"
               aria-selected={view === 'html'}
               onClick={() => setView('html')}
-              className={`text-label px-3 py-1 rounded-tile ${view === 'html' ? 'bg-sf-accent text-white' : 'border border-sf-line text-sf-ink-2'}`}
+              className={`text-label px-3 py-1 rounded-tile ${view === 'html' ? 'bg-[var(--color-btn-bg)] text-[var(--color-btn-ink)]' : 'border border-sf-line text-sf-ink-2'}`}
             >
               仪表盘预览 (HTML)
             </button>
