@@ -103,7 +103,8 @@ WCAG AA 正文要求 ≥4.5，三级全部达标（最弱的 `sf-ink-3` 在内�
 ## §3 布局与导航
 
 - `.flow` = `flex column + gap 1rem`，页面根容器统一节奏。
-- 栅格 `grid-cols-2 md:grid-cols-4 gap-3`：窄屏 2 列，不挤压。
+- 栅格响应式（决策快照等四卡）`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3`：
+  手机单列、≥640px 两列、≥1024px 四列——320/768 实测两列会把「中位涨跌幅」等标签挤成逐字换行。
 - 侧栏：**<768px 收为 56px 图标栏**（CSS 隐藏 `.nav-label`，`title` 属性保留可读性），
   ≥768px 展开 224px。内容区 `p-4 md:p-6`。
 - 导航激活态由 TanStack Router 写入 `aria-current="page"`，CSS 用
@@ -146,6 +147,9 @@ WCAG AA 正文要求 ≥4.5，三级全部达标（最弱的 `sf-ink-3` 在内�
 - 侧栏窄屏收为图标栏靠 CSS 隐藏文字，图标为 `aria-hidden`；
   2026-11-07 已给所有导航 `Link` 补 `aria-label={it.label}`，可访问名不再只靠 `title`。
 - 图表 `aria-label` 是**静态描述**，不含实时数值（数值在同页 Stat/脚注，非唯一载体）。
+- **横屏手机（视口高 <560px）星辰 AI 输入区需向下滚动约一屏才可达**（已知限制，接受暂不修）：
+  844×390 实测 `main` 可视高 342px、内容高 617px（需滚 275px），896×414 需滚 214px；滚到底后 Composer 完整可见、发送按钮距「专注」FAB 23px。原因是顶部工具栏 + 聊天头 + 240px 最小消息区 + ~200px Composer 超过视口高。取舍：保留整页滚动，不压消息区、不在横屏隐藏会话侧栏/样式选择器；若要求「免滚动直达输入」需另行改交互设计。详见
+  [VISUAL-AUDIT.md](../docs/frontend-v2/VISUAL-AUDIT.md) 第十三次实跑。
 
 ---
 
