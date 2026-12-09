@@ -116,6 +116,17 @@ describe('apiFetch · 正常与业务错误通道不回退', () => {
     await expect(apiFetch('/x')).rejects.toMatchObject({ code: 'unauthorized' })
     expect(getAccessToken()).toBeNull()
   })
+
+  it('登录 401 是凭据错误：透传后端 message，且不触发 refresh（2026-12-09 交互回归缺陷）', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(401, envelope('error', 'invalid_credentials', '用户名或密码错误', null)))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(apiFetch('/auth/login', { method: 'POST', body: '{}' })).rejects.toMatchObject({
+      code: 'invalid_credentials',
+      message: '用户名或密码错误',
+    })
+    // 只发一次登录请求，不得再发 /auth/refresh
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('ApiError 形态', () => {

@@ -139,6 +139,14 @@ async function run<T>(path: string, init: RequestInit, retried: boolean): Promis
     headers,
   })
 
+  // 登录/注册的 401 是业务失败（凭据错误），不是会话过期：
+  // 不能触发 refresh 并把「用户名或密码错误」洗成「登录已过期」（2026-12-09 交互回归发现）。
+  const isCredentialAttempt = path === '/auth/login' || path === '/auth/register'
+  if (res.status === 401 && isCredentialAttempt) {
+    const env = await readEnvelope(res)
+    throw new ApiError(env.code, env.message)
+  }
+
   if (res.status === 401) {
     if (retried) {
       clearAccessToken()
