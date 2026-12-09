@@ -73,6 +73,23 @@ describe('设计令牌单一真理源（DESIGN.md §2）', () => {
     expect(css).toContain('prefers-reduced-motion')
   })
 
+  it('移动端表单控件 16px：防 iOS 聚焦 <16px 输入框自动放大页面', () => {
+    const idx = css.indexOf('max-width: 767px')
+    expect(idx, 'tokens.css 缺移动端表单字号规则').toBeGreaterThan(-1)
+    const block = css.slice(idx, css.indexOf('}', idx) + 1)
+    for (const sel of ['input,', 'textarea,', 'select']) {
+      expect(block, `规则未覆盖 ${sel}`).toContain(sel)
+    }
+    expect(block).toContain('font-size: 16px')
+  })
+
+  it('移动端触控目标：checkbox/radio 放大 + 承载 label 至少 28px', () => {
+    expect(css).toContain("input[type='checkbox']")
+    expect(css).toContain("input[type='radio']")
+    expect(css).toContain('width: 18px')
+    expect(css).toContain('min-height: 28px')
+  })
+
   it('palette.ts 与 tokens.css 的表面/文字色逐项对齐', () => {
     const palette = read('shared/charts/palette.ts')
     for (const [k, v] of [

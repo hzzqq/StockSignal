@@ -266,3 +266,32 @@ html[data-zen="on"] .app-main {
   color: var(--color-sf-ink);
   border-color: var(--color-sf-line-strong);
 }
+
+/* ============================================================================
+ * 移动端表单控件字号兜底（2026-12-09，414/横屏巡检后续）
+ * iOS Safari 在聚焦 font-size < 16px 的 input / textarea / select 时会强制放大
+ * 整个页面，键盘收起后也不会复原。项目正文字号是 13px，输入框普遍继承它，
+ * 真机上必然触发缩放。这里只在 <768px（手机/窄屏）提到 16px，桌面字号不变。
+ * 该规则未被 Tailwind layer 包裹，优先级高于工具类，故无需 !important。
+ * ========================================================================== */
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  /* 触控目标：原生 checkbox/radio 默认 13~16px，加上外层 label 的整行
+     命中区（全站复选框均包在 label 内）后仍偏小；这里把控件放大到 18px，
+     并给承载 label 至少 28px 行高，手机拇指可稳定点中。 */
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 18px;
+    height: 18px;
+  }
+
+  label:has(> input[type='checkbox']),
+  label:has(> input[type='radio']) {
+    min-height: 28px;
+  }
+}

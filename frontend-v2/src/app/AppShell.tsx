@@ -291,7 +291,7 @@ export function AppShell() {
             <ThemeToggle />
             <button
               onClick={onLogout}
-              className="whitespace-nowrap text-label text-sf-ink-2 hover:text-sf-ink transition-colors"
+              className="inline-flex min-h-7 items-center whitespace-nowrap text-label text-sf-ink-2 hover:text-sf-ink transition-colors"
             >
               退出登录
             </button>

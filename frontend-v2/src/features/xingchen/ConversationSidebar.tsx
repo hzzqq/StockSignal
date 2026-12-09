@@ -125,7 +125,7 @@ export function ConversationSidebar() {
             <button
               type="button"
               onClick={() => (s.convId != null ? openConversation(s.convId) : undefined)}
-              className="block min-w-0 flex-1 truncate text-left text-sm text-sf-ink-2"
+              className="block min-w-0 flex-1 truncate py-1 text-left text-sm text-sf-ink-2"
               title={sessionLabel(s)}
             >
               {sessionLabel(s)}
