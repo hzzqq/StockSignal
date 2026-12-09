@@ -79,6 +79,8 @@ export function ChatPanel({
         <ModelBadge model={model} />
       </div>
 
+      {/* 横屏手机（视口高 <560px）高度不足，整页滚动、输入区在底部滚动可达；
+          竖屏手机 / 平板保留 240px 最小消息区，避免空态被压扁。 */}
       <div
         ref={scrollRef}
         onScroll={onScroll}
@@ -111,7 +113,9 @@ export function ChatPanel({
         </button>
       )}
 
-      <div className="shrink-0 border-t border-sf-line p-3">
+      {/* 窄屏 / 平板给右下角「专注」浮动开关预留高度：414×896 实测固定 FAB
+          会压住 Composer 的「发送」按钮；横屏手机滚到底也能留出这段间距。 */}
+      <div className="shrink-0 border-t border-sf-line p-3 pb-14 lg:pb-3">
         <Composer
           style={style}
           mode={mode}

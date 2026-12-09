@@ -50,13 +50,14 @@ export function Composer({
 
   return (
     <div className="rounded-card border border-sf-line bg-sf-surface p-3">
-      {/* 窄屏纵向排：样式选择器换行后不再挤压右侧模式按钮（此前被压成竖排文字）。 */}
-      <div className="mb-2 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+      {/* 窄屏 / 平板纵向排：md 两栏时聊天列只有 240~370px，横排会把「快速 / 深度研究」
+          压成竖排单字（844×390 实测）；≥1024 才横排。 */}
+      <div className="mb-2 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
         <StyleSelector value={style} onChange={onStyleChange} />
         <div
           role="group"
           aria-label="回答模式"
-          className="flex items-center gap-1 self-end md:self-auto"
+          className="flex items-center gap-1 self-end lg:self-auto"
         >
           <button
             type="button"
@@ -88,7 +89,7 @@ export function Composer({
           <button
             type="button"
             onClick={onStop}
-            className="self-end rounded-tile border border-sf-line bg-sf-surface-2 px-2.5 py-1 text-label text-sf-ink-2 hover:border-sf-danger hover:text-sf-danger md:self-auto"
+            className="self-end rounded-tile border border-sf-line bg-sf-surface-2 px-2.5 py-1 text-label text-sf-ink-2 hover:border-sf-danger hover:text-sf-danger lg:self-auto"
           >
             ⏹ 停止生成
           </button>
