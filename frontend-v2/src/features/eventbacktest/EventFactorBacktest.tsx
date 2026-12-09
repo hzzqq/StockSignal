@@ -8,7 +8,7 @@ import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { Select } from '@/shared/ui/Field'
 import { EChart } from '@/shared/charts/EChart'
-import { CHART } from '@/shared/charts/palette'
+import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle } from '@/shared/ui/EmphasisText'
 
 /**
@@ -89,7 +89,7 @@ export function EventFactorBacktest() {
               className={
                 'rounded-tile border px-3 py-1.5 text-sm transition-colors ' +
                 (preset === k
-                  ? 'bg-sf-accent text-sf-ink border-sf-accent'
+                  ? 'bg-[var(--color-btn-bg)] text-[var(--color-btn-ink)] border-[var(--color-btn-bg)]'
                   : 'bg-sf-surface-2 text-sf-ink-2 border-sf-line hover:text-sf-ink')
               }
               title={p.why}
@@ -144,7 +144,7 @@ export function EventFactorBacktest() {
         <button
           type="button"
           onClick={run}
-          className="mt-3 rounded-tile bg-sf-accent px-4 py-1.5 text-sm font-medium text-sf-ink hover:opacity-90"
+          className="mt-3 rounded-tile bg-[var(--color-btn-bg)] px-4 py-1.5 text-sm font-medium text-[var(--color-btn-ink)] hover:opacity-90"
         >
           运行回测
         </button>
@@ -168,7 +168,7 @@ function EventBacktestBody({ data }: { data: EventBacktest }) {
   // `?? []` 每次渲染都会新建数组，导致下面的 useMemo 每次都失效；包一层稳定引用
   const dist = useMemo(() => data.distribution ?? [], [data.distribution])
   const edge = data.edge_pp
-  const edgeColor = typeof edge === 'number' && edge > 0 ? CHART.ok : typeof edge === 'number' && edge < 0 ? CHART.danger : undefined
+  const edgeColor = typeof edge === 'number' && edge > 0 ? DOM_COLOR.ok : typeof edge === 'number' && edge < 0 ? DOM_COLOR.danger : undefined
 
   const option = useMemo<EChartsOption>(() => ({
     backgroundColor: 'transparent',

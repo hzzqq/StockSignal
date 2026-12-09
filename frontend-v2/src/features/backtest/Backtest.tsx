@@ -10,7 +10,7 @@ import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
-import { CHART } from '@/shared/charts/palette'
+import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
 
@@ -42,8 +42,11 @@ function fmt(v: unknown, p = 2): string {
   return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(p) : '—'
 }
 function chgColor(v: unknown): string {
-  if (typeof v === 'number' && Number.isFinite(v)) return v > 0 ? CHART.up : v < 0 ? CHART.down : CHART.ink2
-  return CHART.ink2
+  // DOM 文本色走 CSS 令牌：亮色主题下深红/深绿才达 AA（CHART.* 是暗色画布常量）。
+  if (typeof v === 'number' && Number.isFinite(v)) {
+    return v > 0 ? 'var(--ss-up-ink)' : v < 0 ? 'var(--ss-down-ink)' : 'var(--color-sf-ink-2)'
+  }
+  return 'var(--color-sf-ink-2)'
 }
 
 export function Backtest() {
@@ -106,7 +109,7 @@ export function Backtest() {
         <button
           type="button"
           onClick={() => setParams(form)}
-          className="mt-3 rounded-tile bg-sf-accent px-4 py-1.5 text-sm font-medium text-sf-ink hover:opacity-90"
+          className="mt-3 rounded-tile bg-[var(--color-btn-bg)] px-4 py-1.5 text-sm font-medium text-[var(--color-btn-ink)] hover:opacity-90"
         >
           运行回测
         </button>
@@ -194,7 +197,7 @@ function DailyPickerPanel() {
         </Select>
       </div>
       <button type="button" onClick={run} disabled={mut.isPending}
-        className="mt-3 rounded-tile bg-sf-accent px-4 py-1.5 text-sm font-medium text-sf-ink hover:opacity-90 disabled:opacity-50">
+        className="mt-3 rounded-tile bg-[var(--color-btn-bg)] px-4 py-1.5 text-sm font-medium text-[var(--color-btn-ink)] hover:opacity-90 disabled:opacity-50">
         {mut.isPending ? '回测中…（可能 1-3 分钟）' : '🚀 开始选股回测'}
       </button>
 
@@ -423,13 +426,13 @@ function BacktestBody({ data }: { data: BacktestData }) {
 
       {/* 摘要指标 Stat 卡 */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-        <Stat label="累计收益" value={fmtPct(totalRet)} color={typeof totalRet === 'number' ? (totalRet >= 0 ? CHART.up : CHART.down) : undefined} />
-        <Stat label="年化收益" value={fmtPct(annRet)} color={typeof annRet === 'number' ? (annRet >= 0 ? CHART.up : CHART.down) : undefined} />
-        <Stat label="最大回撤" value={fmtPct(meta.max_drawdown_pct)} color={CHART.down} />
-        <Stat label="夏普比率" value={fmt(sharpe)} color={typeof sharpe === 'number' ? (sharpe >= 0 ? CHART.up : CHART.down) : undefined} />
+        <Stat label="累计收益" value={fmtPct(totalRet)} color={typeof totalRet === 'number' ? (totalRet >= 0 ? DOM_COLOR.up : DOM_COLOR.down) : undefined} />
+        <Stat label="年化收益" value={fmtPct(annRet)} color={typeof annRet === 'number' ? (annRet >= 0 ? DOM_COLOR.up : DOM_COLOR.down) : undefined} />
+        <Stat label="最大回撤" value={fmtPct(meta.max_drawdown_pct)} color={DOM_COLOR.down} />
+        <Stat label="夏普比率" value={fmt(sharpe)} color={typeof sharpe === 'number' ? (sharpe >= 0 ? DOM_COLOR.up : DOM_COLOR.down) : undefined} />
         <Stat label="胜率" value={fmtPct(meta.win_rate_pct, 1)} sub="%" />
         <Stat label="盈亏比" value={fmt(meta.profit_factor)} sub={meta.profit_factor == null ? '（全胜/无交易）' : ''} />
-        <Stat label="单笔均值" value={fmtPct(winRet)} color={typeof winRet === 'number' ? (winRet >= 0 ? CHART.up : CHART.down) : undefined} />
+        <Stat label="单笔均值" value={fmtPct(winRet)} color={typeof winRet === 'number' ? (winRet >= 0 ? DOM_COLOR.up : DOM_COLOR.down) : undefined} />
         <Stat label="交易次数" value={fmt(meta.trade_count, 0)} />
         <Stat label="持仓占比" value={fmtPct(meta.exposure_pct, 1)} sub="%" />
         <Stat label="初始资金" value={typeof meta.initial_capital === 'number' ? `¥${meta.initial_capital.toLocaleString('zh-CN')}` : '—'} />
@@ -465,7 +468,7 @@ function BacktestBody({ data }: { data: BacktestData }) {
               <tbody>
                 {trades.map((t, i) => {
                   const p = t.profit_pct
-                  const color = typeof p === 'number' ? (p >= 0 ? CHART.up : CHART.down) : CHART.ink2
+                  const color = typeof p === 'number' ? (p >= 0 ? DOM_COLOR.up : DOM_COLOR.down) : DOM_COLOR.ink2
                   return (
                     <tr key={i} className="border-b border-sf-line/60 hover:bg-sf-surface-2">
                       <td className="py-1.5 pr-3">{t.entry_date ?? '—'}</td>

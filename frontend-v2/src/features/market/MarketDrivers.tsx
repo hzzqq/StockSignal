@@ -232,7 +232,7 @@ function MarketDriversBody({
         <p className="text-body text-sf-ink-2">
           本页直接使用 <code>/api/v2/read/market-drivers</code> 返回的完整{' '}
           {data.days} 天原始序列，按 v1 口径把每个指标归一化到
-          <strong style={{ color: 'var(--color-brand-1)' }}>起点=100</strong> 后叠加；上证指数作为参考线（虚线）。
+          <strong style={{ color: 'var(--color-brand-ink)' }}>起点=100</strong> 后叠加；上证指数作为参考线（虚线）。
           缺失值为断线，不补 0。
         </p>
         <p className="text-label text-sf-ink-3 mt-2">

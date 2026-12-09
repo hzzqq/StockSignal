@@ -13,7 +13,7 @@ import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
-import { CHART } from '@/shared/charts/palette'
+import { DOM_COLOR } from '@/shared/charts/palette'
 
 /**
  * 51 页「每日晨报」V2 化（v1 → v2 迁移 P0）。
@@ -47,8 +47,8 @@ function fmtSigned(v: unknown, digits = 2, suffix = ''): string {
 }
 
 function chgColor(v: unknown): string {
-  if (isNum(v)) return v > 0 ? CHART.up : v < 0 ? CHART.down : CHART.ink2
-  return CHART.ink2
+  if (isNum(v)) return v > 0 ? DOM_COLOR.up : v < 0 ? DOM_COLOR.down : DOM_COLOR.ink2
+  return DOM_COLOR.ink2
 }
 
 function isSector(s: SectorItem): boolean {
@@ -101,7 +101,7 @@ function SectorSummary({ watchCount }: { watchCount: number | null }) {
         >
           <div className="grid md:grid-cols-2 gap-4">
             <div>
-              <div className="text-xs font-semibold mb-2" style={{ color: 'var(--color-ss-up)' }}>
+              <div className="text-xs font-semibold mb-2" style={{ color: 'var(--ss-up-ink)' }}>
                 🟢 领涨板块
               </div>
               {topUp.length === 0 ? (
@@ -118,7 +118,7 @@ function SectorSummary({ watchCount }: { watchCount: number | null }) {
               )}
             </div>
             <div>
-              <div className="text-xs font-semibold mb-2" style={{ color: 'var(--color-ss-down)' }}>
+              <div className="text-xs font-semibold mb-2" style={{ color: 'var(--ss-down-ink)' }}>
                 🔴 领跌板块
               </div>
               {topDown.length === 0 ? (
@@ -376,7 +376,7 @@ function EventLongListCard() {
                     <tr key={`${r.symbol ?? 'x'}-${i}`} className="border-b border-sf-line/50">
                       <td className="py-1.5 pr-2 text-sf-ink-3">{i + 1}</td>
                       <td className="py-1.5 pr-2 font-mono">{r.symbol ?? '—'}</td>
-                      <td className="py-1.5 pr-2 text-right tabular-nums" style={{ color: CHART.up }}>
+                      <td className="py-1.5 pr-2 text-right tabular-nums" style={{ color: DOM_COLOR.up }}>
                         {isNum(r.score) ? r.score.toFixed(1) : '—'}
                       </td>
                       <td className="py-1.5 pr-2 text-sf-ink-3">{r.source ?? '—'}</td>

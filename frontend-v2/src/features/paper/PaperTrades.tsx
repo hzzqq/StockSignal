@@ -100,8 +100,8 @@ export function PaperTrades() {
                             style={{
                               color:
                                 t.side === '买'
-                                  ? 'var(--color-ss-up)'
-                                  : 'var(--color-ss-down)',
+                                  ? 'var(--ss-up-ink)'
+                                  : 'var(--ss-down-ink)',
                             }}
                           >
                             {t.side ?? '—'}

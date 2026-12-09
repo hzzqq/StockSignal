@@ -264,5 +264,5 @@ ECharts 是 canvas，吃不到 CSS 变量，故 `palette.ts` 独立维护 `CHART
 - 等价 `<table>` 文本替代列为 **P2，本轮不做**，保留 `role=img` + `sr-only` + Stat。
 - 未新增第 5 种 `degraded` 状态，继续用 `FreshnessBadge` 表达数据新鲜度。
 - `system` 模式在 jsdom 无 `matchMedia` 时回落 dark，这是测试环境守卫，不是产品行为缺失。
-- 亮色主题**未做真人浏览器目检**（5173 实测 502、vite dev 未起）；
-  WCAG 达标是 CSS 真值实算结论，不等于视觉验收通过。
+- 亮色主题已完成 **Playwright 真浏览器自动巡检**（2026-12-09：1024×768 与 414×896 各 69 路由、真登录；零横向溢出 / 零未捕获 JS；文本对比度 AA 扫描从 38~39 个路由不达标降到 **0**，整改含 `--color-brand-ink`、`--color-btn-*`、`DOM_COLOR` 与热力/档位色的「色点 + 墨字」，详见 VISUAL-AUDIT 第十五次实跑）。
+  仍不等同真人审美验收：渐变 / 图片底 / 阴影叠色未纳入自动对比度计算。

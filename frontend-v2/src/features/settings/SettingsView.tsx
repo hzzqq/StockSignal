@@ -197,8 +197,8 @@ export function SettingsView() {
           <p className="m-0">v1 功能页登记数：<strong className="text-sf-ink">{V1_PAGES_TOTAL}</strong>（磁盘实扫，见功能全景）</p>
           <p className="m-0">
             价格配色：交易屏{' '}
-            <span style={{ color: 'var(--color-ss-up)' }}>涨=红</span> /{' '}
-            <span style={{ color: 'var(--color-ss-down)' }}>跌=绿</span>；
+            <span style={{ color: 'var(--ss-up-ink)' }}>涨=红</span> /{' '}
+            <span style={{ color: 'var(--ss-down-ink)' }}>跌=绿</span>；
             报告与个股页为绿涨红跌；状态灯用独立状态色，不混用涨跌色。
           </p>
           <p className="m-0 text-label text-sf-ink-3">

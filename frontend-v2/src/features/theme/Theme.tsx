@@ -5,7 +5,7 @@ import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
-import { CHART } from '@/shared/charts/palette'
+import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 
 /**
@@ -40,9 +40,9 @@ function fmtChgPct(v: unknown): string {
 }
 function chgColor(v: unknown): string {
   if (typeof v === 'number' && Number.isFinite(v)) {
-    return v > 0 ? CHART.up : v < 0 ? CHART.down : CHART.ink2
+    return v > 0 ? DOM_COLOR.up : v < 0 ? DOM_COLOR.down : DOM_COLOR.ink2
   }
-  return CHART.ink2
+  return DOM_COLOR.ink2
 }
 
 // 可见整数文本：缺失（非有限数）显「—」，不补零（避开诚实红线）。
@@ -172,8 +172,8 @@ export function Theme() {
           <div className="space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <Stat label="概念板块数" value={summary?.count == null ? '—' : String(summary.count)} />
-              <Stat label="上涨板块" value={summary?.n_up == null ? '—' : String(summary.n_up)} color={CHART.up} />
-              <Stat label="下跌板块" value={summary?.n_down == null ? '—' : String(summary.n_down)} color={CHART.down} />
+              <Stat label="上涨板块" value={summary?.n_up == null ? '—' : String(summary.n_up)} color={DOM_COLOR.up} />
+              <Stat label="下跌板块" value={summary?.n_down == null ? '—' : String(summary.n_down)} color={DOM_COLOR.down} />
               <Stat
                 label="领涨题材"
                 value={summary?.top_name ?? '—'}
@@ -221,7 +221,13 @@ export function Theme() {
                               {fmtChgPct(c.chg)}
                             </td>
                             <td className="py-1.5 pr-3">
-                              <span style={{ color: LIFECYCLE_COLOR[c.lifecycle ?? '未知'] ?? CHART.ink2 }}>{c.lifecycle ?? '未知'}</span>
+                              {/* 生命周期色是固定的暖色 hex，亮底当文字不达 AA → 色点 + 墨字 */}
+                              <span
+                                aria-hidden="true"
+                                className="mr-1.5 inline-block h-2 w-2 rounded-sm align-middle"
+                                style={{ background: LIFECYCLE_COLOR[c.lifecycle ?? '未知'] ?? CHART.ink2 }}
+                              />
+                              <span className="text-sf-ink-2">{c.lifecycle ?? '未知'}</span>
                             </td>
                             <td className="py-1.5">{c.leader ?? '—'}</td>
                           </tr>
@@ -327,7 +333,16 @@ export function Theme() {
                         <span className="opacity-50 text-label"> {e.code ?? ''}</span>
                       </td>
                       <td className="py-1.5 pr-3 text-right font-medium">{typeof e.score === 'number' ? e.score : '—'}</td>
-                      <td className="py-1.5 pr-3" style={{ color: e.dir_color ?? CHART.ink2 }}>{e.direction ?? '—'}</td>
+                      <td className="py-1.5 pr-3">
+                        {e.dir_color ? (
+                          <span
+                            aria-hidden="true"
+                            className="mr-1.5 inline-block h-2 w-2 rounded-sm align-middle"
+                            style={{ background: e.dir_color }}
+                          />
+                        ) : null}
+                        <span className="text-sf-ink-2">{e.direction ?? '—'}</span>
+                      </td>
                       <td className="py-1.5 pr-3 opacity-85 text-body">{e.concepts ?? '—'}</td>
                       <td className="py-1.5 opacity-60 text-body">{e.evidence ?? '—'}</td>
                     </tr>

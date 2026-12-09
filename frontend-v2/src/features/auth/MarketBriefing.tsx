@@ -172,10 +172,10 @@ export function MarketBriefing() {
         <CardTitle>今日市场</CardTitle>
         {/* 宽屏 Bento 卡内 2×2 指标（双列后卡宽 ~320px，一行四列会挤）；窄屏单列时同样适用 */}
         <div className="grid grid-cols-2 gap-3">
-          <DeskMetric label="上涨家数" value={up} color="var(--color-ss-up)" dash={dash} />
-          <DeskMetric label="下跌家数" value={down} color="var(--color-ss-down)" dash={dash} />
-          <DeskMetric label="涨停" value={limitUp} color="var(--color-ss-up)" dash={dash} />
-          <DeskMetric label="跌停" value={limitDown} color="var(--color-ss-down)" dash={dash} />
+          <DeskMetric label="上涨家数" value={up} color="var(--ss-up-ink)" dash={dash} />
+          <DeskMetric label="下跌家数" value={down} color="var(--ss-down-ink)" dash={dash} />
+          <DeskMetric label="涨停" value={limitUp} color="var(--ss-up-ink)" dash={dash} />
+          <DeskMetric label="跌停" value={limitDown} color="var(--ss-down-ink)" dash={dash} />
         </div>
         <div className="text-label text-sf-ink-3 mt-3 leading-relaxed">
           红盘占比 {redRatio == null ? dash : `${redRatio.toFixed(1)}%`} · 个股中位涨幅{' '}
@@ -347,12 +347,12 @@ function PicksCard({ picks, dash }: { picks: PublicPicksView | null; dash: strin
             return (
               <li key={s.industry} className="flex items-center justify-between text-[0.86rem] py-1.5">
                 <span className="text-sf-ink font-medium">{s.industry}</span>
-                <span className="tabular-nums font-semibold" style={{ color: netOut ? 'var(--color-ss-down)' : 'var(--color-ss-up)' }}>
+                <span className="tabular-nums font-semibold" style={{ color: netOut ? 'var(--ss-down-ink)' : 'var(--ss-up-ink)' }}>
                   {s.net ?? dash}
                   {s.chg_pct != null ? (
                     <span
                       className="ml-1.5 font-medium"
-                      style={{ color: s.chg_pct >= 0 ? 'var(--color-ss-up)' : 'var(--color-ss-down)' }}
+                      style={{ color: s.chg_pct >= 0 ? 'var(--ss-up-ink)' : 'var(--ss-down-ink)' }}
                     >
                       {s.chg_pct >= 0 ? '+' : ''}
                       {s.chg_pct.toFixed(2)}%

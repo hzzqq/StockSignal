@@ -588,3 +588,13 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
 - **修复后**：320 / 414 各 **69/69**，`ROUTES_WITH_TGT_LT24=0`、`smallTotal=0`、横向溢出 0、零未捕获 JS；有输入控件的页面计算字号统一 **16px**。
 - **告警档（不强制）**：24~43px 的目标 320 共 **1003** 个、414 共 **1034** 个（单页 1~33），已达到 WCAG 2.2 AA 的 24×24；低于 Apple HIG 的 44×44 建议，属密集表格/文字按钮的取舍，未逐页放大。
 - **边界**：headless 只能验证 CSS 计算字号与元素盒尺寸，未接真机验证 iOS 实际不再缩放；44×44 建议档未处理；原生 file 输入（由 label 触发）未计入目标统计。
+
+---
+
+## 第十五次实跑 · 亮色主题全路由实扫 + 文本对比度 AA（1024/414，2026-12-09）
+
+- **方式**：Playwright（Chromium headless）在 localStorage 置 `ss_theme=light` 后真登录，1024×768 与 414×896 各 69 路由；每页遍历可见文本节点，按最近不透明祖先背景（含 `color-mix` 计算值 `color(srgb …)`）合成后算 WCAG 2.1 对比度；正文阈值 4.5:1、大字（≥24px 或 ≥18.66px 粗体）3:1；跳过渐变背景/渐变文字/禁用控件/`sr-only`/`aria-hidden`。独立后端 5051 + dev 5182，验后释放。
+- **修复前**：**1024 有 38 个、414 有 39 个路由存在不达标文本，共 517 条记录**。主因四类：①涨跌语义色当文字（`#ff4d4f` 红 / `#00d486` 绿，亮底仅 1.8~3.3:1，291 条）；②品牌色 `#667eea` 当文字（3.3~3.7:1，含 Markdown `strong` 与 LeadText，200 条）；③主按钮 `bg-sf-accent + text-sf-ink`（2.36:1）与白字铺浅蓝/青绿底（3.4~3.7:1）；④后端/组件固定色（档位色、生命周期色、`dir_color`）直接当文字（2.2~3.8:1）。
+- **修复**：①新增 `--color-brand-ink`（亮色 `#4553c0`，5.8:1）与主按钮令牌对 `--color-btn-bg/--color-btn-ink`（暗 `#4f46e5`、亮 `#4657c8`，白字 6.1~6.3:1），替换 Markdown `strong`、LeadText、首页 Hero、主操作按钮、主题选择器选中态；②新增 `DOM_COLOR`（`var(--ss-up-ink)` 等）并把 Backtest/FundFlow/MacroData/MorningReport/Watch/Theme/SectorRotation/DragonTiger/EventPoolView/QuoteBoard/EventFactorBacktest/ConstructionDiagnostics 等 13 个组件的 **DOM 文本色**从 `CHART.*` 暗色画布常量切到 CSS 令牌（ECharts option 仍用 `CHART.*`，由 `remapChartColors` 换亮色 hex）；③色块/档位改为「色点 + 墨字」（TemperatureBacktest、Theme 生命周期与传导方向、PolicyTransmission 方向）；④热力格上限从 0.80 降到 0.55 并统一墨字；⑤情绪温度圆环底色压到 45% + 黑，白字最差也 ≥4.5:1；⑥`DashboardCustom` 的硬编码 hex 改令牌。
+- **结果（复扫）**：**1024 / 414 各 69/69，`ROUTES_WITH_CONTRAST_FAIL=0`，横向溢出 0、零未捕获 JS**；同时确认暗色主题未回退（`--ss-up-ink` 在暗色等价原色，`DOM_COLOR` 仅走变量）。
+- **边界**：headless 计算对比度不等于真人审美验收（渐变、阴影、图片底仍跳过）；图表 canvas 内文字由 `CHART_LIGHT` 映射，不在本 DOM 扫描范围（已有 `theme-contrast.test.ts` 守卫）；41~43px 的告警档沿用第十四次结论。`full_page` 内部滚动截图伪影同前。

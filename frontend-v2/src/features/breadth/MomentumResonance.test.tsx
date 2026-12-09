@@ -103,6 +103,6 @@ describe('MomentumResonance 三态 + 矩阵渲染', () => {
     const lead = screen.getByText('仅描述历史结构，非收益预测')
     expect(lead.tagName).toBe('STRONG')
     expect(lead.className).toContain('font-bold')
-    expect((lead as HTMLElement).style.color).toContain('var(--color-brand-1)')
+    expect((lead as HTMLElement).style.color).toContain('var(--color-brand-ink)')
   })
 })

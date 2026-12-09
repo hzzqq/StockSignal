@@ -144,13 +144,13 @@ describe('FundFlow 三态 + 四块渲染', () => {
     const headerLead = screen.getByText('逐块诚实降级，非实时、非投资建议')
     expect(headerLead.tagName).toBe('STRONG')
     expect(headerLead.className).toContain('font-bold')
-    expect((headerLead as HTMLElement).style.color).toContain('var(--color-brand-1)')
+    expect((headerLead as HTMLElement).style.color).toContain('var(--color-brand-ink)')
     // 空态说明整句逐字一致，免责短语同样带 brand-1
     const emptyLine = screen.getByText(/数据暂不可用（离线或接口受限）/)
     expect(emptyLine.textContent).toBe('数据暂不可用（离线或接口受限），后端已诚实降级，未编造数值。')
     const emptyLead = screen.getByText('后端已诚实降级，未编造数值')
     expect(emptyLead.tagName).toBe('STRONG')
-    expect((emptyLead as HTMLElement).style.color).toContain('var(--color-brand-1)')
+    expect((emptyLead as HTMLElement).style.color).toContain('var(--color-brand-ink)')
     // 资金流向语义「红=净流入、绿=净流出」不得被染色
     expect(screen.queryByText('红=净流入、绿=净流出')).toBeNull()
   })

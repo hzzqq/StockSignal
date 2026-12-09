@@ -4,7 +4,6 @@ import { useBreadthDivergence } from '@/lib/queries/breadth'
 import { Card } from '@/shared/ui/Card'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
-import { CHART } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
 
@@ -28,8 +27,9 @@ function heatStyle(v: number | null): CSSProperties {
   if (typeof v !== 'number' || !Number.isFinite(v)) {
     return { backgroundColor: 'transparent', color: 'var(--color-sf-ink-3)' }
   }
+  // 上限 0.55：更深的红底上白字/墨字都会跌破 4.5:1；文字统一用墨色，深浅两主题都可读。
   const a = Math.max(0, Math.min(1, (v - 20) / 60))
-  return { backgroundColor: `rgba(220, 38, 38, ${(0.12 + a * 0.68).toFixed(2)})`, color: '#fff' }
+  return { backgroundColor: `rgba(220, 38, 38, ${(0.12 + a * 0.43).toFixed(2)})`, color: 'var(--color-sf-ink)' }
 }
 
 export function BreadthDivergence() {
@@ -159,8 +159,8 @@ export function BreadthDivergence() {
                   className="text-xl font-semibold"
                   style={{
                     color: query.data.divergence.current?.is_divergent
-                      ? CHART.up
-                      : CHART.ink2,
+                      ? 'var(--ss-up-ink)'
+                      : 'var(--color-sf-ink-2)',
                   }}
                 >
                   {query.data.divergence.current?.is_divergent ? '分化' : '未分化'}

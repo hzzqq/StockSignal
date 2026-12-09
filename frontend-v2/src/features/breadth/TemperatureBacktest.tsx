@@ -139,7 +139,14 @@ export function TemperatureBacktest() {
                   {d.bands?.map((b) => (
                     <tr key={b.level} className="border-t border-sf-line hover:bg-sf-surface-2">
                       <td className="py-1">
-                        <span style={{ color: b.color }}>{b.label}</span>
+                        {/* 档位色来自后端（暗底设计值），亮底当文字只有 3:1 左右；
+                            改为「色块 + 语义墨字」，颜色语义保留、文字两主题都可读。 */}
+                        <span
+                          aria-hidden="true"
+                          className="mr-1.5 inline-block h-2 w-2 rounded-sm align-middle"
+                          style={{ background: b.color }}
+                        />
+                        <span className="text-sf-ink-2">{b.label}</span>
                         {b.available && b.n < 50 && (
                           <span className="ml-2 text-sf-warn">低置信</span>
                         )}

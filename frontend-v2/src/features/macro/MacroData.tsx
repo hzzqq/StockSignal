@@ -5,7 +5,7 @@ import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
-import { CHART } from '@/shared/charts/palette'
+import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 
 /**
@@ -33,7 +33,7 @@ function fmtVal(v: unknown, unit?: unknown): string {
 }
 
 function dirColor(dir: 'up' | 'down' | 'flat'): string {
-  return dir === 'up' ? CHART.up : dir === 'down' ? CHART.down : CHART.ink2
+  return dir === 'up' ? DOM_COLOR.up : dir === 'down' ? DOM_COLOR.down : DOM_COLOR.ink2
 }
 function dirArrow(dir: 'up' | 'down' | 'flat'): string {
   return dir === 'up' ? '▲' : dir === 'down' ? '▼' : '·'
@@ -41,9 +41,9 @@ function dirArrow(dir: 'up' | 'down' | 'flat'): string {
 
 function scoreColor(score: number): string {
   // 评分越高 = 全球流动性越宽松 / 风险偏好越高 → 利好 A 股（红）；越低 → 压制（绿）。
-  if (score >= 60) return CHART.up
-  if (score >= 40) return CHART.ink2
-  return CHART.down
+  if (score >= 60) return DOM_COLOR.up
+  if (score >= 40) return DOM_COLOR.ink2
+  return DOM_COLOR.down
 }
 function scoreBand(score: number): string {
   if (score >= 60) return '宽松 · 利好风险资产'
@@ -153,13 +153,13 @@ function RegimeBlock({ regime }: { regime: MacroRegime }) {
         <Stat
           label="美债10Y-2Y 斜率"
           value={fmtVal(regime.yield_curve, '%')}
-          color={regime.yield_curve == null ? undefined : regime.yield_curve < 0 ? CHART.down : CHART.up}
+          color={regime.yield_curve == null ? undefined : regime.yield_curve < 0 ? DOM_COLOR.down : DOM_COLOR.up}
           sub={regime.yield_curve == null ? undefined : regime.yield_curve < 0 ? '倒挂 ▼' : '陡峭 ▲'}
         />
         <Stat
           label="中美10Y利差"
           value={fmtVal(regime.cn_us_spread, '%')}
-          color={regime.cn_us_spread == null ? undefined : regime.cn_us_spread < 0 ? CHART.down : CHART.up}
+          color={regime.cn_us_spread == null ? undefined : regime.cn_us_spread < 0 ? DOM_COLOR.down : DOM_COLOR.up}
           sub={regime.cn_us_spread == null ? undefined : regime.cn_us_spread < 0 ? '倒挂 ▼' : '走阔 ▲'}
         />
       </div>

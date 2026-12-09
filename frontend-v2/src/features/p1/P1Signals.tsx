@@ -98,7 +98,7 @@ function P1Table({ title, rows }: { title: string; rows?: P1TopItem[] }) {
                   <td
                     className="tabular-nums font-medium"
                     style={up == null ? undefined : {
-                      color: up ? 'var(--color-ss-up)' : 'var(--color-ss-down)',
+                      color: up ? 'var(--ss-up-ink)' : 'var(--ss-down-ink)',
                     }}
                   >
                     {r.pred != null ? r.pred.toFixed(4) : '—'}

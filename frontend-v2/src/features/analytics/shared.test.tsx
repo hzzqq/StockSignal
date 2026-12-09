@@ -28,7 +28,7 @@ describe('analytics/shared · 重点突出接入（文本一字不动，只加�
     const strong = container.querySelector('strong')!
     expect(strong.textContent).toBe('不预测收益、不构成买卖建议')
     expect(strong.className).toContain('font-bold')
-    expect(strong.style.color).toContain('var(--color-brand-1)')
+    expect(strong.style.color).toContain('var(--color-brand-ink)')
   })
 
   it('缺失数据日仍如实显「—」，免责短语同样带 brand-1 强调', () => {
@@ -36,7 +36,7 @@ describe('analytics/shared · 重点突出接入（文本一字不动，只加�
     expect(screen.getByText(/数据截至/).textContent).toBe(
       FULL_DATA_LINE.replace('2026-08-21', '—'),
     )
-    expect(container.querySelector('strong')!.style.color).toContain('var(--color-brand-1)')
+    expect(container.querySelector('strong')!.style.color).toContain('var(--color-brand-ink)')
   })
 
   it('DataBoundary 摘要短语用 LeadText；方法学用 SectionTitle as=p 保留 mt-2 text-xs', () => {
@@ -45,7 +45,7 @@ describe('analytics/shared · 重点突出接入（文本一字不动，只加�
     expect(summary.textContent).toBe('以下 10 个维度离线缺真值，一律剔除、不编造')
     const strong = summary.querySelector('strong')!
     expect(strong.textContent).toBe('一律剔除、不编造')
-    expect(strong.style.color).toContain('var(--color-brand-1)')
+    expect(strong.style.color).toContain('var(--color-brand-ink)')
 
     const method = screen.getByText(/方法学/)
     expect(method.tagName).toBe('P')

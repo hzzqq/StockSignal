@@ -130,7 +130,7 @@ export function FactorAnalysis() {
         <button
           type="button"
           onClick={() => setParams(form)}
-          className="mt-3 rounded-tile bg-sf-accent px-4 py-1.5 text-sm font-medium text-sf-ink hover:opacity-90"
+          className="mt-3 rounded-tile bg-[var(--color-btn-bg)] px-4 py-1.5 text-sm font-medium text-[var(--color-btn-ink)] hover:opacity-90"
         >
           运行分析
         </button>

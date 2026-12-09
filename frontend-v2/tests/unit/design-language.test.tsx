@@ -120,7 +120,8 @@ describe('全站无旧样式回流', () => {
   })
 
   it('涨跌色只用于价格/盈亏域，不得借作错误、链接、按钮、悬停边框', () => {
-    // 合法用法是 PaperTrades 里的 var(--color-ss-up/down)（交易盈亏着色）；
+    // 合法用法是 PaperTrades 里的 var(--ss-up-ink/down-ink)（交易盈亏着色；
+    // 文字用 ink 变体，暗色等价原色、亮色加深到 AA）。
     // 这里禁的是把涨跌色当通用 UI 色的 Tailwind class。
     const banned = [
       'text-ss-up', 'text-ss-down', 'bg-ss-up', 'bg-ss-down',
@@ -131,9 +132,9 @@ describe('全站无旧样式回流', () => {
       for (const b of banned) if (text.includes(b)) hits.push(`${file} -> ${b}`)
     }
     expect(hits, `涨跌色语义误用回流：\n${hits.join('\n')}`).toEqual([])
-    // 正向：价格域仍保留 var() 用法（防止有人「修」过头把合法用法也删了）
-    expect(read('features/paper/PaperTrades.tsx')).toContain('var(--color-ss-up)')
-    expect(read('features/paper/PaperTrades.tsx')).toContain('var(--color-ss-down)')
+    // 正向：价格域仍保留语义令牌用法（防止有人「修」过头把合法用法也删了）
+    expect(read('features/paper/PaperTrades.tsx')).toContain('var(--ss-up-ink)')
+    expect(read('features/paper/PaperTrades.tsx')).toContain('var(--ss-down-ink)')
   })
 
   it('页面根容器改用 .flow（广度/连板/概览/快照）', () => {

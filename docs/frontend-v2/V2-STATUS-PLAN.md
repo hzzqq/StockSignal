@@ -187,7 +187,7 @@
 ## 5. 已知问题 / 漂移 / 风险
 
 1. **`nav/nav.manifest.json` 死文件**：标注 w0 骨架、引用的 `IA-MIGRATION.md` 不存在、未被任何代码 import → 误导性强，应删除或重建为 `nav.ts` 镜像。
-2. **无真人浏览器 E2E / 目检**：`DESIGN.md` 自承亮色主题未做真人浏览器目检；`VITE_E2E_LIVE` 仅证明 Node `fetch` 通 health，不等于浏览器 CORS 链路或视觉验收。
+2. **无人工真人 E2E / 目检**：亮色主题已于 2026-12-09 完成 Playwright 真浏览器自动巡检（1024/414 各 69 路由、零溢出、文本对比度 AA 不达标 0，见 `VISUAL-AUDIT.md` 第十五次实跑），但仍是 headless 自动扫描，不等于真人审美验收；`VITE_E2E_LIVE` 仅证明 Node `fetch` 通 health，不等于浏览器 CORS 链路或视觉验收。
    > 2026-12-04 复核：该条已过期——`scripts/shoot_frontend_v2.py` 已是 CDP 驱动的真浏览器审计（全路由截图 + 计算样式采样），并已接入 CI（`workflow_dispatch` + 每周定时，T-393 / commit `c0824f3e`）。
 3. **V2 dev server（5173）不常起**：上次会话遗留旧 Vite 窗口待重启；真视觉验证需先拉起。
 4. **`/breadth` 是整合概览非逐页 1:1**：v1 广度·温度簇 8 页被合并，个别专项能力（如独立「温度回测」页、独立「市场状态机」图）未独立保留，需确认是否够用。

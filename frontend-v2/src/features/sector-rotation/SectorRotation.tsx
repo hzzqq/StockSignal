@@ -6,7 +6,7 @@ import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
-import { CHART } from '@/shared/charts/palette'
+import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 
 /**
@@ -42,9 +42,9 @@ function fmtYi(v: unknown): string {
 }
 function chgColor(v: unknown): string {
   if (typeof v === 'number' && Number.isFinite(v)) {
-    return v > 0 ? CHART.up : v < 0 ? CHART.down : CHART.ink2
+    return v > 0 ? DOM_COLOR.up : v < 0 ? DOM_COLOR.down : DOM_COLOR.ink2
   }
-  return CHART.ink2
+  return DOM_COLOR.ink2
 }
 
 // 热力图块颜色：涨跌幅在 [-5%, +5%] 间向红(涨)/绿(跌)发散，0 为中性灰。

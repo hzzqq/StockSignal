@@ -137,7 +137,7 @@ export function LoginPage() {
               className="inline-flex items-center gap-1.5 text-label font-semibold rounded-full px-3 py-1 mb-3"
               style={{
                 background: 'color-mix(in srgb, var(--color-brand-1) 12%, transparent)',
-                color: 'var(--color-brand-1)',
+                color: 'var(--color-brand-ink)',
                 border: '1px solid color-mix(in srgb, var(--color-brand-1) 30%, transparent)',
               }}
             >
@@ -251,7 +251,7 @@ export function LoginPage() {
               </p>
             )}
             {notice && !error && (
-              <p role="status" className="text-body" style={{ color: 'var(--color-ss-up)' }}>
+              <p role="status" className="text-body" style={{ color: 'var(--ss-up-ink)' }}>
                 {notice}
               </p>
             )}

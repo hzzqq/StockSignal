@@ -57,7 +57,7 @@ describe('LeadLagMatrixView 三态 + 诚实空态', () => {
       expect(idx, `未找到重点词：${phrase}`).toBeGreaterThan(-1)
       const open = src.lastIndexOf('<strong', idx)
       const tag = src.slice(open, idx + 1)
-      expect(tag, `${phrase} 应使用品牌色强调`).toContain('var(--color-brand-1)')
+      expect(tag, `${phrase} 应使用品牌色强调`).toContain('var(--color-brand-ink)')
     }
   })
 })

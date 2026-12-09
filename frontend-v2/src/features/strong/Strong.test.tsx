@@ -104,7 +104,7 @@ describe('Strong 三态 + 榜单 + 仅看上涨过滤', () => {
     const kjStrong = screen.getByText(KJ_PHRASE)
     expect(kjStrong.tagName).toBe('STRONG')
     expect(kjStrong.textContent).toBe(KJ_PHRASE)
-    expect(kjStrong.style.color).toContain('var(--color-brand-1)')
+    expect(kjStrong.style.color).toContain('var(--color-brand-ink)')
 
     // (b) 底部说明：免责短语
     const SM_FULL = '⚠️ 说明：本榜为启发式强势评分排序，非预测模型，不构成投资建议；高换手/高量比亦伴随高波动风险。 实时快照经 60 秒缓存，盘中读数可能有延迟。'
@@ -114,7 +114,7 @@ describe('Strong 三态 + 榜单 + 仅看上涨过滤', () => {
     const smStrong = screen.getByText(SM_PHRASE)
     expect(smStrong.tagName).toBe('STRONG')
     expect(smStrong.textContent).toBe(SM_PHRASE)
-    expect(smStrong.style.color).toContain('var(--color-brand-1)')
+    expect(smStrong.style.color).toContain('var(--color-brand-ink)')
   })
 
   it('子评分缺失：ScoreBar 收 null 显「—」不渲染填充条（不补 0）', async () => {

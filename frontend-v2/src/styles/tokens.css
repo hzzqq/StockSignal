@@ -58,6 +58,14 @@
    * 两者均为 #667eea/#764ba2 这一组（modules/colors.py 注释所述 :root 同步值）。 */
   --color-brand-1: #667eea; /* 靛蓝：渐变起点 / 主按钮 / 徽章文字 */
   --color-brand-2: #764ba2; /* 紫：渐变终点 */
+  /* 品牌色**文字**专用：暗色直接用 brand-1；亮色换成更深的同色相（亮底 4.9:1+），
+   * 只用于文字，渐变 / 背景仍走 brand-1/2，产品识别色不变。 */
+  --color-brand-ink: var(--color-brand-1);
+
+  /* 主操作按钮（bg + 文字成对）：亮色深靛 + 白字 6.07:1，暗色 #4f46e5 + 白字 6.29:1。
+   * 原 bg-sf-accent + text-sf-ink 在亮色只有 2.36:1，不达标。 */
+  --color-btn-bg: #4f46e5;
+  --color-btn-ink: #ffffff;
 
   /* ── 字号阶梯（替代散落的 text-xs/sm/lg/xl 各自为政） ── */
   --text-kpi: 1.375rem; /* 22px 指标数值 */
@@ -114,6 +122,8 @@ html[data-theme="light"] {
   --color-sf-warn: #8a5300;
   --color-sf-danger: #b02a3a;
   --color-sf-accent: #4657c8;
+  --color-brand-ink: #4553c0;
+  --color-btn-bg: #4657c8;
   --color-sf-ok-soft: #eef5f0;
   --color-sf-warn-soft: #f7f0e4;
   --color-sf-danger-soft: #fbeef0;
@@ -165,7 +175,7 @@ body {
 }
 @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
   .brand-grad-text {
-    color: var(--color-brand-1);
+    color: var(--color-brand-ink);
     background: none;
   }
 }

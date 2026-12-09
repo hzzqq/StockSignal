@@ -154,7 +154,7 @@ describe('PolicyTransmission · 三态与诚实红线', () => {
     renderWithClient(<PolicyTransmission />)
     const strong = screen.getByText(/关联度仅代表文本共现，\s*不是受益程度，更不是收益预测/)
     expect(strong.tagName).toBe('STRONG')
-    expect(strong.getAttribute('style') ?? '').toContain('var(--color-brand-1)')
+    expect(strong.getAttribute('style') ?? '').toContain('var(--color-brand-ink)')
   })
 
   it('loading 显示加载中占位', () => {

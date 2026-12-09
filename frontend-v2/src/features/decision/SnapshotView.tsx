@@ -7,8 +7,8 @@ import { PositionGauge } from '@/shared/charts/PositionGauge'
 import { ScenarioChart } from '@/shared/charts/ScenarioChart'
 
 /** 涨跌语义色：A 股红涨绿跌（价格/涨跌域专用，见 tokens.css 红线）。 */
-const UP = 'var(--color-ss-up)'
-const DOWN = 'var(--color-ss-down)'
+const UP = 'var(--ss-up-ink)'
+const DOWN = 'var(--ss-down-ink)'
 
 /** 卡头大数字 + 档位徽章：默认品牌渐变 pill，传 badgeColor 时用语义纯色（bias 多红/空绿）。 */
 function HeadValue({ value, badge, badgeColor }: { value: string; badge?: string; badgeColor?: string }) {

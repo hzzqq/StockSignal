@@ -168,6 +168,6 @@ describe('SystemStatusView · 数据与运维状态 · 三源独立 + 负收益�
     const lead = screen.getByText('回测结果不代表未来收益')
     expect(lead.tagName).toBe('STRONG')
     expect(lead.className).toContain('font-bold')
-    expect((lead as HTMLElement).style.color).toContain('var(--color-brand-1)')
+    expect((lead as HTMLElement).style.color).toContain('var(--color-brand-ink)')
   })
 })

@@ -5,7 +5,7 @@ import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { CollapsibleRankTable, type RankColumn } from '@/shared/ui/CollapsibleRankTable'
 import { RetestButton } from '@/shared/ui/RetestButton'
-import { CHART } from '@/shared/charts/palette'
+import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { openKLine } from '@/features/stock/charts/klineOverlayStore'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 
@@ -45,9 +45,9 @@ function fmtSigned(v: unknown, digits = 2, suffix = ''): string {
 }
 function chgColor(v: unknown): string {
   if (typeof v === 'number' && Number.isFinite(v)) {
-    return v > 0 ? CHART.up : v < 0 ? CHART.down : CHART.ink2
+    return v > 0 ? DOM_COLOR.up : v < 0 ? DOM_COLOR.down : DOM_COLOR.ink2
   }
-  return CHART.ink2
+  return DOM_COLOR.ink2
 }
 
 // 板块涨跌内联条：宽度按 |涨跌幅| 相对最大值的比例（纯几何，不参与数据展示）。
@@ -152,7 +152,7 @@ export function QuoteBoard() {
           <span
             className="inline-block rounded px-2 py-1 text-[11px] border"
             style={{
-              color: ms.is_open ? CHART.up : CHART.ink2,
+              color: ms.is_open ? DOM_COLOR.up : DOM_COLOR.ink2,
               borderColor: ms.is_open ? CHART.up : CHART.line,
             }}
           >
@@ -225,7 +225,7 @@ export function QuoteBoard() {
               ) : (
                 <div className="grid md:grid-cols-2 gap-4">
                   <div>
-                    <div className="text-xs font-semibold mb-2" style={{ color: 'var(--color-ss-up)' }}>🔺 涨幅 TOP6</div>
+                    <div className="text-xs font-semibold mb-2" style={{ color: 'var(--ss-up-ink)' }}>🔺 涨幅 TOP6</div>
                     {topUp.map((s) => (
                       <div key={`u-${s.name}`} className="mb-1">
                         <div className="flex justify-between text-xs">
@@ -239,7 +239,7 @@ export function QuoteBoard() {
                     ))}
                   </div>
                   <div>
-                    <div className="text-xs font-semibold mb-2" style={{ color: 'var(--color-ss-down)' }}>🔻 跌幅 TOP6</div>
+                    <div className="text-xs font-semibold mb-2" style={{ color: 'var(--ss-down-ink)' }}>🔻 跌幅 TOP6</div>
                     {topDown.map((s) => (
                       <div key={`d-${s.name}`} className="mb-1">
                         <div className="flex justify-between text-xs">

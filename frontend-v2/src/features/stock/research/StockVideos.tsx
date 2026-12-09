@@ -145,7 +145,7 @@ export function StockVideos({ code, name }: { code: string; name?: string | null
               type="button"
               onClick={add}
               disabled={input.trim() === ''}
-              className="rounded-tile bg-sf-accent px-3 py-1.5 text-label font-semibold text-sf-ink hover:opacity-90 disabled:opacity-50"
+              className="rounded-tile bg-[var(--color-btn-bg)] px-3 py-1.5 text-label font-semibold text-[var(--color-btn-ink)] hover:opacity-90 disabled:opacity-50"
             >
               ➕ 添加到本股视频
             </button>

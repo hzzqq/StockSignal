@@ -72,7 +72,7 @@ function loadEnabled(): string[] {
 /** 带符号着色：A 股红涨(#ff4d4f)绿跌(#00d486)，缺失显「—」。 */
 function Signed({ value, suffix = '%' }: { value: number | null | undefined; suffix?: string }) {
   if (value === null || value === undefined) return <span className="text-sf-ink-3">—</span>
-  const color = value > 0 ? '#ff4d4f' : value < 0 ? '#00d486' : '#9aa0b5'
+  const color = value > 0 ? 'var(--ss-up-ink)' : value < 0 ? 'var(--ss-down-ink)' : 'var(--color-sf-ink-2)'
   const sign = value > 0 ? '+' : ''
   return (
     <span className="tabular-nums font-semibold" style={{ color }}>

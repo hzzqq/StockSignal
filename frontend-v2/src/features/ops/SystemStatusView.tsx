@@ -90,7 +90,7 @@ function signed(v: number | null | undefined, digits = 2): ReactNode {
   return (
     <span
       style={{
-        color: v > 0 ? 'var(--color-ss-up)' : v < 0 ? 'var(--color-ss-down)' : undefined,
+        color: v > 0 ? 'var(--ss-up-ink)' : v < 0 ? 'var(--ss-down-ink)' : undefined,
       }}
     >
       {text}

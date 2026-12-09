@@ -121,7 +121,7 @@ describe('Theme 三态 + 热力图/生命周期/热度榜 + 传导图谱', () =>
     const txStrong = screen.getByText(TX_PHRASE)
     expect(txStrong.tagName).toBe('STRONG')
     expect(txStrong.textContent).toBe(TX_PHRASE)
-    expect(txStrong.style.color).toContain('var(--color-brand-1)')
+    expect(txStrong.style.color).toContain('var(--color-brand-ink)')
 
     // (b) 口径块末尾免责
     const KJ_FULL = '口径与来源：概念板块涨跌幅/换手率/市值=东财概念板块实时快照（akshare stock_board_concept_name_em，120 秒缓存，非实时行情）； 生命周期=涨跌幅+换手分位启发式分类，描述当下状态，非预测；事件传导=近期新闻标题共现（手动触发，取不到不顶替）。不构成投资建议。'
@@ -131,7 +131,7 @@ describe('Theme 三态 + 热力图/生命周期/热度榜 + 传导图谱', () =>
     const kjStrong = screen.getByText(KJ_PHRASE)
     expect(kjStrong.tagName).toBe('STRONG')
     expect(kjStrong.textContent).toBe(KJ_PHRASE)
-    expect(kjStrong.style.color).toContain('var(--color-brand-1)')
+    expect(kjStrong.style.color).toContain('var(--color-brand-ink)')
   })
 
   it('分节标题 SectionTitle：题材热点 h2 / 事件传导图谱 h3 带 brand-2 左条', () => {

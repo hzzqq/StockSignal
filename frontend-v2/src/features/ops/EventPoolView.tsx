@@ -9,7 +9,7 @@ import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { Select } from '@/shared/ui/Field'
 import { EChart } from '@/shared/charts/EChart'
-import { CHART } from '@/shared/charts/palette'
+import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { fmtNum } from '@/lib/format'
 import { SectionTitle } from '@/shared/ui/EmphasisText'
 
@@ -27,13 +27,13 @@ function EventCompareSection() {
   const d: EventCompare | undefined = q.data
   const c = d?.compare
   const kindColor: Record<string, string> = {
-    momentum: CHART.up,
-    contrarian: CHART.accent,
-    diverge_hot: CHART.down,
-    cautious: CHART.warn,
-    unknown: CHART.ink3,
+    momentum: DOM_COLOR.up,
+    contrarian: DOM_COLOR.accent,
+    diverge_hot: DOM_COLOR.down,
+    cautious: DOM_COLOR.warn,
+    unknown: DOM_COLOR.ink3,
   }
-  const color = kindColor[c?.alignment_kind ?? 'unknown'] ?? CHART.ink3
+  const color = kindColor[c?.alignment_kind ?? 'unknown'] ?? DOM_COLOR.ink3
   const trend = d?.trend
   const hasTrend = !!trend?.available && !!trend.dates && trend.dates.length > 0
   const trendOption: EChartsOption | null = hasTrend
@@ -127,7 +127,7 @@ function EventCompareSection() {
                   <tbody>
                     {d.rows.map((r, i) => {
                       const sig = r.signal ?? '—'
-                      const sigColor = sig === '看多' ? CHART.up : sig === '看空' ? CHART.down : CHART.ink2
+                      const sigColor = sig === '看多' ? DOM_COLOR.up : sig === '看空' ? DOM_COLOR.down : DOM_COLOR.ink2
                       return (
                         <tr key={`${r.symbol ?? 'x'}-${i}`} className="border-b border-sf-line/60">
                           <td className="py-1 pr-2 text-sf-ink-3">{fmtNum(r.rank)}</td>

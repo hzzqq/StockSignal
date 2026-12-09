@@ -44,8 +44,8 @@ export function IndexQuotes() {
                 it.change === null
                   ? 'var(--color-sf-ink-2)'
                   : up
-                    ? 'var(--color-ss-up)'
-                    : 'var(--color-ss-down)'
+                    ? 'var(--ss-up-ink)'
+                    : 'var(--ss-down-ink)'
               return (
                 <button
                   key={it.code}

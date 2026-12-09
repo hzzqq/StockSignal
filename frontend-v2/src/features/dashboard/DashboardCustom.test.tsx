@@ -133,9 +133,12 @@ function setAllHappy() {
   mPanorama.mockResolvedValue(panorama)
 }
 
-/** jsdom 把内联 style 的 hex 归一化成 rgb，统一抽三元组做断言（rgb(255,77,79)）。 */
+/** 内联 style 语义色断言：涨跌用 CSS 令牌（亮色主题自动加深到 AA），其余沿用 rgb 三元组。 */
 function colorTriplet(el: Element | null): string {
   const s = el?.getAttribute('style') ?? ''
+  if (s.includes('--ss-up-ink')) return 'up-ink'
+  if (s.includes('--ss-down-ink')) return 'down-ink'
+  if (s.includes('--color-sf-ink-2')) return 'ink2'
   const m = s.match(/rgb\(([^)]+)\)/)
   return m ? m[1].replace(/\s+/g, '') : ''
 }
@@ -370,17 +373,17 @@ describe('DashboardCustom · 各 widget 四态 + 诚实渲染', () => {
     expect(await screen.findByText(note)).toBeTruthy()
   })
 
-  it('backtest 成功 → 总收益红涨(+12.34% #ff4d4f) / 最大回撤绿跌(-5.60% #00d486)', async () => {
+  it('backtest 成功 → 总收益红涨(token up-ink) / 最大回撤绿跌(token down-ink)', async () => {
     mEvent.mockResolvedValue({ date: '2026-03-01', pool: [] }) // 隔离 600000，避免与事件池碰撞
     renderWithClient(<DashboardCustom />)
     // 先等数据渲染（总收益「+12.34%」仅成功态出现）
     const up = await screen.findByText('+12.34%')
     const down = screen.getByText('-5.60%')
-    expect(colorTriplet(up)).toBe('255,77,79') // 红涨 #ff4d4f
-    expect(colorTriplet(down)).toBe('0,212,134') // 绿跌 #00d486
+    expect(colorTriplet(up)).toBe('up-ink') // 红涨（亮色主题加深到 AA）
+    expect(colorTriplet(down)).toBe('down-ink') // 绿跌
   })
 
-  it('backtest 负收益如实绿跌、不取绝对值：total_return_pct=-10.5 → 「-10.50%」#00d486', async () => {
+  it('backtest 负收益如实绿跌、不取绝对值：total_return_pct=-10.5 → 绿跌 token', async () => {
     mEvent.mockResolvedValue({ date: '2026-03-01', pool: [] })
     mBack.mockResolvedValue({
       runs: [
@@ -400,10 +403,10 @@ describe('DashboardCustom · 各 widget 四态 + 诚实渲染', () => {
     })
     renderWithClient(<DashboardCustom />)
     const neg = await screen.findByText('-10.50%')
-    expect(colorTriplet(neg)).toBe('0,212,134') // 绿跌 #00d486，绝非取绝对值红涨
+    expect(colorTriplet(neg)).toBe('down-ink') // 绿跌 token，绝非取绝对值红涨
   })
 
-  it('backtest 零收益中性灰：total_return_pct=0 → 「0.00%」#9aa0b5', async () => {
+  it('backtest 零收益中性灰：total_return_pct=0 → 中性墨色 token', async () => {
     mEvent.mockResolvedValue({ date: '2026-03-01', pool: [] })
     mBack.mockResolvedValue({
       runs: [
@@ -423,7 +426,7 @@ describe('DashboardCustom · 各 widget 四态 + 诚实渲染', () => {
     })
     renderWithClient(<DashboardCustom />)
     const zero = await screen.findByText('0.00%')
-    expect(colorTriplet(zero)).toBe('154,160,181') // 中性灰 #9aa0b5
+    expect(colorTriplet(zero)).toBe('ink2') // 中性墨色 token
   })
 
   it('backtest 空 runs → 「暂无回测运行记录」', async () => {

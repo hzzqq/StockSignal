@@ -6,7 +6,7 @@ import { CollapsibleRankTable, type RankColumn } from '@/shared/ui/CollapsibleRa
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
-import { CHART } from '@/shared/charts/palette'
+import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 
 /**
@@ -27,13 +27,13 @@ function pct(v: unknown): string {
   return typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(2)}%` : '—'
 }
 function flowColor(v: unknown): string | undefined {
-  return typeof v === 'number' && Number.isFinite(v) ? (v >= 0 ? CHART.up : CHART.down) : undefined
+  return typeof v === 'number' && Number.isFinite(v) ? (v >= 0 ? DOM_COLOR.up : DOM_COLOR.down) : undefined
 }
 function num(v: unknown): string {
   return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(2) : '—'
 }
 function DeltaTag({ text, dir }: { text: string; dir: 'up' | 'down' | 'flat' }) {
-  const color = dir === 'up' ? CHART.up : dir === 'down' ? CHART.down : CHART.ink2
+  const color = dir === 'up' ? DOM_COLOR.up : dir === 'down' ? DOM_COLOR.down : DOM_COLOR.ink2
   const arrow = dir === 'up' ? '▲' : dir === 'down' ? '▼' : '·'
   return (
     <span className="tabular-nums" style={{ color }}>

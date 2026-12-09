@@ -36,7 +36,7 @@ function pct(v: number): string {
 
 /** 盈亏着色：A 股语义，涨=红（ss-up）、跌=绿（ss-down）。 */
 function pnlColor(v: number): string {
-  return v >= 0 ? 'var(--color-ss-up)' : 'var(--color-ss-down)'
+  return v >= 0 ? 'var(--ss-up-ink)' : 'var(--ss-down-ink)'
 }
 
 /** 净值倍数诚实格式化：缺失即显「—」，绝不补 0（诚实红线）。 */

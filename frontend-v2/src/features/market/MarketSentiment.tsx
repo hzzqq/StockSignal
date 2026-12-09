@@ -79,7 +79,9 @@ export function MarketSentiment() {
               <div
                 className="flex h-12 w-12 items-center justify-center rounded-full text-lg font-semibold"
                 style={{
-                  backgroundColor: level?.color ?? '#e5e7eb',
+                  // 后端档位色亮度不可控（亮蓝/青绿白字只有 3.4:1）；压到 45% 后
+                  // 即使原色接近纯白，白字对比度仍 ≥4.5:1。
+                  backgroundColor: `color-mix(in srgb, ${level?.color ?? '#e5e7eb'} 45%, black)`,
                   color: '#fff',
                 }}
               >

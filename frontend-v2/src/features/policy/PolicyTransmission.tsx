@@ -44,6 +44,7 @@ function freshnessOf(isFresh: boolean | null | undefined): FreshnessLevel {
 }
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
+/** 图表条/进度条用色（非文字）：保留后端 dir_color，缺失回落暗色画布令牌。 */
 function directionColor(v: unknown): string {
   return typeof v === 'string' && HEX_COLOR.test(v) ? v : CHART.ink2
 }
@@ -72,7 +73,7 @@ export function PolicyTransmission() {
     <div className="flow">
       <h2 className="text-lg font-semibold">政策事件传导</h2>
       <p className="text-body text-sf-ink-3">
-        从政策原文出发，用本地行业映射做「标题 × 行业 → 标的」的共现传导链。<strong className="font-bold" style={{ color: 'var(--color-brand-1)' }}>关联度仅代表文本共现，
+        从政策原文出发，用本地行业映射做「标题 × 行业 → 标的」的共现传导链。<strong className="font-bold" style={{ color: 'var(--color-brand-ink)' }}>关联度仅代表文本共现，
         不是受益程度，更不是收益预测</strong>；口径与免责声明原样展示在下方法说明卡。
       </p>
 
@@ -213,7 +214,19 @@ function TransmissionBody({ data }: { data: PolicyTransmission }) {
         key: 'direction',
         title: '方向',
         value: (r) => r.direction ?? null,
-        render: (r) => <span style={{ color: directionColor(r.dir_color) }}>{txt(r.direction)}</span>,
+        // 后端 dir_color 是暗底设计色，亮底当文字不达 AA → 色点保留语义 + 墨字保证可读
+        render: (r) => (
+          <span className="inline-flex items-center gap-1.5">
+            {typeof r.dir_color === 'string' && HEX_COLOR.test(r.dir_color) ? (
+              <span
+                aria-hidden="true"
+                className="inline-block h-2 w-2 rounded-sm"
+                style={{ background: r.dir_color }}
+              />
+            ) : null}
+            <span className="text-sf-ink-2">{txt(r.direction)}</span>
+          </span>
+        ),
       },
       {
         key: 'concepts',

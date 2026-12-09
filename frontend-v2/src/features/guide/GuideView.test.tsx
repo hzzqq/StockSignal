@@ -93,6 +93,6 @@ describe('GuideView · 新手教程 · 静态引导 + localStorage 进度 + FAQ 
     expect(strong.tagName).toBe('STRONG')
     expect(strong.textContent).toBe(PHRASE)
     expect(strong.className).toContain('font-bold')
-    expect(strong.style.color).toContain('var(--color-brand-1)')
+    expect(strong.style.color).toContain('var(--color-brand-ink)')
   })
 })

@@ -93,7 +93,7 @@ const components: Components = {
   strong({ children }) {
     // 重点词从「纯加粗」升级为品牌色加粗——AI 回应的关键结论/数据不再淹没在正文里
     return (
-      <strong className="font-bold" style={{ color: 'var(--color-brand-1)' }}>
+      <strong className="font-bold" style={{ color: 'var(--color-brand-ink)' }}>
         {children}
       </strong>
     )

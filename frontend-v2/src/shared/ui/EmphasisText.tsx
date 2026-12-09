@@ -31,7 +31,7 @@ export function SectionTitle({
 
 export function LeadText({ children }: { children: ReactNode }) {
   return (
-    <strong className="font-bold" style={{ color: 'var(--color-brand-1)' }}>
+    <strong className="font-bold" style={{ color: 'var(--color-brand-ink)' }}>
       {children}
     </strong>
   )

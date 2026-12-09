@@ -7,7 +7,7 @@ import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
-import { CHART } from '@/shared/charts/palette'
+import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
 
@@ -31,6 +31,15 @@ const STATE_COLOR: Record<string, string> = {
   恐慌: CHART.down,
   暴跌: CHART.down,
   暴涨: CHART.up,
+}
+// 同一状态的 DOM 文字色：亮色主题需加深到 AA，故走 CSS 令牌。
+const STATE_DOM_COLOR: Record<string, string> = {
+  普涨: DOM_COLOR.up,
+  结构牛: DOM_COLOR.up,
+  震荡: DOM_COLOR.accent,
+  恐慌: DOM_COLOR.down,
+  暴跌: DOM_COLOR.down,
+  暴涨: DOM_COLOR.up,
 }
 
 function num(v: unknown): number | null {
@@ -155,7 +164,7 @@ function RegimeBody({ data }: { data: MarketPanoramaData }) {
     ],
   }
 
-  const stateColor = STATE_COLOR[latest.state as string] ?? CHART.accent
+  const stateColor = STATE_DOM_COLOR[latest.state as string] ?? DOM_COLOR.accent
 
   return (
     <div className="space-y-4">
@@ -168,8 +177,8 @@ function RegimeBody({ data }: { data: MarketPanoramaData }) {
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         <Stat label="当前市场状态" value={latest.state ?? '—'} color={stateColor} />
         <Stat label="状态置信度" value={latest.confidence != null ? `${((latest.confidence as number) * 100).toFixed(0)}%` : '—'} />
-        <Stat label="红盘率" value={fmtPct((latest.metrics as Record<string, unknown>)?.red_ratio)} color={CHART.ink2} />
-        <Stat label="涨停/跌停" value={`${num((latest.metrics as Record<string, unknown>)?.limit_up) ?? '—'} / ${num((latest.metrics as Record<string, unknown>)?.limit_down) ?? '—'}`} color={CHART.ink2} />
+        <Stat label="红盘率" value={fmtPct((latest.metrics as Record<string, unknown>)?.red_ratio)} color={DOM_COLOR.ink2} />
+        <Stat label="涨停/跌停" value={`${num((latest.metrics as Record<string, unknown>)?.limit_up) ?? '—'} / ${num((latest.metrics as Record<string, unknown>)?.limit_down) ?? '—'}`} color={DOM_COLOR.ink2} />
       </div>
 
       <Card title="状态分布（全样本各状态天数）">
@@ -205,7 +214,7 @@ function RegimeBody({ data }: { data: MarketPanoramaData }) {
                     <tr key={i} className="border-b border-sf-line/60 hover:bg-sf-surface-2">
                       <td className="py-1.5 pr-3">{a.date}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{num(a.distance)?.toFixed(2) ?? '—'}</td>
-                      <td className="py-1.5 pr-3" style={{ color: STATE_COLOR[a.state as string] ?? CHART.ink2 }}>{a.state ?? '—'}</td>
+                      <td className="py-1.5 pr-3" style={{ color: STATE_DOM_COLOR[a.state as string] ?? DOM_COLOR.ink2 }}>{a.state ?? '—'}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{fmtPct(a.metrics?.red_ratio)}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{fmtPct(fwd?.avg_red)}</td>
                       <td className="py-1.5 text-right tabular-nums">{fmtPct(fwd?.median_delta)}</td>

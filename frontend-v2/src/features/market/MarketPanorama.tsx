@@ -7,7 +7,7 @@ import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
-import { CHART } from '@/shared/charts/palette'
+import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
 
@@ -31,6 +31,15 @@ const STATE_COLOR: Record<string, string> = {
   恐慌: CHART.down,
   暴跌: CHART.down,
   暴涨: CHART.up,
+}
+// 同一状态的 DOM 文字色：亮色主题需加深到 AA，故走 CSS 令牌。
+const STATE_DOM_COLOR: Record<string, string> = {
+  普涨: DOM_COLOR.up,
+  结构牛: DOM_COLOR.up,
+  震荡: DOM_COLOR.accent,
+  恐慌: DOM_COLOR.down,
+  暴跌: DOM_COLOR.down,
+  暴涨: DOM_COLOR.up,
 }
 const BREADTH_FIELDS: Array<{ key: string; label: string }> = [
   { key: 'red_ratio', label: '红盘率(%)' },
@@ -149,7 +158,7 @@ function PanoramaBody({ data }: { data: MarketPanoramaData }) {
     ],
   }
 
-  const stateColor = STATE_COLOR[latest.state as string] ?? CHART.accent
+  const stateColor = STATE_DOM_COLOR[latest.state as string] ?? DOM_COLOR.accent
   const unavailable = (data.shepherd_unavailable ?? []).map((x) => x[0])
 
   return (
@@ -174,7 +183,7 @@ function PanoramaBody({ data }: { data: MarketPanoramaData }) {
                   : '—'
                 : (num(shepherd[f.key]) != null ? String(num(shepherd[f.key])) : '—')
             }
-            color={f.key === 'red_ratio' ? (num(shepherd[f.key]) != null && num(shepherd[f.key])! >= 50 ? CHART.up : CHART.down) : undefined}
+            color={f.key === 'red_ratio' ? (num(shepherd[f.key]) != null && num(shepherd[f.key])! >= 50 ? DOM_COLOR.up : DOM_COLOR.down) : undefined}
           />
         ))}
       </div>

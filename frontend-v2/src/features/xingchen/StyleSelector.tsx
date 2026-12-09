@@ -29,7 +29,7 @@ export function StyleSelector({
             className={
               'rounded-tile border px-2.5 py-1 text-label transition-colors ' +
               (active
-                ? 'border-brand-1 bg-brand-1 text-white'
+                ? 'border-[var(--color-btn-bg)] bg-[var(--color-btn-bg)] text-[var(--color-btn-ink)]'
                 : 'border-sf-line bg-sf-surface-2 text-sf-ink-2 hover:border-sf-accent')
             }
           >

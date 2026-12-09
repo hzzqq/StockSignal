@@ -95,8 +95,8 @@ describe('IndexQuotes · 四态与诚实红线', () => {
     // 上证指数 change=9.7 >0 → 红色(--ss-up)；创业板指 change=-15.6 <0 → 绿色(--ss-down)
     const upBtn = screen.getByLabelText('上证指数 查看 K 线详情')
     const downBtn = screen.getByLabelText('创业板指 查看 K 线详情')
-    expect(upBtn.innerHTML).toContain('--color-ss-up')
-    expect(downBtn.innerHTML).toContain('--color-ss-down')
+    expect(upBtn.innerHTML).toContain('--ss-up-ink')
+    expect(downBtn.innerHTML).toContain('--ss-down-ink')
   })
 
   it('current/change/change_pct 为 null → 显「—」且方向走中性色，绝不臆断为跌', async () => {
@@ -121,8 +121,8 @@ describe('IndexQuotes · 四态与诚实红线', () => {
     expect(html).toContain('—')
     // 缺失方向 → 中性色，不得出现涨跌色
     expect(html).toContain('--color-sf-ink-2')
-    expect(html).not.toContain('--color-ss-up')
-    expect(html).not.toContain('--color-ss-down')
+    expect(html).not.toContain('--ss-up-ink')
+    expect(html).not.toContain('--ss-down-ink')
   })
 
   it('note 非空才展示，且原文呈现', async () => {

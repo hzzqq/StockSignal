@@ -47,6 +47,19 @@ export const CHART_LIGHT = {
 
 export type ChartTheme = 'dark' | 'light'
 
+/** DOM（非 canvas）文本色：走 CSS 令牌，亮色主题自动换成加深值以达到 AA。
+ *  ECharts option 里仍须用 CHART.*（canvas 不认 CSS var，由 remapChartColors 换 hex）。 */
+export const DOM_COLOR = {
+  up: 'var(--ss-up-ink)',
+  down: 'var(--ss-down-ink)',
+  ink2: 'var(--color-sf-ink-2)',
+  ink3: 'var(--color-sf-ink-3)',
+  accent: 'var(--color-sf-accent)',
+  warn: 'var(--color-sf-warn)',
+  danger: 'var(--color-sf-danger)',
+  ok: 'var(--color-sf-ok)',
+} as const
+
 /** Readonly<typeof CHART> 的兼容写法：键锚定 CHART，值宽化为 string，
  *  使 CHART_LIGHT 也能直接返回，无需破坏 as const 的强转。 */
 export type ChartPalette = Readonly<{ [K in keyof typeof CHART]: string }>

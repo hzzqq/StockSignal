@@ -31,8 +31,8 @@ export function AnalogsView({ a }: { a: MarketTemperature['analogs'] }) {
               upFrac == null || !Number.isFinite(upFrac)
                 ? undefined
                 : upFrac > 0.5
-                  ? 'var(--color-ss-up)'
-                  : 'var(--color-ss-down)'
+                  ? 'var(--ss-up-ink)'
+                  : 'var(--ss-down-ink)'
             return (
               <div key={an.date} className="rounded-tile border border-sf-line px-3 py-2">
                 <div className="text-sm text-sf-ink font-semibold">

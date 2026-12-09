@@ -7,7 +7,7 @@ import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
-import { CHART } from '@/shared/charts/palette'
+import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 
 /**
@@ -29,9 +29,9 @@ function fmtYi(v: unknown): string {
 
 function netColor(v: unknown): string {
   if (typeof v === 'number' && Number.isFinite(v)) {
-    return v > 0 ? CHART.up : v < 0 ? CHART.down : CHART.ink2
+    return v > 0 ? DOM_COLOR.up : v < 0 ? DOM_COLOR.down : DOM_COLOR.ink2
   }
-  return CHART.ink2
+  return DOM_COLOR.ink2
 }
 
 function netText(v: unknown): string {

@@ -6,8 +6,8 @@ import { useWatch } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
-import { CHART } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
+import { DOM_COLOR } from '@/shared/charts/palette'
 // v1 自选股 / 垃圾股 / 自定义打写的写能力（后端早有 REST 端点，v2 此前只有只读盯盘壳）。
 import { WatchWritePanels } from './WatchWritePanels'
 
@@ -69,14 +69,14 @@ function fmtAmount(v: unknown): string {
 }
 function chgColor(v: unknown): string {
   if (typeof v === 'number' && Number.isFinite(v)) {
-    return v > 0 ? CHART.up : v < 0 ? CHART.down : CHART.ink2
+    return v > 0 ? DOM_COLOR.up : v < 0 ? DOM_COLOR.down : DOM_COLOR.ink2
   }
-  return CHART.ink2
+  return DOM_COLOR.ink2
 }
 function levelColor(level: unknown): string {
-  if (level === '强') return CHART.up
-  if (level === '弱') return CHART.down
-  return CHART.ink2
+  if (level === '强') return DOM_COLOR.up
+  if (level === '弱') return DOM_COLOR.down
+  return DOM_COLOR.ink2
 }
 function sourceLabel(source: unknown): string {
   if (source === 'akshare') return '真实'

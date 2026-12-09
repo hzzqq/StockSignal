@@ -33,7 +33,7 @@ describe('EmphasisText · 共享重点突出排版守卫', () => {
     const strong = container.querySelector('strong')!
     expect(strong.textContent).toBe('重点词')
     expect(strong.className).toContain('font-bold')
-    expect(strong.style.color).toContain('var(--color-brand-1)')
+    expect(strong.style.color).toContain('var(--color-brand-ink)')
   })
 
   it('④ as="p" 单一 text-xs 字号（12px 不回归），className 追加到末尾', () => {
@@ -55,7 +55,7 @@ describe('EmphasisText · 共享重点突出排版守卫', () => {
     for (const b of ['ss-up', 'ss-down', lineStrong]) {
       expect(src, `禁用样式回流：${b}`).not.toContain(b)
     }
-    expect(src).toContain("var(--color-brand-1)")
+    expect(src).toContain("var(--color-brand-ink)")
     expect(src).toContain("var(--color-brand-2)")
     expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })

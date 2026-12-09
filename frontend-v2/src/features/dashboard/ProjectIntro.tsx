@@ -12,6 +12,8 @@
 import { Link } from '@tanstack/react-router'
 
 const BRAND = 'var(--color-brand-1)'
+// 品牌色仅作文字时用 ink 版本：亮底上 brand-1 只有 3.3:1，不达 AA；背景/渐变仍走 BRAND。
+const BRAND_INK = 'var(--color-brand-ink)'
 
 const PAINS = [
   {
@@ -36,7 +38,7 @@ const PAINS = [
 
 const CAPS = [
   {
-    color: '#d29922',
+    color: 'var(--color-sf-warn)',
     icon: '🌡️',
     title: '情绪温度计',
     tag: '每日盘后',
@@ -44,7 +46,7 @@ const CAPS = [
     desc: '牧羊人 17 项市场指标 → 情绪周期定位 + 次日方向与建议仓位，透明推导可解释。',
   },
   {
-    color: '#14b8a6',
+    color: 'var(--color-sf-ok)',
     icon: '📰',
     title: '事件驱动信号',
     tag: '三源聚合',
@@ -52,7 +54,7 @@ const CAPS = [
     desc: '产业事件 / 价格信号 / 宏观数据三类催化，自动追踪评分，快速识别行情主线。',
   },
   {
-    color: '#8b5cf6',
+    color: 'var(--color-brand-ink)',
     icon: '🧪',
     title: '决策闭环回测',
     tag: '历史验证',
@@ -74,7 +76,7 @@ export function ProjectIntro() {
       <div className="text-center">
         <span
           className="inline-block rounded-full px-4 py-1.5 text-label font-bold tracking-wide"
-          style={{ color: BRAND, background: brandMix(12), border: `1px solid ${brandMix(32)}` }}
+          style={{ color: BRAND_INK, background: brandMix(12), border: `1px solid ${brandMix(32)}` }}
         >
           ✨ A股事件驱动 · 决策闭环
         </span>
@@ -85,7 +87,7 @@ export function ProjectIntro() {
         className="mx-auto max-w-[880px] text-center font-extrabold text-sf-ink"
         style={{ fontSize: 'clamp(1.6rem, 3.2vw, 2.1rem)', lineHeight: 1.32, margin: '.1rem auto .7rem' }}
       >
-        看了一堆分析，最后还是<span style={{ color: BRAND }}>凭感觉</span>下单
+        看了一堆分析，最后还是<span style={{ color: BRAND_INK }}>凭感觉</span>下单
       </h1>
       <p className="mx-auto max-w-[640px] text-center text-body text-sf-ink-2" style={{ lineHeight: 1.75, margin: '0 auto 1.6rem' }}>
         赚了说不清为什么，亏了重复踩同一个坑 —— 几年下来，投资经验始终没真正积累。
@@ -123,7 +125,7 @@ export function ProjectIntro() {
 
       <p className="mx-auto max-w-[840px] text-center text-body text-sf-ink" style={{ lineHeight: 1.85, margin: '0 auto 1.6rem' }}>
         ✨ 问题不在信息不够，而在你的
-        <span style={{ color: BRAND, fontWeight: 700 }}>判断从没被记录、验证</span>过。
+        <span style={{ color: BRAND_INK, fontWeight: 700 }}>判断从没被记录、验证</span>过。
         StockSignal 把<b>情绪 → 事件 → 仓位 → 复盘</b>每一步都记录下来，用回测验证，让经验真正复利。
       </p>
 

@@ -166,7 +166,7 @@ export function Screener() {
           />
           <button
             type="submit"
-            className="rounded-tile bg-sf-accent text-sf-ink px-4 py-2 text-body"
+            className="rounded-tile bg-[var(--color-btn-bg)] text-[var(--color-btn-ink)] px-4 py-2 text-body"
           >
             解析
           </button>
