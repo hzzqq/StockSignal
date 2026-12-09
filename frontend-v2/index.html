@@ -34,9 +34,33 @@
         } catch (e) {}
       })();
     </script>
+    <style>
+      /* 首屏引导占位（React 挂载时 createRoot 会清空 #root 内旧内容）：
+         在 JS 解析、会话恢复（/auth/refresh）期间就给出可见反馈，避免白屏；
+         颜色走 light-dark() 跟随上面同步脚本写入的 color-scheme。 */
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+      #boot-splash {
+        position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+        background: #0b0d12; background: light-dark(#f8fafc, #0b0d12);
+        color: #94a3b8; color: light-dark(#64748b, #94a3b8);
+        font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: .02em;
+      }
+      #boot-splash .boot-spinner {
+        width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent;
+        border-radius: 50%; animation: boot-spin .8s linear infinite;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-splash" role="status" aria-live="polite" aria-label="页面加载中">
+        <span style="display:flex;align-items:center;gap:10px">
+          <span class="boot-spinner" aria-hidden="true"></span>
+          <span>StockSignal 加载中…</span>
+        </span>
+      </div>
+    </div>
+    <noscript>StockSignal 需要启用 JavaScript 才能运行。</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

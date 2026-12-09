@@ -3,6 +3,7 @@ import { appRoute, legacyRoute, loginRoute, rootRoute } from './routes/base'
 import { marketRoutes } from './routes/market'
 import { stockRoutes } from './routes/stock'
 import { opsRoutes } from './routes/ops'
+import { RouteError, RoutePending } from './RouteFallbacks'
 
 /**
  * 路由装配（P2-6：2026-12-04 按域拆出）。
@@ -74,6 +75,12 @@ export const router = createRouter({
    * 不触发数据查询），点击时 chunk 已就绪，切换更快。默认 50ms 延迟防误触。
    */
   defaultPreload: 'intent',
+  // 页面分包加载期间给出轻量加载态：150ms 内加载完不闪，超时才显示且至少停留 300ms。
+  defaultPendingComponent: RoutePending,
+  defaultPendingMs: 150,
+  defaultPendingMinMs: 300,
+  // 渲染/加载异常给出可操作的错误页（重试 / 刷新 / 回首页），替代默认极简报错。
+  defaultErrorComponent: RouteError,
 })
 
 // 类型安全路由注册（TanStack Router v1 标准）
