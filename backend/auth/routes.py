@@ -11,7 +11,7 @@ from ..extensions import db
 from ..utils.response import ok, fail
 from ..utils.errors import ValidationError, AuthError
 from ..utils.params import parse_int_param
-from ..utils.ratelimit import is_allowed, is_allowed_ip, backoff_seconds, make_key
+from ..utils.ratelimit import is_allowed, is_allowed_ip, is_allowed_refresh, backoff_seconds, make_key
 from ..models import OperationLog, User
 from .service import (
     authenticate,
@@ -191,15 +191,18 @@ def refresh():
 
     与 login 的分工：login 认密码、落审计；refresh 只凭「仍在滑动窗口内的
     合法凭证」续期，不落 OperationLog（每次续期都审计会刷爆日志表，续期
-    频率与限流共同约束滥用）。限流与 login 同源（同 IP+身份 60s/5 次）。
+    频率与限流共同约束滥用）。refresh 用独立限流桶（同 IP+身份 60s/30 次），
+    不与登录密码桶共享，避免多标签页续期被误杀。
     成功时轮换 refresh Cookie，把窗口从本次续期重新起算。
     """
     token, from_cookie = _read_refresh_token()
     if not token:
         raise AuthError("缺少登录凭证", code="missing_token")
     payload = refresh_payload(token, require_refresh_typ=from_cookie)
-    # 限流在资格校验之后：伪造 token 活不到这一步，不会污染限流计数
-    if not is_allowed(make_key(request.remote_addr or "", payload.get("sub") or "")):
+    # 限流在资格校验之后：伪造 token 活不到这一步，不会污染限流计数。
+    # refresh 用独立桶（默认 30 次/60s）：它只凭已签发凭证续期，不与登录密码桶共享，
+    # 否则多标签页/频繁刷新超过 5 次/60s 就会把用户踢回登录页。
+    if not is_allowed_refresh(make_key(request.remote_addr or "", payload.get("sub") or "")):
         return fail(
             message="请求过于频繁，请稍后再试",
             code="rate_limited",

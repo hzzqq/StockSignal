@@ -32,13 +32,14 @@ for _p in (PROJECT_ROOT, BACKEND_DIR):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import jwt as pyjwt                          # noqa: E402
-import pytest                                # noqa: E402
+import jwt as pyjwt  # noqa: E402
+import pytest  # noqa: E402
 
-from backend.app import create_app           # noqa: E402
-from backend.config import Config            # noqa: E402
-from backend.extensions import db            # noqa: E402
-from backend.models import User              # noqa: E402
+from backend.app import create_app  # noqa: E402
+from backend.config import Config  # noqa: E402
+from backend.extensions import db  # noqa: E402
+from backend.models import User  # noqa: E402
+from backend.utils.ratelimit import reset_rate_limit  # noqa: E402
 
 
 @pytest.fixture
@@ -172,18 +173,20 @@ class TestRefreshEndpoint:
         assert resp.status_code == 401
 
     def test_refresh_rate_limited(self, tmp_path):
-        """refresh 与 login 共享限流桶（同 IP+身份 60s/N 次），防窗口端点被爆破。
+        """refresh 使用独立桶（RATE_LIMIT_REFRESH_MAX），超限仍返回 429。
 
-        RATE_LIMIT_MAX=2 时：login 消耗第 1 次，第 1 次 refresh 是第 2 次（放行），
-        第 2 次 refresh 超限 → 429。
+        默认 30 次/60s 防凭证滥用；这里调到 1 次验证限流生效，且不依赖
+        login 是否消耗过额度。
         """
         class _RLConfig(Config):
             SQLALCHEMY_DATABASE_URI = f"sqlite:///{tmp_path / 'rl.db'}"
             TESTING = True
             RATE_LIMIT_ENABLED = True
-            RATE_LIMIT_MAX = 2
+            RATE_LIMIT_MAX = 5
+            RATE_LIMIT_REFRESH_MAX = 1
             RATE_LIMIT_WINDOW = 60
 
+        reset_rate_limit()
         application = create_app(_RLConfig)
         with application.app_context():
             db.create_all()
@@ -196,7 +199,37 @@ class TestRefreshEndpoint:
                      json={"username": "carol", "password": "Pass@123"}
                      ).get_json()["data"]["token"]
         seen = []
-        for i in range(2):
+        for _i in range(2):
             seen.append(c.post("/api/auth/refresh",
                                headers={"Authorization": f"Bearer {old}"}).status_code)
-        assert seen == [200, 429], f"login 占 1 次额度后：refresh 首次放行、次次 429，实际 {seen}"
+        assert seen == [200, 429], f"refresh 独立桶 1 次额度：首放行、次 429，实际 {seen}"
+        reset_rate_limit()
+
+    def test_refresh_not_blocked_by_login_bucket(self, tmp_path):
+        """登录桶打满不影响 refresh：多标签页/频繁刷新不会被踢回登录页（2026-12-09 修复）。"""
+        class _RLConfig(Config):
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{tmp_path / 'ind.db'}"
+            TESTING = True
+            RATE_LIMIT_ENABLED = True
+            RATE_LIMIT_MAX = 1
+            RATE_LIMIT_REFRESH_MAX = 5
+            RATE_LIMIT_WINDOW = 60
+
+        reset_rate_limit()
+        application = create_app(_RLConfig)
+        with application.app_context():
+            db.create_all()
+            u = User(username="dave", role="user")
+            u.set_password("Pass@123")
+            db.session.add(u)
+            db.session.commit()
+        c = application.test_client()
+        old = c.post("/api/auth/login",
+                     json={"username": "dave", "password": "Pass@123"}
+                     ).get_json()["data"]["token"]
+        # 登录桶额度已用 1/1；refresh 走独立桶，连续 3 次都应放行
+        statuses = [c.post("/api/auth/refresh",
+                           headers={"Authorization": f"Bearer {old}"}).status_code
+                    for _ in range(3)]
+        assert statuses == [200, 200, 200], statuses
+        reset_rate_limit()

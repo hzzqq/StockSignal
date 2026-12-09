@@ -133,4 +133,5 @@ class Config:
     RATE_LIMIT_ENABLED = os.environ.get("STOCKSIGNAL_RATE_LIMIT_ENABLED", "1") != "0"
     RATE_LIMIT_MAX = _env_int("RATE_LIMIT_MAX", 5)        # 单 key 窗口内最大次数
     RATE_LIMIT_IP_MAX = _env_int("RATE_LIMIT_IP_MAX", 30)  # IP 全局桶窗口内最大次数（跨用户名）
+    RATE_LIMIT_REFRESH_MAX = _env_int("RATE_LIMIT_REFRESH_MAX", 30)  # refresh 独立桶（多标签页续期）
     RATE_LIMIT_WINDOW = _env_int("RATE_LIMIT_WINDOW", 60)  # 滑动窗口秒数

@@ -109,6 +109,30 @@ def test_ip_max_zero_does_not_lock_out(ctx):
         assert rl.is_allowed_ip("1.2.3.4") is True
 
 
+# ───────────── refresh 独立桶（多标签页续期不被登录桶误杀） ─────────────
+def test_refresh_bucket_independent_from_login(ctx):
+    """登录桶打满不影响 refresh 桶：多标签页/频繁刷新不会被踢下线。"""
+    flask.current_app.config["RATE_LIMIT_MAX"] = 1
+    flask.current_app.config["RATE_LIMIT_REFRESH_MAX"] = 5
+    key = "1.2.3.4|u"
+    assert rl.is_allowed(key) is True
+    assert rl.is_allowed(key) is False  # 登录桶已满
+    for _ in range(5):
+        assert rl.is_allowed_refresh(key) is True  # refresh 桶独立且额度更高
+    assert rl.is_allowed_refresh(key) is False
+
+
+def test_refresh_bucket_reset_and_degenerate(ctx):
+    flask.current_app.config["RATE_LIMIT_REFRESH_MAX"] = 1
+    assert rl.is_allowed_refresh("a|u") is True
+    assert rl.is_allowed_refresh("a|u") is False
+    rl.reset_rate_limit()
+    assert rl.is_allowed_refresh("a|u") is True
+    flask.current_app.config["RATE_LIMIT_REFRESH_MAX"] = 0
+    for _ in range(5):
+        assert rl.is_allowed_refresh("a|u") is True
+
+
 # ───────────── 渐进延迟 ─────────────
 def test_backoff_seconds_schedule(ctx):
     """前 2 次无延迟，之后 0.25s/次递增，上限 1.5s。"""

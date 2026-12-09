@@ -7,7 +7,9 @@ backend/utils/ratelimit.py
 - 仅用于 /api/auth/login、/api/auth/register 防爆破，纯后端、无外部依赖。
 - 两级计数：
   ① 用户名桶 key = f"{ip}|{username}"，默认 60s/5 次（不同用户互不叠加）；
-  ② IP 全局桶，默认 60s/30 次（跨用户名，兜住「同一 IP 轮换用户名」）。
+  ② IP 全局桶，默认 60s/30 次（跨用户名，兜住「同一 IP 轮换用户名」）；
+  ③ 刷新桶：/auth/refresh 独立计数（默认 60s/30 次），不与登录共享——
+     refresh 只认已签发凭证，共桶会让多标签页/频繁刷新被误杀。
 - 渐进延迟：同一用户名桶窗口内命中超过 2 次后，每次认证前多等 0.25s（上限
   1.5s），降低快速撞库速率；正常误输一两次无感。
 - 容量保护：唯一 key 过多时清理已过期/空的桶，避免内存无界增长。
@@ -31,6 +33,9 @@ from flask import current_app
 _store: Dict[str, Deque[float]] = {}  # noqa: UP006
 # IP 全局桶：ip -> 时间戳双端队列（跨用户名）
 _ip_store: Dict[str, Deque[float]] = {}  # noqa: UP006
+# 刷新桶：与登录/注册分离——refresh 只凭已签发凭证续期，不是密码爆破入口；
+# 与登录共桶会导致「多开标签页 / 频繁刷新超过 5 次/60s 就被踢回登录页」。
+_refresh_store: Dict[str, Deque[float]] = {}  # noqa: UP006
 # 多用户并发登录时，多个线程会同时读写 _store；用锁保护避免竞态（丢计数 / RuntimeError）
 _lock = threading.Lock()
 # 容量保护阈值：两级桶 key 总数超过该值时触发一次过期清理
@@ -55,6 +60,13 @@ def _ip_max() -> int:
         return 30
 
 
+def _refresh_max() -> int:
+    try:
+        return int(current_app.config.get("RATE_LIMIT_REFRESH_MAX", 30))
+    except (TypeError, ValueError):
+        return 30
+
+
 def _window() -> float:
     try:
         return float(current_app.config.get("RATE_LIMIT_WINDOW", 60))
@@ -69,9 +81,9 @@ def make_key(ip: str, username: str) -> str:
 
 def _prune_expired(now: float, win: float) -> None:
     """容量保护：清掉已过期/空的桶（调用方必须已持锁）。"""
-    if len(_store) + len(_ip_store) <= _PRUNE_THRESHOLD:
+    if len(_store) + len(_ip_store) + len(_refresh_store) <= _PRUNE_THRESHOLD:
         return
-    for table in (_store, _ip_store):
+    for table in (_store, _ip_store, _refresh_store):
         for k in [k for k, dq in table.items() if not dq or now - dq[-1] > win]:
             table.pop(k, None)
 
@@ -132,6 +144,23 @@ def is_allowed_ip(ip: str) -> bool:
         return _check_bucket(_ip_store, ip or "", _ip_max())
 
 
+def is_allowed_refresh(key: str) -> bool:
+    """刷新凭证独立桶放行判定（默认 30 次/60s，与登录/注册桶互不影响）。
+
+    背景（2026-12-09 移动端巡检实测）：refresh 与 login 共桶 5 次/60s 时，
+    快速开 6 个标签页就会把用户踢回登录页。refresh 只认已签发凭证，不承担
+    密码爆破防护，因此单独放宽；仍保留上限防凭证被滥用。
+    """
+    if not _enabled():
+        return True
+    if _refresh_max() <= 0:
+        return True
+    if _window() <= 0:
+        return True
+    with _lock:
+        return _check_bucket(_refresh_store, key, _refresh_max())
+
+
 def backoff_seconds(key: str) -> float:
     """渐进延迟（秒）：窗口内前 2 次为 0，之后每多 1 次 +0.25s，上限 1.5s。
 
@@ -155,6 +184,7 @@ def reset_rate_limit() -> None:
     with _lock:
         _store.clear()
         _ip_store.clear()
+        _refresh_store.clear()
 
 
 def get_hit_count(key: str) -> int:
