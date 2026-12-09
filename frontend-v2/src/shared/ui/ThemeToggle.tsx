@@ -10,26 +10,40 @@ const OPTIONS: { value: ThemePref; label: string }[] = [
 
 export function ThemeToggle() {
   const { pref, setPref } = useTheme()
+  const current = OPTIONS.find((o) => o.value === pref)?.label ?? '深色'
+  const next: ThemePref = pref === 'dark' ? 'light' : pref === 'light' ? 'system' : 'dark'
   return (
-    <div role="radiogroup" aria-label="主题" className="flex items-center gap-1">
-      {OPTIONS.map((o) => {
-        const active = pref === o.value
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => setPref(o.value)}
-            className={[
-              'px-2 py-1 rounded-tile text-label bg-sf-surface-2 border transition-colors',
-              active ? 'text-sf-ink border-sf-line-strong' : 'text-sf-ink-2 border-sf-line',
-            ].join(' ')}
-          >
-            {o.label}
-          </button>
-        )
-      })}
-    </div>
+    <>
+      {/* 窄屏（<768px）：三枚文字按钮会把顶栏挤成多行，收成单按钮循环切换。 */}
+      <button
+        type="button"
+        aria-label={`切换主题（当前：${current}）`}
+        title={`当前主题：${current}`}
+        onClick={() => setPref(next)}
+        className="rounded-tile border border-sf-line bg-sf-surface-2 px-2 py-1 text-label text-sf-ink-2 transition-colors hover:text-sf-ink md:hidden"
+      >
+        {current}
+      </button>
+      <div role="radiogroup" aria-label="主题" className="hidden items-center gap-1 md:flex">
+        {OPTIONS.map((o) => {
+          const active = pref === o.value
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => setPref(o.value)}
+              className={[
+                'px-2 py-1 rounded-tile text-label bg-sf-surface-2 border transition-colors',
+                active ? 'text-sf-ink border-sf-line-strong' : 'text-sf-ink-2 border-sf-line',
+              ].join(' ')}
+            >
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+    </>
   )
 }

@@ -282,8 +282,8 @@ export function AppShell() {
           >
             跳到主内容
           </a>
-          <span className="text-label text-sf-ink-3">决策中枢 · 只读视图</span>
-          <div className="flex items-center gap-3">
+          <span className="hidden text-label text-sf-ink-3 md:inline">决策中枢 · 只读视图</span>
+          <div className="flex min-w-0 items-center gap-2 md:gap-3">
             <SearchCluster />
             <MobileSearch />
             <XingchenRunningBadge />

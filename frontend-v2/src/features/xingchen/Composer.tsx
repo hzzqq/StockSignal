@@ -50,9 +50,14 @@ export function Composer({
 
   return (
     <div className="rounded-card border border-sf-line bg-sf-surface p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
+      {/* 窄屏纵向排：样式选择器换行后不再挤压右侧模式按钮（此前被压成竖排文字）。 */}
+      <div className="mb-2 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <StyleSelector value={style} onChange={onStyleChange} />
-        <div role="group" aria-label="回答模式" className="flex items-center gap-1">
+        <div
+          role="group"
+          aria-label="回答模式"
+          className="flex items-center gap-1 self-end md:self-auto"
+        >
           <button
             type="button"
             aria-label="快速咨询模式"
@@ -83,7 +88,7 @@ export function Composer({
           <button
             type="button"
             onClick={onStop}
-            className="rounded-tile border border-sf-line bg-sf-surface-2 px-2.5 py-1 text-label text-sf-ink-2 hover:border-sf-danger hover:text-sf-danger"
+            className="self-end rounded-tile border border-sf-line bg-sf-surface-2 px-2.5 py-1 text-label text-sf-ink-2 hover:border-sf-danger hover:text-sf-danger md:self-auto"
           >
             ⏹ 停止生成
           </button>

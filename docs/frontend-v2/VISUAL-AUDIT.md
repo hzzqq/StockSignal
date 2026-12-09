@@ -538,3 +538,13 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
 - **结果**：**152/152 成功**，失败 0，退出码 0；`summary` = `{"total":152,"ok":152,"failed":0,"all_checks_pass":true,"cross_theme_evaluated":true}`。
 - **重点覆盖**：`/stock/research?view=deep&code=600519` 深链（W4-C 真实深度内容）双主题 PASS；同步技术快照 + 异步深度分析 CTA 正常渲染；全站两主题表面色不同、A 股 4 个价格变量两主题恒等。
 - **边界**：MSW 演示数据、单视口、非真人可用性测试；异步任务提交/轮询/失败态由 `DeepView.test.tsx` 与 `backend/tests/test_analysis_task_payload.py` 覆盖（截图不触发真实任务）。
+
+
+---
+
+## 第十一次实跑 · 移动端 390px 全路由巡检（2026-12-09）
+
+- **方式**：Playwright（Chromium headless）视口 **390×844**、deviceScaleFactor=2、真登录；为避免 refresh 限流干扰，使用独立后端 5051（独立 SQLite、`STOCKSIGNAL_RATE_LIMIT_ENABLED=0`）+ 独立 dev 5182，结束后全部释放。
+- **结果**：**69/69 路由通过**——`documentElement.scrollWidth == innerWidth`（零横向溢出）、零未捕获 JS 错误、无页面被踢回 /login；关键 8 页（dashboard/decision/watch/market-strength/earnings-calendar/portfolio/xingchen/login）截图抽检。
+- **发现并修复**：① 顶栏在 390px 三枚主题按钮与副标题挤成多行 → 副标题 `<md` 隐藏、主题改窄屏单按钮循环（桌面仍三态 radiogroup）；② 星辰 AI 两栏未堆叠，`w-64` 左栏把聊天区压到几十像素、右侧被裁切 → 窄屏 `flex-col`（列表限高 38vh 可滚动），桌面维持两栏；③ Composer 的「快速/深度研究」被样式选择器挤压成竖排 → 窄屏纵向排；④ 会话操作行（MD/JSON/🗑）仅 hover 显示，触屏不可发现 → 窄屏常显，触控目标提到 ≥28px。
+- **边界**：headless 单视口（未覆盖 320/414/平板）、非真人触控手势测试、真实网络抖动与字体/系统渲染差异不在覆盖内；数值型断言只证明「无横向溢出 / 无 JS 异常」，不等于审美验收。

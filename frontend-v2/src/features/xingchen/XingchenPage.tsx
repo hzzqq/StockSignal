@@ -88,11 +88,14 @@ export function XingchenPage() {
           <span role="alert" className="text-label text-sf-danger">{clearError.msg}</span>
         )}
       </div>
-      <div className="flex min-h-0 flex-1">
-        <div className="w-64 shrink-0 border-r border-sf-line bg-sf-surface">
+      {/* 窄屏纵向堆叠：会话列表在上（限高可滚动），聊天区占满剩余高度；
+          桌面端恢复「左列表 + 右聊天」两栏。此前窄屏仍按 w-64 固定左栏，
+          聊天区只剩几十像素，空态引导被挤成竖排且右侧被裁切。 */}
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className="max-h-[38vh] w-full shrink-0 overflow-y-auto border-b border-sf-line bg-sf-surface md:max-h-none md:w-64 md:overflow-visible md:border-b-0 md:border-r">
           <ConversationSidebar />
         </div>
-        <div className="min-w-0 min-h-0 flex-1">
+        <div className="min-h-0 min-w-0 flex-1">
           <ChatPanel
             messages={messages}
             model={model}

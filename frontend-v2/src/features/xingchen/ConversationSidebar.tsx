@@ -137,23 +137,24 @@ export function ConversationSidebar() {
             onClick={() => beginEdit(s)}
             aria-label="重命名对话"
             title="重命名"
-            className="shrink-0 rounded px-1 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
+            className="inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded px-1 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
           >
             ✎
           </button>
         </div>
-        <div className="mt-1 flex items-center gap-1 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 group-focus-within:opacity-100">
+        {/* 窄屏没有 hover：操作行常显，避免导出/删除在触屏上不可发现；桌面仍悬停显隐。 */}
+        <div className="mt-1 flex items-center gap-1 opacity-100 transition md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 md:group-focus-within:opacity-100">
           <button
             type="button"
             onClick={() => exportSession(id, 'markdown')}
-            className="rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
+            className="inline-flex min-h-7 items-center rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
           >
             MD
           </button>
           <button
             type="button"
             onClick={() => exportSession(id, 'json')}
-            className="rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
+            className="inline-flex min-h-7 items-center rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-ink-3 hover:border-sf-accent hover:text-sf-accent"
           >
             JSON
           </button>
@@ -186,7 +187,7 @@ export function ConversationSidebar() {
               type="button"
               onClick={() => setConfirmingDeleteId(id)}
               aria-label="删除对话"
-              className="ml-auto rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-warn hover:border-sf-warn"
+              className="ml-auto inline-flex min-h-7 min-w-7 items-center justify-center rounded border border-sf-line px-1.5 py-0.5 text-xs text-sf-warn hover:border-sf-warn"
             >
               🗑
             </button>
@@ -211,7 +212,7 @@ export function ConversationSidebar() {
           type="button"
           onClick={() => createSession('新对话')}
           aria-label="新建对话"
-          className="rounded-md border border-sf-line px-2 py-1 text-sm text-sf-ink-2 hover:border-sf-accent hover:text-sf-accent"
+          className="min-h-8 rounded-md border border-sf-line px-2 py-1 text-sm text-sf-ink-2 hover:border-sf-accent hover:text-sf-accent"
         >
           ＋ 新对话
         </button>
