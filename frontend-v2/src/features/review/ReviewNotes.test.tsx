@@ -140,6 +140,16 @@ describe('ReviewNotes · 复盘图片上传（51 晨报 parity）', () => {
     expect(mockedUpload).not.toHaveBeenCalled()
   })
 
+  it('图片 file input 不进 Tab 序列（sr-only 控件不可见，键盘入口是下方按钮）', () => {
+    renderWithClient(<ReviewNotes />)
+    const input = screen.getByLabelText('选择复盘图片') as HTMLInputElement
+    // tabIndex=-1：不影响 change/上传逻辑，只是不再吃 Tab 位
+    expect(input.tabIndex).toBe(-1)
+    const clickSpy = vi.spyOn(input, 'click').mockImplementation(() => {})
+    fireEvent.click(screen.getByText(/点击或拖拽图片到此处/))
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('非白名单扩展名（.txt）→ 前置拦截显「图片不合规」，不发上传请求', () => {
     renderWithClient(<ReviewNotes />)
     pickFile(new File([new Uint8Array([1])], 'note.txt', { type: 'text/plain' }))

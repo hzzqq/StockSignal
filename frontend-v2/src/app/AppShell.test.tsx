@@ -52,6 +52,19 @@ describe('AppShell 焦点可达性（F3 批次）', () => {
     expect(skip.className).toContain('focus:not-sr-only')
   })
 
+  it('skip link 排在侧栏之前（首个 Tab 停点，否则要先 Tab 过整条导航）', () => {
+    const { container } = renderShell()
+    const skip = screen.getByText('跳到主内容')
+    const aside = container.querySelector('aside')
+    expect(aside).toBeTruthy()
+    // DOCUMENT_POSITION_FOLLOWING：aside 在 skip link 之后 → skip 是外壳里第一个可聚焦元素
+    const pos = skip.compareDocumentPosition(aside as Node)
+    expect(pos & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // 同一容器内第一个交互元素也应是它（不含 <main> 的 tabIndex=-1）
+    const focusables = container.querySelectorAll('a[href], button, input, select, textarea')
+    expect(focusables[0]).toBe(skip)
+  })
+
   it('pathname 变化后焦点移入 main；首次挂载不抢焦点', () => {
     const { rerender } = renderShell()
     const main = document.querySelector('main')

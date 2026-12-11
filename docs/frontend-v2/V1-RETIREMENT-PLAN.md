@@ -7,7 +7,7 @@
 > **2026-12-06 口径复核**：下文正文里的测试数（672 passed / 98 文件）与四档
 > （65 native + 9 v1-pinned）是 2026-11-13 生成时的历史快照，不再作为当前值。
 > 当前实测以 `docs/frontend-v2/METRICS.md` 为准：四档 **74 native + 0 data + 0 v1-only + 0 v1-pinned = 74**；
-> vitest **1559 passed / 2 skipped（199 文件）**；主包 119.92 kB / gzip 40.31 kB。
+> vitest **1562 passed / 2 skipped（199 文件）**；主包 119.92 kB / gzip 40.31 kB。
 > 2026-12-06 老板明确授权后，43/44 真实交易已迁入 v2；正文的退役结论（v1 保留只读兜底）不变，仅数字与红线口径更新。
 
 ---
@@ -19,7 +19,7 @@
 | v1 能否整体下线 | ❌ **不能**（保留为独立只读兜底；43/44 真实交易已迁入 v2，但 v1 仍可独立运行） | `v2Mapping.ts` 74 native；`V2-STATUS-PLAN.md` 2026-12-06 授权记录 |
 | v2 覆盖 | ✅ **74 native + 0 data + 0 v1-only + 0 v1-pinned = 74** | `statusCounts()` 实时统计，非写死 |
 | v2 生产构建 | ✅ `vite build` EXIT 0；主包 119.92 kB / gzip 40.31 kB；ECharts 681.05 kB 已路由级懒加载（不进首屏） | 2026-12-09 构建实测 |
-| v2 测试 | ✅ `tsc --noEmit` 0 错；`vitest run` **1559 passed / 2 skipped（199 文件）** | 2026-12-09 实测 |
+| v2 测试 | ✅ `tsc --noEmit` 0 错；`vitest run` **1562 passed / 2 skipped（199 文件）** | 2026-12-09 实测 |
 | 真实交易安全边界 | ✅ v2 已接入真实下单，但默认模拟；实盘需显式开启 + 前端二次确认，后端 `execute_order` 强制风控并写流水 | `RealTrading.tsx` / `CondOrders.tsx`；`backend/api/order_routes.py` |
 | 技术栈红线 | ✅ 禁新增 Streamlit 页；新 UI 一律 v2/React | `MEMORY.md` 技术栈红线 |
 
@@ -124,6 +124,6 @@
 
 ## 8. 对外叙事建议（简历 / 答辩，诚实版）
 
-> 主导 A 股事件驱动投资分析平台的前端重构：将单体 Streamlit 应用迁移到 React 19 + Vite 8 + Tailwind 4 + TanStack Router/Query 生产级 SPA；完成 74 个功能页的等价落地（含经授权迁入的真实交易页，默认模拟、实盘显式开启 + 二次确认 + 后端风控），组件级测试 1559 例零缺陷、生产构建 <1s（主包 gzip 40.31 kB）；制定 v1 退役共存策略，以安全边界隔离真实资金能力，双前端互为兜底。
+> 主导 A 股事件驱动投资分析平台的前端重构：将单体 Streamlit 应用迁移到 React 19 + Vite 8 + Tailwind 4 + TanStack Router/Query 生产级 SPA；完成 74 个功能页的等价落地（含经授权迁入的真实交易页，默认模拟、实盘显式开启 + 二次确认 + 后端风控），组件级测试 1562 例零缺陷、生产构建 <1s（主包 gzip 40.31 kB）；制定 v1 退役共存策略，以安全边界隔离真实资金能力，双前端互为兜底。
 
 （叙事严格对应本仓可验证事实，无夸大。）

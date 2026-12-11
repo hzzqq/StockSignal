@@ -207,6 +207,15 @@ export function AppShell() {
 
   return (
     <div className="h-screen flex bg-sf-bg text-sf-ink">
+      {/* Skip link 必须是整个外壳里第一个可聚焦元素：原先放在 <header> 内，DOM 顺序
+          排在 <aside> 之后，键盘用户得先 Tab 过整条侧栏（约 22 个停点）才能碰到它，
+          等于失效（2026-12-11 键盘巡检实测）。仅键盘聚焦时可见。 */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-sf-surface-2 focus:px-2 focus:py-1 focus:text-sf-ink"
+      >
+        跳到主内容
+      </a>
       <aside className="app-sidebar w-14 md:w-56 shrink-0 flex flex-col border-r border-sf-line p-3 space-y-4 overflow-y-auto">
         <div className="px-2 py-2 text-title font-semibold text-sf-ink whitespace-nowrap">
           <span className="md:hidden">S2</span>
@@ -275,13 +284,6 @@ export function AppShell() {
 
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <header className="app-header h-12 shrink-0 border-b border-sf-line flex items-center justify-between px-4 md:px-6">
-          {/* Skip link：仅键盘聚焦时可见，跳过侧栏导航直达主内容（F3 批次）。 */}
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-sf-surface-2 focus:px-2 focus:py-1 focus:text-sf-ink"
-          >
-            跳到主内容
-          </a>
           <span className="hidden whitespace-nowrap text-label text-sf-ink-3 lg:inline">决策中枢 · 只读视图</span>
           <div className="flex min-w-0 items-center gap-2 md:gap-3">
             <SearchCluster />

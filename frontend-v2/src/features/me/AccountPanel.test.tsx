@@ -150,4 +150,17 @@ describe('AccountPanel · 账户面板（演示态 MSW 真测）', () => {
     renderView()
     expect(await screen.findByText('Token 服务不可用', {}, FIND)).toBeTruthy()
   })
+
+  it('头像 file input 不进 Tab 序列（sr-only 控件不可见，键盘焦点交给可见按钮）', async () => {
+    renderView()
+    await waitMeReady()
+    const input = screen.getByLabelText('头像文件') as HTMLInputElement
+    // tabIndex=-1：程序可聚焦、点击可用，但不占 Tab 位
+    expect(input.tabIndex).toBe(-1)
+    expect(input.type).toBe('file')
+    // 可见按钮仍是真正的键盘入口，点击后打开系统文件选择框
+    const clickSpy = vi.spyOn(input, 'click').mockImplementation(() => {})
+    fireEvent.click(screen.getByText('点击选择头像图片'))
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+  })
 })

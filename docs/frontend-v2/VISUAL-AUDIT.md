@@ -10,6 +10,7 @@
   第五次 **146/146**（全路由双主题 + Zen 回归，2026-12-06）；第六次 **4/4**（32/99 双主题冒烟，2026-12-06，见文末）。
   三次都是已发生的真实目检记录，不是持续守护。
 - **最新结论（2026-12-09，第十五/十六次实跑）**：亮色 / 暗色两主题各 **1024×768 + 414×896 × 69 路由**（真登录、独立后端 5051 + dev 5182）自动巡检，两主题**文本对比度不达标均为 0**、横向溢出 0、零未捕获 JS；暗色专项（修复前 8 路由 18 条、复扫 0）见文末「第十六次实跑」，亮色（修复前 517 条、复扫 0）见「第十五次实跑」。
+- **最新结论（2026-12-11，第十七次实跑 · 键盘）**：全 **69 路由 × Tab 遍历 + 模态焦点陷阱**实测，**无「焦点落到不可交互元素」**；真缺陷 3 处（两处 `sr-only` file input 占 Tab 位、skip link DOM 顺序排在侧栏之后）已修并补 3 个守卫，复检 0 发现。详见文末「第十七次实跑」。
 - 下文「结论」与首次 14/14 表格是 2026-11-07 的历史目检记录，**保留原文但不再代表当前全量范围**；当前口径以本节与文末各次实跑为准。
 
 ## 结论
@@ -610,3 +611,21 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
 - **修复**：①6 处 `bg-sf-accent text-white` 改主按钮令牌对（暗 `#4f46e5` + 白字 6.29:1）；②`--color-brand-ink` 暗色值从 `brand-1` 改为 `#9aa6e8`（深色面上 5.5~6.9:1，亮色仍 `#4553c0`）；③`HeadValue` 徽章底色统一 `color-mix(… 78%, black)`（暗色红底白字 4.8:1，品牌渐变徽章同步压深）。
 - **结果（复扫）**：**1024 / 414 各 69/69，`ROUTES_WITH_CONTRAST_FAIL=0`，横向溢出 0、零未捕获 JS**；同步重跑亮色第十五次口径确认**两主题均 0 不达标**，无主题回退。
 - **边界**：与亮色扫描一致——headless 自动对比度≠真人审美，渐变/图片底/阴影仍跳过；canvas 文字走 `CHART`↔`CHART_LIGHT` 映射，不在 DOM 扫描内。
+
+---
+
+## 第十七次实跑 · 全站键盘可访问性（Tab 可达 / 焦点可见 / 模态焦点陷阱，2026-12-11）
+
+- **方式**：Playwright（Chromium headless）1440×900，真登录 demo，**常驻后端 5050 + dev 5182**（验后释放）。遍历 `scripts/shoot_frontend_v2.py::ROUTES` 全 **69 路由**，每页按 Tab 14 次，逐停点采样 `document.activeElement`：标签 / 可交互判定 / 盒尺寸与视口相交 / `:focus`、`:focus-visible` 命中 / outline 与 box-shadow 计算值。模态用 `/morning` 指数卡打开 `KLineModal`（`role=dialog` + `aria-modal`），Tab 20 次判逃逸，再按 Esc 验关闭。
+- **判据**：①焦点须落在 `a/button/input/select/textarea/summary`、带 `tabindex` 或可编辑元素；②聚焦元素须有尺寸且在视口内；③键盘焦点须有可见指示（全局 `:focus-visible` 2px 环或组件 ring）；④模态内 Tab 不得逃逸。
+- **结果（69/69 均有 Tab 停点，无「焦点落到不可交互元素」）**：
+  - 首轮报出的 6 处 `input[type=date]`「无焦点环」，定点实测全部是 **Chromium 原生日期控件的内部子字段**（宿主 `:focus` / `:focus-visible` 均为 false，UA 自绘段高亮）→ **非缺陷**；
+  - `overflow` 滚动容器（宽表 / 长文本 `pre`）被浏览器自动纳入 Tab 序列属 Chromium 无障碍特性 → **非缺陷**。
+- **真缺陷 3 处（已修）**：
+  1. **`/me` 头像**与 **`/review-notes` 复盘图片**的 `sr-only` file input 占用 Tab 位 → 键盘焦点停在看不见的控件上。修：两处加 `tabIndex={-1}`，可见按钮仍是唯一键盘入口，`input.click()` 上传链路与业务逻辑不变。
+  2. **skip link 失效**：原先写在 `<header>` 内，DOM 顺序排在 `<aside>` 侧栏之后 —— 键盘用户要先 Tab 过整条侧栏（约 22 个停点）才能碰到「跳到主内容」。修：移到外壳根节点**第一个子元素**；实测聚焦时可见（96×33 @ 8,8）并带焦点环，Shift+Tab 可回溯到。
+- **复验**：`/portfolio` `/fund-flow` `/trading-account` `/macro-data` `/dragon-tiger` `/theme` `/strong` `/sector-rotation` `/watch` `/me` `/review-notes` **11 条定向复检全部 OK**（0 发现）；模态 Tab 20 次 **0 逃逸**（dialog 内唯一可聚焦项＝关闭按钮，刻意为之），Esc 关闭且焦点归还触发元素。
+- **守卫**：新增 3 例单测（skip link 的 DOM 顺序先于侧栏且是容器内首个可聚焦元素 / 两处 file input `tabIndex=-1` + 可见按钮仍触发 click）。**变异验证**：skip link 移回 `<header>` → 1 红；去掉 `tabIndex={-1}` → 2 红；还原后 24 例全绿（`vitest` 全量 1562 passed / 2 skipped）。
+- **边界**：未接读屏（NVDA / VoiceOver），未测 Safari / Firefox；Chromium 下「路由切换后焦点移入 `<main>`」（F3 批次设计）会让首屏 Tab 直接进内容区，因此 skip link 主要服务 Shift+Tab 回溯与无跳转直载两种场景，而非每次加载的首个停点。
+- **方法学提醒**：整页 `goto` 每页会触发一次 `/api/auth/refresh`，后端限流 30 次/60s；首轮 9 个路由因间隔过密（~1.5s/页）被限流踢回 `/login`，属巡检脚本伪影，加 2.5s 页间隔后复检全部正常。看板/巡检脚本复用同一账号时需注意此限流。
+

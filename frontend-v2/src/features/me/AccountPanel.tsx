@@ -201,12 +201,15 @@ export function AccountPanel() {
 
       <Card title="头像">
         <div className="space-y-2">
+          {/* sr-only 的 file input 若留在 Tab 序列里，键盘用户会停在「看不见」的元素上
+              （2026-12-11 键盘巡检实测）。可见按钮才是键盘入口，input 只做程序触发。 */}
           <input
             ref={avatarInputRef}
             aria-label="头像文件"
             type="file"
             accept="image/*"
             onChange={onAvatarFile}
+            tabIndex={-1}
             className="sr-only"
           />
           <Button

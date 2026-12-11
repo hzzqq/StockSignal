@@ -186,6 +186,8 @@ export function ReviewNotes() {
             <p className="text-xs text-sf-ink-2">
               插入图片（png/jpg/jpeg/gif/webp，≤5MB；成功后以 Markdown 链接追加进正文）
             </p>
+            {/* 同 /me 头像：sr-only input 不能占 Tab 位，否则键盘焦点落到不可见元素；
+                下方可见按钮是键盘入口。 */}
             <input
               ref={fileInputRef}
               type="file"
@@ -193,6 +195,7 @@ export function ReviewNotes() {
               accept="image/png,image/jpeg,image/gif,image/webp"
               disabled={uploadM.isPending}
               onChange={handleFileChange}
+              tabIndex={-1}
               className="sr-only"
             />
             <button
