@@ -90,6 +90,18 @@ describe('LimitUpReview 三态 + 诚实降级', () => {
     expect(screen.getAllByText('100.0').length).toBeGreaterThan(0)
   })
 
+  it('封单/成交额按「万」换算显示（元 /1e4），不把 120000 元显示成 120000 万', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<LimitUpReview />)
+    await expandCard('涨停池明细')
+    // fixture：茅台 seal=120000 元、amount=500000 元 → 12 万 / 50 万
+    expect(screen.getByText('12')).toBeTruthy()
+    expect(screen.getByText('50')).toBeTruthy()
+    // 未换算的原始值不得出现（单位误读 1 万倍）
+    expect(screen.queryByText('120000')).toBeNull()
+    expect(screen.queryByText('500000')).toBeNull()
+  })
+
   it('pool 不可用 → 诚实降级空态', async () => {
     mocked.mockResolvedValue(poolDownData)
     renderWithClient(<LimitUpReview />)

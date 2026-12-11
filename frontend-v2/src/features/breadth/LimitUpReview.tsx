@@ -1,10 +1,101 @@
 import { useState } from 'react'
 import { useLimitUpReview } from '@/lib/queries'
+import type { LeaderRow, LimitUpPool } from '@/api/schemas/read'
 import { Card } from '@/shared/ui/Card'
 import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
+import { DataTable, type DataTableColumn } from '@/shared/ui/DataTable'
 import { Loading, ErrorState } from '@/shared/ui/States'
 import { EmptyStateModern } from '@/shared/ui/EmptyStateModern'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
+
+type PoolRow = LimitUpPool['rows'][number]
+
+/** 涨停池明细列：板数 / 封单 / 成交额可排序（缺失排最后，不补 0）。 */
+const POOL_COLUMNS: DataTableColumn<PoolRow>[] = [
+  { key: 'name', title: '名称', render: (r) => <span className="text-sf-ink">{r.name}</span> },
+  { key: 'code', title: '代码', render: (r) => r.code },
+  { key: 'industry', title: '行业', render: (r) => r.industry },
+  {
+    key: 'boards',
+    title: '板数',
+    align: 'right',
+    render: (r) => <span className="text-sf-ink">{r.boards}</span>,
+    sortValue: (r) => r.boards,
+  },
+  {
+    key: 'seal',
+    title: '封单(万)',
+    align: 'right',
+    // 后端透传 akshare 原始值，单位为「元」；列标题是「万」→ 必须 /1e4，
+    // 否则 3.7 亿元会被显示成 371787780，读成 3.7 亿万元（2026-12-11 实测缺陷）。
+    render: (r) => (r.seal != null ? (r.seal / 1e4).toFixed(0) : '—'),
+    sortValue: (r) => r.seal ?? null,
+  },
+  {
+    key: 'amount',
+    title: '成交额(万)',
+    align: 'right',
+    render: (r) => (r.amount != null ? (r.amount / 1e4).toFixed(0) : '—'),
+    sortValue: (r) => r.amount ?? null,
+  },
+  { key: 'first_seal_band', title: '首次封板', render: (r) => r.first_seal_band },
+  {
+    key: 'broken',
+    title: '炸板',
+    align: 'center',
+    render: (r) => (r.broken ? '是' : '否'),
+  },
+]
+
+/** 龙头评分榜列：综合 / 高度 / 封单 / 板块 / 成交额可排序。 */
+const LEADER_COLUMNS: DataTableColumn<LeaderRow>[] = [
+  { key: 'name', title: '名称', render: (l) => <span className="text-sf-ink">{l.name}</span> },
+  { key: 'code', title: '代码', render: (l) => l.code },
+  {
+    key: 'boards',
+    title: '板数',
+    align: 'right',
+    render: (l) => <span className="text-sf-ink">{l.boards}</span>,
+    sortValue: (l) => l.boards,
+  },
+  {
+    key: 'score',
+    title: '综合',
+    align: 'right',
+    render: (l) => (
+      <span className="font-medium text-sf-ink">{l.score != null ? l.score.toFixed(1) : '—'}</span>
+    ),
+    sortValue: (l) => l.score ?? null,
+  },
+  {
+    key: 's_height',
+    title: '高度',
+    align: 'right',
+    render: (l) => (l.s_height != null ? l.s_height.toFixed(1) : '—'),
+    sortValue: (l) => l.s_height ?? null,
+  },
+  {
+    key: 's_seal',
+    title: '封单',
+    align: 'right',
+    render: (l) => (l.s_seal != null ? l.s_seal.toFixed(1) : '—'),
+    sortValue: (l) => l.s_seal ?? null,
+  },
+  {
+    key: 's_ind',
+    title: '板块',
+    align: 'right',
+    render: (l) => (l.s_ind != null ? l.s_ind.toFixed(1) : '—'),
+    sortValue: (l) => l.s_ind ?? null,
+  },
+  {
+    key: 's_amt',
+    title: '成交额',
+    align: 'right',
+    render: (l) => (l.s_amt != null ? l.s_amt.toFixed(1) : '—'),
+    sortValue: (l) => l.s_amt ?? null,
+  },
+]
 
 const DATE_RE = /^\d{8}$/
 
@@ -119,42 +210,13 @@ export function LimitUpReview() {
                 defaultOpen={false}
                 className="mt-3"
               >
-                <div className="overflow-x-auto">
-                  <table className="w-full text-body">
-                    <thead>
-                      <tr className="border-b border-sf-line text-left text-label font-medium text-sf-ink-3">
-                        <th className="py-2 pr-3">名称</th>
-                        <th className="py-2 pr-3">代码</th>
-                        <th className="py-2 pr-3">行业</th>
-                        <th className="py-2 pr-3 text-right">板数</th>
-                        <th className="py-2 pr-3 text-right">封单(万)</th>
-                        <th className="py-2 pr-3 text-right">成交额(万)</th>
-                        <th className="py-2 pr-3">首次封板</th>
-                        <th className="py-2 pr-3 text-center">炸板</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.pool.rows.map((r) => (
-                        <tr key={r.code} className="border-b border-sf-line/60 hover:bg-sf-surface-2">
-                          <td className="py-1.5 pr-3 text-sf-ink">{r.name}</td>
-                          <td className="py-1.5 pr-3 text-sf-ink-2">{r.code}</td>
-                          <td className="py-1.5 pr-3 text-sf-ink-2">{r.industry}</td>
-                          <td className="py-1.5 pr-3 text-right text-sf-ink tabular-nums">{r.boards}</td>
-                          <td className="py-1.5 pr-3 text-right text-sf-ink-2 tabular-nums">
-                            {r.seal != null ? r.seal.toFixed(0) : '—'}
-                          </td>
-                          <td className="py-1.5 pr-3 text-right text-sf-ink-2 tabular-nums">
-                            {r.amount != null ? r.amount.toFixed(0) : '—'}
-                          </td>
-                          <td className="py-1.5 pr-3 text-sf-ink-2">{r.first_seal_band}</td>
-                          <td className="py-1.5 pr-3 text-center text-sf-ink-2">
-                            {r.broken ? '是' : '否'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  columns={POOL_COLUMNS}
+                  rows={data.pool.rows}
+                  rowKey={(r) => r.code}
+                  bordered={false}
+                  pageSize={50}
+                />
               </CollapsibleCard>
 
               {/* 龙头评分榜：独立折叠卡，summary=榜单条数（真实可算） */}
@@ -164,46 +226,13 @@ export function LimitUpReview() {
                 defaultOpen={false}
                 className="mt-5"
               >
-                <div className="overflow-x-auto">
-                  <table className="w-full text-body">
-                    <thead>
-                      <tr className="border-b border-sf-line text-left text-label font-medium text-sf-ink-3">
-                        <th className="py-2 pr-3">名称</th>
-                        <th className="py-2 pr-3">代码</th>
-                        <th className="py-2 pr-3 text-right">板数</th>
-                        <th className="py-2 pr-3 text-right">综合</th>
-                        <th className="py-2 pr-3 text-right">高度</th>
-                        <th className="py-2 pr-3 text-right">封单</th>
-                        <th className="py-2 pr-3 text-right">板块</th>
-                        <th className="py-2 pr-3 text-right">成交额</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.pool.leaderboard.map((l) => (
-                        <tr key={l.code} className="border-b border-sf-line/60 hover:bg-sf-surface-2">
-                          <td className="py-1.5 pr-3 text-sf-ink">{l.name}</td>
-                          <td className="py-1.5 pr-3 text-sf-ink-2">{l.code}</td>
-                          <td className="py-1.5 pr-3 text-right text-sf-ink tabular-nums">{l.boards}</td>
-                          <td className="py-1.5 pr-3 text-right font-medium text-sf-ink tabular-nums">
-                            {l.score != null ? l.score.toFixed(1) : '—'}
-                          </td>
-                          <td className="py-1.5 pr-3 text-right text-sf-ink-2 tabular-nums">
-                            {l.s_height != null ? l.s_height.toFixed(1) : '—'}
-                          </td>
-                          <td className="py-1.5 pr-3 text-right text-sf-ink-2 tabular-nums">
-                            {l.s_seal != null ? l.s_seal.toFixed(1) : '—'}
-                          </td>
-                          <td className="py-1.5 pr-3 text-right text-sf-ink-2 tabular-nums">
-                            {l.s_ind != null ? l.s_ind.toFixed(1) : '—'}
-                          </td>
-                          <td className="py-1.5 pr-3 text-right text-sf-ink-2 tabular-nums">
-                            {l.s_amt != null ? l.s_amt.toFixed(1) : '—'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  columns={LEADER_COLUMNS}
+                  rows={data.pool.leaderboard}
+                  rowKey={(l) => l.code}
+                  bordered={false}
+                  pageSize={50}
+                />
               </CollapsibleCard>
 
               {data.pool.themes.length > 0 && (
