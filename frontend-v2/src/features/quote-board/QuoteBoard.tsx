@@ -263,6 +263,7 @@ export function QuoteBoard() {
                     rowKey={(s, i) => `${s.name}-${i}`}
                     defaultSort={{ key: 'chg_pct', dir: 'desc' }}
                     barColor={(s) => chgColor(s.chg_pct)}
+                    pageSize={30}
                     hint="点击表头在降序 / 升序间切换；缺失值恒排末尾、不补 0；红涨绿跌。"
                   />
                 </div>

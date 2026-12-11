@@ -79,3 +79,56 @@ describe('CollapsibleRankTable · 折叠 + 排名正逆排序', () => {
     expect(screen.getByText('本次没有可展示的条目。')).toBeTruthy()
   })
 })
+
+describe('CollapsibleRankTable · 分页（pageSize）', () => {
+  const many: Row[] = Array.from({ length: 7 }, (_, i) => ({
+    name: `行业${i}`,
+    chg: i,
+    net: i * 10,
+  }))
+  const manyProps = { ...props, rows: many, summaryCount: 3 }
+  const serials = (c: HTMLElement) =>
+    [...c.querySelectorAll('tbody tr')].map((tr) => tr.querySelectorAll('td')[0]?.textContent ?? '')
+
+  it('不传 pageSize 不分页（旧行为，全部行一次渲染且无分页条）', () => {
+    const { container } = render(<CollapsibleRankTable {...manyProps} />)
+    fireEvent.click(screen.getByRole('button', { name: /展开完整榜单/ }))
+    expect(container.querySelectorAll('tbody tr').length).toBe(7)
+    expect(screen.queryByRole('button', { name: '下一页' })).toBeNull()
+  })
+
+  it('pageSize=3 只渲染 3 行并显示页码，翻页边界正确', () => {
+    const { container } = render(<CollapsibleRankTable {...manyProps} pageSize={3} />)
+    fireEvent.click(screen.getByRole('button', { name: /展开完整榜单/ }))
+    expect(container.querySelectorAll('tbody tr').length).toBe(3)
+    expect(screen.getByText('共 7 项 · 第 1/3 页')).toBeTruthy()
+    const prev = screen.getByRole('button', { name: '上一页' }) as HTMLButtonElement
+    const next = screen.getByRole('button', { name: '下一页' }) as HTMLButtonElement
+    expect(prev.disabled).toBe(true)
+    expect(next.disabled).toBe(false)
+
+    fireEvent.click(next)
+    expect(screen.getByText('共 7 项 · 第 2/3 页')).toBeTruthy()
+    fireEvent.click(next)
+    expect(screen.getByText('共 7 项 · 第 3/3 页')).toBeTruthy()
+    expect((screen.getByRole('button', { name: '下一页' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(container.querySelectorAll('tbody tr').length).toBe(1)
+  })
+
+  it('行序号跨页连续（全局序号，不按页重置）', () => {
+    const { container } = render(<CollapsibleRankTable {...manyProps} pageSize={3} />)
+    fireEvent.click(screen.getByRole('button', { name: /展开完整榜单/ }))
+    expect(serials(container)).toEqual(['1', '2', '3'])
+    fireEvent.click(screen.getByRole('button', { name: '下一页' }))
+    expect(serials(container)).toEqual(['4', '5', '6'])
+  })
+
+  it('排序切换后自动回到第 1 页（避免停在空页）', () => {
+    render(<CollapsibleRankTable {...manyProps} pageSize={3} />)
+    fireEvent.click(screen.getByRole('button', { name: /展开完整榜单/ }))
+    fireEvent.click(screen.getByRole('button', { name: '下一页' }))
+    expect(screen.getByText('共 7 项 · 第 2/3 页')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /按涨跌幅%排序/ }))
+    expect(screen.getByText('共 7 项 · 第 1/3 页')).toBeTruthy()
+  })
+})

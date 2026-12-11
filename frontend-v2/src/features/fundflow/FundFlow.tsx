@@ -220,6 +220,7 @@ function IndustryBlock({ rows, available }: { rows: FundFlowIndustryRow[]; avail
           rowKey={(r, i) => `${r.industry}-${i}`}
           defaultSort={{ key: 'net', dir: 'desc' }}
           barColor={(r) => (typeof r.net === 'number' ? flowColor(r.net) : undefined)}
+          pageSize={30}
           hint="点击表头在降序 / 升序间切换；缺失值恒排末尾、不补 0；净额红涨绿跌。"
         />
       </div>

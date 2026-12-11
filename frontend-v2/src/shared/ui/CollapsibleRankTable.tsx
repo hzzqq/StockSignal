@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { ariaSort, nextSortState, sortRankRows, type SortDir, type SortState } from '@/lib/rankSort'
+import { Button } from './Button'
 
 /**
  * 折叠式排行榜（截图 1 反馈：长榜单希望先折叠，展开后排名列可正/逆排序）。
@@ -34,6 +35,11 @@ export interface CollapsibleRankTableProps<T> {
   /** 迷你条颜色（A股红涨绿跌由调用方决定）；不给则用当前主题色 */
   barColor?: (row: T) => string | undefined
   initiallyOpen?: boolean
+  /**
+   * 展开后完整榜单的每页条数；不传 = 不分页（默认，保持旧行为）。
+   * 排序切换后自动回到第 1 页；行序号列始终是**全局序号**（跨页连续），不按页重置。
+   */
+  pageSize?: number
 }
 
 export function CollapsibleRankTable<T>({
@@ -46,11 +52,13 @@ export function CollapsibleRankTable<T>({
   hint,
   barColor,
   initiallyOpen = false,
+  pageSize,
 }: CollapsibleRankTableProps<T>) {
   const [open, setOpen] = useState(initiallyOpen)
   const [sort, setSort] = useState<SortState<string>>(
     defaultSort ?? { key: null, dir: 'desc' },
   )
+  const [page, setPage] = useState(0)
   const listId = useId()
 
   const activeCol = columns.find((c) => c.key === sort.key) ?? null
@@ -60,6 +68,20 @@ export function CollapsibleRankTable<T>({
     sort.dir,
     (row, k) => columns.find((c) => c.key === k)?.value(row) ?? null,
   )
+
+  const paged = typeof pageSize === 'number' && pageSize > 0
+  const totalPages = paged ? Math.max(1, Math.ceil(ordered.length / (pageSize as number))) : 1
+  // 页码越界兜底：排序 / 数据变化后不会停在空白页
+  const safePage = Math.min(page, totalPages - 1)
+  const pageRows = paged
+    ? ordered.slice(safePage * (pageSize as number), safePage * (pageSize as number) + (pageSize as number))
+    : ordered
+  const rowOffset = paged ? safePage * (pageSize as number) : 0
+
+  function changeSort(key: string) {
+    setSort((s) => nextSortState(s, key))
+    setPage(0)
+  }
 
   const metricCol =
     columns.find((c) => c.key === (sort.key ?? defaultSort?.key)) ??
@@ -148,7 +170,7 @@ export function CollapsibleRankTable<T>({
                       {c.sortable ? (
                         <button
                           type="button"
-                          onClick={() => setSort((s) => nextSortState(s, c.key))}
+                          onClick={() => changeSort(c.key)}
                           className="inline-flex items-center gap-1 hover:text-sf-accent"
                           aria-label={`按${c.title}排序`}
                         >
@@ -164,15 +186,15 @@ export function CollapsibleRankTable<T>({
               </tr>
             </thead>
             <tbody>
-              {ordered.map((row, i) => (
-                <tr key={rowKey(row, i)} className="border-b border-sf-line/60 hover:bg-sf-surface-2">
-                  <td className="py-1.5 pr-3 text-label tabular-nums text-sf-ink-3">{i + 1}</td>
+              {pageRows.map((row, i) => (
+                <tr key={rowKey(row, rowOffset + i)} className="border-b border-sf-line/60 hover:bg-sf-surface-2">
+                  <td className="py-1.5 pr-3 text-label tabular-nums text-sf-ink-3">{rowOffset + i + 1}</td>
                   {columns.map((c) => (
                     <td
                       key={c.key}
                       className={`py-1.5 pr-3 ${c.align === 'right' ? 'text-right tabular-nums' : 'text-left'}`}
                     >
-                      {c.render(row, i)}
+                      {c.render(row, rowOffset + i)}
                     </td>
                   ))}
                 </tr>
@@ -180,6 +202,31 @@ export function CollapsibleRankTable<T>({
             </tbody>
           </table>
         </div>
+        {paged && ordered.length > (pageSize as number) && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-label text-sf-ink-3">
+            <span>{`共 ${ordered.length} 项 · 第 ${safePage + 1}/${totalPages} 页`}</span>
+            <span className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={safePage === 0}
+                onClick={() => setPage(Math.max(0, safePage - 1))}
+              >
+                上一页
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={safePage >= totalPages - 1}
+                onClick={() => setPage(Math.min(totalPages - 1, safePage + 1))}
+              >
+                下一页
+              </Button>
+            </span>
+          </div>
+        )}
         {hint && <p className="mt-2 text-label text-sf-ink-3">{hint}</p>}
       </div>
     </section>
