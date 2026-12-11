@@ -8,7 +8,8 @@
 
     1. 以恢复好的 data/shepherd_history.csv 为**基底**（历史以它为准，不重建）；
     2. 只让 v2 管线刷新「最近窗口」（refresh_days 增量合并进 per-stock 缓存）；
-    3. 把刷新出来的**最近若干天**按日期合并进基底（新值优先，历史行不动）；
+    3. 把刷新出来的**最近若干天**按日期合并进基底：**默认只补空、已定值不覆盖**，
+       重叠日期的差异只记漂移告警（T-1282，见 merge_recent 文档）；确需回填用 --overwrite；
     4. 同时写入被 git 追踪的 backups/ 镜像（防 data/ 被 .gitignore 吃掉）。
 
 用法：
@@ -58,6 +59,12 @@ WARMUP_DAYS = 7
 
 BREADTH_COLS = ("up_count", "down_count", "flat_count")
 
+# 漂移告警阈值（T-1282）：相对差 >1% **且**绝对差 >0.5 才算「实质漂移」。
+# 双条件是为了让量纲差异大的列都不误报：up_count ±1 家（0.06%）、avg_price 复权微调
+# （0.001%）不该刷屏；connect_2b 25→17（32%）、red_ratio 30→35（17%）必须报出来。
+DRIFT_REL_THRESHOLD = 0.01
+DRIFT_ABS_FLOOR = 0.5
+
 
 def drop_breadthless_new_dates(recent: pd.DataFrame, base: pd.DataFrame) -> pd.DataFrame:
     """丢弃「基表里没有该日期、且广度家数全空」的空白行（纯函数，可离线测试）。
@@ -79,14 +86,33 @@ def drop_breadthless_new_dates(recent: pd.DataFrame, base: pd.DataFrame) -> pd.D
     return r[has_breadth | r["date"].isin(known)].reset_index(drop=True)
 
 
-def merge_recent(base: pd.DataFrame, recent: pd.DataFrame) -> pd.DataFrame:
-    """把 recent 的行合并进 base：同日期以 recent 的非空值优先，历史行原样保留。"""
-    b = base.copy()
-    r = recent.copy()
-    b["date"] = pd.to_datetime(b["date"], errors="coerce")
-    r["date"] = pd.to_datetime(r["date"], errors="coerce")
-    b = b.dropna(subset=["date"]).set_index("date")
-    r = r.dropna(subset=["date"]).set_index("date")
+def _indexed(df: pd.DataFrame) -> pd.DataFrame:
+    """按 date 建索引的浅拷贝（merge / 漂移检测共用，纯函数不修改入参）。"""
+    d = df.copy()
+    d["date"] = pd.to_datetime(d["date"], errors="coerce")
+    return d.dropna(subset=["date"]).set_index("date")
+
+
+def merge_recent(base: pd.DataFrame, recent: pd.DataFrame,
+                 overwrite: bool = False) -> pd.DataFrame:
+    """把 recent 的行合并进 base。
+
+    合并语义（T-1282 修正，2026-12-11）：
+      * ``overwrite=False``（默认）**只补空**：base 已有非空值一律保留，recent 只填
+        base 的空缺，新日期整行追加。
+      * ``overwrite=True`` 回退旧语义：recent 非空处覆盖 base（供 ``--overwrite`` /
+        ``--zt-only`` 显式回填用）。
+
+    为什么改：旧实现是「recent 非空即覆盖」，而调度器每次 ``since = CSV末行 -14 天``，
+    于是每次刷新都会重写最近两周的历史。实测同一历史日在不同时刻拉东财涨停池，
+    ``connect_2b`` 得到 17 / 30 / 24（表内旧值 25、新值 9），源本身随时刻变动 ——
+    覆盖会让历史刻度每天变一遍，破坏可复现性，而 ``shepherd_forecast`` 里该列
+    weight=13，跨 8 / 12 阈值会直接翻转信号。
+
+    两种模式都保证：**不缩短历史**、**不用 NaN 抹掉已有值**。
+    """
+    b = _indexed(base)
+    r = _indexed(recent)
     if r.empty:
         return b.reset_index()
 
@@ -95,10 +121,54 @@ def merge_recent(base: pd.DataFrame, recent: pd.DataFrame) -> pd.DataFrame:
     for col in r.columns:
         if col not in b.columns:
             b[col] = np.nan
-        # r[col].combine_first(b[col])：r 非空处覆盖旧值；r 为空处保留旧值；
-        # 仅 r 有的新日期自然取 r 的值。
-        b[col] = r[col].combine_first(b[col])
+        if overwrite:
+            # 旧语义：recent 非空处覆盖旧值；r 为空处保留旧值
+            b[col] = r[col].combine_first(b[col])
+        else:
+            # 新语义：base 非空处一律保留；只把 base 的空缺用 recent 补上
+            b[col] = b[col].combine_first(r[col])
     return b.sort_index().reset_index()
+
+
+def detect_drift(base: pd.DataFrame, recent: pd.DataFrame,
+                 rel_threshold: float = DRIFT_REL_THRESHOLD,
+                 abs_floor: float = DRIFT_ABS_FLOOR) -> list:
+    """检出「重叠日期上 base 与 recent 都非空但数值不一致」的单元格（纯函数）。
+
+    返回 ``[{date, column, old, new, rel}, ...]``，按日期升序。只报告实质漂移：
+    相对差 > ``rel_threshold`` **且** 绝对差 > ``abs_floor``，避免复权微调刷屏。
+
+    用途：``merge_recent`` 默认不覆盖，但「源变了」这件事必须可观测，否则数据质量
+    问题会静默沉淀成历史刻度。
+    """
+    cols_exempt = {"date"}
+    if base is None or base.empty or recent is None or recent.empty:
+        return []
+    b = _indexed(base)
+    r = _indexed(recent)
+    common = b.index.intersection(r.index)
+    if common.empty:
+        return []
+    cols = [c for c in r.columns if c in b.columns and c not in cols_exempt]
+
+    out = []
+    for col in cols:
+        ob = pd.to_numeric(b.loc[common, col], errors="coerce")
+        nb = pd.to_numeric(r.loc[common, col], errors="coerce")
+        delta = (nb - ob).abs()
+        rel = delta / ob.abs().replace(0, np.nan)
+        mask = ob.notna() & nb.notna() & (delta > abs_floor) & (rel > rel_threshold)
+        for d in common[mask.to_numpy()]:
+            out.append({
+                "date": pd.Timestamp(d).strftime("%Y-%m-%d"),
+                "column": col,
+                "old": float(ob.loc[d]),
+                "new": float(nb.loc[d]),
+                "rel": float(rel.loc[d]),
+            })
+    out.sort(key=lambda x: (x["date"], x["column"]))
+    return out
+
 
 
 def main():
@@ -111,6 +181,9 @@ def main():
     ap.add_argument("--csv", default=HISTORY_CSV)
     ap.add_argument("--mirror", default=MIRROR_CSV)
     ap.add_argument("--no-mirror", action="store_true")
+    ap.add_argument("--overwrite", action="store_true",
+                    help="允许覆盖重叠日期的已有值（默认只补空，见 T-1282）。"
+                         "仅在确认数据源修正后需要回填历史时使用。")
     ap.add_argument("--dry-run", action="store_true", help="联网但不落盘")
     ap.add_argument("--offline", action="store_true",
                     help="纯离线：不增量重拉、不联网补 zt_pool，只用本地 v2 缓存补算聚合。"
@@ -183,11 +256,33 @@ def main():
     covered = recent["up_count"].notna().sum()
     logger.info("[refresh] 其中 up_count 非空 %d/%d 天", covered, len(recent))
 
+    # 漂移可观测（T-1282）：默认不覆盖，但「源变了」必须留痕，否则数据质量问题
+    # 会静默沉淀成历史刻度。--zt-only / --overwrite 会真覆盖，这里同时提示影响。
+    # offline 例外：它是「反推近似值 vs 基表真实涨停池」的预期差异（实测 174 处），
+    # 逐条 warning 只会淹没真正的源漂移，降为一行 info。
+    will_overwrite = bool(args.overwrite or args.zt_only)
+    drift = detect_drift(base, recent)
+    if drift and args.offline:
+        logger.info("[refresh] 离线反推值与基表 %d 处不同（预期：近似 vs 真实涨停池，不覆盖）",
+                    len(drift))
+    elif drift:
+        logger.warning("[refresh] 检出 %d 处历史值漂移（%s）:", len(drift),
+                       "将覆盖" if will_overwrite else "默认不覆盖，仅告警")
+        for d in drift[:20]:
+            logger.warning("[refresh]   %s %-14s %s -> %s (%.1f%%)",
+                           d["date"], d["column"], d["old"], d["new"], d["rel"] * 100)
+        if len(drift) > 20:
+            logger.warning("[refresh]   ... 另有 %d 处（详见日志）", len(drift) - 20)
+    else:
+        logger.info("[refresh] 与基表重叠日期无数值漂移")
+
     merged = merge_recent(base, recent[recent.columns.intersection(
-        set(base.columns) | set(recent.columns))])
+        set(base.columns) | set(recent.columns))], overwrite=will_overwrite)
     added = len(merged) - len(base)
-    logger.info("[refresh] 合并后 %d 行（新增 %d，覆盖历史 %d 行）",
-                len(merged), added, len(recent) - max(added, 0))
+    logger.info("[refresh] 合并后 %d 行（新增 %d，%s %d 行）",
+                len(merged), added,
+                "覆盖" if will_overwrite else "沿用基表值（未改）",
+                len(recent) - max(added, 0))
 
     if args.dry_run:
         logger.info("[refresh] dry-run，不落盘")

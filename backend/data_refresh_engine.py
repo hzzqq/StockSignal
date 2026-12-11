@@ -61,7 +61,7 @@ def past_refresh_time(now: datetime) -> bool:
 
 
 def build_since_arg(last_date) -> str:
-    """刷新窗口起点：CSV 末行 -14 天（merge_recent 按日期合并、新值优先，重叠幂等）。"""
+    """刷新窗口起点：CSV 末行 -14 天（merge_recent 按日期合并：只补空、已定值不覆盖，重叠幂等）。"""
     return (last_date - timedelta(days=SINCE_BACKWARD_DAYS)).strftime("%Y-%m-%d")
 
 
