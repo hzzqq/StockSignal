@@ -50,8 +50,10 @@ function TechScoreBody({ d }: { d: TechnicalScore }) {
         <p className="text-label text-sf-ink-3">无形态信号</p>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {t.patterns.map((pat) => (
-            <span key={pat} className={CHIP}>{pat}</span>
+          {t.patterns.map((pat, i) => (
+            // 后端可能同时给出同名形态（如两条不同周期的「看跌吞没」），
+            // 用名字当 key 会触发 React 重复 key 警告（2026-12-11 Firefox 实测命中）。
+            <span key={`${pat}-${i}`} className={CHIP}>{pat}</span>
           ))}
         </div>
       )}

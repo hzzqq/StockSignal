@@ -134,16 +134,18 @@ describe('Theme 三态 + 热力图/生命周期/热度榜 + 传导图谱', () =>
     expect(kjStrong.style.color).toContain('var(--color-brand-ink)')
   })
 
-  it('分节标题 SectionTitle：题材热点 h2 / 事件传导图谱 h3 带 brand-2 左条', () => {
+  it('分节标题 SectionTitle：题材热点 h1 / 事件传导图谱 h2 带 brand-2 左条', () => {
     mocked.mockImplementation(() => new Promise<never>(() => {}))
     renderWithClient(<Theme />)
-    const h2 = screen.getByRole('heading', { name: '题材热点' })
+    const h1 = screen.getByRole('heading', { name: '题材热点' })
+    expect(h1.tagName).toBe('H1')
+    expect(h1.style.borderColor).toContain('var(--color-brand-2)')
+    expect(h1.className).toContain('border-l-[3px]')
+    const h2 = screen.getByRole('heading', { name: '事件传导图谱' })
+    // 页内一级分区必须是 h2：卡片在数据为空时不渲染，h3 会造成 h1→h3 跳级
+    expect(h2.tagName).toBe('H2')
     expect(h2.style.borderColor).toContain('var(--color-brand-2)')
-    expect(h2.className).toContain('border-l-[3px]')
-    const h3 = screen.getByRole('heading', { name: '事件传导图谱' })
-    expect(h3.tagName).toBe('H3')
-    expect(h3.style.borderColor).toContain('var(--color-brand-2)')
-    expect(h3.className).toContain('mt-2')
+    expect(h2.className).toContain('mt-2')
   })
 
   it('传导取不到标题 → unavailable 提示，不编臆造表', async () => {

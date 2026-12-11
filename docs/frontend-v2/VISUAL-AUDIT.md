@@ -13,6 +13,7 @@
 - **最新结论（2026-12-11，第十七次实跑 · 键盘）**：全 **69 路由 × Tab 遍历 + 模态焦点陷阱**实测，**无「焦点落到不可交互元素」**；真缺陷 3 处（两处 `sr-only` file input 占 Tab 位、skip link DOM 顺序排在侧栏之后）已修并补 3 个守卫，复检 0 发现。详见文末「第十七次实跑」。
 - **最新结论（2026-12-11，第十八次实跑 · 读屏语义）**：69 路由可访问名称/表格命名扫描，修复后 **unnamed=0、unlabeled=0、无 alt 图片=0、重复 id=0**；首轮 71 个无名称元素（顶栏搜索 68 路由 + 2 个页面输入 + 33 张表）已修，仅剩 5 张 Markdown 报告正文表格未命名（刻意保留）。详见文末「第十八次实跑」。
 - **最新结论（2026-12-11，第十九次实跑 · 标题层级）**：**69/69 路由各恰好 1 个 h1、跳级 0**；页面标题升 h1、Card/CollapsibleCard 标题 h2、卡片内 h4 子节升 h3、Markdown 报告标题整体降一级。详见文末「第十九次实跑」。
+- **最新结论（2026-12-11，第二十次实跑 · 跨浏览器）**：**Firefox 157 + WebKit 27.2 各 69 路由**实测，渲染 / 路径 / 零 pageerror / 零横向溢出 / 主题令牌 / 每页 1 个 h1 全通过；发现并修复 2 个真问题（Firefox 下 React 重复 key `看跌吞没`、WebKit 下 `/theme` h1→h3 跳级），复验 0 发现。详见文末「第二十次实跑」。
 - 下文「结论」与首次 14/14 表格是 2026-11-07 的历史目检记录，**保留原文但不再代表当前全量范围**；当前口径以本节与文末各次实跑为准。
 
 ## 结论
@@ -669,4 +670,18 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
 - **复扫（69/69 路由，Playwright 1440×900，真登录 + dev 5182 + 常驻 5050）**：**每页 h1 恰好 1 个、跳级 0、孤立 h3（直挂 h1）0**。抽样结构：decision = h1 今日决策面板 → h2 仓位建议 / 市场温度 …；p1 = h1 P1 量化信号 → h2 三维引导 / 各信号模型卡；predictions = h1 预测校准日志 → h2 投研圆桌 → h3 一、市场快照 → h4 ① 广度温度官；breadth = h1 市场广度·温度总览 → h2 各分区。
 - **守卫**：`EmphasisText.test.tsx` 新增 `as="h1"` 用例；`design-language.test.tsx` 新增「Card / CollapsibleCard 标题必须是 h2」用例（渲染 DOM 断言）。**变异验证**：把 Card 改回 h3、把 `as="h1"` 渲染成 h2 → 2 例红，还原后 31 例全绿（全量 199 文件 **1569 passed / 2 skipped**）。
 - **边界**：headless 只能验证 DOM 标签层级，不等于读屏实际朗读顺序（NVDA/VoiceOver 仍未接）；未覆盖打印样式与 Safari/Firefox。
+
+---
+
+## 第二十次实跑 · 跨浏览器（Firefox / WebKit，2026-12-11）
+
+- **方式**：本机新装 Playwright **Firefox 157.0**（firefox-1555）与 **WebKit 27.2**（webkit-2370），`python -m playwright install firefox webkit`。两浏览器各跑 **69 路由**，1440×900、真登录 demo、常驻后端 5050 + dev 5182（验后释放）。每页判据：路径不漂（未被踢回 /login）、React 根非空且正文够长、**零未捕获 JS（pageerror）+ 零 console.error**、无横向溢出、主题令牌生效且 A 股涨跌色恒等（`--color-ss-up #ff4d4f` / `--color-ss-down #00d486`）、**恰好 1 个 h1 且无跳级**。页间隔 2.5s（每页整页加载会触发一次 `/api/auth/refresh`，限流 30 次/60s）。
+- **Firefox 结果**：**69 路由中 67 条全绿**，2 条命中 `console.error`：
+  - `/stock/research`、`/stock/fundamentals`：`Encountered two children with the same key, '看跌吞没'` —— `TechnicalScoreSection` 用**形态名当 React key**，而后端可能同时返回两条同名形态（不同周期）。这不是浏览器特有，只是本轮才开始采集 console.error 才暴露。
+  - **修复**：`key={`${pat}-${i}`}`（名字 + 索引）；补 `TechnicalScoreSection.test.tsx`（同名形态不触发重复 key 警告 + 两条都渲染），**变异验证**：改回 `key={pat}` → 红，还原绿。
+- **WebKit 结果**：**69 路由中 68 条全绿**，1 条命中标题跳级：
+  - `/theme`：`h1 → h3`。真因是「事件传导图谱」写成 `SectionTitle as="h3"`，而它上面三张卡片在数据为空时不渲染 —— 数据缺失时结构就退化成 h1→h3（同一页面在 Firefox/Chromium 有数据时看不出问题）。
+  - **修复**：该标题改 `as="h2"`（页内一级分区），并补注释说明「卡片可缺席，分区标题不能跟着降级」；同步更新 `Theme.test.tsx` 断言（题材热点 h1 / 事件传导图谱 h2）。
+- **三浏览器共性与复验**：Firefox / WebKit 均**零 pageerror、零横向溢出、令牌与 A 股红涨绿跌恒等、每页 1 个 h1**；修复后定向复跑 Firefox `research` + `fundamentals`、WebKit `theme` → **0 发现**；`/theme` 标题序列在 chromium / firefox / webkit 三端完全一致（h1 题材热点 → h2 热力图 / 生命周期 / 热度榜 / 事件传导图谱）。
+- **边界**：Playwright WebKit 是 Linux/Windows 构建，**不等于 macOS 真机 Safari**；未覆盖 iOS Safari、真机滚动回弹与日期选择器 UI、读屏、打印样式。
 

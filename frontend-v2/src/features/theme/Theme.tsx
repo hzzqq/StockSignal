@@ -273,7 +273,9 @@ export function Theme() {
       </QueryState>
 
       <div className="mt-8">
-        <SectionTitle as="h3" className="mt-2">事件传导图谱</SectionTitle>
+        {/* 页内一级分区（与上方卡片同级），必须是 h2：卡片在数据为空时不渲染，
+            若这里是 h3 就会出现 h1→h3 跳级（2026-12-11 WebKit 实测命中）。 */}
+        <SectionTitle as="h2" className="mt-2">事件传导图谱</SectionTitle>
         <div className="text-xs text-sf-ink-3">
           {`从「一条消息」走到「谁可能受影响」——`}
           <LeadText>文本共现关联度，非收益预测</LeadText>
