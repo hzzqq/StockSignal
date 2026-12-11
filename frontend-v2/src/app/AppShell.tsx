@@ -229,6 +229,9 @@ export function AppShell() {
             type="button"
             onClick={() => setAllOpen((v) => !v)}
             aria-expanded={allOpen}
+            // 窄屏只显示 + / −，可见文字被 hidden → 名字会退化成「+」；
+            // aria-label 与桌面可见文字保持一致（2026-12-11 390px 读屏名称扫描命中）。
+            aria-label={allOpen ? '折叠全部' : '展开全部'}
             className="shrink-0 rounded-tile border border-sf-line px-2 py-0.5 text-label text-sf-ink-2 hover:border-sf-accent hover:text-sf-accent"
           >
             <span className="nav-label hidden md:inline">{allOpen ? '折叠全部' : '展开全部'}</span>

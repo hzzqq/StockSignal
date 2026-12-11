@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Components } from 'react-markdown'
@@ -16,7 +17,30 @@ function preprocess(src: string): string {
   return (src || '').replace(/\[S(\d+)\]/g, '[S$1](#xc-src-$1)')
 }
 
-const components: Components = {
+/**
+ * 给 Markdown 表格生成可访问名称：取**该表格之前最近的标题**（如「一、市场快照（真实数据）」）。
+ * react-markdown 的 table 节点带 position.start.line，按行号精确匹配，不做猜测。
+ * 没有任何前置标题时用中性名「报告表格」——宁可笼统，也不编造语义。
+ */
+function tableCaptions(src: string): Map<number, string> {
+  const map = new Map<number, string>()
+  const lines = src.split('\n')
+  const isDelimiter = (l: string) => /^\s*\|[\s:|-]+\|\s*$/.test(l) && l.includes('-')
+  let heading = ''
+  for (let i = 0; i < lines.length; i++) {
+    const h = /^\s{0,3}#{1,6}\s+(.*)$/.exec(lines[i])
+    if (h) {
+      heading = h[1].replace(/\s+#+\s*$/, '').trim()
+      continue
+    }
+    if (lines[i].includes('|') && i + 1 < lines.length && isDelimiter(lines[i + 1])) {
+      map.set(i + 1, heading ? `${heading} · 表格` : '报告表格')
+    }
+  }
+  return map
+}
+
+const baseComponents: Components = {
   a({ href, children }) {
     if (href && href.startsWith('#xc-src-')) {
       const n = href.replace('#xc-src-', '')
@@ -35,9 +59,6 @@ const components: Components = {
         {children}
       </a>
     )
-  },
-  table({ children }) {
-    return <table className="my-3 w-full border-collapse text-body">{children}</table>
   },
   th({ children }) {
     return (
@@ -119,10 +140,29 @@ const components: Components = {
 }
 
 export function Markdown({ content }: { content: string }) {
+  const src = useMemo(() => preprocess(content), [content])
+  const components = useMemo<Components>(() => {
+    const caps = tableCaptions(src)
+    return {
+      ...baseComponents,
+      table({ children, node }) {
+        // 行号取 react-markdown 保留的源码位置：表格起始行 → 最近标题
+        const pos = (node as { position?: { start?: { line?: number } } } | undefined)?.position
+        const line = pos?.start?.line
+        const caption = line != null ? caps.get(line) : undefined
+        return (
+          <table className="my-3 w-full border-collapse text-body">
+            {caption ? <caption className="sr-only">{caption}</caption> : null}
+            {children}
+          </table>
+        )
+      },
+    }
+  }, [src])
   return (
     <div className="xc-markdown">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {preprocess(content)}
+        {src}
       </ReactMarkdown>
     </div>
   )

@@ -36,9 +36,8 @@ export function P1Tabbed() {
   }
 
   return (
-    <div>
-      <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="P1 视图切换" />
+    <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="P1 视图切换">
       {tab === 'construction' ? <ConstructionDiagnostics /> : <P1Signals />}
-    </div>
+    </PageTabs>
   )
 }

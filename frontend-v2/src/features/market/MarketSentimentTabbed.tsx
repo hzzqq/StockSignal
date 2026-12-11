@@ -36,9 +36,8 @@ export function MarketSentimentTabbed() {
   }
 
   return (
-    <div>
-      <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="市场情绪视图切换" />
+    <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="市场情绪视图切换">
       {tab === 'drivers' ? <MarketDrivers /> : <MarketSentiment />}
-    </div>
+    </PageTabs>
   )
 }

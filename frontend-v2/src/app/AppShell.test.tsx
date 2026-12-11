@@ -65,6 +65,14 @@ describe('AppShell 焦点可达性（F3 批次）', () => {
     expect(focusables[0]).toBe(skip)
   })
 
+  it('侧栏分组总开关有可读名称（窄屏只显 +/− 时不退化成符号）', () => {
+    renderShell()
+    const toggle = screen.getByRole('button', { name: '展开全部' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    // 窄屏可见文字只有 +，名称靠 aria-label 撑住（2026-12-11 390px 读屏名称扫描命中）
+    expect(toggle.getAttribute('aria-label')).toBe('展开全部')
+  })
+
   it('pathname 变化后焦点移入 main；首次挂载不抢焦点', () => {
     const { rerender } = renderShell()
     const main = document.querySelector('main')

@@ -36,9 +36,8 @@ export function MarketPanoramaTabbed() {
   }
 
   return (
-    <div>
-      <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="市场视图切换" />
+    <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="市场视图切换">
       {tab === 'regime' ? <MarketRegime /> : <MarketPanorama />}
-    </div>
+    </PageTabs>
   )
 }

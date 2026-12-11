@@ -24,4 +24,28 @@ describe('Markdown 渲染', () => {
     expect(table).not.toBeNull()
     expect(screen.getByText('PE')).toBeTruthy()
   })
+
+  it('表格用最近的前置标题作为可访问名称（读屏能报出表名）', () => {
+    const md = [
+      '## 一、市场快照（真实数据）',
+      '',
+      '| 指标 | 值 |',
+      '| --- | --- |',
+      '| 红盘率 | 58% |',
+      '',
+      '### 1.2 情绪',
+      '',
+      '| 指标 | 值 |',
+      '| --- | --- |',
+      '| 温度 | 42 |',
+    ].join('\n')
+    render(<Markdown content={md} />)
+    expect(screen.getByRole('table', { name: '一、市场快照（真实数据） · 表格' })).toBeTruthy()
+    expect(screen.getByRole('table', { name: '1.2 情绪 · 表格' })).toBeTruthy()
+  })
+
+  it('表格前没有任何标题 → 中性名「报告表格」，不编造语义', () => {
+    render(<Markdown content={'| a | b |\n| --- | --- |\n| 1 | 2 |'} />)
+    expect(screen.getByRole('table', { name: '报告表格' })).toBeTruthy()
+  })
 })

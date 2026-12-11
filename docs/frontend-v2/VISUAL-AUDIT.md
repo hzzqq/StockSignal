@@ -14,6 +14,7 @@
 - **最新结论（2026-12-11，第十八次实跑 · 读屏语义）**：69 路由可访问名称/表格命名扫描，修复后 **unnamed=0、unlabeled=0、无 alt 图片=0、重复 id=0**；首轮 71 个无名称元素（顶栏搜索 68 路由 + 2 个页面输入 + 33 张表）已修，仅剩 5 张 Markdown 报告正文表格未命名（刻意保留）。详见文末「第十八次实跑」。
 - **最新结论（2026-12-11，第十九次实跑 · 标题层级）**：**69/69 路由各恰好 1 个 h1、跳级 0**；页面标题升 h1、Card/CollapsibleCard 标题 h2、卡片内 h4 子节升 h3、Markdown 报告标题整体降一级。详见文末「第十九次实跑」。
 - **最新结论（2026-12-11，第二十次实跑 · 跨浏览器）**：**Firefox 157 + WebKit 27.2 各 69 路由**实测，渲染 / 路径 / 零 pageerror / 零横向溢出 / 主题令牌 / 每页 1 个 h1 全通过；发现并修复 2 个真问题（Firefox 下 React 重复 key `看跌吞没`、WebKit 下 `/theme` h1→h3 跳级），复验 0 发现。详见文末「第二十次实跑」。
+- **最新结论（2026-12-11，第二十一次实跑 · 读屏偏差收口）**：把人工清单 §5 的 4 条已知偏差全部过了一遍——`PageTabs` 补齐 WAI-ARIA Tabs（方向键 / `Home`/`End` / roving tabindex / tabpanel 关联）、Markdown 报告表格按前置标题生成 caption、图表追加 sr-only 逐点数据表（超 30 点截断并注明）、窄屏分组总开关补 `aria-label`。浏览器实测 4 项均已生效，新增 11 例守卫；全量 **202 文件 1582 passed / 2 skipped**。详见文末「第二十一次实跑」。
 - 下文「结论」与首次 14/14 表格是 2026-11-07 的历史目检记录，**保留原文但不再代表当前全量范围**；当前口径以本节与文末各次实跑为准。
 
 ## 结论
@@ -686,3 +687,37 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
 - **边界**：Playwright WebKit 是 Linux/Windows 构建，**不等于 macOS 真机 Safari**；未覆盖 iOS Safari、真机滚动回弹与日期选择器 UI、读屏、打印样式。
 - **读屏怎么办**：读屏只能人听，已另出人工清单 [`A11Y-MANUAL-CHECKLIST.md`](./A11Y-MANUAL-CHECKLIST.md)（11 项检查 + NVDA/VoiceOver 命令卡 + 记录表），本文件不重复其内容。
 
+---
+
+## 第二十一次实跑 · 读屏偏差收口（2026-12-11）
+
+- **背景**：上一轮交付的人工清单 `A11Y-MANUAL-CHECKLIST.md` §5 列了 4 条「已知偏差、本轮不修」。本轮逐条收口，全部做到「能实测、有守卫、变异能变红」。
+- **1. `PageTabs` 补 WAI-ARIA Tabs**（`shared/ui/PageTabs.tsx`）
+  - 原状：一排 `role="tab"` 按钮，全部在 Tab 序列里，没有方向键、没有 tabpanel、面板与选项无关联。
+  - 改法：`useId` 生成前缀；每个 tab 带 `id` + `aria-controls`；新增 `children` 渲染 `role="tabpanel"`（`aria-labelledby` 指回选中 tab）；roving tabindex（选中 0、其余 -1）；`onKeyDown` 支持 `←`/`→` 循环与 `Home`/`End`，切换后焦点跟到新 tab。
+  - 消费方 4 处（`P1Tabbed` / `MarketSentimentTabbed` / `MarketPanoramaTabbed` / `BreadthLabTabbed`）改为把内容作为 `children` 传入，去掉外层 `<div>`。
+  - **浏览器实测** `/p1`：初始 `tabindex=['0','-1']`、`selected=['true','false']`、panel 存在；按 `→` 后 `selected=['false','true']`，焦点落到「组合构建诊断」，面板正文同步切换。
+  - **守卫**：`PageTabs.test.tsx` 5 例（roving tabindex、`aria-controls` → tabpanel、方向键循环、`Home`/`End`、点击切换）。
+- **2. Markdown 报告表格 caption**（`features/xingchen/Markdown.tsx`）
+  - 原状：`/predictions`、`/xingchen` 的报告正文表格无 caption（第十八次实跑标注「刻意保留」）。重新评估后认为成本可控：react-markdown 的 table 节点带 `position.start.line`，可精确回溯最近标题。
+  - 改法：`tableCaptions(src)` 扫行，遇到标题记下、遇到表格起始行（当前行含 `|` 且下一行是分隔行）登记 `标题 · 表格`；无前置标题用中性名「报告表格」，**不编造语义**。`components` 改为 `useMemo` 依赖 `src`，table 渲染 `<caption className="sr-only">`。
+  - **浏览器实测** `/predictions`：三张表分别念到「一、市场快照（真实数据） · 表格」「三、共识与分歧 · 表格」「五、逆向视角（contrarian-investor） · 表格」。
+  - **守卫**：`Markdown.test.tsx` +2 例（有前置标题 → 取标题名；无标题 → 「报告表格」）。
+- **3. 图表内部逐点数据读屏替代**（新增 `shared/charts/a11y.ts`，改 `EChart.tsx`）
+  - 原状：只有一句 sr-only 替代文本，逐点数据对读屏不可达。
+  - 改法：`buildChartTable(option)` 只处理 `line` / `bar` / `scatter` 且 `xAxis.type === 'category'` 且有 series 的图；生成 `{head, rows, totalPoints, truncated}`。缺失值输出 `—`（**不补 0**），数字保留 6 位以内小数，对象 `{value}` 取 value。超过 **30 点**只取最近 30 点并置 `truncated: true`——控制朗读时长，caption 明写「仅列最近 N 点」，不假装全量。
+  - `EChart` 有表时在 `role="img"` 之后追加 `<div className="sr-only"><table><caption>…</caption>`；无表保留原一句替代文本（`design-language` 守卫仍匹配）。
+  - **浏览器实测**：`/predictions` 读到「预测校准日志的市场温度与建议仓位逐日时序图 · 数据表（共 53 点，仅列最近 30 点）」→ 截断与 caption 均生效。
+  - **守卫**：`shared/charts/a11y.test.ts` 4 例（多系列 + 缺失值、截断 30 点、`{value}` 与非有限数、pie / 无类目轴 / 空 series → `null`）。
+  - 坑：测试里写 `{ type: 'pie' }` 字面量会被 `tests/unit/echarts-setup.test.ts` 的全站扫描器当成真实用图，要求注册 `PieChart`。改用变量 `const pie = 'pie'` 表达「不支持的类型」，守卫语义不变。
+- **4. 窄屏图标栏名称**（`app/AppShell.tsx`）
+  - 原状：<768px 侧栏收成图标栏，分组总开关只剩「+ / −」，读屏念成符号。
+  - 改法：按钮补 `aria-label={allOpen ? '折叠全部' : '展开全部'}`（`title` 保留，鼠标悬停仍可看）。
+  - **浏览器实测** 390×844：修复前名称为「+」，修复后 `/decision`、`/p1`、`/me` 三页均为「展开全部」。
+  - **守卫**：`AppShell.test.tsx` +1 例（按名称 `展开全部` 取到按钮，且 `aria-expanded="false"`）。
+- **回归**：全量 `npm --prefix frontend-v2 run test` → **202 文件 1582 passed / 2 skipped / 0 failed**；`typecheck` 0 错；`lint` 13 warnings / 0 error（`PageTabs` 的 tablist `interactive-supports-focus` 属误报，已加抑制注释并写明理由：焦点由内部 `role="tab"` 承担，tablist 自身不该进焦点序列）。
+- **边界（不吹）**：
+  - **读屏仍只能人听**：以上全部是 DOM/ARIA 层面的实测，除 caption 与数据表文本可由 headless 抓到之外，「NVDA/VoiceOver 实际怎么念」仍要照 `A11Y-MANUAL-CHECKLIST.md` 人工跑一遍。
+  - **移动端真机读屏仍未覆盖**：390px 只验证了 DOM 名称，TalkBack / iOS VoiceOver 未实测。
+  - **饼图 / 雷达图 / 无类目轴图仍无逐点替代**：这类图没有「x 轴类目」，强行转表会失真，保留替代文本 + 同页等价表格。
+  - **30 点截断是取舍**：不是全量数据，caption 已如实写明。

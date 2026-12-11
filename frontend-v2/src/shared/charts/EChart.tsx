@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { ECharts, EChartsOption } from 'echarts'
 import { remapChartColors, type ChartTheme } from './palette'
+import { buildChartTable } from './a11y'
 
 interface EChartProps {
   option: EChartsOption
@@ -81,6 +82,9 @@ export function EChart({ option, height = 220, className, ariaLabel }: EChartPro
   }, [])
 
   const label = ariaLabel ?? '数据图表'
+  // 逐点数据替代：类目轴 + line/bar/scatter 时把真实数据还原成 sr-only 数据表；
+  // 结构不匹配（饼图/树图/热力图等）返回 null，退回原来的一句文字替代。
+  const table = useMemo(() => buildChartTable(option), [option])
   return (
     <div className={className}>
       <div
@@ -89,7 +93,36 @@ export function EChart({ option, height = 220, className, ariaLabel }: EChartPro
         aria-label={label}
         style={{ height, width: '100%' }}
       />
-      <span className="sr-only">{label}（图形内容，关键数值见同页指标卡与脚注）</span>
+      {table ? (
+        <div className="sr-only">
+          <table>
+            <caption>
+              {`${label} · 数据表（共 ${table.totalPoints} 点${table.truncated ? `，仅列最近 ${table.rows.length} 点` : ''}）`}
+            </caption>
+            <thead>
+              <tr>
+                {table.head.map((h, i) => (
+                  <th key={`h-${i}`} scope="col">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {table.rows.map((row, ri) => (
+                <tr key={`r-${ri}`}>
+                  {row.map((cell, ci) =>
+                    ci === 0 ? (
+                      <th key={`c-${ci}`} scope="row">{cell}</th>
+                    ) : (
+                      <td key={`c-${ci}`}>{cell}</td>
+                    ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <span className="sr-only">{label}（图形内容，关键数值见同页指标卡与脚注）</span>
+      )}
     </div>
   )
 }

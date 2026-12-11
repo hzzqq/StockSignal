@@ -52,9 +52,8 @@ export function BreadthLabTabbed() {
 
   const View = VIEWS[tab] ?? SentimentClock
   return (
-    <div>
-      <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="广度情绪视图切换" wide />
+    <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="广度情绪视图切换" wide>
       <View />
-    </div>
+    </PageTabs>
   )
 }
