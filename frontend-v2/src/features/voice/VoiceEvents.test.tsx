@@ -96,6 +96,12 @@ describe('VoiceEvents · 页面', () => {
     expect(screen.getByRole('status')).toBeTruthy()
   })
 
+  it('音频选择框有可访问名称（file input 无 label 时读屏只报按钮）', () => {
+    install()
+    render(<VoiceEvents />)
+    expect(screen.getByLabelText('上传或录制音频文件')).toBeTruthy()
+  })
+
   it('历史加载失败显示错误态', () => {
     mockedList.mockReturnValue(asState({ isLoading: false, isError: true, error: new Error('list down') }))
     install()

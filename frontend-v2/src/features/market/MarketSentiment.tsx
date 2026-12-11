@@ -106,6 +106,7 @@ export function MarketSentiment() {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-body">
+                    <caption className="sr-only">{`${group}：指标、最新值、单位、热度、近 40 日`}</caption>
                     <thead>
                       <tr className="border-b border-sf-line text-left text-label font-medium text-sf-ink-3">
                         <th className="py-2 pr-3">指标</th>

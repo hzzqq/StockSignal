@@ -53,6 +53,7 @@ export function VoiceEvents() {
         <input
           ref={inputRef}
           type="file"
+          aria-label="上传或录制音频文件"
           accept="audio/*"
           capture
           onChange={(e) => pickFile(e.target.files?.[0])}

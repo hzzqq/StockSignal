@@ -11,6 +11,7 @@
   三次都是已发生的真实目检记录，不是持续守护。
 - **最新结论（2026-12-09，第十五/十六次实跑）**：亮色 / 暗色两主题各 **1024×768 + 414×896 × 69 路由**（真登录、独立后端 5051 + dev 5182）自动巡检，两主题**文本对比度不达标均为 0**、横向溢出 0、零未捕获 JS；暗色专项（修复前 8 路由 18 条、复扫 0）见文末「第十六次实跑」，亮色（修复前 517 条、复扫 0）见「第十五次实跑」。
 - **最新结论（2026-12-11，第十七次实跑 · 键盘）**：全 **69 路由 × Tab 遍历 + 模态焦点陷阱**实测，**无「焦点落到不可交互元素」**；真缺陷 3 处（两处 `sr-only` file input 占 Tab 位、skip link DOM 顺序排在侧栏之后）已修并补 3 个守卫，复检 0 发现。详见文末「第十七次实跑」。
+- **最新结论（2026-12-11，第十八次实跑 · 读屏语义）**：69 路由可访问名称/表格命名扫描，修复后 **unnamed=0、unlabeled=0、无 alt 图片=0、重复 id=0**；首轮 71 个无名称元素（顶栏搜索 68 路由 + 2 个页面输入 + 33 张表）已修，仅剩 5 张 Markdown 报告正文表格未命名（刻意保留）。详见文末「第十八次实跑」。
 - 下文「结论」与首次 14/14 表格是 2026-11-07 的历史目检记录，**保留原文但不再代表当前全量范围**；当前口径以本节与文末各次实跑为准。
 
 ## 结论
@@ -628,4 +629,26 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
 - **守卫**：新增 3 例单测（skip link 的 DOM 顺序先于侧栏且是容器内首个可聚焦元素 / 两处 file input `tabIndex=-1` + 可见按钮仍触发 click）。**变异验证**：skip link 移回 `<header>` → 1 红；去掉 `tabIndex={-1}` → 2 红；还原后 24 例全绿（`vitest` 全量 1562 passed / 2 skipped）。
 - **边界**：未接读屏（NVDA / VoiceOver），未测 Safari / Firefox；Chromium 下「路由切换后焦点移入 `<main>`」（F3 批次设计）会让首屏 Tab 直接进内容区，因此 skip link 主要服务 Shift+Tab 回溯与无跳转直载两种场景，而非每次加载的首个停点。
 - **方法学提醒**：整页 `goto` 每页会触发一次 `/api/auth/refresh`，后端限流 30 次/60s；首轮 9 个路由因间隔过密（~1.5s/页）被限流踢回 `/login`，属巡检脚本伪影，加 2.5s 页间隔后复检全部正常。看板/巡检脚本复用同一账号时需注意此限流。
+
+---
+
+## 第十八次实跑 · 可访问名称与语义结构（读屏视角，2026-12-11）
+
+- **方式**：Playwright（Chromium headless）1440×900、真登录 demo、常驻后端 5050 + dev 5182（验后释放），遍历 69 路由后在真实 DOM 上采样：①可交互元素的可访问名称（`aria-labelledby` → `aria-label` → `label[for]` → 包裹 label → 文本 → `img[alt]` → `title` → `placeholder`）；②表单控件的 label 关联；③表格名称（`caption` / `aria-label`）；④`img` 是否有 alt；⑤重复 id；⑥landmark 数量与 nav 命名。
+- **首轮（修复前）**：
+  - **68/69 路由顶栏股票搜索框无名称**：`StockSearchInput` 被顶栏用 `label=""` 隐藏了可见 label，输入框只剩 `role=combobox`，读屏只会念「组合框」，不知道搜什么。
+  - `/voice-events` 音频 file input、`/decision-qa` 提问输入框各 1 个无名称。
+  - **33 张表格无名称**：`/p1` 14（每张模型卡的多空两表）、`/market-sentiment` 5、`/predictions` 3、`/macro-data` 2、`/breadth-divergence` 2、`/xingchen` 2，其余 morning/events/theme/temperature-backtest/event-backtest/fund-flow 各 1~3。
+  - `img` 缺 alt **0**、重复 id **0**、nav 命名 0（全站仅 1 个 `nav`，不构成混淆）。
+- **修复**：
+  1. `StockSearchInput`：`label` 为空时自动补 `aria-label="搜索股票代码或名称"`（有可见 label 时不重复加，交给 label 关联）→ 一次修掉 68 路由。
+  2. `DecisionQa` 输入框加 `aria-label="决策问答提问"`；`VoiceEvents` 音频输入加 `aria-label="上传或录制音频文件"`。
+  3. 表格命名统一走 `sr-only` `<caption>`：`P1Signals` 复用「多头 TOP / 空头 TOP」、`TemperatureBacktest`、`BreadthDivergence`×2、`MacroData`（复用分组 title）、`Theme`×2、`MarketSentiment`（复用维度名）、`EventFactorBacktest`、`MorningReport`、`EventPoolView`。
+  4. 两套共享表格基元补能力：`DataTable` 新增 `caption?` 属性（融资明细 / 龙虎榜明细 / 涨停池 / 龙头评分榜四处传入）；`CollapsibleRankTable` 直接用已有 `title` 作 caption，调用点零改动。
+- **结果（复扫 69 路由）**：**unnamed=0、unlabeled=0、只有符号/emoji 的名称=0、`img` 无 alt=0、重复 id=0**；`/fund-flow` 的三张表全部有名称。
+- **刻意保留（诚实标注）**：
+  - **5 张 Markdown 报告表格**（`/predictions` 3、`/xingchen` 2）仍无 caption。它们是模型报告正文里的表格，紧邻的小标题就是上下文，硬加「报告表格」这种无信息量的名称反而更差；要做得更好需在 Markdown 渲染层跟踪最近标题，成本与收益不匹配。
+  - **页面缺 h1**（66 个路由 h1=0，页面主标题是 h2）。不是 WCAG 失败项（标题层级未跳级、读屏可按标题导航），但不符合「每页一个 h1」的最佳实践；把 h2 提为 h1 会连动其下 h3→h2，属跨 40+ 文件的层级收敛，**建议单独立一轮**再动。
+- **守卫**：+5 例单测（`StockSearchInput` 2 例：`label=""` 时有名称、有 label 时不重复加；`DataTable` 1 例：caption → `getByRole('table', { name })`；`CollapsibleRankTable` 1 例：title → 表格名；`VoiceEvents` 1 例），另在 `P1Signals`、`MacroData` 既有用例里加了 caption 断言。**变异验证**：抽掉 `aria-label` 与三处 `caption` → 4 文件 4 例红，还原后 43 例全绿（全量 199 文件 **1567 passed / 2 skipped**）。
+- **边界**：ARIA/名称扫描 ≠ 读屏实测（NVDA / VoiceOver 未接），只能证明「有名字」，不评估名字是否足够具体；未测 Safari / Firefox 的辅助技术差异。
 

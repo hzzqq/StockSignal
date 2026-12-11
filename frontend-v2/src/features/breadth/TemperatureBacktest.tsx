@@ -125,6 +125,7 @@ export function TemperatureBacktest() {
 
             <Card title="五档回测明细">
               <table className="w-full text-body tabular-nums">
+                <caption className="sr-only">五档温度回测明细：温度档、样本数、次日改善率、次日平均变化、5 日改善率</caption>
                 <thead>
                   <tr className="text-label text-sf-ink-3">
                     <th className="text-left py-1">温度档</th>

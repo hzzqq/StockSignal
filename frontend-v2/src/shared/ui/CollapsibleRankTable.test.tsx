@@ -131,4 +131,9 @@ describe('CollapsibleRankTable · 分页（pageSize）', () => {
     fireEvent.click(screen.getByRole('button', { name: /按涨跌幅%排序/ }))
     expect(screen.getByText('共 7 项 · 第 1/3 页')).toBeTruthy()
   })
+
+  it('表格用 title 作为可访问名称（sr-only caption，读屏能报出榜名）', () => {
+    render(<CollapsibleRankTable {...props} initiallyOpen />)
+    expect(screen.getByRole('table', { name: '行业板块资金流向' })).toBeTruthy()
+  })
 })

@@ -178,6 +178,7 @@ export function BreadthDivergence() {
                 <p className="text-xs text-sf-ink-3">该阈值下无分化日，不伪造样本。</p>
               ) : (
                 <table className="w-full text-body tabular-nums">
+                  <caption className="sr-only">广度分化历史序列：日期、红盘率、跌停家数、跌停占比、涨停次日收益</caption>
                   <thead>
                     <tr className="text-label text-sf-ink-3">
                       <th className="text-left py-1">日期</th>
@@ -211,6 +212,7 @@ export function BreadthDivergence() {
               {query.data.calendar.available ? (
                 <div className="overflow-auto">
                   <table className="border-collapse text-body">
+                    <caption className="sr-only">广度日历热力：年份 × 月份的平均红盘率</caption>
                     <thead>
                       <tr className="text-label text-sf-ink-3">
                         <th className="px-1">年</th>

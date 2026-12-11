@@ -130,6 +130,7 @@ function NorthboundBlock({ nb }: { nb?: FundFlowNorthbound }) {
       {boards.length > 0 && (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-body text-sf-ink">
+            <caption className="sr-only">行业板块资金流向：板块、资金方向、成交净买额、资金净流入、上涨数、下跌数、指数涨跌幅</caption>
             <thead>
               <tr className="text-label text-sf-ink-3 border-b border-sf-line">
                 <th className="text-left py-1.5 pr-3">板块</th>
@@ -269,6 +270,7 @@ function MarketBlock({ rows, available }: { rows: FundFlowMarketRow[]; available
 
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-body text-sf-ink">
+          <caption className="sr-only">大盘资金流日序列：日期、上证涨跌幅、主力/超大单/大单/中单净流入（亿元）</caption>
           <thead>
             <tr className="text-label text-sf-ink-3 border-b border-sf-line">
               <th className="text-left py-1.5 pr-3">日期</th>
@@ -382,6 +384,7 @@ function MarginBlock({ rows, latest, available }: { rows: FundFlowMarginRow[]; l
           rowKey={(r) => r.date ?? JSON.stringify(r)}
           bordered={false}
           pageSize={30}
+          caption="融资融券买入明细：日期、沪/深融资买入与合计（亿元）"
         />
       </div>
       <div className="mt-2 text-xs text-sf-ink-3">

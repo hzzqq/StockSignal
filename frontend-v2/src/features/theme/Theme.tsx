@@ -205,6 +205,7 @@ export function Theme() {
                 {topRanked.length > 0 ? (
                   <div className="overflow-x-auto">
                     <table className="w-full text-body text-sf-ink">
+                      <caption className="sr-only">题材热度榜：题材、涨跌幅、生命周期、领涨股</caption>
                       <thead>
                         <tr className="text-label text-sf-ink-3 border-b border-sf-line">
                           <th className="text-left py-1.5 pr-3">题材</th>
@@ -314,6 +315,7 @@ export function Theme() {
             )}
             <div className="overflow-x-auto">
               <table className="w-full text-body text-sf-ink">
+                <caption className="sr-only">题材传导明细：标的、关联度、方向、命中概念、证据标题</caption>
                 <thead>
                   <tr className="text-label text-sf-ink-3 border-b border-sf-line">
                     <th className="text-right py-1.5 pr-3">#</th>

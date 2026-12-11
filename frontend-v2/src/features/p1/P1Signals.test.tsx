@@ -52,6 +52,9 @@ describe('P1Signals 四态', () => {
     expect(screen.getByText(/数据日 2026-10-16 · 生成时间 2026-11-02/)).toBeTruthy()
     expect(screen.getByText('多头 TOP')).toBeTruthy()
     expect(screen.getByText('空头 TOP')).toBeTruthy()
+    // 读屏要能报出表名：每张表都带 sr-only caption（2026-12-11 语义巡检）
+    expect(screen.getByRole('table', { name: /多头 TOP：代码、名称、预测得分、全市场分位/ })).toBeTruthy()
+    expect(screen.getByRole('table', { name: /空头 TOP：代码、名称、预测得分、全市场分位/ })).toBeTruthy()
     // 表头出现「名称」（多头/空头两张表各一列）
     expect(screen.getAllByText('名称')).toHaveLength(2)
     // 股票名称/代码在榜单与「一句话结论」中都会出现，用 getAllByText 证明渲染

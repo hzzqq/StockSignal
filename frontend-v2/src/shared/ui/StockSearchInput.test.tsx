@@ -148,4 +148,18 @@ describe('StockSearchInput · 代码/名称/首字母 + 匹配结果', () => {
     fireEvent.keyDown(input, { key: 'Escape' })
     expect(input.getAttribute('aria-expanded')).toBe('false')
   })
+
+  it('label="" （顶栏隐藏可见标签）时仍给可访问名称，读屏不会只报 combobox', () => {
+    render(<StockSearchInput onSelect={() => {}} label="" />)
+    // 隐藏了可见 label 就必须用 aria-label 兜底（2026-12-11 语义巡检：68 路由命中）
+    expect(screen.getByRole('combobox').getAttribute('aria-label')).toBe('搜索股票代码或名称')
+    expect(screen.getByLabelText('搜索股票代码或名称')).toBeTruthy()
+  })
+
+  it('有可见 label 时不重复加 aria-label（由 label for/id 关联命名）', () => {
+    render(<StockSearchInput onSelect={() => {}} />)
+    const input = screen.getByRole('combobox')
+    expect(input.hasAttribute('aria-label')).toBe(false)
+    expect(screen.getByLabelText('搜索股票')).toBe(input)
+  })
 })

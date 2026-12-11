@@ -121,6 +121,9 @@ export function StockSearchInput({
         id={`${listId}-input`}
         type="text"
         role="combobox"
+        // 顶栏用法传 label="" 隐藏可见标签（视觉只要输入框），此时必须给可访问名称，
+        // 否则读屏只报「combobox」不知道搜什么（2026-12-11 语义巡检：68 个路由命中）。
+        aria-label={label ? undefined : '搜索股票代码或名称'}
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"

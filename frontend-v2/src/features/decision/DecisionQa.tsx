@@ -52,6 +52,7 @@ export function DecisionQa() {
         <div className="flex flex-wrap items-center gap-2">
           <input
             value={input}
+            aria-label="决策问答提问"
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') ask(input)

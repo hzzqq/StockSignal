@@ -216,6 +216,7 @@ export function LimitUpReview() {
                   rowKey={(r) => r.code}
                   bordered={false}
                   pageSize={50}
+                  caption="涨停池明细"
                 />
               </CollapsibleCard>
 
@@ -232,6 +233,7 @@ export function LimitUpReview() {
                   rowKey={(l) => l.code}
                   bordered={false}
                   pageSize={50}
+                  caption="龙头评分榜"
                 />
               </CollapsibleCard>
 

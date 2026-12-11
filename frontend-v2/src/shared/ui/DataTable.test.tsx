@@ -36,6 +36,13 @@ describe('DataTable · 统一样式 / 空态 / 行点击', () => {
     expect(screen.getByText('乙')).toBeTruthy()
   })
 
+  it('caption 传入 → 表格有可访问名称（sr-only，读屏能报出表名）', () => {
+    render(
+      <DataTable columns={columns} rows={rows} rowKey={(row) => row.code} caption="融资明细" />,
+    )
+    expect(screen.getByRole('table', { name: '融资明细' })).toBeTruthy()
+  })
+
   it('align=right 的列带 tabular-nums 与 text-right', () => {
     const { container } = render(
       <DataTable columns={columns} rows={rows} rowKey={(row) => row.code} />,

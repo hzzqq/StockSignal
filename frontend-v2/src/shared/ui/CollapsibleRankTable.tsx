@@ -155,6 +155,8 @@ export function CollapsibleRankTable<T>({
       <div id={listId} hidden={!open} className="mt-3">
         <div className="overflow-x-auto">
           <table className="w-full text-body text-sf-ink">
+            {/* 读屏要能报出榜名（title 已是页面上的可见标题，直接复用，不另造文案） */}
+            <caption className="sr-only">{title}</caption>
             <thead>
               <tr className="border-b border-sf-line text-label text-sf-ink-3">
                 <th scope="col" className="py-1.5 pr-3 text-left">#</th>

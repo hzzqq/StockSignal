@@ -193,6 +193,7 @@ function RegionBlock({ title, rows }: { title: string; rows: [string, MacroIndic
     <Card title={`${title}（${rows.length}）`}>
       <div className="overflow-x-auto">
         <table className="w-full text-body text-sf-ink">
+          <caption className="sr-only">{`${title}：指标、最新值、较上期、数据日期、频率`}</caption>
           <thead>
             <tr className="text-label text-sf-ink-3 border-b border-sf-line">
               <th className="text-left py-1.5 pr-3">指标</th>

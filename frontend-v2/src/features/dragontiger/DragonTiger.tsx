@@ -294,6 +294,7 @@ function DetailTable({ rows }: { rows: Record<string, unknown>[] }) {
       rowKey={(r) => JSON.stringify(r)}
       bordered={false}
       pageSize={30}
+      caption="龙虎榜上榜明细（列名来自后端原始字段）"
     />
   )
 }

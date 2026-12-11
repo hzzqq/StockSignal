@@ -114,6 +114,7 @@ function EventCompareSection() {
             {d?.rows && d.rows.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-body border-collapse">
+                  <caption className="sr-only">事件池信号明细：排名、代码、信号、强度、来源、当日红盘率</caption>
                   <thead>
                     <tr className="text-label text-sf-ink-3 border-b border-sf-line">
                       <th className="text-left py-1 pr-2 font-medium">排名</th>

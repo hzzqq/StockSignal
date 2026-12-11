@@ -217,6 +217,7 @@ function EventBacktestBody({ data }: { data: EventBacktest }) {
         <Card title="触发示例（历史极值日）">
           <div className="overflow-x-auto">
             <table className="w-full text-body">
+              <caption className="sr-only">事件因子触发示例（历史极值日）：日期、指标值、后 1 日红盘占比</caption>
               <thead>
                 <tr className="text-sf-ink-3 text-label border-b border-sf-line">
                   <th className="text-left py-1.5 px-2">日期</th>

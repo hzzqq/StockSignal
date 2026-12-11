@@ -80,6 +80,8 @@ function P1Table({ title, rows }: { title: string; rows?: P1TopItem[] }) {
       <div className="text-xs text-sf-ink-2 mb-1">{title}</div>
       {rows && rows.length > 0 ? (
         <table className="w-full text-body">
+          {/* 读屏需要能报出「这是什么表」：同名卡片每张都有多空两表（2026-12-11 语义巡检命中 14 张） */}
+          <caption className="sr-only">{`${title}：代码、名称、预测得分、全市场分位`}</caption>
           <thead>
             <tr className="text-label text-sf-ink-3 text-left">
               <th className="py-1">代码</th>

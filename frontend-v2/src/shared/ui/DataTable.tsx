@@ -34,6 +34,8 @@ export interface DataTableProps<T> {
   pageSize?: number
   /** 外层卡片边框/圆角/底色；嵌入已有 Card 时传 false 避免双层边框（默认 true）。 */
   bordered?: boolean
+  /** 表格的可访问名称（读屏播报用，视觉隐藏）；不传则无名称。 */
+  caption?: string
 }
 
 type SortDir = 'asc' | 'desc'
@@ -63,6 +65,7 @@ export function DataTable<T>({
   onRowClick,
   pageSize,
   bordered = true,
+  caption,
 }: DataTableProps<T>) {
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<SortDir>('asc')
@@ -122,6 +125,7 @@ export function DataTable<T>({
       )}
     >
       <table className="w-full border-collapse">
+        {caption ? <caption className="sr-only">{caption}</caption> : null}
         <thead>
           <tr>
             {columns.map((column) => {

@@ -63,6 +63,8 @@ describe('MacroData 三态 + 分组渲染 + 诚实降级', () => {
     // 分组
     expect(screen.getByText('国内指标（1）')).toBeTruthy()
     expect(screen.getByText('全球指标（1）')).toBeTruthy()
+    // 每张表都有 sr-only caption（读屏能报出表名；2026-12-11 语义巡检）
+    expect(screen.getByRole('table', { name: /国内指标：指标、最新值、较上期、数据日期、频率/ })).toBeTruthy()
     // 指标行
     expect(screen.getByText('制造业 PMI')).toBeTruthy()
     expect(screen.getByText('美元指数 DXY')).toBeTruthy()

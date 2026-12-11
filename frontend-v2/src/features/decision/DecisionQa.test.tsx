@@ -17,6 +17,8 @@ describe('DecisionQa · 页面', () => {
     mocked.mockReturnValue(asState({ data: undefined, isLoading: false, isError: false }))
     render(<DecisionQa />)
     expect(screen.getByPlaceholderText(/今天仓位多少/)).toBeTruthy()
+    // 输入框必须有可访问名称（placeholder 不是名称；2026-12-11 语义巡检命中）
+    expect(screen.getByLabelText('决策问答提问')).toBeTruthy()
     expect(screen.getByRole('button', { name: '今天仓位多少？' })).toBeTruthy()
   })
 

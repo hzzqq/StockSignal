@@ -363,6 +363,7 @@ function EventLongListCard() {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-xs border-collapse">
+                <caption className="sr-only">事件驱动看多榜：序号、代码、事件因子分、来源</caption>
                 <thead>
                   <tr className="text-sf-ink-3 border-b border-sf-line">
                     <th className="text-left py-1.5 pr-2">#</th>
