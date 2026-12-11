@@ -67,6 +67,34 @@ describe('P1Signals 四态', () => {
     expect(screen.queryByTestId('p1-beginner-guide')).toBeNull()
   })
 
+  it('融合信号显示「设计性滞后」说明；普通模型不显示（避免误判为停更）', async () => {
+    mocked.mockResolvedValue({
+      signal_fusion_h10: {
+        latest_date: '2026-11-26',
+        generated_at: '2026-12-11T16:00:54',
+        model: 'fusion',
+        horizon: 10,
+        top_long: [{ symbol: '600000', name: '浦发银行', pred: 0.1, rank: 1.0 }],
+        top_short: [],
+      },
+      signal_gru_h10: {
+        latest_date: '2026-12-10',
+        generated_at: '2026-12-11T15:58:11',
+        model: 'gru',
+        horizon: 10,
+        top_long: [{ symbol: '600519', name: '贵州茅台', pred: 0.2, rank: 1.0 }],
+        top_short: [],
+      },
+    })
+    const { container } = renderWithClient(<P1Signals />)
+    // 文件名符合 signal_<模型>_h<窗口> → 渲染为中文卡片标题
+    expect(await screen.findByText(/信号模型 fusion · 预测窗口 10 天/)).toBeTruthy()
+    // 融合卡片的说明只出现一次，且点明「不是抓取失败」
+    expect(screen.getAllByTestId('fusion-lag-note')).toHaveLength(1)
+    expect(container.textContent).toContain('设计上比四路模型滞后约 10 个交易日')
+    expect(container.textContent).toContain('不是抓取失败')
+  })
+
   it('空对象 → 暂无 P1 信号文件（诚实空态）', async () => {
     mocked.mockResolvedValue({})
     renderWithClient(<P1Signals />)

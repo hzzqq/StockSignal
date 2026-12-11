@@ -126,12 +126,25 @@ function SignalBody({ name, sig }: { name: string; sig: P1Signal }) {
   const shortLabel = short0 ? `${short0.name || short0.symbol}${short0.name ? `（${short0.symbol}）` : ''}` : '暂无'
   const longCount = sig.top_long ? sig.top_long.length : '—'
   const shortCount = sig.top_short ? sig.top_short.length : '—'
+  // 融合信号（S11）用前瞻 y_excess 标签，latest_date 设计性滞后于四路；
+  // 不加说明会被误读成「抓取失败/停更」（2026-12-11 排查确认）。
+  const isFusion = (model ?? '').toLowerCase() === 'fusion'
 
   return (
     <div className="space-y-4">
       <div className="text-xs text-sf-ink-3">
         数据日 {fmtStamp(sig.latest_date)} · 生成时间 {fmtStamp(sig.generated_at)}
       </div>
+
+      {isFusion && (
+        <div
+          data-testid="fusion-lag-note"
+          className="rounded-tile border border-sf-line bg-sf-surface-2 px-3 py-2 text-xs text-sf-ink-2"
+        >
+          {`融合信号用前瞻 ${horizon ?? 10} 日超额收益标签训练，数据日设计上比四路模型滞后约 ${horizon ?? 10} 个交易日；`
+            + '这是标签构造决定的正常滞后，不是抓取失败或停更。'}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <Stat
