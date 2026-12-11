@@ -118,7 +118,7 @@ export function StockEventTracker() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">个股事件追踪</SectionTitle>
+        <SectionTitle as="h1">个股事件追踪</SectionTitle>
         <span className="text-label text-sf-ink-3">
           v1 23 页迁移 · 公开事件爬取 / 时间轴 / 五档好坏判定
         </span>

@@ -110,7 +110,7 @@ export function DragonTiger() {
 
   return (
     <div className="dragon-tiger">
-      <SectionTitle as="h2">龙虎榜</SectionTitle>
+      <SectionTitle as="h1">龙虎榜</SectionTitle>
       <div className="text-xs text-sf-ink-3">
         席位级资金博弈（东方财富龙虎榜）：谁在上榜、净买还是净卖。数据源 akshare，按交易日更新，非实时行情；
         取不到就显示「取不到」，绝不用示例数据填充；净买列识别不到时不猜列编资金方向。

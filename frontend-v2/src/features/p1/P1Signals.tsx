@@ -51,7 +51,7 @@ function GuideCard({ step, title, children }: {
   return (
     <div className="rounded-card border border-sf-line bg-sf-surface p-4">
       <div className="text-label font-semibold text-sf-accent">{step}</div>
-      <h3 className="mt-1 text-title font-semibold text-sf-ink">{title}</h3>
+      <h2 className="mt-1 text-title font-semibold text-sf-ink">{title}</h2>
       <p className="mt-1.5 text-body leading-relaxed text-sf-ink-2">{children}</p>
     </div>
   )
@@ -199,7 +199,7 @@ export function P1Signals() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">P1 量化信号</h2>
+        <h1 className="text-lg font-semibold">P1 量化信号</h1>
         <label className="flex items-center gap-2 text-label text-sf-ink-2">
           <input
             type="checkbox"

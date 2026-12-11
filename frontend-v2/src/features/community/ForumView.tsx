@@ -195,7 +195,7 @@ export function ForumView() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <SectionTitle as="h2">股吧社区</SectionTitle>
+        <SectionTitle as="h1">股吧社区</SectionTitle>
         <span className="text-label text-sf-ink-3">
           发帖 / 评论 / 点赞 / 删除 · 社区数据（演示态为 MSW 模拟响应，非真实后端数据）。
         </span>
@@ -405,9 +405,9 @@ export function ForumView() {
                     {detailError && <ErrorState message={detailError.message} />}
 
                     <div className="border-t border-sf-line pt-3">
-                      <h4 className="text-body font-medium text-sf-ink-2">
+                      <h3 className="text-body font-medium text-sf-ink-2">
                         评论（{detailQ.data.comments.length}）
-                      </h4>
+                      </h3>
                       {detailQ.data.comments.length === 0 && (
                         <p className="text-label text-sf-ink-3">暂无评论</p>
                       )}

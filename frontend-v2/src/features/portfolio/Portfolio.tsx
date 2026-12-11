@@ -48,7 +48,7 @@ export function Portfolio() {
   return (
     <div className="flow">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <SectionTitle as="h2">持仓中心</SectionTitle>
+        <SectionTitle as="h1">持仓中心</SectionTitle>
         <div className="flex gap-1 rounded-tile bg-sf-surface-2 p-1">
           <Button
             type="button"

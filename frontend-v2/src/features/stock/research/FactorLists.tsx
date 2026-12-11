@@ -375,7 +375,7 @@ export function FactorLists({ result }: { result: CompositeResult }) {
   return (
     <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-body font-semibold text-sf-ink">🧩 情报面 · 多空归因</h4>
+        <h3 className="text-body font-semibold text-sf-ink">🧩 情报面 · 多空归因</h3>
         <span className="text-label text-sf-ink-3">本地规则生成，非 AI 洞见</span>
       </div>
 

@@ -309,7 +309,7 @@ export function EventPoolView() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">事件因子池</SectionTitle>
+        <SectionTitle as="h1">事件因子池</SectionTitle>
         <span className="text-label text-sf-ink-3">数据源 event_pool_brief</span>
         <a
           href="/breadth"

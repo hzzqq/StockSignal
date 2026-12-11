@@ -52,7 +52,7 @@ export function FactorAnalysis() {
 
   return (
     <div className="flow">
-      <SectionTitle as="h2">因子分析</SectionTitle>
+      <SectionTitle as="h1">因子分析</SectionTitle>
 
       {/* 控制区 */}
       <Card title="分析参数">

@@ -28,6 +28,15 @@ describe('EmphasisText · 共享重点突出排版守卫', () => {
     expect(container.querySelector('h3')).toBeNull()
   })
 
+  it('②b as="h1" 渲染页面主标题 h1（每页唯一），字号与 h2 一致不改视觉', () => {
+    const { container } = render(<SectionTitle as="h1">页面主标题</SectionTitle>)
+    const h1 = container.querySelector('h1')!
+    expect(screen.getByRole('heading', { level: 1, name: '页面主标题' })).toBeTruthy()
+    expect(h1.className).toContain('text-[1.08rem]')
+    expect(h1.style.borderColor).toContain('var(--color-brand-2)')
+    expect(container.querySelector('h2')).toBeNull()
+  })
+
   it('③ LeadText 渲染 strong：font-bold + 内联 brand-1 文字色', () => {
     const { container } = render(<LeadText>重点词</LeadText>)
     const strong = container.querySelector('strong')!

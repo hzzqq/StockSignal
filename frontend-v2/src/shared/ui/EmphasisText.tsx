@@ -14,12 +14,16 @@ export function SectionTitle({
   className = '',
 }: {
   children: ReactNode
-  as?: 'h2' | 'h3' | 'p'
+  /** h1 仅用于页面主标题（每页恰好一个），h2 用于页内一级分区，h3 默认用于卡片内子节。 */
+  as?: 'h1' | 'h2' | 'h3' | 'p'
   className?: string
 }) {
-  const size = as === 'h2' ? 'text-[1.08rem]' : as === 'h3' ? 'text-[1rem]' : 'text-xs'
+  const size = as === 'h1' ? 'text-[1.08rem]' : as === 'h2' ? 'text-[1.08rem]' : as === 'h3' ? 'text-[1rem]' : 'text-xs'
   const cls = `border-l-[3px] pl-2 font-semibold ${size} text-sf-ink ${className}`.trim()
   const style = { borderColor: 'var(--color-brand-2)' }
+  if (as === 'h1') {
+    return <h1 className={cls} style={style}>{children}</h1>
+  }
   if (as === 'h2') {
     return <h2 className={cls} style={style}>{children}</h2>
   }

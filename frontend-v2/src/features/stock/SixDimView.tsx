@@ -46,7 +46,7 @@ export function SixDimView() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">个股六维评分</SectionTitle>
+        <SectionTitle as="h1">个股六维评分</SectionTitle>
         <span className="text-label text-sf-ink-3">数据源 six-dim</span>
         <a
           href="/breadth"

@@ -54,7 +54,7 @@ export function MarketRegime() {
 
   return (
     <div className="flow">
-      <SectionTitle as="h2">市场状态机</SectionTitle>
+      <SectionTitle as="h1">市场状态机</SectionTitle>
 
       <Card title="类比参数">
         <div className="flex items-center gap-3">

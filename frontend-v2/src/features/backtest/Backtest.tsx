@@ -63,7 +63,7 @@ export function Backtest() {
 
   return (
     <div className="flow">
-      <SectionTitle as="h2">策略回测</SectionTitle>
+      <SectionTitle as="h1">策略回测</SectionTitle>
 
       {/* 控制区 */}
       <Card title="回测参数">

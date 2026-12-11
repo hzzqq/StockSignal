@@ -133,7 +133,7 @@ export function ReviewNotes() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">复盘笔记</SectionTitle>
+      <SectionTitle as="h1">复盘笔记</SectionTitle>
       <p className="text-xs text-sf-ink-3">
         {`逐日复盘笔记（只读视图）。本地若无该日期复盘笔记，会如实显示「暂无」，`}
         <LeadText>不编造</LeadText>

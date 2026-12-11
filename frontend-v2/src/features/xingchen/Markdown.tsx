@@ -49,15 +49,17 @@ const components: Components = {
   td({ children }) {
     return <td className="border border-sf-line px-2 py-1 text-sf-ink-2">{children}</td>
   },
+  // 报告正文标题整体降一级：页面已有 h1（T-1278 标题层级收敛），
+  // Markdown 的 # 只能是 h2，否则一页出现两个 h1。
   h1({ children }) {
-    return <h1 className="mb-1 mt-3 border-l-[3px] pl-2 text-[1.2rem] font-semibold text-sf-ink" style={{ borderColor: 'var(--color-brand-1)' }}>{children}</h1>
+    return <h2 className="mb-1 mt-3 border-l-[3px] pl-2 text-[1.2rem] font-semibold text-sf-ink" style={{ borderColor: 'var(--color-brand-1)' }}>{children}</h2>
   },
   h2({ children }) {
-    return <h2 className="mb-1 mt-3 border-l-[3px] pl-2 text-[1.08rem] font-semibold text-sf-ink" style={{ borderColor: 'var(--color-brand-1)' }}>{children}</h2>
+    return <h3 className="mb-1 mt-3 border-l-[3px] pl-2 text-[1.08rem] font-semibold text-sf-ink" style={{ borderColor: 'var(--color-brand-1)' }}>{children}</h3>
   },
   h3({ children }) {
     // AI 回应的「结论 / 板块方向 / 综合判断」等分节标题：品牌色条 + 提亮，扫读时一眼定位
-    return <h3 className="mb-1 mt-2 border-l-[3px] pl-2 text-[1rem] font-bold text-sf-ink" style={{ borderColor: 'var(--color-brand-2)' }}>{children}</h3>
+    return <h4 className="mb-1 mt-2 border-l-[3px] pl-2 text-[1rem] font-bold text-sf-ink" style={{ borderColor: 'var(--color-brand-2)' }}>{children}</h4>
   },
   p({ children }) {
     return <p className="my-1.5 leading-relaxed text-sf-ink-2">{children}</p>

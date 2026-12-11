@@ -13,7 +13,7 @@ export function WebApps() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">网页作品集</h2>
+      <h1 className="text-lg font-semibold">网页作品集</h1>
 
       {q.isError ? (
         <>

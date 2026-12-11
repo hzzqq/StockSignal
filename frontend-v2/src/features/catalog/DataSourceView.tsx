@@ -220,7 +220,7 @@ export function DataSourceView({ initialPath = '' }: { initialPath?: string }) {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SectionTitle as="h2">只读端点数据浏览器</SectionTitle>
+        <SectionTitle as="h1">只读端点数据浏览器</SectionTitle>
         <Link to="/catalog" className="text-body text-sf-accent hover:underline">返回功能全景 →</Link>
       </div>
 

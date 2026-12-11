@@ -453,7 +453,7 @@ export function MorningReport() {
   return (
     <div className="space-y-6">
       <div>
-        <SectionTitle as="h2">每日晨报</SectionTitle>
+        <SectionTitle as="h1">每日晨报</SectionTitle>
         <div className="text-xs text-sf-ink-3 mt-1">
           开盘前速览：指数速览 → 板块强弱 → 自选股快照 → 相关新闻 → 事件驱动候选 → 复盘笔记。
           红涨绿跌；行情为加载时点快照，非实时逐笔，非投资建议。

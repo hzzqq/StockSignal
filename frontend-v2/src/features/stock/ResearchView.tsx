@@ -78,7 +78,7 @@ export function ResearchView({ search }: ResearchViewProps) {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">个股研究</SectionTitle>
+        <SectionTitle as="h1">个股研究</SectionTitle>
         <span className="text-label text-sf-ink-3">数据源 stock-kline</span>
         <Link
           to="/stock/fundamentals"

@@ -115,7 +115,7 @@ export function Strong() {
 
   return (
     <div className="strong">
-      <SectionTitle as="h2">实时强势榜</SectionTitle>
+      <SectionTitle as="h1">实时强势榜</SectionTitle>
       <div className="text-xs text-sf-ink-3">
         全市场多因子强势 Top N：涨幅 0.40 + 量比 0.30 + 换手 0.20 + 成交额 0.10（启发式，非预测）。
         红涨绿跌；奖牌只给前 3，其余按评分降序。数据源东财实时快照（接口受限时自动切换应急源，页内如实标注）。

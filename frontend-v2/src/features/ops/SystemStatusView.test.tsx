@@ -140,21 +140,21 @@ describe('SystemStatusView · 数据与运维状态 · 三源独立 + 负收益�
     expect(screen.getByText('无刷新状态记录')).toBeTruthy()
   })
 
-  it('重点排版：主标题 h2=brand-2 左条；三处带 id 的分节 h3 保持原样；免责短语=brand-1 strong（文案逐字不变）', async () => {
+  it('重点排版：主标题 h1=brand-2 左条；三处带 id 的分节 h2 保持原样；免责短语=brand-1 strong（文案逐字不变）', async () => {
     const { container } = renderWithClient(<SystemStatusView />)
     await screen.findByText('2026-03-01 08:00')
-    // 页面主标题（无 id，安全）：SectionTitle as=h2
-    const h2 = container.querySelector('h2')!
-    expect(h2.textContent).toBe('数据与运维状态')
-    expect(h2.style.borderColor).toContain('var(--color-brand-2)')
-    expect(h2.className).toContain('border-l-[3px]')
-    expect(h2.className).not.toContain('text-lg')
-    // 三处带 id 的次级 h3 按修正规格完全保持原样（id/className/aria 锚点不变，无品牌色）
+    // 页面主标题（无 id，安全）：SectionTitle as=h1
+    const h1 = container.querySelector('h1')!
+    expect(h1.textContent).toBe('数据与运维状态')
+    expect(h1.style.borderColor).toContain('var(--color-brand-2)')
+    expect(h1.className).toContain('border-l-[3px]')
+    expect(h1.className).not.toContain('text-lg')
+    // 三处带 id 的分节标题（h1 之下的一级分区）= h2，id/className/aria 锚点不变，无品牌色
     const ids = ['ops-sync-title', 'ops-runs-title', 'ops-refresh-title']
     const texts = ['P1 信号同步', '回测运行记录', '数据刷新状态']
     ids.forEach((id, i) => {
       const h = container.querySelector(`#${id}`)!
-      expect(h.tagName).toBe('H3')
+      expect(h.tagName).toBe('H2')
       expect(h.textContent).toBe(texts[i])
       expect(h.className).toBe('text-title font-medium text-sf-ink-2')
       expect((h as HTMLElement).style.borderColor).toBe('')

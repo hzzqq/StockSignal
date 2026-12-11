@@ -16,7 +16,7 @@ export function TechnicalScoreSection({ code }: { code: string }) {
   const q = useTechnicalScore(code)
   return (
     <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-      <h4 className="text-body font-semibold text-sf-ink mb-2">技术面评分</h4>
+      <h3 className="text-body font-semibold text-sf-ink mb-2">技术面评分</h3>
       <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} isEmpty={false}>
         {q.data ? <TechScoreBody d={q.data} /> : null}
       </QueryState>

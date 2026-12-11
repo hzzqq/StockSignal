@@ -473,7 +473,7 @@ export function DashboardCustom({ search }: DashboardCustomProps) {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">自定义看板</SectionTitle>
+        <SectionTitle as="h1">自定义看板</SectionTitle>
         <span className="text-label text-sf-ink-3">
           组件与顺序本地即时保存（localStorage），可另存到服务端；数据均来自只读端点，未做任何填充
         </span>

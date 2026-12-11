@@ -158,7 +158,7 @@ export function Watch() {
 
   return (
     <div className="watch">
-      <SectionTitle as="h2">智能盯盘</SectionTitle>
+      <SectionTitle as="h1">智能盯盘</SectionTitle>
       <div className="text-xs text-sf-ink-3">
         红涨绿跌；聚合自选股实时行情（现价 / 涨跌额 / 涨跌幅 / 振幅 / 成交量 / 成交额）、逐只主力资金流、
         板块资金异动与资金流阈值预警。行情为加载时点快照，非实时逐笔；缺失字段显示「—」，不补 0。非投资建议。

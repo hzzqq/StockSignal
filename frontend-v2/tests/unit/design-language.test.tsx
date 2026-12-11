@@ -13,6 +13,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Card } from '@/shared/ui/Card'
+import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
 import { Stat } from '@/shared/ui/Stat'
 import { Loading, EmptyState, ErrorState } from '@/shared/ui/States'
 import { stripTsComments, stripCssComments } from './_src_scan'
@@ -159,6 +160,19 @@ describe('无障碍（DESIGN.md §5）', () => {
     const stat = renderToStaticMarkup(<Stat label="评分" value={47.9} />)
     expect(stat).toContain('tabular-nums')
     expect(stat).toContain('text-kpi')
+  })
+
+  it('标题层级收敛：Card 标题是 h2（页面 h1 之下的一级分区），不是 h3', () => {
+    const card = renderToStaticMarkup(<Card title="分区标题"><span>x</span></Card>)
+    expect(card).toContain('<h2')
+    expect(card).toContain('分区标题')
+    expect(card).not.toContain('<h3')
+    // 折叠卡同规则
+    const fold = renderToStaticMarkup(
+      <CollapsibleCard title="折叠分区" summary="摘要"><span>x</span></CollapsibleCard>,
+    )
+    expect(fold).toContain('<h2')
+    expect(fold).not.toContain('<h3')
   })
 
   it('加载/空态 role=status；错误态 role=alert 且不复用涨跌色', () => {

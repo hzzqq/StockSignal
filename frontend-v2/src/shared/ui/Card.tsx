@@ -27,7 +27,9 @@ export function Card({
     >
       {(title || right) && (
         <header className="flex items-center justify-between mb-4">
-          {title && <h3 className="text-title font-medium text-sf-ink-2">{title}</h3>}
+          {/* 卡片标题是页面 h1 之下的一级分区 → h2（2026-12-11 标题层级收敛：
+              原先 h3 使页面结构变成 h1 → h3 跳级；卡片内子节随之用 h3） */}
+          {title && <h2 className="text-title font-medium text-sf-ink-2">{title}</h2>}
           {right}
         </header>
       )}

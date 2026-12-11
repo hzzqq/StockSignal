@@ -91,7 +91,7 @@ export function SettingsView() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SectionTitle as="h2">设置</SectionTitle>
+        <SectionTitle as="h1">设置</SectionTitle>
         <span className="text-label text-sf-ink-3">本机偏好 · 保存在此浏览器</span>
       </div>
 

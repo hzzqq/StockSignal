@@ -13,7 +13,7 @@ export function DecisionReplay() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">决策回放</h2>
+      <h1 className="text-lg font-semibold">决策回放</h1>
       <Card>
         <Select
           label="选择归档日期"

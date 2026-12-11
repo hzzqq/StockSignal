@@ -8,7 +8,7 @@ export function DecisionPanel() {
   const q = useDailySnapshot()
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">今日决策面板</SectionTitle>
+      <SectionTitle as="h1">今日决策面板</SectionTitle>
       <QueryState
         isLoading={q.isLoading}
         isError={q.isError}

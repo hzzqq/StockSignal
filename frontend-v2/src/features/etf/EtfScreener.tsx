@@ -106,7 +106,7 @@ export function EtfScreener() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">ETF / 基金筛选器</h2>
+        <h1 className="text-lg font-semibold">ETF / 基金筛选器</h1>
         <span className="text-label text-sf-ink-3">
           数据源 /etf-screener（akshare 实时行情快照）
         </span>

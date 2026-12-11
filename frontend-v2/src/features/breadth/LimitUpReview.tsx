@@ -132,7 +132,7 @@ export function LimitUpReview() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">涨停复盘 × 龙头识别</SectionTitle>
+      <SectionTitle as="h1">涨停复盘 × 龙头识别</SectionTitle>
       <p className="text-xs text-sf-ink-3">
         {`数据源：东方财富涨停池（10 分钟缓存，非实时行情）。龙头评分为启发式加权，`}
         <LeadText>不构成投资建议</LeadText>

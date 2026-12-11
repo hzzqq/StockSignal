@@ -51,7 +51,7 @@ export function FinancialHunter({ search }: FinancialHunterProps) {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">财报猎手</SectionTitle>
+        <SectionTitle as="h1">财报猎手</SectionTitle>
         <span className="text-label text-sf-ink-3">数据源 financials（三表合并，逐报表切换）</span>
       </div>
 

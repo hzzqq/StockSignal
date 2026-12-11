@@ -85,7 +85,7 @@ export function CatalogView() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SectionTitle as="h2">v1 功能全景</SectionTitle>
+        <SectionTitle as="h1">v1 功能全景</SectionTitle>
         <Link to="/settings" className="text-body text-sf-accent hover:underline">设置 v1 地址 →</Link>
       </div>
 

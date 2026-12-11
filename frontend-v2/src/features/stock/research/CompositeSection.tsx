@@ -79,7 +79,7 @@ export function CompositeSection({
   if (st.phase === 'idle') {
     return (
       <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-        <h4 className="text-body font-semibold text-sf-ink mb-2">{title}</h4>
+        <h3 className="text-body font-semibold text-sf-ink mb-2">{title}</h3>
         <button
           type="button"
           onClick={() => submitAnalysisTask(code)}
@@ -95,7 +95,7 @@ export function CompositeSection({
   if (st.phase === 'submitting' || st.phase === 'polling') {
     return (
       <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-        <h4 className="text-body font-semibold text-sf-ink mb-2">{title}</h4>
+        <h3 className="text-body font-semibold text-sf-ink mb-2">{title}</h3>
         <div role="status" className="text-body text-sf-ink-2">
           {st.phase === 'submitting' ? '任务提交中…' : '后台计算中…'}
           {st.stage !== null && <span>{`（${st.stage}）`}</span>}
@@ -110,7 +110,7 @@ export function CompositeSection({
   if (st.phase === 'error') {
     return (
       <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-        <h4 className="text-body font-semibold text-sf-ink mb-2">{title}</h4>
+        <h3 className="text-body font-semibold text-sf-ink mb-2">{title}</h3>
         <div role="alert" className="text-body text-sf-warn">
           {`${title}失败：${st.error ?? '未知错误'}`}
         </div>
@@ -131,7 +131,7 @@ export function CompositeSection({
   if (r === null || composite === null) {
     return (
       <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-        <h4 className="text-body font-semibold text-sf-ink mb-2">{title}</h4>
+        <h3 className="text-body font-semibold text-sf-ink mb-2">{title}</h3>
         <div role="status" className="text-body text-sf-ink-2">
           {`任务完成但后端未返回综合评分（composite 缺失），`}
           <LeadText>如实展示，不伪造分数</LeadText>
@@ -144,7 +144,7 @@ export function CompositeSection({
   return (
     <>
       <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-        <h4 className="text-body font-semibold text-sf-ink mb-2">{title}</h4>
+        <h3 className="text-body font-semibold text-sf-ink mb-2">{title}</h3>
         <div className="flex flex-wrap items-center gap-4">
           <ScoreRing score={composite} color={color} />
           <span

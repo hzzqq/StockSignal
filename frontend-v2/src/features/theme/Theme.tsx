@@ -150,7 +150,7 @@ export function Theme() {
 
   return (
     <div className="theme">
-      <SectionTitle as="h2">题材热点</SectionTitle>
+      <SectionTitle as="h1">题材热点</SectionTitle>
       <div className="text-xs text-sf-ink-3">
         概念板块 treemap 热力图（{isThsFallback ? '面积=资金净额绝对值' : '面积=总市值'}，颜色=涨跌幅，红涨绿跌）
         + 生命周期（发酵/高潮/退潮/平淡）。

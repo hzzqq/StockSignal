@@ -23,7 +23,7 @@ export function Me() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">我的</h2>
+      <h1 className="text-lg font-semibold">我的</h1>
       <p className="text-xs text-sf-ink-3">登录身份、自定义看板偏好与账户管理。</p>
 
       <Card title="账户">

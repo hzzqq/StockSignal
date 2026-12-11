@@ -85,7 +85,7 @@ export function DiagnosticsView() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">数据源与接口检测</SectionTitle>
+        <SectionTitle as="h1">数据源与接口检测</SectionTitle>
         <span className="text-label text-sf-ink-3">主动检测 · 默认不触网</span>
       </div>
 
@@ -135,7 +135,7 @@ export function DiagnosticsView() {
 
             {/* ── ① 数据源检测 ── */}
             <section className="flow" aria-labelledby="diag-sources-title">
-              <h3 id="diag-sources-title" className="text-title font-medium text-sf-ink-2">① 数据源检测</h3>
+              <h2 id="diag-sources-title" className="text-title font-medium text-sf-ink-2">① 数据源检测</h2>
 
               <Card title="依赖与本地缓存" right={
                 <span className="text-label text-sf-ink-3">只读探测 · 不触网</span>
@@ -223,7 +223,7 @@ export function DiagnosticsView() {
 
             {/* ── ② 接口检测 ── */}
             <section className="flow" aria-labelledby="diag-api-title">
-              <h3 id="diag-api-title" className="text-title font-medium text-sf-ink-2">② 接口检测</h3>
+              <h2 id="diag-api-title" className="text-title font-medium text-sf-ink-2">② 接口检测</h2>
               <Card
                 title="只读端点连通性"
                 right={

@@ -110,11 +110,11 @@ describe('MacroData 三态 + 分组渲染 + 诚实降级', () => {
     })
     const { container } = renderWithClient(<MacroData />)
     await screen.findByText('国内指标（1）')
-    const h2 = container.querySelector('h2')!
-    expect(h2.textContent).toBe('宏观数据')
-    expect(h2.style.borderColor).toContain('var(--color-brand-2)')
-    expect(h2.className).toContain('border-l-[3px]')
-    expect(h2.className).not.toContain('text-lg')
+    const h1 = container.querySelector('h1')!
+    expect(h1.textContent).toBe('宏观数据')
+    expect(h1.style.borderColor).toContain('var(--color-brand-2)')
+    expect(h1.className).toContain('border-l-[3px]')
+    expect(h1.className).not.toContain('text-lg')
     // 页头整句 textContent 逐字一致
     expect(screen.getByText(/全球关键宏观指标/).textContent).toBe(
       '国内 + 全球关键宏观指标（PMI / CPI / M2 / 美债 / 美元 / 美股等）与全球流动性风险评分； 数据来自国家统计局 / 央行 / 东方财富 / 新浪等公开源，离线或接口受限时逐指标诚实降级（取不到显示「—」），非实时、非投资建议。',

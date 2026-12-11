@@ -77,7 +77,7 @@ export function MacroData() {
 
   return (
     <div className="macro">
-      <SectionTitle as="h2">宏观数据</SectionTitle>
+      <SectionTitle as="h1">宏观数据</SectionTitle>
       <div className="text-xs text-sf-ink-3">
         {`国内 + 全球关键宏观指标（PMI / CPI / M2 / 美债 / 美元 / 美股等）与全球流动性风险评分； 数据来自国家统计局 / 央行 / 东方财富 / 新浪等公开源，离线或接口受限时`}
         <LeadText>逐指标诚实降级（取不到显示「—」），非实时、非投资建议</LeadText>

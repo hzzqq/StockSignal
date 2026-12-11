@@ -303,7 +303,7 @@ export function BattlePlan({ result }: { result: CompositeResult }) {
 
   return (
     <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-      <h4 className="text-body font-semibold text-sf-ink mb-2">⚔️ 作战计划</h4>
+      <h3 className="text-body font-semibold text-sf-ink mb-2">⚔️ 作战计划</h3>
 
       {advice !== null && (
         <p className="mb-3 rounded-tile border-l-2 border-sf-accent bg-sf-surface px-3 py-2 text-body text-sf-ink-2">

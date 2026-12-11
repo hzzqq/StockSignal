@@ -70,7 +70,7 @@ export function QuantAgent() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">QuantAgent · 多智能体投研</h2>
+        <h1 className="text-lg font-semibold">QuantAgent · 多智能体投研</h1>
         <span className="text-label text-sf-ink-3">
           数据源 /quantagent-flow + 后台任务通道（quant_research）
         </span>

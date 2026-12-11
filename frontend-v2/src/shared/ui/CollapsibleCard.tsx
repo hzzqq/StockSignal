@@ -38,9 +38,9 @@ export function CollapsibleCard({
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-body font-semibold text-sf-ink" title={ariaLabel}>
+          <h2 className="truncate text-body font-semibold text-sf-ink" title={ariaLabel}>
             {title}
-          </h3>
+          </h2>
           {!open && summary != null && (
             <p className="mt-1 truncate text-label text-sf-ink-2" title={summaryText}>
               {summary}

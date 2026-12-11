@@ -205,7 +205,7 @@ export function ConstructionDiagnostics() {
   return (
     <div className="flow">
       <header className="flex items-center justify-between flex-wrap gap-2">
-        <h2 className="text-page font-semibold">组合构建诊断</h2>
+        <h1 className="text-page font-semibold">组合构建诊断</h1>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-label text-sf-ink-3">
             {q.data

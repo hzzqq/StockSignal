@@ -121,7 +121,7 @@ WCAG AA 正文要求 ≥4.5，三级全部达标（最弱的 `sf-ink-3` 在内�
 `echarts` 独立 1124 kB / gzip 373 kB（懒加载，不进首屏）。
 
 2026-12-06 构建实测（当前口径，单一真理源 [METRICS.md](../docs/frontend-v2/METRICS.md)）：
-主包 119.97 kB / gzip 40.30 kB（React 运行时拆为独立缓存块 205.60 kB / gzip 63.33 kB，版本不变时跨发版复用）；`echarts` 681.05 kB / gzip 223.48 kB。
+主包 119.97 kB / gzip 40.33 kB（React 运行时拆为独立缓存块 205.60 kB / gzip 63.33 kB，版本不变时跨发版复用）；`echarts` 681.05 kB / gzip 223.48 kB。
 改分包策略、升级依赖或新增页面后，请重跑 `python scripts/gen_frontend_v2_metrics.py`
 刷新 METRICS.md，`tests/test_frontend_v2_docs_metrics.py` 会校验各文档与它一致。
 
@@ -131,6 +131,7 @@ WCAG AA 正文要求 ≥4.5，三级全部达标（最弱的 `sf-ink-3` 在内�
 
 | 项 | 落地 |
 |---|---|
+| 标题层级 | **每页恰好一个 h1**（`SectionTitle as="h1"` 或页面标题 `<h1>`）；卡片标题 `Card`/`CollapsibleCard` = h2；卡片内子节 = h3；Markdown 报告正文整体降一级（`#`→h2），全站无跳级（守卫：`design-language.test.tsx`） |
 | 图表 canvas | `role="img"` + `aria-label`（逐图具体描述）+ `sr-only` 文本替代；关键数值同页 Stat/脚注另给 |
 | 卡片 | `role="region"` + `aria-label`（标题为 string 时） |
 | 状态 | `Loading`/`EmptyState` `role=status`，`ErrorState` `role=alert` |

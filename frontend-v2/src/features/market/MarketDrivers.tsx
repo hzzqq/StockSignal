@@ -156,7 +156,7 @@ export function MarketDrivers() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">市场驱动力 · 180 天原始面板</h2>
+        <h1 className="text-lg font-semibold">市场驱动力 · 180 天原始面板</h1>
         <span className="text-label text-sf-ink-3">
           数据源 /market-drivers（与 /market-sentiment 同源，完整序列 + 上证参考线）
         </span>

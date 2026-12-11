@@ -38,7 +38,7 @@ export function VoiceEvents() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">语音事件</h2>
+        <h1 className="text-lg font-semibold">语音事件</h1>
         <span className="text-label text-sf-ink-3">
           数据源 /voice-events（按登录用户隔离存档）
         </span>

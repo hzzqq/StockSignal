@@ -61,7 +61,7 @@ export function MarketPanorama() {
 
   return (
     <div className="flow">
-      <SectionTitle as="h2">市场全景</SectionTitle>
+      <SectionTitle as="h1">市场全景</SectionTitle>
 
       <Card title="类比参数">
         <Select

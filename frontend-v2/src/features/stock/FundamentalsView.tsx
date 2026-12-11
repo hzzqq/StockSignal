@@ -90,7 +90,7 @@ export function FundamentalsView({ search }: FundamentalsViewProps) {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">基本面分析</SectionTitle>
+        <SectionTitle as="h1">基本面分析</SectionTitle>
         <span className="text-label text-sf-ink-3">数据源 fundamentals / financials</span>
         <Link
           to="/stock/research"

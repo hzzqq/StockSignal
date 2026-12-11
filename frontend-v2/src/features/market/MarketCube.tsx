@@ -37,7 +37,7 @@ export function MarketCube() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">市场魔方 · 全球行情速览</h2>
+        <h1 className="text-lg font-semibold">市场魔方 · 全球行情速览</h1>
         <span className="text-label text-sf-ink-3">
           数据源 /market-cube（复刻微信小程序「市场魔方助手」）
         </span>

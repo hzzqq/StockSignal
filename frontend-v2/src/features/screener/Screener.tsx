@@ -131,7 +131,7 @@ export function Screener() {
 
   return (
     <div className="flow space-y-4">
-      <SectionTitle as="h2">选股框架</SectionTitle>
+      <SectionTitle as="h1">选股框架</SectionTitle>
 
       <div className="rounded-tile bg-sf-surface-2 px-3 py-2 text-xs text-sf-ink-3">
         ⚠️ <span className="font-medium text-sf-ink">列出 ≠ 已实现</span>：本页把 v1 三类选股意图

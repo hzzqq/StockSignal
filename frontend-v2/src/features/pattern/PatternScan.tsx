@@ -57,7 +57,7 @@ export function PatternScan() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">技术形态扫描</SectionTitle>
+      <SectionTitle as="h1">技术形态扫描</SectionTitle>
       <p className="text-xs text-sf-ink-3">
         {`在给定股票池上识别 MACD / 均线 / KDJ 金叉死叉与顶底背离（来自 v1 31 页的离线纯函数算法）。 形态是历史技术描述，`}
         <LeadText>不是收益预测，也不构成投资建议</LeadText>

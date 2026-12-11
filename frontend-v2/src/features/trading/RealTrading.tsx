@@ -59,7 +59,7 @@ export function RealTrading() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">实盘交易</h2>
+        <h1 className="text-lg font-semibold">实盘交易</h1>
         <span className="text-label text-sf-ink-3">
           数据源 /trade/*（默认模拟账本 · live 模式显式开启 · 全量订单流水可审计）
         </span>

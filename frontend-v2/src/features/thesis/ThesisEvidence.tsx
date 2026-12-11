@@ -36,7 +36,7 @@ export function ThesisEvidenceView() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">毕设证据</SectionTitle>
+        <SectionTitle as="h1">毕设证据</SectionTitle>
         <span className="text-label text-sf-ink-3">
           三算法对照 · 决策闭环评估 · 可解释归因（实验证据，非生产信号）
         </span>

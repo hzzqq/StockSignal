@@ -26,7 +26,7 @@ export function SystemStatusView() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">数据与运维状态</SectionTitle>
+        <SectionTitle as="h1">数据与运维状态</SectionTitle>
         <span className="text-label text-sf-ink-3">3 个独立数据源</span>
         <a
           href="/breadth"
@@ -42,7 +42,7 @@ export function SystemStatusView() {
       </div>
 
       <section className="flow" aria-labelledby="ops-sync-title">
-        <h3 id="ops-sync-title" className="text-title font-medium text-sf-ink-2">P1 信号同步</h3>
+        <h2 id="ops-sync-title" className="text-title font-medium text-sf-ink-2">P1 信号同步</h2>
         <QueryState
           isLoading={sync.isLoading}
           isError={sync.isError}
@@ -55,7 +55,7 @@ export function SystemStatusView() {
       </section>
 
       <section className="flow" aria-labelledby="ops-runs-title">
-        <h3 id="ops-runs-title" className="text-title font-medium text-sf-ink-2">回测运行记录</h3>
+        <h2 id="ops-runs-title" className="text-title font-medium text-sf-ink-2">回测运行记录</h2>
         <QueryState
           isLoading={runs.isLoading}
           isError={runs.isError}
@@ -68,7 +68,7 @@ export function SystemStatusView() {
       </section>
 
       <section className="flow" aria-labelledby="ops-refresh-title">
-        <h3 id="ops-refresh-title" className="text-title font-medium text-sf-ink-2">数据刷新状态</h3>
+        <h2 id="ops-refresh-title" className="text-title font-medium text-sf-ink-2">数据刷新状态</h2>
         <QueryState
           isLoading={refresh.isLoading}
           isError={refresh.isError}

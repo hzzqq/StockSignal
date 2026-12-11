@@ -49,7 +49,7 @@ export function AnalyticsHeader({
 }) {
   return (
     <div>
-      <SectionTitle as="h2">{title}</SectionTitle>
+      <SectionTitle as="h1">{title}</SectionTitle>
       <p className="text-xs text-sf-ink-3 mt-1">{caption}</p>
       <p className="text-xs text-sf-ink-3 mt-1">
         {`数据截至 ${data?.data_as_of ?? '—'}（离线健康镜像快照，非实时行情）。全部为历史统计描述，`}

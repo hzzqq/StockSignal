@@ -54,7 +54,7 @@ export function Recommendation() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">每日荐股</SectionTitle>
+      <SectionTitle as="h1">每日荐股</SectionTitle>
       <QueryState isLoading={q.isLoading} isError={q.isError} error={q.error} isEmpty={!rec}>
         {rec && (
           <Card title={`状态：${rec.status ?? '—'}`}>

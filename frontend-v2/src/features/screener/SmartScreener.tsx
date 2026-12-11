@@ -99,7 +99,7 @@ export function SmartScreener() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">智能选股 · 策略库</h2>
+        <h1 className="text-lg font-semibold">智能选股 · 策略库</h1>
         <span className="text-label text-sf-ink-3">
           数据源 /screener-run（12 策略 · AND/OR/SCORE · 二道闸排雷）
         </span>

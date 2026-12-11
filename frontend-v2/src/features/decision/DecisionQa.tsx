@@ -38,7 +38,7 @@ export function DecisionQa() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">决策问答</h2>
+        <h1 className="text-lg font-semibold">决策问答</h1>
         <span className="text-label text-sf-ink-3">
           数据源 /decision-qa（本地引擎 · 只引用归档数据）
         </span>

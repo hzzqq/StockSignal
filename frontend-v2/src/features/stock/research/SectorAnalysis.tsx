@@ -168,7 +168,7 @@ export function SectorAnalysis({ result }: { result: CompositeResult }) {
   if (!sa) {
     return (
       <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-        <h4 className="text-body font-semibold text-sf-ink mb-2">📊 板块分析</h4>
+        <h3 className="text-body font-semibold text-sf-ink mb-2">📊 板块分析</h3>
         <p role="status" className="text-body text-sf-ink-2">
           板块数据未返回（可能行业未识别或板块行情不可用），未编造板块与成分股。
         </p>
@@ -197,7 +197,7 @@ export function SectorAnalysis({ result }: { result: CompositeResult }) {
 
   return (
     <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-      <h4 className="text-body font-semibold text-sf-ink mb-2">📊 板块分析</h4>
+      <h3 className="text-body font-semibold text-sf-ink mb-2">📊 板块分析</h3>
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-body font-semibold text-sf-ink">{name}</span>

@@ -52,7 +52,7 @@ export function DataExport() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">数据导出</SectionTitle>
+      <SectionTitle as="h1">数据导出</SectionTitle>
       <p className="text-xs text-sf-ink-3">
         {`浏览归档快照（data/snapshots/*.json）并导出原始 JSON。`}
         <LeadText>v2 只读界面，不写入任何数据</LeadText>

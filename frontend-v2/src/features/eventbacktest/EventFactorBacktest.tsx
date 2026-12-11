@@ -73,7 +73,7 @@ export function EventFactorBacktest() {
 
   return (
     <div className="flow">
-      <SectionTitle as="h2">事件因子回测</SectionTitle>
+      <SectionTitle as="h1">事件因子回测</SectionTitle>
       <p className="text-body text-sf-ink-3">
         选一个市场广度事件，看它在前向 N 日里对「市场红盘日占比」的统计边缘。离线 walk-forward，无未来函数。
       </p>

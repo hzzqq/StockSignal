@@ -91,7 +91,7 @@ export function DataPerspective({ result }: { result: CompositeResult }) {
 
   return (
     <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
-      <h4 className="text-body font-semibold text-sf-ink mb-2">📊 数据透视</h4>
+      <h3 className="text-body font-semibold text-sf-ink mb-2">📊 数据透视</h3>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
         <MiniCard title="技术面 · 多周期">

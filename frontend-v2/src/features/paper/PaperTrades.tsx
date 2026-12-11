@@ -15,7 +15,7 @@ export function PaperTrades() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">模拟交易账本</h2>
+      <h1 className="text-lg font-semibold">模拟交易账本</h1>
       <Card>
         <span className="text-xs text-sf-ink-2">当前账本：</span>
         <span className="text-body text-sf-ink">{me?.username ?? '未登录'}</span>

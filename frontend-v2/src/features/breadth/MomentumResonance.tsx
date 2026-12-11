@@ -15,7 +15,7 @@ export function MomentumResonance() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">动量 × 广度共振</SectionTitle>
+      <SectionTitle as="h1">动量 × 广度共振</SectionTitle>
       <p className="text-xs text-sf-ink-3">
         {`离线广度统计（红盘率 × 涨停前日收益代理的联合分布）。`}
         <LeadText>仅描述历史结构，非收益预测</LeadText>

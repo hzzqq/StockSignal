@@ -21,7 +21,7 @@ export function LadderResonance() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">连板梯队共振</SectionTitle>
+        <SectionTitle as="h1">连板梯队共振</SectionTitle>
         <span className="text-label text-sf-ink-3">数据源 shepherd_ladder_history</span>
         <a
           href="/breadth"

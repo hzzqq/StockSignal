@@ -12,7 +12,7 @@ export function Alerts() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">告警引擎</SectionTitle>
+      <SectionTitle as="h1">告警引擎</SectionTitle>
 
       <Card title="告警规则（alert_rules.json）">
         <QueryState

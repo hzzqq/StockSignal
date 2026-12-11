@@ -41,7 +41,7 @@ export function MarketSentiment() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">市场情绪 · 温度计</SectionTitle>
+      <SectionTitle as="h1">市场情绪 · 温度计</SectionTitle>
       <p className="text-xs text-sf-ink-3">
         综合市场温度由可用指标近期分位多空加权得出（高=热：ADR/涨停/PE/北向/融资净买；高=冷：VIX/PCR/股息率）。
         温度计为风险/健康语义，与价格涨跌红绿无关。

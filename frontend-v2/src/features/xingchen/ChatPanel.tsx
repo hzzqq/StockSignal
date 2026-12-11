@@ -75,7 +75,7 @@ export function ChatPanel({
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center justify-between border-b border-sf-line px-4 py-2">
-        <h2 className="text-title font-medium text-sf-ink-2">星辰 AI</h2>
+        <h1 className="text-title font-medium text-sf-ink-2">星辰 AI</h1>
         <ModelBadge model={model} />
       </div>
 

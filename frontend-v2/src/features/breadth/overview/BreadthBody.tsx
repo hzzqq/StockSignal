@@ -48,7 +48,7 @@ export function BreadthBody({ snapshot }: { snapshot: DailySnapshot }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle as="h2">市场广度·温度总览</SectionTitle>
+        <SectionTitle as="h1">市场广度·温度总览</SectionTitle>
         <FreshnessBadge level={level} />
         <span className="text-label text-sf-ink-3">权威数据日 {snapshot.date}</span>
         <a

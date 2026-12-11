@@ -56,7 +56,7 @@ export function EarningsCalendar() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">财报日历</SectionTitle>
+      <SectionTitle as="h1">财报日历</SectionTitle>
       <p className="text-xs text-sf-ink-3">
         {`财报预约披露日历（数据来源：东方财富，年报）。`}
         <LeadText>只读视图，无写能力</LeadText>

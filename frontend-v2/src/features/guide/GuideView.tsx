@@ -93,7 +93,7 @@ export function GuideView() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SectionTitle as="h2">新手教程</SectionTitle>
+        <SectionTitle as="h1">新手教程</SectionTitle>
         <span className="text-label text-sf-ink-3">5 分钟上手 · 进度保存在此浏览器</span>
       </div>
 

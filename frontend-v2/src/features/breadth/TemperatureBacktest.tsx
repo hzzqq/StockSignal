@@ -65,7 +65,7 @@ export function TemperatureBacktest() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle as="h2">温度档历史回测</SectionTitle>
+      <SectionTitle as="h1">温度档历史回测</SectionTitle>
       <p className="text-xs text-sf-ink-3">
         {`把每个历史交易日按红盘率归入五档，分别统计其后 1 日 / 5 日的红盘率变化。 `}
         <LeadText>这是历史统计，不是收益预测</LeadText>

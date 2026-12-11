@@ -31,7 +31,7 @@ export function RulesLibrary() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">分析规则库</h2>
+        <h1 className="text-lg font-semibold">分析规则库</h1>
         <span className="text-label text-sf-ink-3">
           数据源 /skills（modules.ai_skills，人维护、改动即时生效）
         </span>

@@ -178,7 +178,7 @@ export function SectorRotation() {
 
   return (
     <div className="sector-rotation">
-      <SectionTitle as="h2">板块轮动热力图</SectionTitle>
+      <SectionTitle as="h1">板块轮动热力图</SectionTitle>
       <div className="text-xs text-sf-ink-3">
         红涨绿跌；热力图块大小代表资金净流入（亿元），颜色代表涨跌幅。各视图独立取数。
         行业资金流接口可能受网络限制，稍后重试即可。

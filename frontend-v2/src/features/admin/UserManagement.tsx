@@ -33,7 +33,7 @@ export function UserManagement() {
   if (!me || me.role !== 'admin') {
     return (
       <div className="flow">
-        <h2 className="text-lg font-semibold">用户管理</h2>
+        <h1 className="text-lg font-semibold">用户管理</h1>
         <EmptyStateModern
           title="无访问权限"
           description="用户管理为管理员专属功能。当前账号不是管理员，或登录信息已失效（请重新登录）。"
@@ -44,7 +44,7 @@ export function UserManagement() {
 
   return (
     <div className="flow">
-      <h2 className="text-lg font-semibold">用户管理</h2>
+      <h1 className="text-lg font-semibold">用户管理</h1>
       <p className="text-label text-sf-ink-3">
         管理员专属：账户创建 / 编辑 / 删除与操作审计。删除操作不可撤销；自己与初始管理员账号受保护。
       </p>

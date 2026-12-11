@@ -148,12 +148,12 @@ describe('FundFlow 三态 + 四块渲染', () => {
     })
     const { container } = renderWithClient(<FundFlow />)
     await screen.findByText('行业板块资金流向')
-    // 独立 h2 分节标题（不是 Card title）
-    const h2 = container.querySelector('h2')!
-    expect(h2.textContent).toBe('资金流向')
-    expect(h2.style.borderColor).toContain('var(--color-brand-2)')
-    expect(h2.className).toContain('border-l-[3px]')
-    expect(h2.className).not.toContain('text-lg')
+    // 独立 h1 页面标题（不是 Card title）
+    const h1 = container.querySelector('h1')!
+    expect(h1.textContent).toBe('资金流向')
+    expect(h1.style.borderColor).toContain('var(--color-brand-2)')
+    expect(h1.className).toContain('border-l-[3px]')
+    expect(h1.className).not.toContain('text-lg')
     // 页头整句 textContent 逐字一致
     expect(screen.getByText(/北向资金 · 行业板块/).textContent).toBe(
       '北向资金 · 行业板块 · 大盘主力净流入 · 融资融券；红=净流入、绿=净流出（与红涨绿跌一致）。 数据来自东方财富/同花顺网络接口，离线或接口受限时逐块诚实降级，非实时、非投资建议。',

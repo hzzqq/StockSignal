@@ -26,7 +26,7 @@ export function LeadLagMatrixView() {
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">维度领先滞后矩阵</h2>
+        <h1 className="text-lg font-semibold">维度领先滞后矩阵</h1>
         <span className="text-label text-sf-ink-3">
           真实广度日序列 · 错位窗口 0–{MAX_LAG} 个交易日
         </span>

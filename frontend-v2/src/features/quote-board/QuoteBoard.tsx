@@ -147,7 +147,7 @@ export function QuoteBoard() {
   return (
     <div className="quote-board">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <SectionTitle as="h2">行情看板</SectionTitle>
+        <SectionTitle as="h1">行情看板</SectionTitle>
         {ms?.text ? (
           <span
             className="inline-block rounded px-2 py-1 text-[11px] border"

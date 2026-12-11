@@ -56,7 +56,7 @@ export function FundFlow() {
 
   return (
     <div className="flow">
-      <SectionTitle as="h2">资金流向</SectionTitle>
+      <SectionTitle as="h1">资金流向</SectionTitle>
       <div className="text-xs text-sf-ink-3">
         {`北向资金 · 行业板块 · 大盘主力净流入 · 融资融券；红=净流入、绿=净流出（与红涨绿跌一致）。 数据来自东方财富/同花顺网络接口，离线或接口受限时`}
         <LeadText>逐块诚实降级，非实时、非投资建议</LeadText>

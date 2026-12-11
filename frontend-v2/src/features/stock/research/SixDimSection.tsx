@@ -60,7 +60,7 @@ export function SixDimSection({ code }: { code: string }) {
   return (
     <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
       <div className="flex items-center justify-between gap-3 mb-2">
-        <h4 className="text-body font-semibold text-sf-ink">六维评分</h4>
+        <h3 className="text-body font-semibold text-sf-ink">六维评分</h3>
         <Link
           to="/stock/six-dim"
           className="text-label text-sf-accent hover:text-sf-ink underline underline-offset-4"

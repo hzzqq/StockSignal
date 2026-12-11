@@ -11,13 +11,13 @@ const FULL_DATA_LINE =
   '数据截至 2026-08-21（离线健康镜像快照，非实时行情）。全部为历史统计描述，不预测收益、不构成买卖建议。'
 
 describe('analytics/shared · 重点突出接入（文本一字不动，只加视觉）', () => {
-  it('AnalyticsHeader 标题用 SectionTitle as=h2：brand-2 左条 + 1.08rem，不再用 text-lg', () => {
+  it('AnalyticsHeader 标题用 SectionTitle as=h1（页面主标题）：brand-2 左条 + 1.08rem，不再用 text-lg', () => {
     const { container } = render(<AnalyticsHeader title="投机情绪周期时钟" caption={CAPTION} data={data} />)
-    const h2 = container.querySelector('h2')!
-    expect(h2.textContent).toBe('投机情绪周期时钟')
-    expect(h2.style.borderColor).toContain('var(--color-brand-2)')
-    expect(h2.className).toContain('border-l-[3px]')
-    expect(h2.className).not.toContain('text-lg')
+    const h1 = container.querySelector('h1')!
+    expect(h1.textContent).toBe('投机情绪周期时钟')
+    expect(h1.style.borderColor).toContain('var(--color-brand-2)')
+    expect(h1.className).toContain('border-l-[3px]')
+    expect(h1.className).not.toContain('text-lg')
     expect(screen.getByText(CAPTION)).toBeTruthy()
   })
 

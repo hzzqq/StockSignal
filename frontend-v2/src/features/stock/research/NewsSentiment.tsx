@@ -60,7 +60,7 @@ export function NewsSentiment({ result }: { result: CompositeResult }) {
   return (
     <section className="rounded-tile border border-sf-line bg-sf-surface-2 p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-body font-semibold text-sf-ink">📰 情报面 · 新闻情绪明细</h4>
+        <h3 className="text-body font-semibold text-sf-ink">📰 情报面 · 新闻情绪明细</h3>
         <span className="text-label text-sf-ink-3">{`近 ${rows.length} 条`}</span>
       </div>
 
