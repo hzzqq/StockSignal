@@ -684,4 +684,5 @@ dark/light × 40 路由 + sixdim partial × 2 + 深链专项 × 12 共 **94 条�
   - **修复**：该标题改 `as="h2"`（页内一级分区），并补注释说明「卡片可缺席，分区标题不能跟着降级」；同步更新 `Theme.test.tsx` 断言（题材热点 h1 / 事件传导图谱 h2）。
 - **三浏览器共性与复验**：Firefox / WebKit 均**零 pageerror、零横向溢出、令牌与 A 股红涨绿跌恒等、每页 1 个 h1**；修复后定向复跑 Firefox `research` + `fundamentals`、WebKit `theme` → **0 发现**；`/theme` 标题序列在 chromium / firefox / webkit 三端完全一致（h1 题材热点 → h2 热力图 / 生命周期 / 热度榜 / 事件传导图谱）。
 - **边界**：Playwright WebKit 是 Linux/Windows 构建，**不等于 macOS 真机 Safari**；未覆盖 iOS Safari、真机滚动回弹与日期选择器 UI、读屏、打印样式。
+- **读屏怎么办**：读屏只能人听，已另出人工清单 [`A11Y-MANUAL-CHECKLIST.md`](./A11Y-MANUAL-CHECKLIST.md)（11 项检查 + NVDA/VoiceOver 命令卡 + 记录表），本文件不重复其内容。
 
