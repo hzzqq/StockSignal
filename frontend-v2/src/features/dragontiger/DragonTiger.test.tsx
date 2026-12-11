@@ -94,6 +94,19 @@ describe('DragonTiger 三态 + 排名渲染 + 诚实降级', () => {
     expect(screen.queryByText(/以下情况本次发生/)).toBeNull()
   })
 
+  it('原始明细 73 行 → 每页 30 行并显示分页条（不再靠 420px 内部滚动）', async () => {
+    const detail = Array.from({ length: 73 }, (_, i) => ({
+      代码: String(600000 + i),
+      名称: `个股${i}`,
+      净买额: 1e7 + i,
+    }))
+    mocked.mockResolvedValue({ ...okData, detail })
+    renderWithClient(<DragonTiger />)
+    expect(await screen.findByText(/原始明细/)).toBeTruthy()
+    await expandCard(/原始明细/)
+    expect(screen.getByText('共 73 条 · 第 1/3 页')).toBeTruthy()
+  })
+
   it('净买列识别不到 → 排名降级、明细仍保留、unavailable 标注', async () => {
     mocked.mockResolvedValue({
       date: '20261109',

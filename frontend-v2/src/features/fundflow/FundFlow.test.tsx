@@ -94,6 +94,23 @@ describe('FundFlow 三态 + 四块渲染', () => {
     expect(screen.getByText('融资买入额(最新)')).toBeTruthy()
   })
 
+  it('融资融券明细 35 行 → 每页 30 行并显示分页条（长表不再一次性铺满）', async () => {
+    const rows = Array.from({ length: 35 }, (_, i) => ({
+      date: `2026-11-${String(i + 1).padStart(2, '0')}`,
+      sh_rzmr_yi: 300 + i,
+      sz_rzmr_yi: 200 + i,
+      total_rzmr_yi: 500 + i,
+      sh_rzye_yi: 7000 + i,
+      sz_rzye_yi: 6000 + i,
+      total_rzye_yi: 13000 + i,
+    }))
+    mocked.mockResolvedValue({ ...okData, margin: { ...okData.margin, rows } })
+    renderWithClient(<FundFlow />)
+    expect(await screen.findByText('融资融券趋势（融资买入额 & 融资余额）')).toBeTruthy()
+    expect(screen.getByText('共 35 条 · 第 1/2 页')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '下一页' })).toBeTruthy()
+  })
+
   it('全部不可用时显示整体暂不可用（诚实降级）', async () => {
     mocked.mockResolvedValue({
       ...okData,

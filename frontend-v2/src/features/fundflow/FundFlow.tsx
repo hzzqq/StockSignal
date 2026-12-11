@@ -3,6 +3,7 @@ import type { FundFlow as FundFlowData, FundFlowNorthbound, FundFlowIndustryRow,
 import { useFundFlow } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { CollapsibleRankTable, type RankColumn } from '@/shared/ui/CollapsibleRankTable'
+import { DataTable, type DataTableColumn } from '@/shared/ui/DataTable'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
@@ -295,6 +296,53 @@ function MarketBlock({ rows, available }: { rows: FundFlowMarketRow[]; available
   )
 }
 
+/** 融资融券明细列：180 行全量渲染太长 → 分页（每页 30）+ 日期/金额可排序；金额单位亿元。 */
+const MARGIN_COLUMNS: DataTableColumn<FundFlowMarginRow>[] = [
+  { key: 'date', title: '日期', render: (r) => r.date ?? '—', sortValue: (r) => r.date ?? null },
+  {
+    key: 'sh_rzmr_yi',
+    title: '沪融资买入(亿)',
+    align: 'right',
+    render: (r) => yi(r.sh_rzmr_yi),
+    sortValue: (r) => r.sh_rzmr_yi ?? null,
+  },
+  {
+    key: 'sz_rzmr_yi',
+    title: '深融资买入(亿)',
+    align: 'right',
+    render: (r) => yi(r.sz_rzmr_yi),
+    sortValue: (r) => r.sz_rzmr_yi ?? null,
+  },
+  {
+    key: 'total_rzmr_yi',
+    title: '合计买入(亿)',
+    align: 'right',
+    render: (r) => yi(r.total_rzmr_yi),
+    sortValue: (r) => r.total_rzmr_yi ?? null,
+  },
+  {
+    key: 'sh_rzye_yi',
+    title: '沪融资余额(亿)',
+    align: 'right',
+    render: (r) => yi(r.sh_rzye_yi),
+    sortValue: (r) => r.sh_rzye_yi ?? null,
+  },
+  {
+    key: 'sz_rzye_yi',
+    title: '深融资余额(亿)',
+    align: 'right',
+    render: (r) => yi(r.sz_rzye_yi),
+    sortValue: (r) => r.sz_rzye_yi ?? null,
+  },
+  {
+    key: 'total_rzye_yi',
+    title: '合计余额(亿)',
+    align: 'right',
+    render: (r) => yi(r.total_rzye_yi),
+    sortValue: (r) => r.total_rzye_yi ?? null,
+  },
+]
+
 function MarginBlock({ rows, latest, available }: { rows: FundFlowMarginRow[]; latest: FundFlowData['margin']['latest']; available: boolean }) {
   if (!available) return <HonestUnavailable label="融资融券趋势（融资买入额 & 融资余额）" />
   const dates = rows.map((r) => r.date ?? '')
@@ -326,33 +374,14 @@ function MarginBlock({ rows, latest, available }: { rows: FundFlowMarginRow[]; l
         </div>
       )}
 
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full text-body text-sf-ink">
-          <thead>
-            <tr className="text-label text-sf-ink-3 border-b border-sf-line">
-              <th className="text-left py-1.5 pr-3">日期</th>
-              <th className="text-right py-1.5 pr-3">沪融资买入(亿)</th>
-              <th className="text-right py-1.5 pr-3">深融资买入(亿)</th>
-              <th className="text-right py-1.5 pr-3">合计买入(亿)</th>
-              <th className="text-right py-1.5 pr-3">沪融资余额(亿)</th>
-              <th className="text-right py-1.5 pr-3">深融资余额(亿)</th>
-              <th className="text-right py-1.5">合计余额(亿)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={`${r.date}-${i}`} className="border-b border-sf-line/60 hover:bg-sf-surface-2">
-                <td className="py-1.5 pr-3">{r.date ?? '—'}</td>
-                <td className="py-1.5 pr-3 text-right">{yi(r.sh_rzmr_yi)}</td>
-                <td className="py-1.5 pr-3 text-right">{yi(r.sz_rzmr_yi)}</td>
-                <td className="py-1.5 pr-3 text-right">{yi(r.total_rzmr_yi)}</td>
-                <td className="py-1.5 pr-3 text-right">{yi(r.sh_rzye_yi)}</td>
-                <td className="py-1.5 pr-3 text-right">{yi(r.sz_rzye_yi)}</td>
-                <td className="py-1.5 text-right">{yi(r.total_rzye_yi)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="mt-3">
+        <DataTable
+          columns={MARGIN_COLUMNS}
+          rows={rows}
+          rowKey={(r) => r.date ?? JSON.stringify(r)}
+          bordered={false}
+          pageSize={30}
+        />
       </div>
       <div className="mt-2 text-xs text-sf-ink-3">
         数据来源：东方财富融资融券（沪+深），北交所无公开宏观融资融券序列，故合计未含 BJ。金额单位均为亿元。

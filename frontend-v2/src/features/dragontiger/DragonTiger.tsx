@@ -4,6 +4,7 @@ import type { DragonTigerRow } from '@/api/schemas/read'
 import { useDragonTiger } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
+import { DataTable, type DataTableColumn } from '@/shared/ui/DataTable'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
@@ -271,39 +272,28 @@ function RankTable({
 
 function DetailTable({ rows }: { rows: Record<string, unknown>[] }) {
   const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r))))
+  // 明细是后端原样透传的异构行，列名由数据决定：动态生成列定义，
+  // 数值列按数值排序、文本列按中文序，缺失值由 DataTable 统一排最后且显示「—」。
+  const columns: DataTableColumn<Record<string, unknown>>[] = cols.map((c) => ({
+    key: c,
+    title: c,
+    render: (r) => {
+      const v = r[c]
+      return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(2) : v == null ? '—' : String(v)
+    },
+    sortValue: (r) => {
+      const v = r[c]
+      if (typeof v === 'number' && Number.isFinite(v)) return v
+      return v == null ? null : String(v)
+    },
+  }))
   return (
-    <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
-      <table className="w-full text-body text-sf-ink">
-        <thead>
-          <tr className="text-label text-sf-ink-3 border-b border-sf-line sticky top-0 bg-sf-surface">
-            {cols.map((c) => (
-              <th key={c} className="text-left py-1.5 pr-3 whitespace-nowrap">
-                {c}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i} className="border-b border-sf-line/60 hover:bg-sf-surface-2">
-              {cols.map((c) => {
-                const v = r[c]
-                const txt =
-                  typeof v === 'number' && Number.isFinite(v)
-                    ? v.toFixed(2)
-                    : v == null
-                      ? '—'
-                      : String(v)
-                return (
-                  <td key={c} className="py-1.5 pr-3 whitespace-nowrap">
-                    {txt}
-                  </td>
-                )
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      columns={columns}
+      rows={rows}
+      rowKey={(r) => JSON.stringify(r)}
+      bordered={false}
+      pageSize={30}
+    />
   )
 }
