@@ -171,7 +171,10 @@ class ProxyPool:
                 except Exception:  # noqa: BLE001
                     return False
             return False
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            # 语义仍是「校验不通过」，但必须留痕：否则代理集体失效时只能看到
+            # 一层层降级，查不出是超时、TLS 还是 DNS（T-1283）。
+            logger.debug("[proxy_pool] 校验代理异常，按不通过处理 %s: %s", proxy, e)
             return False
 
     # ───────── 健康记账 ─────────

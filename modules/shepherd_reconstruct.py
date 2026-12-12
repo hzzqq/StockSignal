@@ -805,14 +805,38 @@ def build_shepherd_history(start_date: str = "2007-01-01", end_date: str = None,
 _BREADTH_OVERWRITE_GUARD_RATIO = 0.5  # 新表行数 < 现有表 * 0.5 视为异常退化
 
 
-def _existing_row_count(path: str) -> int:
-    """返回已有 CSV 的数据行数（不含表头）；文件不存在/读取异常返回 0。"""
+def _existing_row_count(path: str) -> Optional[int]:
+    """返回已有 CSV 的数据行数（不含表头）。
+
+    返回值刻意区分三态（T-1283）：
+      * 文件不存在 → ``0``（确实没有历史）；
+      * 正常可读 → 真实行数；
+      * **读取异常 → ``None``（未知）**，绝不用 ``0`` 冒充。
+
+    为什么不能用 0 兜底：``save_history`` 的防覆盖护栏判据是
+    ``existing > 0 and 新表 < existing × 比例``。读失败返 0 会让 ``existing > 0``
+    恒假、护栏直接放行，把 4094 行真实历史覆盖成残表——这正是 2026-09
+    数据退化事故（v2 缓存只剩 6 行）的同类场景，且 data/ 不入 git。
+    """
     if not os.path.exists(path):
         return 0
     try:
         return int(pd.read_csv(path, usecols=[0], encoding="utf-8-sig").shape[0])
-    except Exception:  # noqa: BLE001
-        return 0  # ui_audit_exempt(T-239R2): except 内优雅降级哨兵-已审
+    except Exception as e:  # noqa: BLE001
+        logger.warning(
+            "[shepherd_reconstruct] 读取已有历史行数失败，防覆盖护栏无法判定（按未知处理）: %s: %s",
+            path, e)
+        return None
+
+
+def _backup_before_overwrite(path: str) -> None:
+    """覆盖前备份现有好表；备份失败只告警不阻断（绝不静默丢数据）。"""
+    bak = path + ".bak-before-rerun"
+    try:
+        shutil.copy2(path, bak)
+        logger.warning("[shepherd_reconstruct] force 模式：已备份现有好表到 %s", bak)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("[shepherd_reconstruct] 备份现有好表失败（仍继续覆盖）: %s", e)
 
 
 def save_history(df: pd.DataFrame, path: Optional[str] = None, force: bool = False) -> str:  # noqa: UP045
@@ -824,23 +848,31 @@ def save_history(df: pd.DataFrame, path: Optional[str] = None, force: bool = Fal
     # 且 data/ 被 .gitignore 忽略、不可 git 恢复。故默认拒绝，除非显式 force。
     if os.path.abspath(path) == os.path.abspath(_BREADTH_FILE) and os.path.exists(path):
         existing = _existing_row_count(path)
-        degraded = existing > 0 and (len(df) == 0 or len(df) < existing * _BREADTH_OVERWRITE_GUARD_RATIO)
-        if degraded:
+        if existing is None:
+            # 读不出行数 = 无法判定是否会退化覆盖 → fail-closed，绝不默认放行（T-1283）。
             msg = (
-                f"[shepherd_reconstruct] 防覆盖护栏触发：新表 {len(df)} 行 < 现有好表 {existing} 行 × "
-                f"{_BREADTH_OVERWRITE_GUARD_RATIO}。疑似缓存残化/数据源历史退化，已拒绝覆盖真实历史。"
-                "如确要在联网机器重跑补全，请传 force=True；重跑前请务必先手动备份现有好表。"
+                "[shepherd_reconstruct] 现有历史行数不可读（文件损坏/被占用），"
+                "防覆盖护栏无法判定是否会退化成残表，已拒绝写入。"
+                "确认要重算请传 force=True；重跑前请务必先手动备份现有好表。"
             )
             if not force:
                 logger.error(msg)
                 raise RuntimeError(msg)
-            # force 模式：先备份现有好表，再覆盖（绝不静默丢数据）
-            bak = path + ".bak-before-rerun"
-            try:
-                shutil.copy2(path, bak)
-                logger.warning("[shepherd_reconstruct] force 模式：已备份现有好表到 %s", bak)
-            except Exception as e:  # noqa: BLE001
-                logger.warning("[shepherd_reconstruct] 备份现有好表失败（仍继续覆盖）: %s", e)
+            logger.warning("[shepherd_reconstruct] %s（force=True 继续）", msg)
+            _backup_before_overwrite(path)
+        else:
+            degraded = existing > 0 and (len(df) == 0 or len(df) < existing * _BREADTH_OVERWRITE_GUARD_RATIO)
+            if degraded:
+                msg = (
+                    f"[shepherd_reconstruct] 防覆盖护栏触发：新表 {len(df)} 行 < 现有好表 {existing} 行 × "
+                    f"{_BREADTH_OVERWRITE_GUARD_RATIO}。疑似缓存残化/数据源历史退化，已拒绝覆盖真实历史。"
+                    "如确要在联网机器重跑补全，请传 force=True；重跑前请务必先手动备份现有好表。"
+                )
+                if not force:
+                    logger.error(msg)
+                    raise RuntimeError(msg)
+                # force 模式：先备份现有好表，再覆盖（绝不静默丢数据）
+                _backup_before_overwrite(path)
     # ⚠️ 原子写：全量重算（5548 只股票）落盘期间若被 shepherd_note.analyze_history
     # 并发读取，直接 to_csv 会让对方读到半截文件。先写临时文件再 os.replace。
     # 保持原有 utf-8-sig：本文件是 breadth 历史主档，下游按 BOM 头读取。

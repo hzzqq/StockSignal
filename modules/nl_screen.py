@@ -15,11 +15,14 @@
 from __future__ import annotations  # noqa: I001
 
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 
 # ── 板块别名（代码前缀判定在 apply_filters / 页面执行层做；这里只归一化语义）──
@@ -454,7 +457,10 @@ def save_query_preset(query: str) -> bool:
         from modules.atomic_io import atomic_json_dump
         atomic_json_dump(_items[:_QUERY_PRESETS_MAX], _path)
         return True
-    except Exception:  # noqa: BLE001 - 保存失败如实返回 False，不臆造成功
+    except Exception as e:  # noqa: BLE001 - 保存失败如实返回 False，不臆造成功
+        # 返回语义不变（False=失败），但补留痕：否则用户只看到「保存失败」，
+        # 排查时不知道是权限、磁盘满还是序列化失败（T-1283）。
+        logger.warning("[nl_screen] 保存选股方案失败（返回 False）: %s", e)
         return False
 
 
