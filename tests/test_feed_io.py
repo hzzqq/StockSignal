@@ -146,6 +146,9 @@ def test_ensure_login_serialized_under_concurrency(monkeypatch):
 
     # 重置类状态，确保是"首次登录"场景
     monkeypatch.setattr(fio._BaoStockFetcher, "_login_done", False)
+    # T-1285：失败冷却也是类级状态，同一进程内前序用例触发过真实登录失败时
+    # 会残留到本用例（表现为所有线程都判定失败），必须一并复位。
+    monkeypatch.setattr(fio._BaoStockFetcher, "_login_cooldown_until", 0.0, raising=False)
 
     def _call():
         return fio._BaoStockFetcher._ensure_login()

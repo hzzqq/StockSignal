@@ -454,6 +454,13 @@ class _BaoStockFetcher:
     _login_done = False   # 类级别：是否已完成首次登录
     _login_lock = threading.Lock()  # R77：并行竞速时串行化首次登录，防多线程同时 bs.login()
 
+    # 登录失败冷却（T-1285）：失败后 N 秒内直接返回 False，不再打 bs.login()。
+    # 背景：失败分支从不置位，导致「黑名单/账号异常」这类**永久性失败**被每次
+    # _ensure_login() 完整重试一遍；预热路径（__init__ → _warmup_stock_db）因此
+    # 每次实例化都白等一次网络往返（实测单次约 11s）。
+    _login_cooldown_until = 0.0
+    _LOGIN_COOLDOWN_SECONDS = 300.0
+
     @classmethod
     def _ensure_login(cls):
         """确保已登录：第一次调用 login，后续直接复用。
@@ -466,19 +473,25 @@ class _BaoStockFetcher:
             return False
         if cls._login_done:
             return True
+        if time.monotonic() < cls._login_cooldown_until:
+            return False
         with cls._login_lock:
             if cls._login_done:  # double-check：锁内再查一次，避免等待者重复 login
                 return True
+            if time.monotonic() < cls._login_cooldown_until:
+                return False
             lg = bs.login()
             if lg.error_code == "0":
                 cls._login_done = True
                 return True
-            logger.info(f"[BaoStockFetcher] 登录失败: {lg.error_msg}")
+            cls._login_cooldown_until = time.monotonic() + cls._LOGIN_COOLDOWN_SECONDS
+            logger.info("[BaoStockFetcher] 登录失败: %s（%.0fs 内不再尝试）",
+                        lg.error_msg, cls._LOGIN_COOLDOWN_SECONDS)
             return False
 
     @classmethod
     def _ensure_logout(cls):
-        """程序退出/出错时调用。重置 _login_done 让下次重新登录。"""
+        """程序退出/出错时调用。重置 _login_done 与冷却，让下次重新登录。"""
         if cls._login_done:
             try:
                 bs.logout()
@@ -486,6 +499,7 @@ class _BaoStockFetcher:
                 logger.warning(f"[fetcher] 处理异常: {e}")
                 pass
             cls._login_done = False
+        cls._login_cooldown_until = 0.0
 
     @classmethod
     def fetch_kline(cls, symbol, start_date, end_date, adjust="qfq", error_out=None):

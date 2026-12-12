@@ -224,6 +224,14 @@ class BaseFetcher(ReferenceMixin):
 
     _MAX_WARMUP_FAILURES = 3  # 连续失败达上限后停止重试，避免每次实例化都打网络
 
+    # 预热失败冷却（T-1285）：失败后 N 秒内所有新实例直接跳过预热，不再打网络。
+    # 背景：__init__ 无条件预热 + 连续失败允许 3 次，导致「离线/数据源不可用」时
+    # 每个实例都要重撞一次（实测单次约 11s，三次累加到 33s）；而 BaoStock 黑名单这类
+    # 是**永久性失败**，重试只是白等。冷却让首个实例承担一次代价，其余直接降级。
+    _warmup_cooldown_until = 0.0
+
+    _WARMUP_COOLDOWN_SECONDS = 300.0
+
     _fund_cache = ProcTTLCache()  # 进程内TTL缓存（基本面日频，#406）；语义等价于旧裸 dict + _proc_cache_get/set
 
     _biz_cache = ProcTTLCache()   # 进程内TTL缓存（主营构成，#406）
@@ -383,8 +391,16 @@ class BaseFetcher(ReferenceMixin):
 
         失败不永久标记成功：连续失败达 _MAX_WARMUP_FAILURES 次才停止重试，
         瞬时故障（网络抖动/文件锁）允许下次实例化时重新预热。
+
+        冷却（T-1285）：失败后 _WARMUP_COOLDOWN_SECONDS 内所有新实例直接跳过，
+        不再重打网络。原因是数据源不可用（如 BaoStock 黑名单）属永久性失败，
+        而 ``__init__`` 会为每个实例触发一次预热——不冷却就会每个实例都白等一次，
+        页面首屏和测试批跑都被拖慢。
         """
         if cls._stocks_loaded:
+            return
+        now = time.monotonic()
+        if now < cls._warmup_cooldown_until:
             return
         try:
             import time as _time
@@ -413,7 +429,11 @@ class BaseFetcher(ReferenceMixin):
             cls._warmup_failures = 0
         except Exception as e:
             cls._warmup_failures += 1
-            logger.info(f"[StockFetcher] 股票库预热失败({cls._warmup_failures}/{cls._MAX_WARMUP_FAILURES}): {e}")
+            cls._warmup_cooldown_until = now + cls._WARMUP_COOLDOWN_SECONDS
+            logger.info(
+                "[StockFetcher] 股票库预热失败(%d/%d)，%.0fs 内不再重试: %s",
+                cls._warmup_failures, cls._MAX_WARMUP_FAILURES,
+                cls._WARMUP_COOLDOWN_SECONDS, e)
             if cls._warmup_failures >= cls._MAX_WARMUP_FAILURES:
                 # 连续失败达上限：停止重试（与成功标记共用入口检查，但语义是「放弃」而非「已加载」）
                 cls._stocks_loaded = True
