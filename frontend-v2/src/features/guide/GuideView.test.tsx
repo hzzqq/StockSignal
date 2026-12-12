@@ -30,6 +30,7 @@ describe('GuideView · 新手教程 · 静态引导 + localStorage 进度 + FAQ 
     expect(screen.getAllByText('新手教程')).toHaveLength(2)
     expect(screen.getByText('四步上手')).toBeTruthy()
     expect(screen.getByText('差异化主线速览')).toBeTruthy()
+    expect(screen.getByText('数据时效怎么分发')).toBeTruthy()
     expect(screen.getByText('模块导览')).toBeTruthy()
     expect(screen.getByText('术语表')).toBeTruthy()
     expect(screen.getByText('常见误区')).toBeTruthy()
@@ -38,10 +39,31 @@ describe('GuideView · 新手教程 · 静态引导 + localStorage 进度 + FAQ 
     expect(screen.getByText(/进度保存在此浏览器/)).toBeTruthy()
   })
 
+  it('数据时效四档分发：判据、封顶后果与读不到时的诚实口径都写明（T-1288）', () => {
+    renderView()
+    const table = screen.getByRole('table', {
+      name: '数据时效四档：状态、滞后天数判据与对建议仓位的影响',
+    })
+    const rows = Array.from(table.querySelectorAll('tbody tr')).map((tr) =>
+      Array.from(tr.querySelectorAll('td')).map((td) => td.textContent),
+    )
+    expect(rows).toEqual([
+      ['正常', '滞后 < 4 天', '不封顶，规则算出多少就是多少'],
+      ['偏旧', '4 ≤ 滞后 < 8 天', '建议仓位最多 60%'],
+      ['陈旧', '滞后 ≥ 8 天', '建议仓位最多 40%，并在决策面板显式告警'],
+      ['未知', '读不到真实截止日', '不参与封顶，也绝不把整体写成「正常」'],
+    ])
+    // 阈值来源与整体口径必须讲清楚，否则用户只看得到颜色
+    expect(screen.getByText(/周五收盘到周一查看是 3 个自然日/)).toBeTruthy()
+    expect(screen.getByText(/整体状态取「最差的那一档」，不取平均/)).toBeTruthy()
+    // 与 /diagnostics 的职责分界（T-1288）在教程里也要能查到
+    expect(screen.getByText(/只回答「依赖能不能用、接口通不通」/)).toBeTruthy()
+    expect(screen.getByText(/截止日读不到就显示「—」，不补 0/)).toBeTruthy()
+  })
+
   it('初始进度 0/4 · 0%（无 localStorage）', () => {
     renderView()
-    expect(screen.getByText(/0 \/ 4/)).toBeTruthy()
-    expect(screen.getByText(/0%/)).toBeTruthy()
+    expect(screen.getByText(/0 \/ 4 · 0%/)).toBeTruthy()
   })
 
   it('勾选一项 → 进度 1/4 · 25% 且写回 localStorage', async () => {

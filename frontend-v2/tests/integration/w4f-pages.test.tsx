@@ -70,9 +70,9 @@ function longHistory(): BreadthHistoryPoint[] {
 }
 
 describe('W4-F · 新手教程（/guide）', () => {
-  it('六块引导内容都在，未移植项如实说明且不做假入口', () => {
+  it('七块引导内容都在，未移植项如实说明且不做假入口', () => {
     mount(<GuideView />)
-    for (const title of ['四步上手', '差异化主线速览', '模块导览', '术语表', '常见误区', '常见问题']) {
+    for (const title of ['四步上手', '差异化主线速览', '数据时效怎么分发', '模块导览', '术语表', '常见误区', '常见问题']) {
       expect(screen.getByRole('heading', { name: title })).toBeTruthy()
     }
     expect(screen.getByText(/进度保存在此浏览器/)).toBeTruthy()

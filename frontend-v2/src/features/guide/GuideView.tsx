@@ -30,6 +30,19 @@ const MAINLINE = [
   { step: '④ 校刻度', name: '仓位刻度校准', to: '/catalog', desc: 'v2 暂无等价页面，功能全景中如实标为「仅 v1」；样本不足时只观察、不采纳。' },
 ] as const
 
+/**
+ * 数据时效四档分发（T-1288）。判据与后端 `modules/decision.py` 的
+ * `FRESH_WARN_DAYS=4` / `FRESH_STALE_DAYS=8` / `FRESHNESS_CAPS` 同一份阈值，
+ * 滞后天数 = 今天 − 数据源**真实数据截止日**（自然日，含周末）。
+ * 写进教程是因为「为什么这行变黄/变红」不能靠用户猜。
+ */
+const FRESHNESS_TIERS = [
+  { status: '正常', tone: 'text-sf-ok', rule: '滞后 < 4 天', impact: '不封顶，规则算出多少就是多少' },
+  { status: '偏旧', tone: 'text-sf-warn', rule: '4 ≤ 滞后 < 8 天', impact: '建议仓位最多 60%' },
+  { status: '陈旧', tone: 'text-sf-danger', rule: '滞后 ≥ 8 天', impact: '建议仓位最多 40%，并在决策面板显式告警' },
+  { status: '未知', tone: 'text-sf-ink-3', rule: '读不到真实截止日', impact: '不参与封顶，也绝不把整体写成「正常」' },
+] as const
+
 const GLOSSARY: { term: string; desc: string }[] = [
   { term: '红涨绿跌', desc: '交易屏的价格域配色：上涨红、下跌绿；报告与个股页另用绿涨红跌，两套语义不可混用。' },
   { term: '报告体配色', desc: '研报/个股页沿用文档习惯的绿涨红跌，与交易屏相反。' },
@@ -57,7 +70,7 @@ const FAQ: { q: string; a: string }[] = [
   { q: '开发模拟数据（MSW）是什么？', a: '开发态可用夹具模拟响应；设置页会显示当前模式，检测页与数据浏览器也会标注模拟结果，不代表真实后端数据。' },
   { q: '接口检测的探测结果可信吗？', a: '默认零网络、不发真实探测；点「重新探测」才会逐源检查，失败项独立降级并如实显示。需参数的端点不会被误判为故障。' },
   { q: '设置会同步到我的账号吗？', a: '不会。主题、密度与 v1 地址只写入本浏览器 localStorage，不写后端，也不谎称已同步。' },
-  { q: '新手教程和 v1 完全一样吗？', a: '四步上手、模块导览、术语表、常见问题、差异化主线、常见误区都已移植；v1 的教学视频与 Streamlit 原生快捷键不适用于 React 单页应用，未移植，也不放假入口。' },
+  { q: '新手教程和 v1 完全一样吗？', a: '四步上手、模块导览、术语表、常见问题、差异化主线、常见误区、数据时效四档分发都已移植（时效一段按 v2 现口径补写）；v1 的教学视频与 Streamlit 原生快捷键不适用于 React 单页应用，未移植，也不放假入口。' },
 ]
 
 function readDone(): string[] {
@@ -133,6 +146,49 @@ export function GuideView() {
               <Link to={m.to} className="text-label text-sf-accent hover:underline">前往 →</Link>
             </div>
           ))}
+        </div>
+      </Card>
+
+      <Card
+        title="数据时效怎么分发"
+        right={<span className="text-label text-sf-ink-3">判据与决策层同一份阈值</span>}
+      >
+        <div className="flow">
+          <p className="m-0 text-body text-sf-ink-2">
+            每个决策数据源各自取自身的真实数据截止日（CSV 末行日期、JSON 日期字段、库内最大日期），
+            滞后天数 = 今天 − 截止日（自然日）。不看文件修改时间，也不拿「页面打开时刻」冒充数据日。
+          </p>
+          <div className="overflow-x-auto">
+            <table className="cat-table w-full text-body border-collapse">
+              <caption className="sr-only">数据时效四档：状态、滞后天数判据与对建议仓位的影响</caption>
+              <thead>
+                <tr className="text-label text-sf-ink-3 border-b border-sf-line">
+                  <th scope="col" className="text-left py-1.5 pr-3 font-normal">状态</th>
+                  <th scope="col" className="text-left py-1.5 pr-3 font-normal">滞后天数判据</th>
+                  <th scope="col" className="text-left py-1.5 font-normal">对建议仓位的影响</th>
+                </tr>
+              </thead>
+              <tbody className="text-sf-ink-2">
+                {FRESHNESS_TIERS.map((t) => (
+                  <tr key={t.status} className="border-b border-sf-line last:border-0 hover:bg-sf-surface-2">
+                    <td className={`py-1.5 pr-3 whitespace-nowrap ${t.tone}`}>{t.status}</td>
+                    <td className="py-1.5 pr-3 tabular-nums">{t.rule}</td>
+                    <td className="py-1.5">{t.impact}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="m-0 text-label text-sf-ink-3">
+            为什么门槛是 4 和 8：周五收盘到周一查看是 3 个自然日，属正常周末间隔，所以不足 4 天仍算正常；
+            到 8 天等于跨了一整周还没更新。多个源同屏时，整体状态取「最差的那一档」，不取平均；
+            所有源都读不到日期时整体是「未知」，不会因为别的源新鲜就被洗成「正常」。
+          </p>
+          <p className="m-0 text-label text-sf-ink-3">
+            逐源明细在 <Link to="/ops" className="text-sf-accent hover:underline">数据与运维状态</Link> 的「数据源时效」里看；
+            <Link to="/diagnostics" className="text-sf-accent hover:underline">数据源与接口检测</Link> 只回答「依赖能不能用、接口通不通」（主动探测、默认零网络），两件事别混。
+            这里的绿/黄/红是状态语义，与交易屏 A 股红涨绿跌的配色无关；截止日读不到就显示「—」，不补 0。
+          </p>
         </div>
       </Card>
 
