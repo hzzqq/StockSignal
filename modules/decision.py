@@ -962,7 +962,43 @@ _DECISION_LOOP_STALE_HOURS = 26.0    # 快照 >26h 未更新：超过一个交�
 _DECISION_LOOP_DUE_HOUR = 18          # 交易日 18:00 起当日快照应已落盘（调度 17:35 + tick 余量）
 
 
+def _loop_next_step(status: str | None) -> dict | None:
+    """把闭环健康状态翻译成「下一步做什么」（T-1289）。
+
+    背景：横幅此前只报「停摆 / 偏旧」，运维看到红条不知道从哪下手，
+    只能自己猜是调度死了还是数据源陈旧。这里只给**人工可执行**的路径，
+    绝不自动跑任何命令（跑快照会联网抓数并写盘）。
+    """
+    if status == "ok":
+        return None
+    if status in ("dead", "stale"):
+        return {
+            "action": "先手动跑一次每日快照确认能落盘，再查定时调度是否还活着",
+            "cmd": "python scripts/daily_snapshot.py",
+        }
+    if status == "warn":
+        return {
+            "action": "数据本身偏旧：到运维页看哪个源滞后，按刷新计划处理",
+            "cmd": None,
+        }
+    return {
+        "action": "健康评估本身失败了：先确认后端进程与只读端点是否正常",
+        "cmd": None,
+    }
+
+
 def assess_decision_loop_health() -> dict:
+    """决策闭环健康度（对外入口）：原始判定 + ``next_step`` 处置建议。
+
+    ``next_step`` 为 ``{action, cmd}``，ok 时为 None；``cmd`` 可为 None（无单条命令）。
+    原始判定见 ``_assess_decision_loop_raw``，分级口径不变（additive-only）。
+    """
+    out = _assess_decision_loop_raw()
+    out["next_step"] = _loop_next_step(out.get("status"))
+    return out
+
+
+def _assess_decision_loop_raw() -> dict:
     """决策闭环健康度：返回分级状态 + 人类可读告警文案。
 
     返回字段：

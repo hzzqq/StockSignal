@@ -81,6 +81,16 @@ const diagOk = {
     ],
     reason: null,
   },
+  refresh_plan: [
+    {
+      cmd_id: 'daily_snapshot',
+      cmd: 'python scripts/daily_snapshot.py',
+      mode: 'live',
+      desc: '抓今日牧羊人指标+连板梯队+推导仓位并落盘（一条命令覆盖 3 源）',
+      covers: ['牧羊人情绪', '连板晋级率', '今日快照'],
+      stale_sources: ['今日快照'],
+    },
+  ],
   endpoints: [],
   probe: null,
   note: '检测结论仅代表当前时刻连通性',
@@ -247,5 +257,67 @@ describe('SystemStatusView · 各数据源时效（T-1288 从 /diagnostics 迁�
     renderWithClient(<SystemStatusView />)
     await expect(screen.findByText('原始文件未提供逐源时效明细。')).resolves.toBeTruthy()
     expect(screen.queryByRole('table', { name: '各数据源真实数据截止日、滞后天数与状态' })).toBeNull()
+  })
+})
+
+describe('SystemStatusView · 陈旧了怎么修（T-1289）', () => {
+  const card = () => within(screen.getByRole('region', { name: /陈旧了怎么修/ }))
+
+  it('有陈旧源 → 逐条给命令、模式、覆盖源与需刷新源；只展示不代跑', async () => {
+    renderWithClient(<SystemStatusView />)
+    await screen.findByText('各数据源时效')
+    const c = card()
+    expect(c.getByText(/需刷新：今日快照/)).toBeTruthy()
+    expect(c.getByText(/覆盖：牧羊人情绪、连板晋级率、今日快照/)).toBeTruthy()
+    expect(c.getByText('需联网')).toBeTruthy()
+    expect(c.getByText('python scripts/daily_snapshot.py')).toBeTruthy()
+    // 只读红线：页面不提供任何执行按钮
+    expect(c.queryByRole('button')).toBeNull()
+    expect(c.getByText(/只给命令，不自动执行/)).toBeTruthy()
+  })
+
+  it('跨仓数据 → 标注「跨仓数据」而不是「需联网」，不误导成本仓可单独跑通', async () => {
+    diagMock.mockResolvedValue({
+      ...diagOk,
+      refresh_plan: [{
+        cmd_id: 'p1_event', cmd: 'python scripts/p1_sync_daily.py --once', mode: 'external',
+        desc: '事件因子信号由独立仓库生成；本仓经 p1_sync 同步拉取副本',
+        covers: ['P1 事件因子'], stale_sources: ['P1 事件因子'],
+      }],
+    } as unknown as Awaited<ReturnType<typeof getDiagnostics>>)
+    renderWithClient(<SystemStatusView />)
+    await screen.findByText('各数据源时效')
+    const c = card()
+    expect(c.getByText('跨仓数据')).toBeTruthy()
+    expect(c.queryByText('需联网')).toBeNull()
+  })
+
+  it('★ 计划为空 [] → 「无需刷新」；计划为 null → 「不可得」，两者文案必须不同', async () => {
+    diagMock.mockResolvedValue({
+      ...diagOk, refresh_plan: [],
+    } as unknown as Awaited<ReturnType<typeof getDiagnostics>>)
+    const r1 = renderWithClient(<SystemStatusView />)
+    await expect(
+      screen.findByText(/当前没有陈旧或停更的源，无需刷新/),
+    ).resolves.toBeTruthy()
+    expect(screen.queryByText(/刷新计划生成失败/)).toBeNull()
+    r1.unmount()
+
+    diagMock.mockResolvedValue({
+      ...diagOk, refresh_plan: null,
+    } as unknown as Awaited<ReturnType<typeof getDiagnostics>>)
+    renderWithClient(<SystemStatusView />)
+    await expect(screen.findByText(/刷新计划生成失败（读不到健康数据）/)).resolves.toBeTruthy()
+    expect(screen.getByText(/这不等于「无需刷新」/)).toBeTruthy()
+    expect(screen.queryByText(/无需刷新。/)).toBeNull()
+  })
+
+  it('旧后端没有该字段 → 显「未提供」，不冒充「无需刷新」', async () => {
+    const noPlan = { ...diagOk }
+    delete (noPlan as { refresh_plan?: unknown }).refresh_plan
+    diagMock.mockResolvedValue(noPlan as unknown as Awaited<ReturnType<typeof getDiagnostics>>)
+    renderWithClient(<SystemStatusView />)
+    await expect(screen.findByText(/后端未提供刷新计划/)).resolves.toBeTruthy()
+    expect(screen.queryByText(/当前没有陈旧或停更的源，无需刷新/)).toBeNull()
   })
 })

@@ -6612,6 +6612,25 @@ def _diag_freshness():
     return {"available": True, "rows": rows, "reason": None}
 
 
+def _diag_refresh_plan():
+    """陈旧/停更源「怎么修」——只展示命令与依赖，**绝不自动执行**（T-1289）。
+
+    v1 `82_数据时效性看板` 早就有这块（原样调 modules.data_health.build_refresh_plan），
+    v2 只搬了时效表、没搬刷新指引，于是出现「页面告诉你陈旧，却不告诉你怎么修」。
+
+    返回语义区分三态，前端必须分开渲染：
+      - 列表（可能为空）：`[]` = 当前没有陈旧/停更源，无需刷新；
+      - `None`：计划生成失败（读不到健康数据），前端显「不可得」，不冒充「无需刷新」。
+    命令里出现的都是仓内相对路径（scripts/*.py），不含本机绝对路径。
+    """
+    try:
+        from modules.data_health import build_refresh_plan
+        return build_refresh_plan(stale_only=True)
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger(__name__).warning("[diagnostics] 刷新计划生成失败: %s", e)
+        return None
+
+
 # 这些只读 GET 端点缺少必填 query 参数会直接 400（validation_error / invalid_param）。
 # 早期 _diag_endpoints 只按 "<" 判断参数需求，把它们当成「可直接探测」，
 # 接真实后端时接口检测约 10 个端点假报 HTTP 400、数据浏览器一选就报错。
@@ -6728,6 +6747,7 @@ def diagnostics():
     data = {
         "sources": _diag_source_health(),
         "freshness": _diag_freshness(),
+        "refresh_plan": _diag_refresh_plan(),
         "shepherd_history": _diag_shepherd_history(),
         "endpoints": _diag_endpoints(),
         "probe": _diag_network_probe() if want_probe else None,

@@ -19,6 +19,14 @@ export type DataRefreshState = z.infer<typeof DataRefreshStateSchema>
 // ───────── 决策闭环健康度（v2 全局停摆告警，AC3 严格契约）─────────
 // 真值源 modules.decision.assess_decision_loop_health()；未知 status 一律 parse 失败，
 // 前端进 error 态显示「健康状态不可得」，绝不把异常状态洗成 ok。
+/** 处置建议（T-1289）：后端只给「做什么 + 可复制命令」，不自动执行。
+ *  `cmd` 可为 null（无单条命令，只需按 action 去看某个页面）。 */
+export const DecisionLoopNextStepSchema = z.object({
+  action: z.string(),
+  cmd: z.string().nullable().optional(),
+})
+export type DecisionLoopNextStep = z.infer<typeof DecisionLoopNextStepSchema>
+
 export const DecisionLoopHealthSchema = z.object({
   status: z.enum(['ok', 'warn', 'stale', 'dead', 'unknown']),
   rank: z.number().int().min(0).max(3),
@@ -27,6 +35,8 @@ export const DecisionLoopHealthSchema = z.object({
   gen_lag_hours: z.number().nullable(),
   data_lag_days: z.number().nullable(),
   message: z.string(),
+  // 旧后端（未部署该字段）时为 undefined → 横幅退回只报状态，不编造步骤。
+  next_step: DecisionLoopNextStepSchema.nullable().optional(),
 })
 export type DecisionLoopHealth = z.infer<typeof DecisionLoopHealthSchema>
 

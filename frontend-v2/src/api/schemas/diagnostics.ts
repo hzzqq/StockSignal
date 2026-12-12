@@ -95,6 +95,27 @@ export const DiagnosticsProbeSchema = z.object({
 export type DiagnosticsProbe = z.infer<typeof DiagnosticsProbeSchema>
 
 /**
+ * 陈旧/停更源的刷新计划（T-1289）：只展示命令与依赖，**前端不执行任何命令**。
+ *
+ * 三态语义（务必分开渲染，别把「算不出来」洗成「不用修」）：
+ *  - 数组非空：有陈旧/停更源，逐条给出命令、模式与覆盖源；
+ *  - 空数组  ：当前没有陈旧/停更源，无需刷新；
+ *  - null    ：计划生成失败（读不到健康数据）→ 显示「不可得」。
+ *
+ * mode：`live` = 本仓可直接跑（需联网）；`external` = 数据来自独立仓库，
+ * 本仓只能拉取副本，命令里已写明跨仓前提。
+ */
+export const DiagnosticsRefreshItemSchema = z.object({
+  cmd_id: z.string(),
+  cmd: z.string(),
+  mode: z.string(),
+  desc: z.string(),
+  covers: z.array(z.string()).default([]),
+  stale_sources: z.array(z.string()).default([]),
+})
+export type DiagnosticsRefreshItem = z.infer<typeof DiagnosticsRefreshItemSchema>
+
+/**
  * 牧羊人历史主档完整性（T-1286）。
  *
  * 为什么单独一块：`data/` 被 gitignore，`backups/shepherd_history_restored.csv`
@@ -144,6 +165,8 @@ export type ShepherdHistoryHealth = z.infer<typeof ShepherdHistoryHealthSchema>
 export const DiagnosticsSchema = z.object({
   sources: DiagnosticsSourcesSchema,
   freshness: DiagnosticsFreshnessSchema,
+  // 旧后端（未部署该字段）时为 undefined → 「怎么修」区块显示「未提供」，不假装无需刷新。
+  refresh_plan: z.array(DiagnosticsRefreshItemSchema).nullable().optional(),
   // 旧后端（未部署该字段）时为 undefined → 面板显示「未提供」，不伪装成健康。
   shepherd_history: ShepherdHistoryHealthSchema.nullable().optional(),
   endpoints: z.array(DiagnosticsEndpointSchema),

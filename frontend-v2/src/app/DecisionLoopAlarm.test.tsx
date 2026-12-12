@@ -110,6 +110,52 @@ describe('DecisionLoopAlarm · 决策闭环停摆告警（AC4–AC7）', () => {
     expect(screen.queryByRole('link', { name: /去检测/ })).toBeNull()
   })
 
+  it('dead + 后端给 next_step → 展示可执行步骤与命令，并指向运维页（T-1289）', () => {
+    query({
+      data: health({
+        status: 'dead', rank: 3, message: '⛔ 决策闭环疑似停摆',
+        next_step: {
+          action: '先手动跑一次每日快照确认能落盘，再查定时调度是否还活着',
+          cmd: 'python scripts/daily_snapshot.py',
+        },
+      }),
+    })
+    render(<DecisionLoopAlarm />)
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toContain('下一步：先手动跑一次每日快照确认能落盘')
+    expect(screen.getByText('python scripts/daily_snapshot.py').tagName).toBe('CODE')
+    const link = screen.getByRole('link', { name: /看数据源时效/ })
+    expect(link.getAttribute('href')).toBe('/ops')
+  })
+
+  it('warn + next_step 无单条命令 → 不渲染代码块，仍给跳转入口', () => {
+    query({
+      data: health({
+        status: 'warn', rank: 1, message: '数据偏旧：截至 2026-11-12（滞后 4 天）。',
+        next_step: { action: '数据本身偏旧：到运维页看哪个源滞后', cmd: null },
+      }),
+    })
+    render(<DecisionLoopAlarm />)
+    expect(screen.getByRole('alert').textContent).toContain('下一步：数据本身偏旧')
+    expect(screen.getByRole('alert').querySelector('code')).toBeNull()
+    expect(screen.getByRole('link', { name: /看数据源时效/ })).toBeTruthy()
+  })
+
+  it('unknown + next_step → 跳转指向接口检测，而不是时效页', () => {
+    query({
+      data: health({ status: 'unknown', rank: 3, message: '健康评估失败：ValueError', next_step: { action: '先确认后端进程与只读端点是否正常', cmd: null } }),
+    })
+    render(<DecisionLoopAlarm />)
+    expect(screen.getByRole('link', { name: /去接口检测/ }).getAttribute('href')).toBe('/diagnostics')
+  })
+
+  it('旧后端没有 next_step 字段 → 只报状态，绝不编造步骤', () => {
+    query({ data: health({ status: 'dead', rank: 3, message: '⛔ 决策闭环疑似停摆' }) })
+    render(<DecisionLoopAlarm />)
+    expect(screen.getByRole('alert').textContent).not.toContain('下一步')
+    expect(screen.getByRole('alert').querySelector('code')).toBeNull()
+  })
+
   it('自动轮询间隔为 60s（AC7）', () => {
     expect(HEALTH_REFETCH_INTERVAL_MS).toBe(60_000)
   })

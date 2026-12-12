@@ -3809,6 +3809,8 @@ export const decisionLoopHealth = {
   gen_lag_hours: 1.2,
   data_lag_days: 1,
   message: '✅ 决策闭环正常（开发态演示样例，非真实调度状态）。',
+  // T-1289：后端 ok 时 next_step 为 null（横幅不渲染步骤）；停摆时才给 {action, cmd}。
+  next_step: null,
 }
 
 /**

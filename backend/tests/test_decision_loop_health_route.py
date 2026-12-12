@@ -28,6 +28,8 @@ ENDPOINT = "/api/v2/read/decision-loop-health"
 FIELDS = {
     "status", "rank", "generated_at", "as_of",
     "gen_lag_hours", "data_lag_days", "message",
+    # T-1289：处置建议（{action, cmd}；ok 为 None）
+    "next_step",
 }
 STATUSES = {"ok", "warn", "stale", "dead", "unknown"}
 
@@ -71,6 +73,40 @@ def test_returns_assessment_contract(ctx):
     assert data["status"] in STATUSES
     assert isinstance(data["rank"], int) and 0 <= data["rank"] <= 3
     assert isinstance(data["message"], str) and data["message"]
+
+
+def test_next_step_contract(ctx, monkeypatch, tmp_path):
+    """T-1289：停摆/过期给可执行步骤与命令；ok 时为 None（不打扰）。"""
+    # ① 快照缺失 → dead，必须给出「跑一次每日快照」的命令
+    monkeypatch.setattr(decision, "SNAPSHOT_PATH", str(tmp_path / "nope.json"))
+    client, tok = ctx
+    d = client.get(ENDPOINT, headers=_auth(tok)).get_json(force=True)["data"]
+    assert d["status"] == "dead"
+    step = d["next_step"]
+    assert isinstance(step, dict) and step["action"]
+    assert step["cmd"] == "python scripts/daily_snapshot.py"
+    assert "E:" not in step["cmd"] and "\\" not in step["cmd"], "命令不得泄漏本机绝对路径"
+    monkeypatch.undo()
+
+    # ② ok → next_step 为 None，横幅不渲染步骤
+    ctx_client, tok2 = ctx
+    d2 = ctx_client.get(ENDPOINT, headers=_auth(tok2)).get_json(force=True)["data"]
+    if d2["status"] == "ok":
+        assert d2["next_step"] is None
+
+
+def test_next_step_never_auto_executes(ctx, monkeypatch):
+    """只读红线：健康端点只给建议，绝不执行 subprocess / os.system。"""
+    import subprocess
+
+    def _forbidden(*_a, **_kw):
+        raise AssertionError("健康端点不得执行任何命令")
+
+    monkeypatch.setattr(subprocess, "run", _forbidden)
+    monkeypatch.setattr(subprocess, "Popen", _forbidden)
+    client, tok = ctx
+    resp = client.get(ENDPOINT, headers=_auth(tok))
+    assert resp.status_code == 200
 
 
 def test_missing_snapshot_is_dead_not_fake_ok(ctx, monkeypatch, tmp_path):

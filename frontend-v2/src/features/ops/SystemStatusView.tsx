@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { P1SyncStatus, BacktestRuns, DataRefreshState } from '@/api/schemas/read'
-import type { DiagnosticsFreshness } from '@/api/schemas/diagnostics'
+import type { DiagnosticsFreshness, DiagnosticsRefreshItem } from '@/api/schemas/diagnostics'
 import {
   useP1SyncStatus,
   useBacktestRuns,
@@ -83,7 +83,12 @@ export function SystemStatusView() {
           isEmpty={!freshData}
           emptyLabel="无数据源时效记录"
         >
-          {freshData ? <FreshnessBody data={freshData} /> : null}
+          {freshData ? (
+            <div className="flow">
+              <FreshnessBody data={freshData} />
+              <RefreshPlanBody plan={fresh.data?.refresh_plan} />
+            </div>
+          ) : null}
         </QueryState>
       </section>
 
@@ -203,6 +208,78 @@ function FreshnessBody({ data }: { data: DiagnosticsFreshness }) {
         分档口径与决策模块同源：滞后 &lt; 4 天正常、≥ 4 天偏旧、≥ 8 天陈旧；缺失值显「—」，不补 0。
         状态色用状态语义（sf-ok / sf-warn / sf-danger），与 A 股涨跌色无关。
       </p>
+    </Card>
+  )
+}
+
+/**
+ * 「陈旧了怎么修」（T-1289）：复用后端 modules.data_health 的刷新注册表，
+ * v1 `82_数据时效性看板` 早就有这块，v2 此前只搬了时效表、没搬指引。
+ *
+ * 三种状态必须分开（诚实红线）：
+ *  - undefined（旧后端没这个字段）→ 显「未提供」，不是「无需刷新」；
+ *  - null（后端算不出来）        → 显「不可得」，同样不是「无需刷新」；
+ *  - []                          → 才是真的没有陈旧源。
+ * 前端只渲染命令文本，不提供执行按钮：这些命令会联网抓数/写盘，必须由人确认后手动跑。
+ */
+function RefreshPlanBody({ plan }: { plan: DiagnosticsRefreshItem[] | null | undefined }) {
+  if (plan === undefined) {
+    return (
+      <Card title="陈旧了怎么修">
+        <p className="text-body text-sf-ink-3">
+          后端未提供刷新计划（服务可能未重启 / 版本过旧）；时效与滞后仍以上表为准。
+        </p>
+      </Card>
+    )
+  }
+  if (plan === null) {
+    return (
+      <Card title="陈旧了怎么修">
+        <p className="text-body text-sf-warn">
+          刷新计划生成失败（读不到健康数据）。这不等于「无需刷新」，请先看上面的时效表。
+        </p>
+      </Card>
+    )
+  }
+  if (plan.length === 0) {
+    return (
+      <Card title="陈旧了怎么修">
+        <p className="text-body text-sf-ink-2">
+          当前没有陈旧或停更的源，无需刷新。有源变陈旧时，这里会给出对应命令。
+        </p>
+      </Card>
+    )
+  }
+  return (
+    <Card
+      title={`陈旧了怎么修（${plan.length} 条命令）`}
+      right={<span className="text-label text-sf-ink-3">只给命令，不自动执行</span>}
+    >
+      <div className="flow">
+        {plan.map((p) => (
+          <div key={p.cmd_id} className="rounded-tile border border-sf-line bg-sf-surface px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2 text-label">
+              <span className="text-sf-ink">
+                {p.mode === 'external' ? '跨仓数据' : '需联网'}
+              </span>
+              <span className="text-sf-ink-3">
+                覆盖：{p.covers.length > 0 ? p.covers.join('、') : '—'}
+              </span>
+              {p.stale_sources.length > 0 ? (
+                <span className="text-sf-warn">需刷新：{p.stale_sources.join('、')}</span>
+              ) : null}
+            </div>
+            <pre className="mt-2 overflow-x-auto rounded-tile bg-sf-surface-2 px-3 py-2 text-label text-sf-ink-2 font-mono whitespace-pre-wrap break-all">
+              {p.cmd.trim()}
+            </pre>
+            <p className="text-label text-sf-ink-3 mt-1">{p.desc}</p>
+          </div>
+        ))}
+        <p className="text-label text-sf-ink-3">
+          命令来自后端刷新注册表（与 v1 时效看板同一份）；每条都会联网抓数或写盘，
+          所以这里只展示、不代跑，确认后请在仓库根手动执行。
+        </p>
+      </div>
     </Card>
   )
 }

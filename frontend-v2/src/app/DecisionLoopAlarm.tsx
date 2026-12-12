@@ -62,6 +62,11 @@ export function DecisionLoopAlarm() {
   if (h.status === 'ok') return null
 
   const danger = h.status === 'dead' || h.status === 'unknown'
+  // T-1289：横幅此前只报「停摆/偏旧」，看到红条不知道从哪下手。
+  // 处置建议由后端给（与判定同源），前端只负责展示 + 一个跳转入口。
+  const step = h.next_step
+  const stepHref = h.status === 'unknown' ? '/diagnostics' : '/ops'
+  const stepLabel = h.status === 'unknown' ? '去接口检测 →' : '看数据源时效 →'
   return (
     <div role="alert" className={`mb-3 flex flex-wrap items-center gap-2 rounded-tile border px-3 py-2 text-body ${tone(danger)}`}>
       <strong className="font-semibold">{danger ? '⛔ 决策闭环告警' : '⚠️ 决策闭环提示'}</strong>
@@ -69,6 +74,15 @@ export function DecisionLoopAlarm() {
       <span className="text-label">
         最后生成：{h.generated_at ?? '时间不可得'} · 滞后：{h.gen_lag_hours ?? '—'} 小时
       </span>
+      {step ? (
+        <span className="w-full text-label">
+          下一步：{step.action}
+          {step.cmd ? (
+            <code className="ml-1 rounded-tile bg-sf-surface-2 px-1.5 py-0.5 font-mono">{step.cmd}</code>
+          ) : null}
+          <a href={stepHref} className="ml-2 underline underline-offset-2">{stepLabel}</a>
+        </span>
+      ) : null}
       <span className="ml-auto">{retry}</span>
     </div>
   )

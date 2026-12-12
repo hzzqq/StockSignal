@@ -95,7 +95,7 @@ def test_default_is_zero_network(client, token, monkeypatch):
 def test_envelope_shape(client, token):
     """契约字段齐全、逐项带 available 诚实标志、端点清单非空且来自动态枚举。"""
     d = _get(client, token).get_json()["data"]
-    for k in ("sources", "freshness", "endpoints", "probe", "note"):
+    for k in ("sources", "freshness", "refresh_plan", "endpoints", "probe", "note"):
         assert k in d, f"data 缺字段 {k}"
     assert isinstance(d["sources"], dict) and "available" in d["sources"]
     assert isinstance(d["sources"]["items"], list)
@@ -190,7 +190,13 @@ def test_freshness_failure_is_isolated(client, token, monkeypatch):
 
 
 def test_no_write_side_effect(client, token, monkeypatch):
-    """只读红线：不得调用任何会 CREATE TABLE / INSERT 的健康观测写方法。"""
+    """只读红线：不得写入任何健康观测（INSERT）行。
+
+    口径变更（T-1289）：refresh_plan 由 modules.data_health.build_refresh_plan 生成，
+    它内部会读 detect_stall（**只读**观测历史）；`_ensure_health_table()` 里的
+    `CREATE TABLE IF NOT EXISTS` 是幂等初始化、不写业务数据，故不再按「写」拦截。
+    真正的写路径只有 record_health_observation（INSERT），仍按红线禁止。
+    """
     import modules.data_health as dh
     writes = []
 
@@ -199,7 +205,55 @@ def test_no_write_side_effect(client, token, monkeypatch):
         raise AssertionError("diagnostics 端点不得写库")
 
     monkeypatch.setattr(dh, "record_health_observation", _forbidden, raising=False)
-    monkeypatch.setattr(dh, "detect_stall", _forbidden, raising=False)
     resp = _get(client, token)
     assert resp.status_code == 200
     assert writes == []
+
+
+def test_refresh_plan_only_lists_stale_or_stalled(client, token, monkeypatch):
+    """刷新计划：只给陈旧/停更源，字段齐全，且命令里不出现本机绝对路径。"""
+    import modules.data_health as dh
+
+    monkeypatch.setattr(dh, "health_rows_enriched", lambda: [
+        {"key": "daily_snapshot", "name": "今日快照", "as_of": "2026-01-01",
+         "lag_days": 40, "status": "stale", "stalled": True},
+        {"key": "event_pool", "name": "事件池", "as_of": "2026-12-12",
+         "lag_days": 0, "status": "ok", "stalled": False},
+    ])
+    d = _get(client, token).get_json()["data"]
+    plan = d["refresh_plan"]
+    assert isinstance(plan, list) and plan, "陈旧源存在时计划不应为空"
+    ids = [p["cmd_id"] for p in plan]
+    assert ids == ["daily_snapshot"], f"只应列出覆盖陈旧源的那条命令，实际 {ids}"
+    day = next(p for p in plan if p["cmd_id"] == "daily_snapshot")
+    assert day["stale_sources"] == ["今日快照"]
+    assert "牧羊人情绪" in day["covers"], "一条命令应覆盖它负责的全部源（covers 为源名）"
+    for p in plan:
+        assert p["mode"] in ("live", "external")
+        assert p["cmd"] and p["desc"]
+        assert "E:" not in p["cmd"] and "\\" not in p["cmd"], "命令不得泄漏本机绝对路径"
+
+
+def test_refresh_plan_failure_is_null_not_empty(client, token, monkeypatch):
+    """计划算不出来 → None（前端显「不可得」）；绝不能返回 [] 冒充「无需刷新」。"""
+    import modules.data_health as dh
+
+    def _boom(*_a, **_kw):
+        raise RuntimeError("健康库不可读")
+
+    monkeypatch.setattr(dh, "build_refresh_plan", _boom)
+    resp = _get(client, token)
+    assert resp.status_code == 200
+    assert resp.get_json()["data"]["refresh_plan"] is None
+
+
+def test_refresh_plan_empty_when_all_fresh(client, token, monkeypatch):
+    """全部源新鲜 → []，与「算不出来」的 None 明确区分。"""
+    import modules.data_health as dh
+
+    monkeypatch.setattr(dh, "health_rows_enriched", lambda: [
+        {"key": "daily_snapshot", "name": "今日快照", "as_of": "2026-12-12",
+         "lag_days": 0, "status": "ok", "stalled": False},
+    ])
+    d = _get(client, token).get_json()["data"]
+    assert d["refresh_plan"] == []
