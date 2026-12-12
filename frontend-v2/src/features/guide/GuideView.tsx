@@ -43,6 +43,21 @@ const FRESHNESS_TIERS = [
   { status: '未知', tone: 'text-sf-ink-3', rule: '读不到真实截止日', impact: '不参与封顶，也绝不把整体写成「正常」' },
 ] as const
 
+/**
+ * 各源「截止日」的具体取法（T-1288）。与后端 `modules/data_health.py::DATA_SOURCES`
+ * 注册表逐条对应，源名与 /ops 时效表完全一致（顺序也一致）。
+ * 这里只写「取自哪里、怎么取」，不写本机绝对路径——运维页同样不展示路径类字段。
+ */
+const SOURCE_AS_OF = [
+  { name: '牧羊人情绪', from: '本地历史 CSV', how: '最后一行日期' },
+  { name: 'P1 事件因子', from: '跨仓同步的 P1 信号副本', how: '信号自带的 latest_date' },
+  { name: '连板晋级率', from: '本地连板历史 JSON', how: '内容里的最大日期（日期键与记录 date 取最大）' },
+  { name: '事件池', from: '本地事件 CSV', how: '最后一行日期' },
+  { name: '市场温度缓存', from: '本地缓存库的指标表', how: '该表 date 列的最大值（不用文件修改时间）' },
+  { name: '今日快照', from: '每日快照 JSON', how: 'date 字段' },
+  { name: '校准回测样本', from: '预测校准日志', how: '最近一次成功打分的日期' },
+] as const
+
 const GLOSSARY: { term: string; desc: string }[] = [
   { term: '红涨绿跌', desc: '交易屏的价格域配色：上涨红、下跌绿；报告与个股页另用绿涨红跌，两套语义不可混用。' },
   { term: '报告体配色', desc: '研报/个股页沿用文档习惯的绿涨红跌，与交易屏相反。' },
@@ -67,6 +82,7 @@ const PITFALLS = [
 const FAQ: { q: string; a: string }[] = [
   { q: 'v2 和 v1 是什么关系？', a: 'v2 是新的 React 前端。功能全景把 v1 的 74 页全部纳入可发现入口，并如实分成「已实现 / 关联数据 / 仅 v1」三档，列出不等于已实现。' },
   { q: '为什么有些数据是空的或显示「—」？', a: '取不到就显示空或「—」，绝不补 0、绝不拿当前日期冒充数据日。缺失字段会逐项独立降级。' },
+  { q: '文件今天刚写过，为什么某个源还显示「陈旧」？', a: '时效看的是数据内容里的最新一天，不是文件的修改时间：同一批文件常被无关写入触碰，今天改过、内容仍停在上周就照样判陈旧。只有内容日期读不出来时才退回修改时间，并在日志里留 warning。' },
   { q: '开发模拟数据（MSW）是什么？', a: '开发态可用夹具模拟响应；设置页会显示当前模式，检测页与数据浏览器也会标注模拟结果，不代表真实后端数据。' },
   { q: '接口检测的探测结果可信吗？', a: '默认零网络、不发真实探测；点「重新探测」才会逐源检查，失败项独立降级并如实显示。需参数的端点不会被误判为故障。' },
   { q: '设置会同步到我的账号吗？', a: '不会。主题、密度与 v1 地址只写入本浏览器 localStorage，不写后端，也不谎称已同步。' },
@@ -189,6 +205,53 @@ export function GuideView() {
             <Link to="/diagnostics" className="text-sf-accent hover:underline">数据源与接口检测</Link> 只回答「依赖能不能用、接口通不通」（主动探测、默认零网络），两件事别混。
             这里的绿/黄/红是状态语义，与交易屏 A 股红涨绿跌的配色无关；截止日读不到就显示「—」，不补 0。
           </p>
+        </div>
+      </Card>
+
+      <Card
+        title="每个源的截止日从哪来"
+        right={<span className="text-label text-sf-ink-3">与运维页逐源表一一对应</span>}
+      >
+        <div className="flow">
+          <p className="m-0 text-body text-sf-ink-2">
+            一句话：时效看的不是「文件什么时候被改过」，而是「数据内容里写着的最新一天」。
+            所以同一个文件今天被重写过，只要里面最后一天还是上周，它照样判陈旧。
+          </p>
+          <div className="overflow-x-auto">
+            <table className="cat-table w-full text-body border-collapse">
+              <caption className="sr-only">各决策数据源的数据截止日取自哪里、怎么取</caption>
+              <thead>
+                <tr className="text-label text-sf-ink-3 border-b border-sf-line">
+                  <th scope="col" className="text-left py-1.5 pr-3 font-normal">数据源</th>
+                  <th scope="col" className="text-left py-1.5 pr-3 font-normal">截止日取自</th>
+                  <th scope="col" className="text-left py-1.5 font-normal">怎么取</th>
+                </tr>
+              </thead>
+              <tbody className="text-sf-ink-2">
+                {SOURCE_AS_OF.map((s) => (
+                  <tr key={s.name} className="border-b border-sf-line last:border-0 hover:bg-sf-surface-2">
+                    <td className="py-1.5 pr-3 text-sf-ink whitespace-nowrap">{s.name}</td>
+                    <td className="py-1.5 pr-3">{s.from}</td>
+                    <td className="py-1.5 text-sf-ink-3">{s.how}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="m-0 list-none p-0 flow">
+            <li className="text-label text-sf-ink-3">
+              内容日期读不出来时，才退回文件修改时间，并留一条 warning 日志。为什么不能直接用修改时间：
+              同一个缓存库还被健康观测表高频写入，修改时间几乎天天是「今天」，直接拿来判定会造出假新鲜。
+            </li>
+            <li className="text-label text-sf-ink-3">
+              单个源取不到日期只会让它自己变「未知」，不影响其它源的判定；但整体状态照旧取最差档，
+              所以一个源读不出不会把整页洗成绿色。
+            </li>
+            <li className="text-label text-sf-ink-3">
+              校准回测样本不是当天的行情输入，它记录预测日志里最近一次被真实走势打分的日期；
+              它陈旧说明「决策有没有在被验证」这件事停摆了，因此和数据源同样入表。
+            </li>
+          </ul>
         </div>
       </Card>
 

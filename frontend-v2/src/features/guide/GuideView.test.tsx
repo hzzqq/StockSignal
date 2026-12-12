@@ -31,6 +31,7 @@ describe('GuideView · 新手教程 · 静态引导 + localStorage 进度 + FAQ 
     expect(screen.getByText('四步上手')).toBeTruthy()
     expect(screen.getByText('差异化主线速览')).toBeTruthy()
     expect(screen.getByText('数据时效怎么分发')).toBeTruthy()
+    expect(screen.getByText('每个源的截止日从哪来')).toBeTruthy()
     expect(screen.getByText('模块导览')).toBeTruthy()
     expect(screen.getByText('术语表')).toBeTruthy()
     expect(screen.getByText('常见误区')).toBeTruthy()
@@ -59,6 +60,36 @@ describe('GuideView · 新手教程 · 静态引导 + localStorage 进度 + FAQ 
     // 与 /diagnostics 的职责分界（T-1288）在教程里也要能查到
     expect(screen.getByText(/只回答「依赖能不能用、接口通不通」/)).toBeTruthy()
     expect(screen.getByText(/截止日读不到就显示「—」，不补 0/)).toBeTruthy()
+  })
+
+  it('逐源截止日取法：7 个源与运维页同名同序，取法逐条写明（T-1288）', () => {
+    renderView()
+    const table = screen.getByRole('table', { name: '各决策数据源的数据截止日取自哪里、怎么取' })
+    const rows = Array.from(table.querySelectorAll('tbody tr')).map((tr) =>
+      Array.from(tr.querySelectorAll('td')).map((td) => td.textContent),
+    )
+    expect(rows.map((r) => r[0])).toEqual([
+      '牧羊人情绪',
+      'P1 事件因子',
+      '连板晋级率',
+      '事件池',
+      '市场温度缓存',
+      '今日快照',
+      '校准回测样本',
+    ])
+    // 关键取法：CSV 取末行、JSON 取内容最大日期、缓存库取列最大值（不用 mtime）
+    expect(rows[0][2]).toBe('最后一行日期')
+    expect(rows[2][2]).toBe('内容里的最大日期（日期键与记录 date 取最大）')
+    expect(rows[4][2]).toBe('该表 date 列的最大值（不用文件修改时间）')
+    expect(rows[6][2]).toBe('最近一次成功打分的日期')
+    // 为什么不用 mtime、单源失败不连坐、校准证据源的含义都要交代
+    expect(screen.getByText(/直接拿来判定会造出假新鲜/)).toBeTruthy()
+    expect(screen.getByText(/单个源取不到日期只会让它自己变「未知」/)).toBeTruthy()
+    expect(screen.getByText(/它陈旧说明「决策有没有在被验证」这件事停摆了/)).toBeTruthy()
+    // FAQ 里也要能查到「今天写过却显示陈旧」这种最容易被误判为 bug 的情况
+    expect(screen.getByText('文件今天刚写过，为什么某个源还显示「陈旧」？')).toBeTruthy()
+    // 教程是前端页面：绝不出现本机绝对路径
+    expect(document.body.textContent).not.toMatch(/E:\\|\\data\\|\/data\//)
   })
 
   it('初始进度 0/4 · 0%（无 localStorage）', () => {
