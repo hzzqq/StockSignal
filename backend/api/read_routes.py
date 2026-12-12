@@ -6698,6 +6698,24 @@ def _diag_network_probe():
     return {"available": True, "levels": levels, "reason": None}
 
 
+def _diag_shepherd_history():
+    """牧羊人历史主档完整性 + 最近一次漂移检出（纯只读，不写库、不触网）。
+
+    T-1286：T-1282 让「历史值漂移」可告警，但结果只写日志等于没人看；
+    这里把主档/镜像一致性与漂移记录整理成面板可读字段。
+    任一子项不可读 -> 对应字段为 null / synced=None，不谎报「一致」。
+    """
+    try:
+        from modules.data_health import shepherd_history_health
+        return shepherd_history_health()
+    except Exception as e:  # noqa: BLE001
+        return {
+            "available": False, "csv": None, "mirror": None,
+            "synced": None, "drift": None,
+            "reason": f"{type(e).__name__}: {e}"[:200],
+        }
+
+
 @bp.get("/diagnostics")
 @jwt_required
 def diagnostics():
@@ -6710,6 +6728,7 @@ def diagnostics():
     data = {
         "sources": _diag_source_health(),
         "freshness": _diag_freshness(),
+        "shepherd_history": _diag_shepherd_history(),
         "endpoints": _diag_endpoints(),
         "probe": _diag_network_probe() if want_probe else None,
         "note": _DIAG_NOTE,

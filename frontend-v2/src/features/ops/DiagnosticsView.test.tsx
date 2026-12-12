@@ -214,3 +214,52 @@ describe('DiagnosticsView · 数据源与接口检测 · 零网络 + 诚实降�
     expect(sourceProbeKind({ ok: false, detail: 'BaoStock: 无数据（模拟夹具）' })).toBe('no_data')
   })
 })
+
+describe('DiagnosticsView · 牧羊人历史完整性（T-1286）', () => {
+  const shepherd = {
+    available: true,
+    csv: { exists: true, rows: 4845, last_date: '2026-12-11', size_bytes: 539961 },
+    mirror: { exists: true, rows: 4845, last_date: '2026-12-11', size_bytes: 539961 },
+    synced: true,
+    drift: {
+      checked_at: '2026-12-12 00:10:05',
+      since: '2026-11-27',
+      overwrite: false,
+      count: 1,
+      items: [{ date: '2026-11-27', column: 'connect_2b', old: 29, new: 23, rel: 0.207 }],
+    },
+    reason: null,
+  }
+
+  it('主档与镜像一致时显示行数与末行日期，并列出漂移记录', async () => {
+    diagMock.mockResolvedValue(makeDiag({ shepherd_history: shepherd }))
+    renderWithClient(<DiagnosticsView />)
+
+    expect(await screen.findByText('③ 牧羊人历史完整性')).toBeTruthy()
+    expect(screen.getByText('主档行数')).toBeTruthy()
+    expect(screen.getAllByText('4845').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('一致')).toBeTruthy()
+    // 漂移明细：列名 + 旧值/新值 + 相对变化
+    expect(screen.getByText('connect_2b')).toBeTruthy()
+    expect(screen.getByText('20.7%')).toBeTruthy()
+  })
+
+  it('★ 无法判定时显示「无法判定」，绝不洗成「一致」', async () => {
+    diagMock.mockResolvedValue(makeDiag({
+      shepherd_history: { ...shepherd, synced: null, drift: null },
+    }))
+    renderWithClient(<DiagnosticsView />)
+
+    expect(await screen.findByText('无法判定')).toBeTruthy()
+    expect(screen.queryByText('一致')).toBeNull()
+    // 无漂移记录时如实说明，不装作「零漂移」
+    expect(screen.getByText(/尚无漂移记录/)).toBeTruthy()
+  })
+
+  it('旧后端未部署该字段时显示「未提供」，不显示为健康', async () => {
+    diagMock.mockResolvedValue(makeDiag({ shepherd_history: undefined }))
+    renderWithClient(<DiagnosticsView />)
+
+    expect(await screen.findByText(/后端未提供该字段/)).toBeTruthy()
+  })
+})

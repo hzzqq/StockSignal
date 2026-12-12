@@ -94,9 +94,58 @@ export const DiagnosticsProbeSchema = z.object({
 }).nullable()
 export type DiagnosticsProbe = z.infer<typeof DiagnosticsProbeSchema>
 
+/**
+ * 牧羊人历史主档完整性（T-1286）。
+ *
+ * 为什么单独一块：`data/` 被 gitignore，`backups/shepherd_history_restored.csv`
+ * 是唯一的耐久副本；而刷新脚本每天会重算近端窗口，数据源本身在漂移
+ * （实测同一历史日 connect_2b 多次拉取得 17/23/24）。这两件事以前只写日志。
+ *
+ * 诚实红线：
+ *  - `rows` / `last_date` 读不到就是 null，不用 0 或空串冒充；
+ *  - `synced` 三态：true=一致 / false=不一致 / **null=无法判定**（绝不谎报一致）。
+ */
+export const ShepherdFileStatsSchema = z.object({
+  exists: z.boolean(),
+  rows: NullableNumber,
+  last_date: NullableString,
+  size_bytes: NullableNumber,
+})
+export type ShepherdFileStats = z.infer<typeof ShepherdFileStatsSchema>
+
+export const ShepherdDriftItemSchema = z.object({
+  date: z.string(),
+  column: z.string(),
+  old: z.number(),
+  new: z.number(),
+  rel: z.number(),
+})
+export type ShepherdDriftItem = z.infer<typeof ShepherdDriftItemSchema>
+
+export const ShepherdDriftSchema = z.object({
+  checked_at: NullableString,
+  since: NullableString,
+  overwrite: z.boolean().nullable().optional(),
+  count: NullableNumber,
+  items: z.array(ShepherdDriftItemSchema).default([]),
+})
+export type ShepherdDrift = z.infer<typeof ShepherdDriftSchema>
+
+export const ShepherdHistoryHealthSchema = z.object({
+  available: z.boolean(),
+  csv: ShepherdFileStatsSchema.nullable(),
+  mirror: ShepherdFileStatsSchema.nullable(),
+  synced: z.boolean().nullable(),
+  drift: ShepherdDriftSchema.nullable(),
+  reason: NullableString,
+})
+export type ShepherdHistoryHealth = z.infer<typeof ShepherdHistoryHealthSchema>
+
 export const DiagnosticsSchema = z.object({
   sources: DiagnosticsSourcesSchema,
   freshness: DiagnosticsFreshnessSchema,
+  // 旧后端（未部署该字段）时为 undefined → 面板显示「未提供」，不伪装成健康。
+  shepherd_history: ShepherdHistoryHealthSchema.nullable().optional(),
   endpoints: z.array(DiagnosticsEndpointSchema),
   probe: DiagnosticsProbeSchema,
   note: z.string(),

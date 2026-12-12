@@ -535,3 +535,97 @@ def health_rows_enriched() -> list[dict]:
         r["last_as_of"] = s.get("last_as_of")
     return rows
 
+
+# ───────────────── 牧羊人历史主档完整性（T-1286）─────────────────
+# 背景：T-1282 让「历史值漂移」可告警，但结果只写日志，没人会去翻。
+# 这里把「漂移记录 + 主档/镜像是否一致」整理成面板可读结构。
+# 诚实语义：读不到的字段一律 None（未知），绝不用 0 或空串冒充。
+_SHEPHERD_DRIFT_LOG = "shepherd_drift_log.json"
+
+
+def _file_stats(path: str) -> dict:
+    """文件行数与末行日期；不存在/读失败如实返回 exists/rows=None。"""
+    out = {"exists": False, "rows": None, "last_date": None, "size_bytes": None}
+    if not os.path.exists(path):
+        return out
+    out["exists"] = True
+    try:
+        out["size_bytes"] = os.path.getsize(path)
+    except OSError as e:
+        logger.warning("[data_health] 读取文件大小失败: %s", e)
+    out["last_date"] = _csv_last_date_col(path)
+    try:
+        with open(path, "r", encoding="utf-8-sig", newline="") as f:  # noqa: UP015
+            n = sum(1 for _ in csv.reader(f))
+        out["rows"] = max(n - 1, 0)  # 去掉表头
+    except Exception as e:  # noqa: BLE001
+        logger.warning("[data_health] CSV 行数读取失败（保持 None 不补 0）: %s", e)
+    return out
+
+
+def shepherd_history_health(csv_path: str | None = None,
+                            mirror_path: str | None = None,
+                            drift_log_path: str | None = None) -> dict:
+    """牧羊人历史主档与 git 镜像的完整性快照（纯只读、离线可跑）。
+
+    覆盖三件事：
+      1. 主档 ``data/shepherd_history.csv`` 的行数 / 末行日期 / 体积；
+      2. 耐久镜像 ``backups/shepherd_history_restored.csv`` 是否与主档一致——
+         ``data/`` 被 gitignore，镜像坏了就没有异地副本；
+      3. 最近一次刷新检出的漂移（由 refresh 脚本落盘），让「源在变」这件事可见。
+
+    :returns: ``{available, csv, mirror, synced, drift, reason}``；
+        ``synced`` 为 ``None`` 表示无法判定（任一侧不可读），**不谎报 True**。
+    """
+    base = os.environ.get("SS_DATA_DIR") or _DATA_DIR
+    csv_p = csv_path or os.path.join(base, "shepherd_history.csv")
+    mirror_p = mirror_path or os.path.join(_PROJECT_ROOT, "backups",
+                                           "shepherd_history_restored.csv")
+    drift_p = drift_log_path or os.path.join(base, _SHEPHERD_DRIFT_LOG)
+
+    csv_stats = _file_stats(csv_p)
+    mirror_stats = _file_stats(mirror_p)
+
+    if not (csv_stats["exists"] or mirror_stats["exists"]):
+        return {
+            "available": False, "csv": csv_stats, "mirror": mirror_stats,
+            "synced": None, "drift": None,
+            "reason": "主档与镜像均不存在（数据尚未生成或路径不可达）",
+        }
+
+    # 三要素全等才算一致；任一为 None → 无法判定（返 None 而不是 False）
+    if (csv_stats["rows"] is None or mirror_stats["rows"] is None):
+        synced = None
+    else:
+        synced = (
+            csv_stats["rows"] == mirror_stats["rows"]
+            and csv_stats["last_date"] == mirror_stats["last_date"]
+            and csv_stats["size_bytes"] == mirror_stats["size_bytes"]
+        )
+
+    drift = None
+    if os.path.exists(drift_p):
+        try:
+            with open(drift_p, "r", encoding="utf-8") as f:  # noqa: UP015
+                d = json.load(f)
+            if isinstance(d, dict):
+                drift = {
+                    "checked_at": d.get("checked_at"),
+                    "since": d.get("since"),
+                    "overwrite": d.get("overwrite"),
+                    "count": d.get("count"),
+                    "items": d.get("items") or [],
+                }
+        except Exception as e:  # noqa: BLE001
+            logger.warning("[data_health] 漂移记录解析失败: %s", e)
+
+    return {
+        "available": True,
+        "csv": csv_stats,
+        "mirror": mirror_stats,
+        "synced": synced,
+        "drift": drift,
+        "reason": None,
+    }
+
+

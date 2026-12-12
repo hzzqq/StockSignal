@@ -50,6 +50,10 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORY_CSV = os.path.join(_ROOT, "data", "shepherd_history.csv")
 MIRROR_CSV = os.path.join(_ROOT, "backups", "shepherd_history_restored.csv")
 
+# 漂移落盘（T-1286）：detect_drift 的检出结果写这里，供 /diagnostics 面板展示。
+# 不落盘的话漂移只活在日志里，等于没人看得见——T-1282 的核心诉求是「可观测」。
+DRIFT_LOG = os.path.join(_ROOT, "data", "shepherd_drift_log.json")
+
 # v1 缓存的覆盖末日（2026-08-21）之后的第一天：从这天起 v1 帮不上忙，必须联网刷新。
 DEFAULT_SINCE = "2026-08-22"
 # 多取 7 天作为「预热窗口」：_normalize_daily 用 shift(1) 算 prev_close，
@@ -169,6 +173,28 @@ def detect_drift(base: pd.DataFrame, recent: pd.DataFrame,
     out.sort(key=lambda x: (x["date"], x["column"]))
     return out
 
+
+
+def _write_drift_log(drift: list, since, overwrite: bool) -> None:
+    """把本次漂移检出结果落盘（T-1286），供 /diagnostics 面板展示。
+
+    写在数据落盘之后：只有真正刷新过才更新「最近一次检出」，避免 dry-run 或
+    中途放弃时污染面板读数。写盘失败只告警，不影响刷新主流程。
+    """
+    try:
+        from modules.atomic_io import atomic_json_dump
+        payload = {
+            "checked_at": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "since": pd.Timestamp(since).strftime("%Y-%m-%d"),
+            "overwrite": bool(overwrite),
+            "count": len(drift),
+            "items": drift[:50],  # 面板只展示近期，全量留在日志
+        }
+        os.makedirs(os.path.dirname(DRIFT_LOG), exist_ok=True)
+        atomic_json_dump(payload, DRIFT_LOG)
+        logger.info("[refresh] 漂移记录已落盘 %s（%d 条）", DRIFT_LOG, len(drift))
+    except Exception as e:  # noqa: BLE001
+        logger.warning("[refresh] 漂移记录落盘失败（不影响刷新结果）: %s", e)
 
 
 def main():
@@ -295,6 +321,7 @@ def main():
         os.makedirs(os.path.dirname(args.mirror), exist_ok=True)
         atomic_to_csv(merged, args.mirror, encoding="utf-8-sig")
         logger.info("[refresh] 耐久镜像已更新 %s", args.mirror)
+    _write_drift_log(drift, since, will_overwrite)
     print(merged.tail(12).to_string(index=False))
     # 挂起防护（T-324）：至此 CSV 与耐久镜像均已 atomic_to_csv 原子落盘且日志确认，
     # 业务产出完整；直接 os._exit 绕过解释器退出阶段（atexit / executor-manager join）

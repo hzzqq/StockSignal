@@ -3,7 +3,11 @@ import { useDiagnostics } from '@/lib/queries'
 import { probeEndpoints, mocksEnabled } from '@/api/diagnostics'
 import { probeKind, sourceProbeKind } from '@/api/schemas/diagnostics'
 import type { EndpointProbeResult } from '@/api/schemas/diagnostics'
-import type { DiagnosticsFreshnessRow, DiagnosticsProbe } from '@/api/schemas/diagnostics'
+import type {
+  DiagnosticsFreshnessRow,
+  DiagnosticsProbe,
+  ShepherdHistoryHealth,
+} from '@/api/schemas/diagnostics'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState, Loading } from '@/shared/ui/States'
@@ -288,6 +292,14 @@ export function DiagnosticsView() {
               </Card>
             </section>
 
+            {/* ── ③ 牧羊人历史完整性（T-1286）── */}
+            <section className="flow" aria-labelledby="diag-shepherd-title">
+              <h2 id="diag-shepherd-title" className="text-title font-medium text-sf-ink-2">
+                ③ 牧羊人历史完整性
+              </h2>
+              <ShepherdHistoryBody data={data.shepherd_history} />
+            </section>
+
             <p className="text-label text-sf-ink-3">{data.note}</p>
           </div>
         ) : null}
@@ -356,6 +368,108 @@ function ProbeBody({ probe, pending, mocked }: { probe: DiagnosticsProbe; pendin
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/** 牧羊人历史主档完整性（T-1286）：主档 vs git 镜像一致性 + 最近一次历史值漂移。 */
+function ShepherdHistoryBody({ data }: { data: ShepherdHistoryHealth | null | undefined }) {
+  if (!data) {
+    return (
+      <Card title="历史主档与镜像">
+        <p className="text-body text-sf-ink-3">
+          后端未提供该字段（当前部署版本早于本页），无法判断主档与镜像是否一致——不显示为「正常」。
+        </p>
+      </Card>
+    )
+  }
+  if (!data.available) {
+    return (
+      <Card title="历史主档与镜像">
+        <p className="text-body text-sf-warn">{data.reason ?? '主档与镜像均不可读'}</p>
+      </Card>
+    )
+  }
+
+  const syncText =
+    data.synced === true ? '一致' : data.synced === false ? '不一致' : '无法判定'
+  const syncClass =
+    data.synced === true ? 'text-sf-ok' : data.synced === false ? 'text-sf-danger' : 'text-sf-ink-3'
+  const drift = data.drift
+  const items = drift?.items ?? []
+
+  return (
+    <div className="flow">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Stat
+          label="主档行数"
+          value={data.csv?.rows ?? '—'}
+          sub={data.csv?.last_date ?? '末行日期未知'}
+        />
+        <Stat
+          label="镜像行数"
+          value={data.mirror?.rows ?? '—'}
+          sub={data.mirror?.last_date ?? '末行日期未知'}
+        />
+        <Stat
+          label="主档与镜像"
+          value={<span className={syncClass}>{syncText}</span>}
+          sub="data 不入 git，镜像是唯一耐久副本"
+        />
+        <Stat
+          label="最近漂移"
+          value={drift?.count === null || drift?.count === undefined ? '—' : drift.count}
+          sub={drift?.checked_at ? `检出 ${drift.checked_at}` : '尚无记录'}
+        />
+      </div>
+
+      <Card
+        title="历史值漂移记录"
+        right={<span className="text-label text-sf-ink-3">只告警 · 默认不覆盖已定值</span>}
+      >
+        {items.length === 0 ? (
+          <p className="text-body text-sf-ink-3">
+            {drift
+              ? '最近一次刷新与基表重叠日期无数值漂移。'
+              : '尚无漂移记录（新版刷新脚本落盘后才有）。'}
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-body border-collapse">
+              <caption className="sr-only">
+                历史值漂移记录，含数据日期、指标列、原值、刷新值与本轮相对变化幅度
+              </caption>
+              <thead>
+                <tr className="text-label text-sf-ink-3 border-b border-sf-line">
+                  <th scope="col" className="text-left py-2 pr-3 font-normal">数据日期</th>
+                  <th scope="col" className="text-left py-2 pr-3 font-normal">指标</th>
+                  <th scope="col" className="text-right py-2 pr-3 font-normal">基表原值</th>
+                  <th scope="col" className="text-right py-2 pr-3 font-normal">本次刷新值</th>
+                  <th scope="col" className="text-right py-2 font-normal">相对变化</th>
+                </tr>
+              </thead>
+              <tbody className="text-sf-ink-2">
+                {items.map((it) => (
+                  <tr
+                    key={`${it.date}-${it.column}`}
+                    className="border-b border-sf-line last:border-0 hover:bg-sf-surface-2"
+                  >
+                    <td className="py-1.5 pr-3 tabular-nums">{it.date}</td>
+                    <td className="py-1.5 pr-3 font-mono text-label">{it.column}</td>
+                    <td className="py-1.5 pr-3 text-right tabular-nums">{it.old}</td>
+                    <td className="py-1.5 pr-3 text-right tabular-nums">{it.new}</td>
+                    <td className="py-1.5 text-right tabular-nums">{(it.rel * 100).toFixed(1)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-label text-sf-ink-3 mt-2">
+          漂移来自数据源重拉（同一历史日多次拉取可能不同），刷新默认不覆盖已定值；记录由
+          scripts/refresh_shepherd_history_recent.py 落盘到 data/shepherd_drift_log.json。
+        </p>
+      </Card>
     </div>
   )
 }
