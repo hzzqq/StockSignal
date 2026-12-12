@@ -33,6 +33,7 @@ describe('GuideView · 新手教程 · 静态引导 + localStorage 进度 + FAQ 
     expect(screen.getByText('数据时效怎么分发')).toBeTruthy()
     expect(screen.getByText('每个源的截止日从哪来')).toBeTruthy()
     expect(screen.getByText('停更与陈旧了怎么修')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '刷新后多久能看到变化' })).toBeTruthy()
     expect(screen.getByText('模块导览')).toBeTruthy()
     expect(screen.getByText('术语表')).toBeTruthy()
     expect(screen.getByText('常见误区')).toBeTruthy()
@@ -113,6 +114,26 @@ describe('GuideView · 新手教程 · 静态引导 + localStorage 进度 + FAQ 
     expect(text).toContain('偏旧会让建议仓位最多 60%')
     expect(text).toContain('陈旧最多 40%')
     expect(text).toContain('页面只展示命令、不代跑')
+  })
+
+  it('刷新后的等待预期：三层时间线、三种不算失败与成功判据（T-1291）', () => {
+    renderView()
+    const card = screen.getByRole('region', { name: '刷新后多久能看到变化' })
+    const rows = Array.from(card.querySelectorAll('tbody tr')).map((tr) =>
+      Array.from(tr.querySelectorAll('td')).map((td) => td.textContent ?? ''),
+    )
+    expect(rows).toHaveLength(3)
+    expect(rows[0][0]).toBe('命令执行完')
+    expect(rows[1][1]).toBe('点「重新检测」后立即')
+    expect(rows[2][1]).toBe('最长 5 分钟内')
+    expect(rows[2][2]).toContain('每 60 秒自动重新检测一次')
+    const text = card.textContent ?? ''
+    // 三种「不算失败」的预期管理：非交易日 / 一条命令覆盖多源 / 别反复重跑
+    expect(text).toContain('源端还没有当天收盘数据')
+    expect(text).toContain('只看一个源容易漏')
+    expect(text).toContain('不要反复重跑命令')
+    // 成功判据必须落到可观察的事实上
+    expect(text).toContain('不能证明你刚跑的那条命令已经成功')
   })
 
   it('初始进度 0/4 · 0%（无 localStorage）', () => {

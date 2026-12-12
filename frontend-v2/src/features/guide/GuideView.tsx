@@ -289,6 +289,65 @@ export function GuideView() {
         </div>
       </Card>
 
+      <Card
+        title="刷新后多久能看到变化"
+        right={<span className="text-label text-sf-ink-3">预期管理与等待上限</span>}
+      >
+        <div className="flow">
+          <p className="m-0 text-body text-sf-ink-2">
+            跑完刷新命令不等于「页面立刻变绿」，中间有三层延迟。分清哪一层的等待是正常的，
+            才不会把「源端还没有数据」误判成「刷新失败」。
+          </p>
+          <div className="overflow-x-auto">
+            <table className="cat-table w-full text-body border-collapse">
+              <caption className="sr-only">刷新命令执行后，数据落盘、运维页时效表与决策面板各自何时更新</caption>
+              <thead>
+                <tr className="text-label text-sf-ink-3 border-b border-sf-line">
+                  <th scope="col" className="text-left py-1.5 pr-3 font-normal">阶段</th>
+                  <th scope="col" className="text-left py-1.5 pr-3 font-normal">时机</th>
+                  <th scope="col" className="text-left py-1.5 font-normal">你能看到什么</th>
+                </tr>
+              </thead>
+              <tbody className="text-sf-ink-2">
+                <tr className="border-b border-sf-line">
+                  <td className="py-1.5 pr-3 whitespace-nowrap">命令执行完</td>
+                  <td className="py-1.5 pr-3">终端返回提示符</td>
+                  <td className="py-1.5">
+                    数据文件已落盘；单条命令通常数十秒到几分钟，联网抓取遇到源限流会更久
+                  </td>
+                </tr>
+                <tr className="border-b border-sf-line">
+                  <td className="py-1.5 pr-3 whitespace-nowrap">运维页时效表</td>
+                  <td className="py-1.5 pr-3">点「重新检测」后立即</td>
+                  <td className="py-1.5">
+                    时效查询本身不缓存，后端每次都实时读文件，点一次就重新算截止日与滞后
+                  </td>
+                </tr>
+                <tr className="last:border-0">
+                  <td className="py-1.5 pr-3 whitespace-nowrap">决策面板与顶部横幅</td>
+                  <td className="py-1.5 pr-3">最长 5 分钟内</td>
+                  <td className="py-1.5">
+                    后端对行情与情绪类数据有 15 秒到 5 分钟的缓存；顶部横幅每 60 秒自动重新检测一次
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="flow">
+            <div className="text-body text-sf-ink">以下情况不算刷新失败</div>
+            <ul className="m-0 pl-5 text-label text-sf-ink-2 flow">
+              <li>盘中、周末或节假日刷新：源端还没有当天收盘数据，截止日仍停在最后一个交易日。</li>
+              <li>命令覆盖多个源：一条命令跑完要确认它覆盖的每个源都推进了，只看一个源容易漏。</li>
+              <li>刚跑完页面没变：先点「重新检测」，不要反复重跑命令——真实行情接口会限流，越跑越慢。</li>
+            </ul>
+          </div>
+          <p className="m-0 text-label text-sf-ink-3">
+            判断到底成没成，看两处：命令输出里有没有失败原因；时效表里该源的截止日与滞后又没有变化。
+            只有「无需刷新」这一句提示，不能证明你刚跑的那条命令已经成功。
+          </p>
+        </div>
+      </Card>
+
       <Card title="模块导览" right={<span className="text-label text-sf-ink-3">与左侧导航同源</span>}>
         <div className="flow">
           {NAV.map((g) => (
