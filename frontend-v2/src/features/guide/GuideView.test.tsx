@@ -32,6 +32,7 @@ describe('GuideView · 新手教程 · 静态引导 + localStorage 进度 + FAQ 
     expect(screen.getByText('差异化主线速览')).toBeTruthy()
     expect(screen.getByText('数据时效怎么分发')).toBeTruthy()
     expect(screen.getByText('每个源的截止日从哪来')).toBeTruthy()
+    expect(screen.getByText('停更与陈旧了怎么修')).toBeTruthy()
     expect(screen.getByText('模块导览')).toBeTruthy()
     expect(screen.getByText('术语表')).toBeTruthy()
     expect(screen.getByText('常见误区')).toBeTruthy()
@@ -90,6 +91,28 @@ describe('GuideView · 新手教程 · 静态引导 + localStorage 进度 + FAQ 
     expect(screen.getByText('文件今天刚写过，为什么某个源还显示「陈旧」？')).toBeTruthy()
     // 教程是前端页面：绝不出现本机绝对路径
     expect(document.body.textContent).not.toMatch(/E:\\|\\data\\|\/data\//)
+  })
+
+  it('停更与处置：两条判据、处置三步、三态诚实与决策联动都写明（T-1289）', () => {
+    renderView()
+    const card = screen.getByRole('region', { name: '停更与陈旧了怎么修' })
+    // ① 两条判据：陈旧按滞后天数、停更按「截止日连续 5 天没推进」
+    const text = card.textContent ?? ''
+    expect(text).toContain('同一个截止日连续 5 个自然日没往前推进')
+    expect(text).toContain('截止日距今 ≥ 8 天')
+    // ② 处置三步是可执行的有序列表，不是一句空话
+    const steps = Array.from(card.querySelectorAll('ol li')).map((li) => li.textContent ?? '')
+    expect(steps).toHaveLength(3)
+    expect(steps[1]).toContain('需联网')
+    expect(steps[1]).toContain('跨仓数据')
+    expect(steps[2]).toContain('点「重新检测」')
+    // ③ 三态诚实：无需刷新 ≠ 不可得
+    expect(text).toContain('没有陈旧源时显示「无需刷新」')
+    expect(text).toContain('后端算不出刷新计划时显示「不可得」')
+    // ④ 决策侧联动：封顶口径与横幅下一步
+    expect(text).toContain('偏旧会让建议仓位最多 60%')
+    expect(text).toContain('陈旧最多 40%')
+    expect(text).toContain('页面只展示命令、不代跑')
   })
 
   it('初始进度 0/4 · 0%（无 localStorage）', () => {
