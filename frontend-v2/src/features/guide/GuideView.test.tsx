@@ -30,6 +30,7 @@ describe('GuideView · 新手教程 · 静态引导 + localStorage 进度 + FAQ 
     expect(screen.getAllByText('新手教程')).toHaveLength(2)
     expect(screen.getByText('四步上手')).toBeTruthy()
     expect(screen.getByText('差异化主线速览')).toBeTruthy()
+    expect(screen.getByText('从文件到仓位：一条链路')).toBeTruthy()
     expect(screen.getByText('数据时效怎么分发')).toBeTruthy()
     expect(screen.getByText('每个源的截止日从哪来')).toBeTruthy()
     expect(screen.getByText('停更与陈旧了怎么修')).toBeTruthy()
@@ -134,6 +135,23 @@ describe('GuideView · 新手教程 · 静态引导 + localStorage 进度 + FAQ 
     expect(text).toContain('不要反复重跑命令')
     // 成功判据必须落到可观察的事实上
     expect(text).toContain('不能证明你刚跑的那条命令已经成功')
+  })
+
+  it('时效链路总览：六步串起来，每步都能落到具体实现（T-1292）', () => {
+    renderView()
+    const card = screen.getByRole('region', { name: '从文件到仓位：一条链路' })
+    const steps = Array.from(card.querySelectorAll('ol li')).map((li) => li.textContent ?? '')
+    expect(steps).toHaveLength(6)
+    expect(steps[0]).toContain('读文件')
+    expect(steps[0]).toContain('不看文件修改时间')
+    expect(steps[1]).toContain('不补 0、不拿今天冒充')
+    expect(steps[2]).toContain('8 天及以上陈旧')
+    expect(steps[2]).toContain('连续 5 天没推进会提前报警')
+    expect(steps[3]).toContain('整体取最差那一档')
+    expect(steps[3]).toContain('不会因为别的源新鲜就变成正常')
+    expect(steps[4]).toContain('最多 60%')
+    expect(steps[4]).toContain('最多 40%')
+    expect(steps[5]).toContain('点「重新检测」复核')
   })
 
   it('初始进度 0/4 · 0%（无 localStorage）', () => {

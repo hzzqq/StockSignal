@@ -58,6 +58,38 @@ const SOURCE_AS_OF = [
   { name: '校准回测样本', from: '预测校准日志', how: '最近一次成功打分的日期' },
 ] as const
 
+/**
+ * 时效链路总览（T-1292）：把「读文件 → 算滞后 → 分档 → 取最差 → 影响仓位 → 处置」
+ * 串成一条，每步都对应本仓真实实现（modules/data_health.py 与 modules/decision.py），
+ * 不写教程之外的自造流程。分块细节在后续三张卡里展开。
+ */
+const FRESHNESS_CHAIN = [
+  {
+    step: '读文件',
+    detail: '7 个决策源各自取内容里的最新一天（CSV 末行 / JSON 日期字段 / 库内最大日期），不看文件修改时间。',
+  },
+  {
+    step: '算滞后',
+    detail: '滞后 = 今天 − 截止日（自然日）；读不到截止日就是「未知」，不补 0、不拿今天冒充。',
+  },
+  {
+    step: '分档',
+    detail: '滞后不足 4 天正常、4 到 7 天偏旧、8 天及以上陈旧；另有停更判据：同一截止日连续 5 天没推进会提前报警。',
+  },
+  {
+    step: '取最差',
+    detail: '多个源同屏时整体取最差那一档；所有源都读不到就是整体「未知」，不会因为别的源新鲜就变成正常。',
+  },
+  {
+    step: '影响仓位',
+    detail: '偏旧让建议仓位最多 60%，陈旧最多 40%，并在仓位建议旁显式告警；顶部横幅每 60 秒自检一次。',
+  },
+  {
+    step: '处置',
+    detail: '运维页「陈旧了怎么修」按命令去重给出刷新方式，人工执行后回页面点「重新检测」复核。',
+  },
+] as const
+
 const GLOSSARY: { term: string; desc: string }[] = [
   { term: '红涨绿跌', desc: '交易屏的价格域配色：上涨红、下跌绿；报告与个股页另用绿涨红跌，两套语义不可混用。' },
   { term: '报告体配色', desc: '研报/个股页沿用文档习惯的绿涨红跌，与交易屏相反。' },
@@ -163,6 +195,25 @@ export function GuideView() {
               <Link to={m.to} className="text-label text-sf-accent hover:underline">前往 →</Link>
             </div>
           ))}
+        </div>
+      </Card>
+
+      <Card
+        title="从文件到仓位：一条链路"
+        right={<span className="text-label text-sf-ink-3">六步串起来</span>}
+      >
+        <div className="flow">
+          <p className="m-0 text-body text-sf-ink-2">
+            下面几张卡分别讲分档、取数、停更处置与等待预期。先用六步把整条链路串一遍——
+            每一环都对应本仓真实实现，知道断在哪一步，才知道该看哪个页面。
+          </p>
+          <ol className="m-0 pl-5 text-label text-sf-ink-2 flow">
+            {FRESHNESS_CHAIN.map((c) => (
+              <li key={c.step}>
+                <span className="text-sf-ink">{c.step}</span>：{c.detail}
+              </li>
+            ))}
+          </ol>
         </div>
       </Card>
 
