@@ -2,6 +2,24 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
+// Node 版本硬闸（T-1287）：本仓依赖 undici 8.12（MSW 的拦截层），它在 Node 20 下
+// 会在模块加载阶段抛 "Cannot read properties of undefined (reading 'bind')"，
+// 表现为**全部 202 个测试文件加载失败**，报错完全指不到根因，很容易被误判成
+// 「代码把测试搞挂了」。这里在配置加载阶段直接给出可执行的原因与修法。
+// 本机正确版本在 WorkBuddy 自带目录（不要把版本号路径写进系统 PATH）：
+//   C:\Users\Administrator\.workbuddy\binaries\node\versions\22.23.4-6
+const NODE_MAJOR = Number(process.versions.node.split('.')[0])
+if (Number.isFinite(NODE_MAJOR) && NODE_MAJOR < 22) {
+  throw new Error(
+    `[vitest] 当前 Node ${process.versions.node} 不满足要求（需 >= 22）。\n` +
+    `原因：undici 8.12 在 Node 20 下会让全部测试文件报 ` +
+    `"Cannot read properties of undefined (reading 'bind')"。\n` +
+    `修法：用 WorkBuddy 自带的 Node 22 运行，例如\n` +
+    `  powershell -File frontend-v2/scripts/with-node22.ps1 "npm --prefix frontend-v2 run test"\n` +
+    `或临时把该目录放到 PATH 最前（node --version 应显示 v22）。`,
+  )
+}
+
 // 测试专用配置：复用生产别名的 '@'，jsdom 环境跑 RTL；不加载 tailwindcss 插件
 // （组件仅使用 className 字符串，测试不处理真实 CSS，避免插件副作用）。
 export default defineConfig({

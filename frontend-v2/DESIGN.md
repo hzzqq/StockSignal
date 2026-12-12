@@ -120,8 +120,8 @@ WCAG AA 正文要求 ≥4.5，三级全部达标（最弱的 `sf-ink-3` 在内�
 2026-11-07 构建实测（历史快照）：主包 342.86 kB / gzip 102.06 kB，
 `echarts` 独立 1124 kB / gzip 373 kB（懒加载，不进首屏）。
 
-2026-12-11 构建实测（当前口径，单一真理源 [METRICS.md](../docs/frontend-v2/METRICS.md)）：
-主包 121.29 kB / gzip 40.78 kB（React 运行时拆为独立缓存块 205.60 kB / gzip 63.33 kB，版本不变时跨发版复用）；`echarts` 681.05 kB / gzip 223.48 kB。
+2026-12-12 构建实测（当前口径，单一真理源 [METRICS.md](../docs/frontend-v2/METRICS.md)）：
+主包 121.64 kB / gzip 40.95 kB（React 运行时拆为独立缓存块 205.60 kB / gzip 63.33 kB，版本不变时跨发版复用）；`echarts` 681.05 kB / gzip 223.48 kB。
 改分包策略、升级依赖或新增页面后，请重跑 `python scripts/gen_frontend_v2_metrics.py`
 刷新 METRICS.md，`tests/test_frontend_v2_docs_metrics.py` 会校验各文档与它一致。
 
