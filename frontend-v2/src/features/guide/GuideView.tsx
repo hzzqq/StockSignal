@@ -16,7 +16,7 @@ const STORAGE_KEY = 'ss_guide_steps'
 
 const STEPS = [
   { id: 'decision', title: '看一遍今日决策面板', to: '/decision', desc: '先理解「数据日 → 情绪 → 建议仓位」这条主线。' },
-  { id: 'diagnostics', title: '确认数据源与接口状态', to: '/diagnostics', desc: '数据源、时效与端点清单如实列出；默认不主动探网。' },
+  { id: 'diagnostics', title: '确认数据源与接口状态', to: '/diagnostics', desc: '依赖是否可用、接口是否连通如实列出；数据时效在「数据与运维状态」看。默认不主动探网。' },
   { id: 'catalog', title: '逛一次 v1 功能全景', to: '/catalog', desc: '74 页全部可发现，三档状态如实标注「列出 ≠ 已实现」。' },
   { id: 'settings', title: '到设置里调好主题与密度', to: '/settings', desc: '偏好只保存在此浏览器；当前是真实后端还是开发模拟数据也在这里看。' },
 ] as const

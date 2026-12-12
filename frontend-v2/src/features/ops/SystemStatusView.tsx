@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react'
 import type { P1SyncStatus, BacktestRuns, DataRefreshState } from '@/api/schemas/read'
-import { useP1SyncStatus, useBacktestRuns, useDataRefreshState } from '@/lib/queries'
+import type { DiagnosticsFreshness } from '@/api/schemas/diagnostics'
+import {
+  useP1SyncStatus,
+  useBacktestRuns,
+  useDataRefreshState,
+  useDiagnostics,
+} from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
@@ -10,8 +16,12 @@ import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 
 /**
  * W3 后续簇 · 数据与运维状态页（/ops）。
- * 三个独立只读数据源（p1-sync-status / backtest-runs / data-refresh-state），
- * 各自独立四态分发：任一失败不影响另外两块，不连带整页空白。
+ * 四个独立只读数据源（p1-sync-status / diagnostics.freshness / backtest-runs /
+ * data-refresh-state），各自独立四态分发：任一失败不影响另外几块，不连带整页空白。
+ *
+ * T-1288 职责合并：原挂在 /diagnostics 的「各数据源时效」并入本页。
+ * 依据是两类问题的性质不同——「时效」回答「数据新不新」（运行状态），
+ * 「检测」回答「依赖能不能用、接口通不通」（主动动作）。/diagnostics 只保留后者。
  *
  * ⚠️ 安全：p1_sync_status.json 原始文件含 target_dir 绝对路径，后端已递归剔除；
  * 本页只渲染 schema 显式声明的字段，绝不遍历/展示 catchall 里的路径类信息。
@@ -22,12 +32,15 @@ export function SystemStatusView() {
   const sync = useP1SyncStatus()
   const runs = useBacktestRuns()
   const refresh = useDataRefreshState()
+  // probe=false：零网络、命中缓存秒回，本页不触网（真实探网仍只在 /diagnostics 手动触发）。
+  const fresh = useDiagnostics()
+  const freshData = fresh.data?.freshness
 
   return (
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
         <SectionTitle as="h1">数据与运维状态</SectionTitle>
-        <span className="text-label text-sf-ink-3">3 个独立数据源</span>
+        <span className="text-label text-sf-ink-3">4 个独立数据源</span>
         <a
           href="/breadth"
           className="ml-auto text-label text-sf-accent hover:text-sf-ink underline underline-offset-4"
@@ -35,9 +48,16 @@ export function SystemStatusView() {
           ← 返回广度总览
         </a>
         <RetestButton
-          label="重新检测三个数据源"
-          loading={sync.isFetching || runs.isFetching || refresh.isFetching}
-          onRetest={() => { void sync.refetch(); void runs.refetch(); void refresh.refetch() }}
+          label="重新检测四个数据源"
+          loading={
+            sync.isFetching || runs.isFetching || refresh.isFetching || fresh.isFetching
+          }
+          onRetest={() => {
+            void sync.refetch()
+            void runs.refetch()
+            void refresh.refetch()
+            void fresh.refetch()
+          }}
         />
       </div>
 
@@ -51,6 +71,19 @@ export function SystemStatusView() {
           emptyLabel="无同步状态记录"
         >
           {sync.data ? <SyncBody data={sync.data} /> : null}
+        </QueryState>
+      </section>
+
+      <section className="flow" aria-labelledby="ops-fresh-title">
+        <h2 id="ops-fresh-title" className="text-title font-medium text-sf-ink-2">数据源时效</h2>
+        <QueryState
+          isLoading={fresh.isLoading}
+          isError={fresh.isError}
+          error={fresh.error}
+          isEmpty={!freshData}
+          emptyLabel="无数据源时效记录"
+        >
+          {freshData ? <FreshnessBody data={freshData} /> : null}
         </QueryState>
       </section>
 
@@ -95,6 +128,82 @@ function signed(v: number | null | undefined, digits = 2): ReactNode {
     >
       {text}
     </span>
+  )
+}
+
+/** 时效状态的中文标签。与 lib/freshness.ts 的 freshnessLabel 同源口径（warn/stale 分明），
+ *  但用词保持「正常/偏旧/陈旧」——运维人员扫表时要的是严重度，不是「数据偏旧」这类长词。 */
+function statusText(status: string): string {
+  if (status === 'ok' || status === 'fresh') return '正常'
+  if (status === 'stale') return '陈旧'
+  if (status === 'warn') return '偏旧'
+  if (status === 'unknown') return '未知'
+  return status
+}
+
+function freshnessClass(status: string): string {
+  if (status === 'ok' || status === 'fresh') return 'text-sf-ok'
+  if (status === 'stale') return 'text-sf-danger'
+  if (status === 'warn') return 'text-sf-warn'
+  return 'text-sf-ink-3'
+}
+
+/**
+ * 各数据源时效（T-1288 从 /diagnostics 迁入）。
+ *
+ * 诚实红线：as_of 是后端读到的**真实数据截止日**，缺失显示「—」，不用页面打开时刻冒充；
+ * available=false 独立报 reason，绝不把空表包装成「全部正常」。
+ */
+function FreshnessBody({ data }: { data: DiagnosticsFreshness }) {
+  if (!data.available) {
+    return (
+      <Card title="各数据源时效">
+        <p className="text-body text-sf-warn">检测不可用：{data.reason ?? '未知原因'}</p>
+      </Card>
+    )
+  }
+
+  const rows = data.rows
+  return (
+    <Card
+      title="各数据源时效"
+      right={<span className="text-label text-sf-ink-3">真实数据截止日</span>}
+    >
+      {rows.length === 0 ? (
+        <p className="text-body text-sf-ink-3">原始文件未提供逐源时效明细。</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-body border-collapse">
+            <caption className="sr-only">各数据源真实数据截止日、滞后天数与状态</caption>
+            <thead>
+              <tr className="text-label text-sf-ink-3 border-b border-sf-line">
+                <th scope="col" className="text-left py-2 pr-3 font-normal">数据源</th>
+                <th scope="col" className="text-left py-2 pr-3 font-normal">数据截止日</th>
+                <th scope="col" className="text-right py-2 pr-3 font-normal">滞后天数</th>
+                <th scope="col" className="text-left py-2 font-normal">状态</th>
+              </tr>
+            </thead>
+            <tbody className="text-sf-ink-2">
+              {rows.map((r) => (
+                <tr
+                  key={r.key}
+                  className="border-b border-sf-line last:border-0 hover:bg-sf-surface-2"
+                >
+                  <td className="py-1.5 pr-3">{r.name}</td>
+                  <td className="py-1.5 pr-3 tabular-nums">{r.as_of ?? '—'}</td>
+                  <td className="py-1.5 pr-3 text-right tabular-nums">{fmtNum(r.lag_days)}</td>
+                  <td className={`py-1.5 ${freshnessClass(r.status)}`}>{statusText(r.status)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-label text-sf-ink-3 mt-2">
+        分档口径与决策模块同源：滞后 &lt; 4 天正常、≥ 4 天偏旧、≥ 8 天陈旧；缺失值显「—」，不补 0。
+        状态色用状态语义（sf-ok / sf-warn / sf-danger），与 A 股涨跌色无关。
+      </p>
+    </Card>
   )
 }
 

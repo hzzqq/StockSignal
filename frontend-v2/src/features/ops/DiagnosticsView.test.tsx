@@ -114,31 +114,28 @@ describe('DiagnosticsView · 数据源与接口检测 · 零网络 + 诚实降�
     await expect(screen.findByText('探测未返回任何结果。')).resolves.toBeTruthy()
   })
 
-  it('sources / freshness 各自 available=false → 分区独立降级，其余分区照常', async () => {
+  it('sources 不可用 → 独立降级；freshness 已迁出，只留指引并如实标注不可用', async () => {
     diagMock.mockResolvedValue(makeDiag({
       sources: { available: false, summary: null, checked_at: null, items: [], reason: '依赖模块缺失' },
       freshness: { available: false, rows: [], reason: 'health_rows 异常' },
     }))
     renderWithClient(<DiagnosticsView />)
     await expect(screen.findByText('检测不可用：依赖模块缺失')).resolves.toBeTruthy()
-    expect(screen.getByText('检测不可用：health_rows 异常')).toBeTruthy()
+    // T-1288：时效表已移到 /ops，本页只留指引 + 不可用原因
+    expect(screen.getByText(/该区块当前不可用：health_rows 异常/)).toBeTruthy()
+    expect(screen.queryByRole('table', { name: '各数据源真实数据截止日、滞后天数与状态' })).toBeNull()
     // 接口检测分区仍照常渲染
     expect(screen.getByText('只读端点连通性')).toBeTruthy()
   })
 
-  it('freshness 严重度如实：ok→正常 / warn→偏旧 / stale→陈旧 / unknown→未知', async () => {
+  it('时效明细不在本页渲染，改为指向「数据与运维状态」（T-1288 职责合并）', async () => {
     renderWithClient(<DiagnosticsView />)
     expect(await screen.findByText('各数据源时效')).toBeTruthy()
-    expect(screen.getByText('正常')).toBeTruthy()
-    expect(screen.getByText('偏旧')).toBeTruthy()
-    expect(screen.getByText('陈旧')).toBeTruthy()
-    expect(screen.getByText('未知')).toBeTruthy()
-    expect(screen.getByText('2026-10-16')).toBeTruthy()
-    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1)
-    // 旧实现把 warn/stale 压成同词同色；现在严重度必须能从颜色区分
-    expect(screen.getByText('陈旧').className).toContain('text-sf-danger')
-    expect(screen.getByText('偏旧').className).toContain('text-sf-warn')
-    expect(screen.queryByText('滞后')).toBeNull()
+    expect(screen.getByText('已移至「数据与运维状态」')).toBeTruthy()
+    expect(screen.getByRole('link', { name: '数据与运维状态' }).getAttribute('href')).toBe('/ops')
+    // 逐源明细（含严重度色）只在 /ops 出现，本页不再重复
+    expect(screen.queryByRole('table', { name: '各数据源真实数据截止日、滞后天数与状态' })).toBeNull()
+    expect(screen.queryByText('偏旧')).toBeNull()
   })
 
   it('点击「开始检测」→ 对可探测端点发起真实 GET 并如实记录结果', async () => {
@@ -152,8 +149,8 @@ describe('DiagnosticsView · 数据源与接口检测 · 零网络 + 诚实降�
     expect(await screen.findByText('42 ms')).toBeTruthy()
     expect(probeMock).toHaveBeenCalledWith(['/api/v2/read/daily-snapshot'])
     expect(screen.getByText('1/1')).toBeTruthy()
-    // 「正常」同时出现在时效表与探测结果表 → 至少 2 处
-    expect(screen.getAllByText('正常').length).toBeGreaterThanOrEqual(2)
+    // T-1288：时效表已移出本页，「正常」只剩探测结果这一处
+    expect(screen.getAllByText('正常').length).toBeGreaterThanOrEqual(1)
   })
 
   it('业务降级 code=unavailable → 单独标注，绝不洗成成功（0/1）', async () => {

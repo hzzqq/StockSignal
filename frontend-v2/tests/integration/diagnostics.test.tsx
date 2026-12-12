@@ -65,15 +65,15 @@ describe('W4-D · 数据源与接口检测页', () => {
     expect(screen.getByText(/不代表真实后端连通性/)).toBeTruthy()
   })
 
-  it('数据源逐项与时效如实渲染：失败项「不可用」、stale 显示「陈旧」、null 显示「—」', async () => {
+  it('数据源逐项如实渲染：失败项「不可用」；时效明细已移交运维页（T-1288）', async () => {
     mount()
     expect(await screen.findByText('BaoStock')).toBeTruthy()
     expect(screen.getAllByText('不可用').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('P1 事件因子')).toBeTruthy()
-    expect(screen.getByText('2026-10-16')).toBeTruthy()
-    expect(screen.getAllByText('陈旧').length).toBeGreaterThanOrEqual(1)
-    // 市场温度 as_of=null / lag_days=null → 两个 —
-    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2)
+    // 时效表已移到 /ops：本页只留指引，逐源明细（P1 事件因子/市场温度）不再渲染
+    expect(screen.getByText('已移至「数据与运维状态」')).toBeTruthy()
+    expect(screen.queryByText('P1 事件因子')).toBeNull()
+    expect(screen.queryByText('市场温度')).toBeNull()
+    expect(screen.queryByRole('table', { name: '各数据源真实数据截止日、滞后天数与状态' })).toBeNull()
   })
 
   it('Mock 态点击查看模拟探测结果 → probe=1，且逐卡如实标注模拟、不冒充真实探网', async () => {

@@ -4,7 +4,6 @@ import { probeEndpoints, mocksEnabled } from '@/api/diagnostics'
 import { probeKind, sourceProbeKind } from '@/api/schemas/diagnostics'
 import type { EndpointProbeResult } from '@/api/schemas/diagnostics'
 import type {
-  DiagnosticsFreshnessRow,
   DiagnosticsProbe,
   ShepherdHistoryHealth,
 } from '@/api/schemas/diagnostics'
@@ -17,12 +16,12 @@ import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 /**
  * W4-D · 数据源与接口检测页（/diagnostics）——两块检测放同一页。
  *
- * ① 数据源检测：依赖/本地缓存可用性 + 各源真实数据截止日与滞后 + 四源真实网络探测。
+ * ① 数据源检测：依赖/本地缓存可用性 + 四源真实网络探测。
+ *    （T-1288：「各数据源时效」属运行状态，已并入 /ops，本页只留一句指引。）
  * ② 接口检测：对后端**动态枚举**出的只读端点逐个真实 GET，记录 HTTP 状态 / 信封 / 耗时。
  *
  * 诚实红线：
  *  - 每项检测失败都独立显示 available=false + reason，绝不把空结果包装成「全部正常」；
- *  - as_of 是真实数据截止日，不用探测时刻冒充；缺失显示「—」，不补 0；
  *  - 默认零网络（probe 需显式点击才触发）；
  *  - 开发态 MSW 会拦截请求，页面显式标注「结果为模拟响应，非真实后端连通性」；
  *  - 状态色用 sf-ok / sf-warn（状态语义），绝不误用 A 股涨跌色 ss-up / ss-down。
@@ -30,23 +29,6 @@ import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 
 const PROBE_LABEL: Record<string, string> = {
   L1: 'akshare', L2: 'BaoStock', L3: '新浪财经', L4: '东方财富',
-}
-
-function statusText(status: string): string {
-  if (status === 'ok' || status === 'fresh') return '正常'
-  // 与 lib/freshness.ts 的 freshnessLabel 同源：warn=偏旧（封顶 60%）/ stale=陈旧（封顶 40%）。
-  // 旧实现把两档压成同一个「滞后」且同色，用户看不出严重度差别。
-  if (status === 'stale') return '陈旧'
-  if (status === 'warn') return '偏旧'
-  if (status === 'unknown') return '未知'
-  return status
-}
-
-function freshnessClass(status: string): string {
-  if (status === 'ok' || status === 'fresh') return 'text-sf-ok'
-  if (status === 'stale') return 'text-sf-danger'
-  if (status === 'warn') return 'text-sf-warn'
-  return 'text-sf-ink-3'
 }
 
 function statusClass(ok: boolean | null): string {
@@ -124,7 +106,7 @@ export function DiagnosticsView() {
                 label="数据源时效"
                 value={data.freshness.available ? `${data.freshness.rows.length} 源` : '不可用'}
                 sub={data.freshness.available
-                  ? `正常 ${data.freshness.rows.filter((r) => r.status === 'ok').length} · 偏旧 ${data.freshness.rows.filter((r) => r.status === 'warn').length} · 陈旧 ${data.freshness.rows.filter((r) => r.status === 'stale').length}`
+                  ? `正常 ${data.freshness.rows.filter((r) => r.status === 'ok').length} · 偏旧 ${data.freshness.rows.filter((r) => r.status === 'warn').length} · 陈旧 ${data.freshness.rows.filter((r) => r.status === 'stale').length}（详见运维页）`
                   : '检测失败'}
               />
               <Stat label="只读端点" value={endpoints.length} sub={`${autoPaths.length} 个可自动探测`} />
@@ -180,13 +162,22 @@ export function DiagnosticsView() {
               </Card>
 
               <Card title="各数据源时效" right={
-                <span className="text-label text-sf-ink-3">真实数据截止日</span>
+                <span className="text-label text-sf-ink-3">已移至「数据与运维状态」</span>
               }>
-                {data.freshness.available ? (
-                  <FreshnessTable rows={data.freshness.rows} />
-                ) : (
-                  <p className="text-body text-sf-warn">检测不可用：{data.freshness.reason ?? '未知原因'}</p>
-                )}
+                {/* T-1288 职责合并：「时效」是运行状态（数据新不新），不是检测动作，
+                    归 /ops 更合理；这里只留一句指引，避免用户在两页之间找不到。 */}
+                <p className="text-body text-sf-ink-2">
+                  各决策数据源的真实数据截止日与滞后天数已统一收敛到{' '}
+                  <a href="/ops" className="text-sf-accent underline underline-offset-4">
+                    数据与运维状态
+                  </a>
+                  ，与本页的「检测」分开：本页回答「依赖能不能用、接口通不通」，那里回答「数据新不新」。
+                </p>
+                {!data.freshness.available ? (
+                  <p className="text-label text-sf-warn mt-2">
+                    该区块当前不可用：{data.freshness.reason ?? '未知原因'}（数据本身仍可在运维页查看）
+                  </p>
+                ) : null}
               </Card>
 
               <Card
@@ -304,35 +295,6 @@ export function DiagnosticsView() {
           </div>
         ) : null}
       </QueryState>
-    </div>
-  )
-}
-
-function FreshnessTable({ rows }: { rows: DiagnosticsFreshnessRow[] }) {
-  if (rows.length === 0) return <p className="text-body text-sf-ink-3">原始文件未提供逐源时效明细。</p>
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-body border-collapse">
-        <caption className="sr-only">各数据源真实数据截止日、滞后天数与状态</caption>
-        <thead>
-          <tr className="text-label text-sf-ink-3 border-b border-sf-line">
-            <th scope="col" className="text-left py-2 pr-3 font-normal">数据源</th>
-            <th scope="col" className="text-left py-2 pr-3 font-normal">数据截止日</th>
-            <th scope="col" className="text-right py-2 pr-3 font-normal">滞后天数</th>
-            <th scope="col" className="text-left py-2 font-normal">状态</th>
-          </tr>
-        </thead>
-        <tbody className="text-sf-ink-2">
-          {rows.map((r) => (
-            <tr key={r.key} className="border-b border-sf-line last:border-0 hover:bg-sf-surface-2">
-              <td className="py-1.5 pr-3">{r.name}</td>
-              <td className="py-1.5 pr-3 tabular-nums">{r.as_of ?? '—'}</td>
-              <td className="py-1.5 pr-3 text-right tabular-nums">{fmtNum(r.lag_days)}</td>
-              <td className={`py-1.5 ${freshnessClass(r.status)}`}>{statusText(r.status)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   )
 }
