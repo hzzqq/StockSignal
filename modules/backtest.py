@@ -14,7 +14,6 @@ from .fetcher import StockFetcher
 from .cleaner import DataCleaner
 from .signal import SignalEngine
 from .strategies import STRATEGY_REGISTRY, get_strategy
-from .site_config import CALL_TIMEOUT_CAP
 
 import logging
 
@@ -29,6 +28,13 @@ from .backtest_core import (  # noqa: F401, I001
 from .backtest_result import (  # noqa: F401
     DailyPickerResult, BacktestResult,
 )
+
+# 每日选股批量回测的**整批取数预算**（秒）。T-1302 缺陷实证：
+# 这里原用单次网络调用的 CALL_TIMEOUT_CAP(12) 当整批边界，而 100 只股票 × 日线取数
+# （未命中缓存时每只 1~2s）在 4 并发下要 40s 量级 → 12s 到点后几乎所有结果被丢弃，
+# 端点恒定报「没有股票能通过评分过滤」（实测 12~13s 全废），把超时说成「过滤」还误导人。
+# 端点侧另有 180s 外层硬边界，这里给 90s，留出逐日打分循环的余量。
+_PICKER_FETCH_BUDGET = 90.0
 
 
 # ===================================================================
@@ -1061,14 +1067,17 @@ class Backtester:
         logger.info(f"[DailyPicker] 开始获取 {len(codes)} 只股票数据...")
         from .fetch_parallel import fetch_many
         tasks = [(code, (lambda c=code: self._fetch_single_for_picker(c, fetch_start, fetch_end))) for code in codes]
-        out = fetch_many(tasks, max_workers=max_workers, timeout=CALL_TIMEOUT_CAP)
+        out = fetch_many(tasks, max_workers=max_workers, timeout=_PICKER_FETCH_BUDGET)
         for res in out.values():
             if res is not None:
                 all_scores.append(res)
         logger.info(f"[DailyPicker] 成功评分 {len(all_scores)} 只股票")
 
         if not all_scores:
-            raise RuntimeError("没有股票能通过评分过滤，请检查数据获取是否正常。")
+            missing = sum(1 for v in out.values() if v is None)
+            raise RuntimeError(
+                f"股票池取数失败：{missing}/{len(codes)} 只在 {_PICKER_FETCH_BUDGET:.0f}s 内未取到日线"
+                "（网络限流或本地无缓存）。这不是「评分过滤」问题，请稍后重试或缩小股票池。")
 
         # 将每只股票的日线与评分按日期汇总
         # 构建统一的交易日历（使用第一个股票的数据作为参考）

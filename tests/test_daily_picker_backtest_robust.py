@@ -10,8 +10,10 @@ import zlib
 
 import numpy as np
 import pandas as pd
+import pytest
 import modules.backtest as bt_mod
 import modules.fetch_parallel as fetch_parallel
+from modules import site_config
 
 
 def _sync_fetch_many(tasks, max_workers=8, timeout=12):
@@ -86,3 +88,44 @@ def test_daily_picker_dual_trend_no_indexerror(monkeypatch):
     assert isinstance(res, bt_mod.DailyPickerResult)
     s = res.summary()
     assert "total_return_pct" in s and "win_pick_pct" in s
+
+
+# ── T-1302：整批取数预算 / 失败原因诚实性 ────────────────────────────────
+
+def test_daily_picker_uses_batch_budget_not_single_call_cap(monkeypatch):
+    """整批取数预算须是批次级 90s，不得复用 12s 单次网络调用上限。
+
+    旧实现用 CALL_TIMEOUT_CAP(12) 兜 100 只股票的日线取数（未命中缓存时
+    每只 1~2s），12s 到点后几乎所有结果被丢弃 → 端点恒定误报无结果。
+    """
+    seen = {}
+
+    def _spy(tasks, max_workers=8, timeout=12):
+        seen["timeout"] = timeout
+        return _sync_fetch_many(tasks, max_workers=max_workers, timeout=timeout)
+
+    monkeypatch.setattr(fetch_parallel, "fetch_many", _spy)
+    _make_bt().daily_picker_backtest(
+        start="2024-05-01", end="2024-06-30",
+        stock_pool_size=8, top_k=3, max_workers=2,
+    )
+    assert seen["timeout"] == bt_mod._PICKER_FETCH_BUDGET
+    assert seen["timeout"] > site_config.CALL_TIMEOUT_CAP
+
+
+def test_daily_picker_all_fetch_failed_reports_fetch_not_filter(monkeypatch):
+    """取数全失败必须报「取数失败」，不得洗成「没有股票能通过评分过滤」。"""
+    def _all_none(tasks, max_workers=8, timeout=12):
+        return {code: None for code, _ in tasks}
+
+    monkeypatch.setattr(fetch_parallel, "fetch_many", _all_none)
+    with pytest.raises(RuntimeError) as ei:
+        _make_bt().daily_picker_backtest(
+            start="2024-05-01", end="2024-06-30",
+            stock_pool_size=8, top_k=3, max_workers=2,
+        )
+    msg = str(ei.value)
+    assert "股票池取数失败" in msg
+    assert "8/8 只" in msg
+    assert "没有股票能通过评分过滤" not in msg
+

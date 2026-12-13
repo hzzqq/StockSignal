@@ -29,6 +29,8 @@ from backend.extensions import db  # noqa: E402
 from backend.models import User  # noqa: E402
 from backend.auth.service import issue_token  # noqa: E402
 import modules.backtest as bt_mod  # noqa: E402
+import modules.cache_utils as cache_utils  # noqa: E402
+import backend.api.read_routes as rr  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -62,6 +64,15 @@ def token(app):
 
 def _auth(tok):
     return {"Authorization": f"Bearer {tok}"}
+
+
+@pytest.fixture(autouse=True)
+def _isolated_read_cache():
+    """进程内 TTL 缓存跨用例共享，前后各清一次，避免缓存键串味导致假绿/假红。"""
+    cache_utils.clear_cache()
+    yield
+    cache_utils.clear_cache()
+
 
 
 PICKS = pd.DataFrame([
@@ -163,3 +174,64 @@ def test_daily_picker_invalid_params_400(client, token, monkeypatch, qs):
 def test_daily_picker_requires_token(client):
     resp = client.get("/api/v2/read/backtest-daily-picker")
     assert resp.status_code == 401
+
+
+# ── T-1302：结果缓存 / 失败不缓存 ──────────────────────────────────────────
+
+_FAKE_PAYLOAD_RETURNS = [{"date": "2026-03-02", "cumulative_return_pct": 1.0,
+                          "avg_return_pct": 1.0}]
+
+
+def _fake_payload(params):
+    return {
+        "available": True, "reason": None, "params": params,
+        "summary": {"total_picks": 0}, "latest_picks": [], "prev_picks": [],
+        "returns": list(_FAKE_PAYLOAD_RETURNS), "picks": [], "date": "2026-03-02",
+        "note": "fake",
+    }
+
+
+def test_daily_picker_result_cached_by_params(client, token, monkeypatch):
+    """同参数第二次请求命中缓存（秒开）；参数变化必须走独立缓存键重算。"""
+    calls = []
+
+    def _build(params):
+        calls.append(params)
+        return _fake_payload(params)
+
+    monkeypatch.setattr(rr, "_build_daily_picker_payload", _build)
+    qs = "start=2026-03-01&end=2026-03-02&stock_pool_size=100&top_k=5"
+    for _ in range(2):
+        resp = client.get(f"/api/v2/read/backtest-daily-picker?{qs}", headers=_auth(token))
+        assert resp.status_code == 200
+        assert resp.get_json()["data"]["available"] is True
+    assert len(calls) == 1, "同参数重复请求应命中缓存，不得重算"
+
+    client.get(
+        "/api/v2/read/backtest-daily-picker?start=2026-03-01&end=2026-03-02"
+        "&stock_pool_size=100&top_k=9",
+        headers=_auth(token),
+    )
+    assert len(calls) == 2, "参数变化必须走独立缓存键"
+
+
+def test_daily_picker_failure_not_cached(client, token, monkeypatch):
+    """失败不写缓存：每次都诚实重算，并把原因透给前端（不编造结果）。"""
+    calls = []
+
+    def _boom(params):
+        calls.append(params)
+        raise rr._PickerUnavailable("网络限流 boom")
+
+    monkeypatch.setattr(rr, "_build_daily_picker_payload", _boom)
+    for _ in range(2):
+        resp = client.get(
+            "/api/v2/read/backtest-daily-picker?start=2026-04-01&end=2026-04-02",
+            headers=_auth(token),
+        )
+        assert resp.status_code == 200
+        d = resp.get_json()["data"]
+        assert d["available"] is False
+        assert "boom" in d["reason"]
+        assert d["returns"] == [] and d["picks"] == []
+    assert len(calls) == 2, "失败结果不得进缓存"

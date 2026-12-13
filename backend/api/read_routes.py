@@ -4455,6 +4455,76 @@ _DAILY_PICKER_STRATEGIES = ("multi_factor", "dual_trend")
 _DAILY_PICKER_TIMEOUT = 180  # 每日选股批量回测：池子评分重计算，单独放宽硬边界
 
 
+class _PickerUnavailable(Exception):
+    """每日选股回测拿不到可用结果：**不写缓存**，把原因原样透给前端。"""
+
+
+def _picker_cache_key(params: dict) -> str:
+    """回测结果缓存键（参数全量入键：任一参数变化都必须重算）。"""
+    return "backtest_daily_picker:" + "|".join(f"{k}={params[k]}" for k in sorted(params))
+
+
+def _build_daily_picker_payload(params: dict) -> dict:
+    """跑一次每日选股回测并组装契约 payload（成功结果可进缓存）。
+
+    T-1302：这个端点此前无任何缓存，且整批取数用 12s 单次调用边界兜 100 只股票，
+    结果恒定是「等 12~13s → 说没有股票通过过滤」。改进：
+    - 取数预算放宽到 ``backtest._PICKER_FETCH_BUDGET``（90s，外层仍 180s 封顶）；
+    - 编织好的结果由调用方按 ``TTL_TIERS["fundamental"]``（30 分钟）缓存——
+      历史回测在同一参数下是确定性的，数据日频更新，30 分钟内复用不降级可信度；
+    - 失败一律抛 ``_PickerUnavailable``（不缓存，下次诚实重算）。
+    """
+    from modules.backtest import Backtester
+    from modules.timeout_exec import run_with_timeout
+
+    res = run_with_timeout(
+        lambda: Backtester().daily_picker_backtest(
+            start=params["start"], end=params["end"],
+            stock_pool_size=params["stock_pool_size"], top_k=params["top_k"],
+            hold_days=params["hold_days"], min_score=params["min_score"],
+            max_workers=params["max_workers"], strategy=params["strategy"],
+        ),
+        timeout=_DAILY_PICKER_TIMEOUT,
+    )
+    if res is None:
+        raise _PickerUnavailable("选股回测执行失败或超时（详见后端日志），未产生结果")
+    if getattr(res, "returns_df", None) is None or res.returns_df.empty:
+        raise _PickerUnavailable("未产生有效数据，请扩大日期范围或增加股票池大小")
+
+    highlight_cols = ("date", "code", "name", "score", "buy_price", "sell_price",
+                      "hold_return_pct", "rsi2", "rsi14", "reasons")
+    top_k = params["top_k"]
+    latest = res.latest_picks(n=top_k)
+    prev = res.prev_picks(n=top_k)
+    returns = _picker_rows(res.returns_df, ("date", "cumulative_return_pct", "avg_return_pct"))
+    picks_all = res.picks_df.sort_values("date", ascending=False) if "date" in res.picks_df.columns else res.picks_df
+    picks = _picker_rows(picks_all, highlight_cols, limit=500)
+
+    return {
+        "available": True,
+        "reason": None,
+        "params": params,
+        "summary": res.summary(),
+        "latest_picks": _picker_rows(latest, highlight_cols),
+        "prev_picks": _picker_rows(prev, highlight_cols),
+        "returns": returns,
+        "picks": picks,
+        "date": returns[-1]["date"] if returns else None,
+        "note": ("每日选股回测：逐日从股票池评分取 top_k，历史模拟，非未来收益保证；"
+                 "dual_trend 为纯趋势策略（GMMA+一目+ADX），不依赖 RSI 低位。"),
+    }
+
+
+def _daily_picker_unavailable(params: dict, reason: str) -> dict:
+    return {
+        "available": False,
+        "reason": reason[:180],
+        "params": params, "summary": None, "latest_picks": [], "prev_picks": [],
+        "returns": [], "picks": [], "date": None,
+        "note": "每日选股回测为历史模拟，非未来收益保证；无有效数据时不编造。",
+    }
+
+
 @bp.get("/backtest")
 @jwt_required
 def backtest():
@@ -4595,6 +4665,9 @@ def backtest_daily_picker():
               &min_score=40&strategy=multi_factor&max_workers=4
     复用 modules.backtest.Backtester.daily_picker_backtest；池评分重计算，单独 180s 硬边界。
     无有效数据 / 异常 → 200 + available=false + reason，不编造推荐或收益曲线。
+
+    T-1302：成功结果按 ``TTL_TIERS["fundamental"]``（30 分钟）缓存（键=全部入参），
+    同参数重复打开秒开；失败**不缓存**，下次诚实重算并把原因透给前端。
     """
     start = (request.args.get("start") or "").strip()
     end = (request.args.get("end") or "").strip()
@@ -4629,67 +4702,23 @@ def backtest_daily_picker():
         "hold_days": hold_days, "min_score": min_score, "strategy": strategy,
         "max_workers": max_workers,
     }
+    from modules.cache_utils import TTL_TIERS, cached_ttl
+
     try:
-        from modules.backtest import Backtester
-        from modules.timeout_exec import run_with_timeout
-
-        bt = Backtester()
-        res = run_with_timeout(
-            lambda: bt.daily_picker_backtest(
-                start=start, end=end, stock_pool_size=pool_size, top_k=top_k,
-                hold_days=hold_days, min_score=min_score, max_workers=max_workers,
-                strategy=strategy,
-            ),
-            timeout=_DAILY_PICKER_TIMEOUT,
+        data = cached_ttl(
+            TTL_TIERS["fundamental"],
+            _picker_cache_key(params),
+            lambda: _build_daily_picker_payload(params),
+            skip_empty=True,
         )
+    except _PickerUnavailable as e:
+        return ok(data=_sanitize(_daily_picker_unavailable(params, str(e))),
+                  message="backtest-daily-picker")
     except Exception as e:  # noqa: BLE001 - 重计算失败诚实降级，不 500
-        return ok(data=_sanitize({
-            "available": False,
-            "reason": f"选股回测失败：{type(e).__name__}: {e}"[:180],
-            "params": params, "summary": None, "latest_picks": [], "prev_picks": [],
-            "returns": [], "picks": [], "date": None,
-            "note": "每日选股回测为历史模拟，非未来收益保证；无有效数据时不编造。",
-        }), message="backtest-daily-picker")
+        return ok(data=_sanitize(_daily_picker_unavailable(
+            params, f"选股回测失败：{type(e).__name__}: {e}",
+        )), message="backtest-daily-picker")
 
-    if res is None:
-        return ok(data=_sanitize({
-            "available": False,
-            "reason": "选股回测执行失败或超时（详见后端日志），未产生结果",
-            "params": params, "summary": None, "latest_picks": [], "prev_picks": [],
-            "returns": [], "picks": [], "date": None,
-            "note": "每日选股回测为历史模拟，非未来收益保证；无有效数据时不编造。",
-        }), message="backtest-daily-picker")
-
-    if getattr(res, "returns_df", None) is None or res.returns_df.empty:
-        return ok(data=_sanitize({
-            "available": False,
-            "reason": "未产生有效数据，请扩大日期范围或增加股票池大小",
-            "params": params, "summary": None, "latest_picks": [], "prev_picks": [],
-            "returns": [], "picks": [], "date": None,
-            "note": "每日选股回测为历史模拟，非未来收益保证；无有效数据时不编造。",
-        }), message="backtest-daily-picker")
-
-    highlight_cols = ("date", "code", "name", "score", "buy_price", "sell_price",
-                      "hold_return_pct", "rsi2", "rsi14", "reasons")
-    latest = res.latest_picks(n=top_k)
-    prev = res.prev_picks(n=top_k)
-    returns = _picker_rows(res.returns_df, ("date", "cumulative_return_pct", "avg_return_pct"))
-    picks_all = res.picks_df.sort_values("date", ascending=False) if "date" in res.picks_df.columns else res.picks_df
-    picks = _picker_rows(picks_all, highlight_cols, limit=500)
-
-    data = {
-        "available": True,
-        "reason": None,
-        "params": params,
-        "summary": res.summary(),
-        "latest_picks": _picker_rows(latest, highlight_cols),
-        "prev_picks": _picker_rows(prev, highlight_cols),
-        "returns": returns,
-        "picks": picks,
-        "date": returns[-1]["date"] if returns else None,
-        "note": ("每日选股回测：逐日从股票池评分取 top_k，历史模拟，非未来收益保证；"
-                 "dual_trend 为纯趋势策略（GMMA+一目+ADX），不依赖 RSI 低位。"),
-    }
     return ok(data=_sanitize(data), message="backtest-daily-picker")
 
 
