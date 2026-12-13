@@ -50,6 +50,37 @@ def test_stock_individual_fund_flow_adapter_accepts_stock_kwarg():
     assert calls == {"symbol": "600519", "market": "sh"}
 
 
+def test_notice_report_adapter_translates_renamed_kwargs():
+    """T-1301：stock_individual_notice_report 参数改名（security/symbol/begin_date）。
+
+    实证：不改的话每次调用都抛 ``unexpected keyword argument 'security'``，
+    stock_risk 逐股排雷的「公告红旗 / 诉讼处罚」两维对全市场恒为 unknown。
+    """
+
+    def fake(symbol=None, indicator=None, start_date=None, end_date=None):
+        return {"symbol": symbol, "indicator": indicator,
+                "start_date": start_date, "end_date": end_date}
+
+    wrapped = ak_compat._adapt_individual_notice_report(fake)
+    got = wrapped(security="600519", symbol="全部",
+                  begin_date="2025-12-01", end_date="2026-12-13")
+    assert got == {"symbol": "600519", "indicator": "全部",
+                   "start_date": "2025-12-01", "end_date": "2026-12-13"}
+
+
+def test_notice_adapter_only_when_params_changed():
+    """旧版 akshare（参数还是 security）不得被适配器改写，避免反向不兼容。"""
+
+    def old_style(security=None, symbol=None, begin_date=None, end_date=None):
+        return "old"
+
+    def new_style(symbol=None, indicator=None, start_date=None, end_date=None):
+        return "new"
+
+    assert ak_compat._notice_params_changed(old_style) is False
+    assert ak_compat._notice_params_changed(new_style) is True
+
+
 def test_removed_without_replacement_is_not_faked():
     """1.20.42 移除且无替代的美国宏观接口不得伪造映射（诚实降级返回 None）。"""
     removed = {

@@ -33,6 +33,8 @@ import logging
 import sys
 from importlib.abc import Loader, MetaPathFinder
 
+import inspect
+
 logger = logging.getLogger(__name__)
 
 # 旧名 -> 新名（仅收录本项目实际调用；来源 akshare 1.20.41 ~ 1.20.48 官方更名表）
@@ -85,6 +87,55 @@ def _adapt_individual_fund_flow(fn):
     return wrapper
 
 
+def _notice_params_changed(fn) -> bool:
+    """判断 ``stock_individual_notice_report`` 是否已是「新版参数」（需要适配）。
+
+    akshare 1.20.44 起该**接口名没变、参数全变了**：
+      旧：``security=<代码>, symbol=<公告类型>, begin_date=, end_date=``
+      新：``symbol=<代码>, indicator=<公告类型>, start_date=, end_date=``
+    用签名探测而不是版本号比较：装的是哪个版本就以它为准，两个版本都能跑。
+    """
+    try:
+        params = set(inspect.signature(fn).parameters)
+    except (TypeError, ValueError):
+        return False
+    return "security" not in params and ("start_date" in params or "indicator" in params)
+
+
+def _adapt_individual_notice_report(fn):
+    """把旧调用点的 kwargs 翻译成新版参数名（位置参数不涉及改名，原样透传）。
+
+    T-1301 缺陷实证：不改的话每次调用都抛
+    ``stock_individual_notice_report() got an unexpected keyword argument 'security'``，
+    而 ``stock_risk.scan_stock`` 逐股都要调一次公告 → 六维排雷的「公告红旗」维度
+    对全市场恒为 unknown，且每只股票白白浪费两次失败请求（缓存层 + 直连重试）。
+    """
+
+    def wrapper(*args, **kwargs):
+        if "security" in kwargs:
+            code = kwargs.pop("security")
+            kind = kwargs.pop("symbol", None)   # 旧版 symbol 是「公告类型」
+            kwargs["symbol"] = code
+            if kind is not None:
+                kwargs.setdefault("indicator", kind)
+        if "begin_date" in kwargs and "start_date" not in kwargs:
+            kwargs["start_date"] = kwargs.pop("begin_date")
+        return fn(*args, **kwargs)
+
+    wrapper.__name__ = "stock_individual_notice_report"
+    wrapper.__doc__ = getattr(fn, "__doc__", None)
+    wrapper._ak_compat_wrapped = True
+    return wrapper
+
+
+# 需要「原地换实现」的适配器：(适配器, 是否需要安装的判定)。与 RENAMED 不同，
+# 这些接口**名字没变**，所以不走「旧名缺失才桥接」的逻辑，而是显式覆盖。
+_INPLACE_ADAPTERS = {
+    "stock_individual_notice_report": (
+        _adapt_individual_notice_report, _notice_params_changed),
+}
+
+
 _SPECIAL_ADAPTERS = {
     "stock_individual_fund_flow": _adapt_individual_fund_flow,
 }
@@ -114,6 +165,18 @@ def install(ak=None) -> list[str]:
         adapter = _SPECIAL_ADAPTERS.get(old)
         setattr(ak, old, adapter(target) if adapter else target)
         installed.append(old)
+    # 名字没变、只是参数改名的接口：按签名探测后原地换实现
+    for name, (adapter, needs) in _INPLACE_ADAPTERS.items():
+        fn = getattr(ak, name, None)
+        if fn is None or getattr(fn, "_ak_compat_wrapped", False):
+            continue
+        try:
+            if not needs(fn):
+                continue
+        except Exception:  # noqa: BLE001 - 探测失败就不适配，保持原行为
+            continue
+        setattr(ak, name, adapter(fn))
+        installed.append(name)
     _installed = True
     if installed:
         logger.info("[ak_compat] akshare 旧接口名已桥接到新版: %s", ", ".join(installed))
