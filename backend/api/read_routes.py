@@ -5668,7 +5668,9 @@ def macro_data():
     try:
         from modules import macro_data as md
         indicators = md.fetch_all()
-        regime = md.global_regime_score()
+        # T-1299：把刚取到的指标直接交给评分，别再回源一遍（同一请求里
+        # usd_cny 579ms 曾被白跑两次、us_treasury_10y 三次）。
+        regime = md.global_regime_score(indicators)
     except Exception:  # noqa: BLE001 - 取数整体异常：诚实返回空，不 500
         indicators = None
         regime = None

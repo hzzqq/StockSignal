@@ -9,6 +9,7 @@
 
 测试用假的 akshare 模块注入 sys.modules，不触网。
 """
+import os
 import sys
 
 import pandas as pd
@@ -550,6 +551,102 @@ def test_hk_spot_fallback_no_date_never_pollutes_macro_history(fake_ak, monkeypa
     assert got is not None and got["date"] is None
     assert macro_store.read_macro_latest("hsi") is None
     assert macro_store.macro_store_stats()["total"] == 0
+
+
+def test_fetch_all_runs_parallel_via_fetch_many(fake_ak, monkeypatch):
+    """T-1299：fetch_all 必须走项目并发 helper。
+
+    此前是 22 个指标串行遍历（整批耗时＝各指标之和，实测稳态 1.5s）；
+    改并发后整批 ≈ 最慢单指标，且单指标异常/超时仍落 None。
+    """
+    from modules import fetch_parallel
+
+    seen = {"tasks": None}
+
+    def _fake_fetch_many(tasks, **kw):
+        task_list = list(tasks)
+        seen["tasks"] = task_list
+        return {k: fn() for k, fn in task_list}
+
+    monkeypatch.setattr(fetch_parallel, "fetch_many", _fake_fetch_many)
+    monkeypatch.setattr(md, "fetch_indicator", lambda k: {"key": k, "value": 1.0})
+    out = md.fetch_all()
+    assert seen["tasks"] is not None, "fetch_all 未走 fetch_parallel.fetch_many（退回串行了）"
+    assert len(seen["tasks"]) == len(md.MACRO_INDICATORS)
+    assert set(out) == {m["key"] for m in md.MACRO_INDICATORS}, "并发后 key 集合不得缺"
+
+
+def test_global_regime_score_reuses_given_indicators(monkeypatch):
+    """T-1299：传入 fetch_all 的结果时不得再回源。
+
+    实测 usd_cny 单指标 579ms，同一请求里曾被白跑两次（fetch_all + 评分链），
+    us_treasury_10y 更是三次（评分 + 曲线斜率 + 中美利差）。
+    """
+    calls = []
+
+    def _count(k):
+        calls.append(k)
+        return None
+
+    monkeypatch.setattr(md, "fetch_indicator", _count)
+    indicators = {
+        "dxy": {"key": "dxy", "value": 100.0, "date": "2026-12-01"},
+        "us_treasury_10y": {"key": "us_treasury_10y", "value": 4.0, "date": "2026-12-01"},
+        "us_cpi": {"key": "us_cpi", "value": 3.0, "date": "2026-09-01"},
+        "usd_cny": {"key": "usd_cny", "value": 7.1, "date": "2026-12-01"},
+        "us_treasury_2y": {"key": "us_treasury_2y", "value": 3.6, "date": "2026-12-01"},
+        "cn_treasury_10y": {"key": "cn_treasury_10y", "value": 1.8, "date": "2026-12-01"},
+    }
+    got = md.global_regime_score(indicators)
+    assert got is not None and got["score"] > 0
+    assert calls == [], f"传入了已取结果却仍回源：{calls}"
+
+    # 缺某个 key 时才允许回源（且只补那一个）
+    partial = {k: v for k, v in indicators.items() if k != "dxy"}
+    md.global_regime_score(partial)
+    assert calls == ["dxy"], f"缺 key 应只补取该 key，实际：{calls}"
+
+
+def test_fetch_indicator_keeps_newer_stored_value_when_source_is_stale(fake_ak, monkeypatch, tmp_path):
+    """T-1299：源返回的日期比库里已有的还旧 → 展示库内较新值，且窗口内不重复回源。
+
+    实证：中行牌价源（akshare 现名 fx_boc_rate_sina）目前只到 2023-11-10，
+    而库里已有 2026-11-06；旧实现每个请求都回源 579ms，还把 2023 年的汇率当「当前值」。
+    """
+    from modules import macro_store
+
+    monkeypatch.setenv("MACRO_DB_PATH", str(tmp_path / "macro_stale_src.db"))
+    monkeypatch.setenv("MACRO_STORE_ENABLED", "1")
+    monkeypatch.setattr(md, "_LAST_ATTEMPT", {})
+    macro_store.init_macro_db()
+    assert macro_store.write_macro_point(
+        key="usd_cny", date="2026-11-06", value=6.7168, prev=6.71, source="中国银行")
+    # 把抓取时间改老（超过日频 TTL）——真实场景里库里那条是几天前抓的，
+    # 否则会被「TTL 内直接命中」提前返回，走不到「源比库旧」的分支。
+    import sqlite3
+    from datetime import datetime as _dt, timedelta as _td
+    old_ts = (_dt.now() - _td(days=30)).isoformat()
+    conn = sqlite3.connect(os.environ["MACRO_DB_PATH"])
+    with conn:
+        conn.execute("UPDATE macro_history SET fetched_at=? WHERE key=?", (old_ts, "usd_cny"))
+    conn.close()
+
+    fake_ak()  # 假源：中行牌价只到 2026-03-02
+    first = md.fetch_indicator("usd_cny")
+    assert first is not None
+    assert first["value"] == 6.7168, "不得用更旧的源值覆盖库内较新值"
+    assert first["date"] == "2026-11-06"
+    assert first["from_cache"] is True, "展示的是库内那条较新观测"
+    assert first["stale"] is True, "库里那条已过 TTL，必须如实标 stale"
+
+    # 回源窗口内不得再打网络：把 akshare 换成一访问就炸
+    class _BoomAk:
+        def __getattr__(self, name):
+            raise AssertionError(f"窗口内不应再回源：ak.{name}")
+
+    monkeypatch.setitem(sys.modules, "akshare", _BoomAk())
+    second = md.fetch_indicator("usd_cny")
+    assert second["value"] == 6.7168 and second["date"] == "2026-11-06"
 
 
 def test_yield_curve_slope_missing_returns_none(fake_ak, monkeypatch):

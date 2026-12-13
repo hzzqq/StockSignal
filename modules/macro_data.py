@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import time
 
 import pandas as pd
 
@@ -539,6 +540,14 @@ def fetch_indicator(key: str) -> dict | None:
     if cached is not None:
         return cached
 
+    # ── 1b) 刚试过且源给的比库里旧 → 沿用库里较新的一条（如实标 stale） ──
+    # 背景见 _LAST_ATTEMPT 注释：这类「源永久返回更旧数据」的指标如果每请求都回源，
+    # 既慢（单指标数百 ms）又会把旧值当成当前值展示。
+    if _recent_attempt(key):
+        row = _latest_row(key)
+        if row is not None:
+            return _row_to_indicator(key, row, stale=not _is_fresh(key, row))
+
     # ── 2) 网络取数（主源 → 备源） ──
     result = None
     try:
@@ -557,6 +566,16 @@ def fetch_indicator(key: str) -> dict | None:
     # ── 3) 回写库（供下次命中 + 历史回测复现） ──
     if result is not None:
         _persist_indicator(key, result)
+        # 3b) 源这次给的比库里已有的还旧（如中行牌价源只到 2023-11，库里已有 2026-11）
+        #     → 不拿旧值覆盖对用户展示的「最新」，改用库里较新的一条并如实标 stale；
+        #     同时记下这次尝试，窗口内不再重复回源（源恢复后最迟 5 分钟自动切回实时）。
+        row = _latest_row(key)
+        if row is not None and str(row.get("date") or "") > str(result.get("date") or ""):
+            _mark_attempt(key)
+            logger.info(
+                f"[macro_data] 指标 {key} 源返回日期 {result.get('date')} 早于库内 "
+                f"{row.get('date')}，展示以库内较新值为准（下次回源 ≤{int(_ATTEMPT_RETRY_CAP)}s 后）")
+            return _row_to_indicator(key, row, stale=not _is_fresh(key, row))
         result = dict(result)
         result["stale"] = False
         result["from_cache"] = False
@@ -598,6 +617,11 @@ def _read_cached_indicator(key: str) -> dict | None:
     if not macro_store.is_fresh(key, row.get("fetched_at") or ""):
         # 已过 TTL：不冒充最新，交回网络取数
         return None
+    return _row_to_indicator(key, row, stale=False)
+
+
+def _row_to_indicator(key: str, row: dict, stale: bool) -> dict:
+    """库行 → 指标结果 dict（``_read_cached_indicator`` 与「源比库旧」分支共用）。"""
     spec = _SPEC.get(key) or {}
     value = row.get("value")
     prev = row.get("prev")
@@ -619,9 +643,51 @@ def _read_cached_indicator(key: str) -> dict | None:
         "prev": prev,
         "change": change,
         "date": row.get("date"),
-        "stale": False,
+        "stale": stale,
         "from_cache": True,
     }
+
+
+def _latest_row(key: str) -> dict | None:
+    """读库内最新一行（不看 TTL；读不到返回 ``None``）。"""
+    if not _macro_store_enabled():
+        return None
+    try:
+        from modules import macro_store
+        return macro_store.read_macro_latest(key) or None
+    except Exception as e:  # noqa: BLE001 - 库不可用不应阻断取数
+        logger.debug(f"[macro_data] 读库最新行失败 key={key}: {e}")
+        return None
+
+
+def _is_fresh(key: str, row: dict) -> bool:
+    try:
+        from modules import macro_store
+        return bool(macro_store.is_fresh(key, row.get("fetched_at") or ""))
+    except Exception:  # noqa: BLE001
+        # ui_audit_exempt: 判定失败按「不新鲜」处理，宁可标 stale 也不冒充实时
+        return False
+
+
+# ── 进程内「最近一次回源尝试」时间戳（T-1299）────────────────────────────
+# 场景实证：中行牌价源（akshare fx_boc_rate_sina）目前只到 2023-11-10，而库里
+# 已有 2026-11-06 的更近值。这种「源给的比库里还旧」不会让库命中 TTL（库里那条
+# fetched_at 早已过期），于是**每个请求都回源**（实测单指标 579ms，占端点 1.5s 的 38%）。
+# 处理：把最近一次尝试记在进程内，TTL 上限内直接沿用库里较新的一条并如实标 stale；
+# 上限取 5 分钟，源恢复后最迟 5 分钟自动切回实时（不重启、不长期锁旧值）。
+_LAST_ATTEMPT: dict[str, float] = {}
+_ATTEMPT_RETRY_CAP = 300.0
+
+
+def _recent_attempt(key: str, now: float | None = None) -> bool:
+    ts = _LAST_ATTEMPT.get(key)
+    if not ts:
+        return False
+    return ((now or time.time()) - ts) < _ATTEMPT_RETRY_CAP
+
+
+def _mark_attempt(key: str) -> None:
+    _LAST_ATTEMPT[key] = time.time()
 
 
 def _persist_indicator(key: str, result: dict) -> None:
@@ -646,8 +712,17 @@ def _persist_indicator(key: str, result: dict) -> None:
 
 
 def fetch_all() -> dict:
-    """取全部宏观指标，返回 ``{key: {...} | None}``（失败的 key 对应 ``None``）。"""
-    return {m["key"]: fetch_indicator(m["key"]) for m in MACRO_INDICATORS}
+    """取全部宏观指标，返回 ``{key: {...} | None}``（失败的 key 对应 ``None``）。
+
+    T-1299：**并发取数**。此前是 22 个指标串行遍历，整批耗时＝各指标之和
+    （实测稳态 1.5s，单指标最慢 579ms）；改走项目统一的 ``fetch_parallel.fetch_many``
+    （共享池 + 信号量限流 + 整批 ``CALL_TIMEOUT_CAP`` 硬边界），整批耗时 ≈ 最慢单指标。
+    单指标异常 / 超时一律落 ``None``，与串行时的诚实语义完全一致（不补 0、不臆造）。
+    """
+    from modules.fetch_parallel import fetch_many
+
+    keys = [m["key"] for m in MACRO_INDICATORS]
+    return fetch_many([(k, lambda k=k: fetch_indicator(k)) for k in keys])
 
 
 def fetch_by_region(region: str) -> dict:
@@ -656,10 +731,25 @@ def fetch_by_region(region: str) -> dict:
             for m in MACRO_INDICATORS if m.get("region") == region}
 
 
-def global_regime_score() -> dict | None:
+def _indicator_getter(indicators: dict | None):
+    """返回「取指标」函数：传入已取好的 ``fetch_all()`` 结果时优先复用。
+
+    T-1299：同一请求里 ``/macro-data`` 既调 ``fetch_all()`` 又调
+    ``global_regime_score()``，而后者还会经 ``yield_curve_slope`` /
+    ``cn_us_yield_spread`` 再取 us_treasury_10y、usd_cny 等 key ——
+    实测 usd_cny（579ms）被白跑两次、us_treasury_10y 三次。
+    """
+    def _get(key: str):
+        if isinstance(indicators, dict) and key in indicators:
+            return indicators[key]
+        return fetch_indicator(key)
+    return _get
+
+
+def global_regime_score(indicators: dict | None = None) -> dict | None:
     """全球宏观风险偏好 / 流动性评分 0-100（规则化，取不到返回 ``None``，不臆造）。
 
-    合成逻辑：弱美元 + 低美债收益率 + 低美国通胀 + 人民币偏强 → 全球流动性宽松、
+    合成逻辑：弱美元 + 低美债收益率 + 低美国通胀 + 人民币偏强 → 全局流动性宽松、
     风险偏好高 → 高分（利好新兴市场 / A 股）；反向为低分。各分项以常用中枢为 50 分基准线性折算：
       - 美元指数 DXY：中枢 100，每偏离 1 点 ±3 分
       - 美债 10Y：中枢 4.0%，每偏离 1pct ±25 分
@@ -668,12 +758,17 @@ def global_regime_score() -> dict | None:
       - 美债 10Y-2Y 曲线斜率：中枢 0，每 1pct ±25 分
       - 中美 10Y 利差（中债10Y−美债10Y）：中枢 0，每 1pct ±20 分
     任一分项取不到则不计入；全部取不到返回 ``None``。
+
+    :param indicators: 可选，已取好的 ``{key: dict|None}``（通常是同一次请求里
+        ``fetch_all()`` 的结果）。传入时这些 key 直接复用、**不再回源**；
+        未传则各分项现取（与改造前行为一致）。
     """
+    _get = _indicator_getter(indicators)
     parts = {
-        "dxy": fetch_indicator("dxy"),
-        "us_treasury_10y": fetch_indicator("us_treasury_10y"),
-        "us_cpi": fetch_indicator("us_cpi"),
-        "usd_cny": fetch_indicator("usd_cny"),
+        "dxy": _get("dxy"),
+        "us_treasury_10y": _get("us_treasury_10y"),
+        "us_cpi": _get("us_cpi"),
+        "usd_cny": _get("usd_cny"),
     }
     if all(v is None for v in parts.values()):
         return None
@@ -693,13 +788,13 @@ def global_regime_score() -> dict | None:
         sub["usd_cny"] = max(0, min(100, 50 + (7.1 - v) * 50))
 
     # 美债收益率曲线斜率（10Y-2Y）：倒挂(<0)减分，陡峭加分；中枢 0，每 1pct ±25 分
-    curve = yield_curve_slope()
+    curve = yield_curve_slope(getter=_get)
     if curve and curve.get("value") is not None:
         sub["yield_curve"] = max(0, min(100, 50 + curve["value"] * 25))
 
     # 中美 10Y 利差（中债10Y − 美债10Y）：为正且走阔加分，收窄/倒挂减分；
     # 中枢 0，每 1pct ±20 分（利差极端值比曲线斜率温和，权重略低）
-    spread = cn_us_yield_spread()
+    spread = cn_us_yield_spread(getter=_get)
     if spread and spread.get("value") is not None:
         sub["cn_us_spread"] = max(0, min(100, 50 + spread["value"] * 20))
 
@@ -723,14 +818,18 @@ def global_regime_score() -> dict | None:
     }
 
 
-def yield_curve_slope() -> dict | None:
+def yield_curve_slope(getter=None) -> dict | None:
     """美债收益率曲线斜率 = 10Y - 2Y（真实数据；任一缺失返回 ``None``，不臆造）。
 
     倒挂（``value < 0``）是历史上最可靠的衰退前瞻之一；陡峭化（``value`` 走阔）通常
     对应宽松预期或复苏早期。返回 ``{"value", "date", "inverted": bool}``。
+
+    :param getter: 可选取指标函数（默认 ``fetch_indicator``）。``global_regime_score``
+        传入复用已取数结果的 getter，避免同一请求重复回源（T-1299）。
     """
-    t10 = fetch_indicator("us_treasury_10y")
-    t2 = fetch_indicator("us_treasury_2y")
+    _get = getter or fetch_indicator
+    t10 = _get("us_treasury_10y")
+    t2 = _get("us_treasury_2y")
     if not t10 or not t2:
         return None
     v10, v2 = t10.get("value"), t2.get("value")
@@ -741,15 +840,18 @@ def yield_curve_slope() -> dict | None:
     return {"value": slope, "date": date, "inverted": slope < 0}
 
 
-def cn_us_yield_spread() -> dict | None:
+def cn_us_yield_spread(getter=None) -> dict | None:
     """中美 10Y 国债利差 = 中债10Y − 美债10Y（真实数据；任一缺失返回 ``None``，不臆造）。
 
     口径（单位 pct）：利差为正且走阔 → 境内资产利差优势，利于跨境资金留在
     新兴市场 / A 股；利差收窄甚至倒挂（``value < 0``）→ 美元回流压力，风险偏好承压。
     返回 ``{"value", "date", "inverted": bool}``。
+
+    :param getter: 可选取指标函数（默认 ``fetch_indicator``），语义同 ``yield_curve_slope``。
     """
-    cn = fetch_indicator("cn_treasury_10y")
-    us = fetch_indicator("us_treasury_10y")
+    _get = getter or fetch_indicator
+    cn = _get("cn_treasury_10y")
+    us = _get("us_treasury_10y")
     if not cn or not us:
         return None
     v_cn, v_us = cn.get("value"), us.get("value")

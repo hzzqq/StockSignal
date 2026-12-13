@@ -1879,9 +1879,17 @@ def test_macro_data_endpoint(client, token, monkeypatch):
 
     # 1) 充分取数 -> ok 信封 + indicators + regime + unavailable 列出缺失 key
     monkeypatch.setattr(md_mod, "fetch_all", lambda: sample)
-    monkeypatch.setattr(md_mod, "global_regime_score", lambda: regime)
+    seen = {}
+
+    def _regime(indicators=None):
+        seen["indicators"] = indicators
+        return regime
+
+    # T-1299：路由必须把 fetch_all 的结果交给评分，避免同一请求重复回源
+    monkeypatch.setattr(md_mod, "global_regime_score", _regime)
     resp = client.get("/api/v2/read/macro-data", headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 200, resp.get_data(as_text=True)
+    assert seen["indicators"] is sample, "路由未把已取指标传给 global_regime_score（会重复回源）"
     body = resp.get_json()
     assert body["status"] == "ok", body
     d = body["data"]
@@ -1893,7 +1901,7 @@ def test_macro_data_endpoint(client, token, monkeypatch):
     assert d["unavailable"] == ["cpi"]
 
     # 2) regime 取不到 -> None（不编造评分）
-    monkeypatch.setattr(md_mod, "global_regime_score", lambda: None)
+    monkeypatch.setattr(md_mod, "global_regime_score", lambda *a, **k: None)
     resp2 = client.get("/api/v2/read/macro-data", headers={"Authorization": f"Bearer {token}"})
     assert resp2.status_code == 200
     assert resp2.get_json()["data"]["regime"] is None
