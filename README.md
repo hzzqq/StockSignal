@@ -10,7 +10,7 @@
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.35+-red?logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![Flask](https://img.shields.io/badge/Flask-3.0+-black?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![AKShare](https://img.shields.io/badge/Data-AKShare%20%2F%20BaoStock%20%2F%20Sina%20%2F%20Eastmoney-orange)](https://akshare.akfamily.xyz/)
-[![Tests](https://img.shields.io/badge/Tests-5495%20passed-brightgreen)](https://github.com/hzzqq/StockSignal)
+[![Tests](https://img.shields.io/badge/Tests-5499%20passed-brightgreen)](https://github.com/hzzqq/StockSignal)
 [![License](https://img.shields.io/badge/License-学习研究-lightgrey)]()
 
 > **把「事件 → 主线 → 回测 → 交易」串成一个工作台的 A 股分析平台。**
@@ -59,7 +59,7 @@
 |---|---|
 | 🧭 **数据源会不会挂** | AKShare → BaoStock → 新浪 → 东方财富 → 本地缓存，**4 级自动降级**，单点故障不崩、断网也能看历史 |
 | 📊 **功能全不全** | **74 个功能页面**：行情看板 / 个股分析 / 多股对比 / 事件追踪 / 策略回测 / 智能选股 / 资金流向 / 市场情绪 / 模拟交易 / 智能条件单…… |
-| 🧪 **靠不靠谱** | **5495 个自动化测试**（含数据正确性断言、页面冒烟、后端安全回归），每个页面都有测试兜底 |
+| 🧪 **靠不靠谱** | **5499 个自动化测试**（含数据正确性断言、页面冒烟、后端安全回归），每个页面都有测试兜底 |
 | 🎨 **好不好用** | 暗夜 / 白天双主题，A 股红涨绿跌，K 线支持日/周/月切换 + 十字光标 + 双击弹分时 |
 | 🚀 **跑起来难不难** | Windows 双击 `.bat` 一键启动；Docker Compose 一条命令；手动启动 5 行命令 |
 
@@ -189,7 +189,7 @@ StockSignal/
 │                         #   market_drivers/visualizer/ui_theme…）
 ├── backend/              # Flask 后端（JWT 鉴权 / REST API / 管理界面）
 ├── data/                 # 前端运行数据（cache.db / portfolio.csv / news.db）
-├── tests/ + backend/tests/  # 594 个测试文件 / 5495 测试
+├── tests/ + backend/tests/  # 595 个测试文件 / 5499 测试
 └── 启动StockSignal.bat          # Windows 一键启动（macOS/Linux 见方式 B 手动 / 方式 C Docker）
 ```
 
@@ -197,7 +197,7 @@ StockSignal/
 
 ## 🛡 工程与质量（认真写的代码）
 
-- **测试 5495 passed**：数据正确性断言（OHLC 自洽 / 日期单调 / 股息率反推区间）、74 页离线冒烟（整批不卡死）、后端安全回归 12/12
+- **测试 5499 passed**：数据正确性断言（OHLC 自洽 / 日期单调 / 股息率反推区间）、74 页离线冒烟（整批不卡死）、后端安全回归 12/12
 - **统一 JSON 响应 + 全局 errorhandler**：绝不泄露 HTML / traceback
 - **安全基线**：JWT + 限流 + 默认 TLS 校验 + 登录持久化
 - **架构治理**：God Module 持续拆分（`_feed_io` / `_market_data_io` / `_search_utils` 叶子模块）、共享有界线程池、超时分层
@@ -216,6 +216,27 @@ StockSignal/
 | 财务 | Tushare（可选 Token） | 免费 |
 
 > 所有数据走「多源降级 + 本地缓存」，任何单一数据源不可用时自动切换，不中断使用。
+
+### 数据时效口径（不靠猜）
+
+每个决策数据源单独取**内容里的最新一天**（CSV 末行 / JSON 日期字段 / 库内最大日期），
+滞后天数 = 今天 − 截止日（自然日）；不看文件修改时间——同一个缓存库被别的表高频写入时，
+修改时间几乎天天是今天，直接拿来判定会造出「假新鲜」。
+
+| 状态 | 判据 | 对建议仓位的影响 |
+|---|---|---|
+| 正常 | 滞后 < 4 天 | 不封顶，规则算出多少就是多少 |
+| 偏旧 | 4 ≤ 滞后 < 8 天 | 最多 60% |
+| 陈旧 | 滞后 ≥ 8 天 | 最多 40%，并在建议旁显式告警 |
+| 未知 | 读不到截止日 | 不参与封顶，也绝不并入「正常」 |
+
+- 门槛为什么是 4 和 8：周五收盘到周一查看是 3 个自然日，属正常周末间隔；到 8 天等于跨了整周还没更新。
+- 另有**停更**判据：同一截止日连续 5 个自然日没往前推进，会早于「陈旧」进入刷新计划。
+- 多个源同屏时整体取**最差**一档，不取平均；全部源都读不到日期时整体是「未知」。
+- 刷新后多久生效：时效表点「重新检测」立即重算（后端每次实时读文件）；决策面板受缓存影响，最长 5 分钟。
+- 运维页按源给出刷新命令，**只展示、不自动执行**（这些命令会联网抓数或写盘）。
+
+> 细节与可执行排查步骤见应用内「新手教程」页的「数据时效」几张卡片。
 
 ---
 
