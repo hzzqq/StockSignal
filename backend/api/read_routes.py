@@ -2954,10 +2954,14 @@ def _w4b_spot(code):
     get_realtime_quote 确实返回 datetime（fetcher_realtime.py:189），此处取其日期，
     与 six-dim 不同（six-dim 需要它**不含**的换手率/量比等四字段才删掉该调用）。
     全源失败时该接口回退过期缓存可能带旧 datetime —— 仍是数据自带时间戳、非 now()，
-    符合红线，但可能陈旧（已在回报中如实说明）。"""
+    符合红线，但可能陈旧（已在回报中如实说明）。
+
+    T-1306：显式 as_index=False。不传时新浪前缀走「指数映射优先」，000001 会被解析成
+    sh000001（上证指数）→ 个股页拿到 3634 点的「今日最高」；个股上下文必须强制个股前缀。
+    """
     try:
         from ..api.market_routes import get_fetcher
-        d = get_fetcher().get_realtime_quote(code)
+        d = get_fetcher().get_realtime_quote(code, as_index=False)
         return d if isinstance(d, dict) else None
     except Exception:  # noqa: BLE001
         # ui_audit_exempt: 已知静默降级 — 取数或转换失败返回空值，上层按空态处理，不伪造结果
@@ -3819,6 +3823,10 @@ def research_deep():
     bdict = basic if isinstance(basic, dict) else {}
     tech = _w4c_deep_tech(kline)
     quote = _w4c_deep_quote(spot, kline)
+    # T-1306：现价优先取当日实时快照（与涨跌幅同源），基本面源缺价时不再显示「—」
+    # （实测 601318 的 get_fundamentals 不回 price，页面现价空但涨跌幅有值，自相矛盾）。
+    _spot_cur = _w4b_num(spot.get("current")) if isinstance(spot, dict) else None
+    _price = _spot_cur if _spot_cur not in (None, 0) else _w4b_num(bdict.get("price"))
     date = _w4b_kline_date(kline) or _w4b_spot_date(spot)
     data = {
         "code": code,
@@ -3826,7 +3834,7 @@ def research_deep():
         "industry": _w4b_str(bdict.get("industry")),
         "date": date,
         # ── 行情（当日 + 52 周区间）：spot 优先，缺失回退 K 线，全缺为 null ──
-        "price": _w4b_num(bdict.get("price")),
+        "price": _price,
         "change_pct": quote["change_pct"],
         "high": quote["high"],
         "low": quote["low"],
@@ -7687,7 +7695,8 @@ _MORNING_NEWS_NOTE = (
 def _morning_quote(code: str):
     from ..api.market_routes import get_fetcher
     try:
-        return get_fetcher().get_realtime_quote(code)
+        # T-1306：晨报自选股是个股上下文，必须 as_index=False（否则 000001 取到上证指数）
+        return get_fetcher().get_realtime_quote(code, as_index=False)
     except Exception as exc:  # noqa: BLE001 - 单只行情失败只让该行缺失，不 500
         logging.getLogger(__name__).debug("[morning-watchlist] %s 行情失败: %s", code, exc)
         return None

@@ -313,7 +313,7 @@ def quote_one(code):
     """
     fetcher = get_fetcher()
     try:
-        return (code, fetcher.get_realtime_quote(code))
+        return (code, fetcher.get_realtime_quote(code, as_index=False))  # T-1306 个股行情
     except Exception:  # noqa: BLE001
         return (code, None)
 
@@ -326,7 +326,7 @@ def quote_with_fallback(code: str):
     """
     fetcher = get_fetcher()
     try:
-        q = fetcher.get_realtime_quote(code)
+        q = fetcher.get_realtime_quote(code, as_index=False)  # T-1306 个股现价，勿取指数
         if q and q.get('current'):
             return (float(q['current']), q.get('name') or code)
     except Exception as e:  # noqa: BLE001

@@ -110,7 +110,7 @@ def _index_sina_prefix(code: str) -> str:
 class RealtimeMixin:
     """Realtime 领域方法 mixin（机械搬移自 fetcher.py，签名/降级语义不变）。"""
 
-    def get_realtime_quote(self, ticker):
+    def get_realtime_quote(self, ticker, as_index=None):
         """
         获取 A 股/指数实时五档行情。
         数据源：新浪财经（需要 Referer）。指数代码同样支持。
@@ -122,13 +122,30 @@ class RealtimeMixin:
           - ask: [{price, volume}, ...] 卖一到卖五
           - datetime: 行情时间
         获取失败返回 None。
+
+        :param as_index: 标的类型（T-1306 缺陷修复）。
+            - None（历史行为）：走 ``_get_sina_prefix``，指数映射优先——
+              于是 ``000001`` 被解析成 **sh000001（上证指数）**；
+            - False：强制按个股解析（``000001`` → sz000001 平安银行）。
+              个股上下文（行情卡/持仓/条件单/预警/研究页）必须显式传 False，
+              否则会拿到指数点位冒充股价（实测 000001 的 high/low/amount 全是上证指数）；
+            - True：强制按指数解析。
+            个股与指数两条缓存分开（个股键加 ``_stock`` 后缀），同代码互不串值。
         """
         if not ticker:
             return None
         ticker = str(ticker).strip().zfill(6)
 
+        # 新浪代码前缀：as_index=False 强制个股（不做指数特判）；None/True 走历史规则
+        if as_index is False:
+            prefix = _get_sina_prefix(ticker, {})  # 空映射 = 000001 -> sz 平安银行
+        else:
+            prefix = self._get_sina_prefix(ticker)
+
         # 短缓存：交易时间 30 秒，非交易时间 5 分钟
         cache_key = _build_cache_key("rt_quote", ticker=ticker)
+        if as_index is False:
+            cache_key += "_stock"
         conn = self._get_conn()
         try:
             max_age_seconds = 30 if _is_market_open() else 300
@@ -140,7 +157,7 @@ class RealtimeMixin:
                 return cached
 
             # 构造新浪代码
-            sina_code = f"{self._get_sina_prefix(ticker)}{ticker}"
+            sina_code = f"{prefix}{ticker}"
 
             url = f"https://hq.sinajs.cn/list={sina_code}"
             req = urllib.request.Request(

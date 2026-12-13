@@ -105,7 +105,7 @@ def _current_price(code: str):
         if v is not None:
             return v
     try:
-        q = fetcher.get_realtime_quote(code)
+        q = fetcher.get_realtime_quote(code, as_index=False)  # T-1306 个股价，勿取指数
         if isinstance(q, dict):
             v = to_float(q.get('current'))
             if v is not None:

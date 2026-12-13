@@ -406,7 +406,7 @@ def _wl_quote_local(code: str):
     复用 fetcher.get_realtime_quote（新浪五档，失败返 None），供线程池并发调用。
     """
     try:
-        return fetcher.get_realtime_quote(code)
+        return fetcher.get_realtime_quote(code, as_index=False)  # T-1306 自选行情为个股
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[行情看板] 本地行情回退失败 {code}: {e}")
         return None

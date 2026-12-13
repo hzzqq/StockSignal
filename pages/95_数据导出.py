@@ -198,7 +198,7 @@ def _watch_rows(codes: list) -> list:
     rows = []
     for c in codes:
         try:
-            q = fetcher.get_realtime_quote(c) or {}
+            q = fetcher.get_realtime_quote(c, as_index=False) or {}  # T-1306 导出自选股为个股
             cur = q.get("current")
             prev = q.get("prev_close")
             # 行情可能返回 NaN / 非数值：用 pd.notna 守卫，避免算出差额/涨跌幅为 "nan" 或除零

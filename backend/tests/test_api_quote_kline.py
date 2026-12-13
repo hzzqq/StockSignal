@@ -101,8 +101,9 @@ class FakeFetcher:
         self.quote_calls = []
         self.kline_calls = []
 
-    def get_realtime_quote(self, ticker):
+    def get_realtime_quote(self, ticker, as_index=None):
         self.quote_calls.append(ticker)
+        self.last_as_index = as_index
         if self.raise_on_quote:
             raise RuntimeError("injected quote failure")
         if ticker in self.quote_none_codes:

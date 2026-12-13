@@ -33,6 +33,7 @@ from backend.extensions import db  # noqa: E402
 from backend.models import User  # noqa: E402
 from backend.auth.service import issue_token  # noqa: E402
 import backend.api.read_routes as rr  # noqa: E402
+import backend.api.market_routes as mm  # noqa: E402
 
 
 # ───────────── fixtures（与 test_read_routes.py 同款，隔离 DB/token）─────────────
@@ -324,6 +325,40 @@ def test_research_deep_quote_fields_fallback_and_null(client, token, monkeypatch
     assert d["volume_ratio"] is None, "量比无源必须 null，不得拿量能自算"
     # 52 周区间仍由 K 线给出，回退基准=末根收盘
     assert d["high_52w"] == 70.5 and d["drawdown_52w"] == round((70.0 - 70.5) / 70.5 * 100, 2)
+
+
+def test_w4b_spot_forces_stock_prefix(monkeypatch):
+    """T-1306：个股行情必须 as_index=False，否则 000001 取到上证指数点位。"""
+    seen = {}
+
+    class _FakeFetcher:
+        def get_realtime_quote(self, code, as_index=None):
+            seen["code"], seen["as_index"] = code, as_index
+            return {"datetime": "2026-12-12 15:00:00", "current": 12.1,
+                    "high": 12.2, "low": 11.8}
+
+    monkeypatch.setattr(mm, "get_fetcher", lambda: _FakeFetcher())
+    q = rr._w4b_spot("000001")
+    assert seen == {"code": "000001", "as_index": False}, f"个股上下文必须显式个股前缀：{seen}"
+    assert q["current"] == 12.1
+
+
+def test_research_deep_price_prefers_spot(client, token, monkeypatch):
+    """T-1306：基本面源缺 price（实测 601318）时现价取当日快照，与涨跌幅同源。"""
+    monkeypatch.setattr(rr, "_w4b_basic", lambda code: {
+        "name": "中国平安", "industry": "保险", "pe_ttm": 10.1, "market_cap": 9955.6,
+    })
+    monkeypatch.setattr(rr, "_w4b_spot", lambda code: {
+        "datetime": "2026-12-12 15:00:00", "current": 55.4, "prev_close": 55.42,
+        "high": 55.44, "low": 54.5, "amount": 3_013_000_000.0,
+    })
+    monkeypatch.setattr(rr, "_w4b_kline", lambda code, period="daily": None)
+    monkeypatch.setattr(rr, "_qq_spot_single", lambda code: {})
+
+    d = client.get("/api/v2/read/research-deep?code=601318",
+                   headers=_auth(token)).get_json()["data"]
+    assert d["price"] == 55.4, "basic 无 price 时应回落到当日快照现价，而不是 null"
+    assert d["change_pct"] == round((55.4 - 55.42) / 55.42 * 100, 2)
 
 
 def test_research_deep_invalid_code(client, token):

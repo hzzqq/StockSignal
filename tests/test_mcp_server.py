@@ -219,7 +219,7 @@ def test_get_realtime_quote_success(monkeypatch):
         "ask": [{"price": 1681.0, "volume": 200}],
     }
 
-    def fake_get_realtime_quote(self, ticker):
+    def fake_get_realtime_quote(self, ticker, as_index=None):
         return fake_quote
 
     monkeypatch.setattr(
@@ -240,7 +240,7 @@ def test_get_realtime_quote_success(monkeypatch):
 def test_get_realtime_quote_failure(monkeypatch):
     """数据源不可用时返回 error，不崩溃。"""
     monkeypatch.setattr(
-        "modules.fetcher.StockFetcher.get_realtime_quote", lambda self, t: None
+        "modules.fetcher.StockFetcher.get_realtime_quote", lambda self, t, as_index=None: None
     )
     r = mcp_tools.get_realtime_quote("600519")
     assert "error" in r
@@ -257,7 +257,7 @@ def test_get_realtime_quote_market_status(monkeypatch):
         "bid": [{"price": 1679.0, "volume": 100}], "ask": [{"price": 1681.0, "volume": 200}],
     }
     monkeypatch.setattr(
-        "modules.fetcher.StockFetcher.get_realtime_quote", lambda self, t: fake_quote
+        "modules.fetcher.StockFetcher.get_realtime_quote", lambda self, t, as_index=None: fake_quote
     )
     # 固定时段为「已收盘」，验证透出字段（不依赖测试运行时刻）
     monkeypatch.setattr(
@@ -271,7 +271,7 @@ def test_get_realtime_quote_market_status(monkeypatch):
 def test_get_realtime_quote_failure_market_status(monkeypatch):
     """即使数据源失败，也透出 market_status，便于 AI 解释「为何无行情」。"""
     monkeypatch.setattr(
-        "modules.fetcher.StockFetcher.get_realtime_quote", lambda self, t: None
+        "modules.fetcher.StockFetcher.get_realtime_quote", lambda self, t, as_index=None: None
     )
     monkeypatch.setattr(
         "modules.page_widgets.current_trading_session", lambda now=None: "weekend"

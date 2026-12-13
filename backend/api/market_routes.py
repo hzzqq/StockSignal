@@ -71,7 +71,9 @@ def quote():
         return fail(message="参数无效", code="invalid_param", http_status=400)
 
     try:
-        data = get_fetcher().get_realtime_quote(ticker)
+        # T-1306：本端点语义是「个股行情」，强制个股前缀；指数请走 index 相关端点。
+        # 不传时 000001 会被新浪解析成 sh000001（上证指数），把指数点位当股价。
+        data = get_fetcher().get_realtime_quote(ticker, as_index=False)
     except Exception:
         return fail(message="服务内部错误", code="internal_error", http_status=500)
 
@@ -105,7 +107,7 @@ def quote_batch():
 
     def _one(code):
         try:
-            d = get_fetcher().get_realtime_quote(code)
+            d = get_fetcher().get_realtime_quote(code, as_index=False)  # T-1306 批量接口同为个股
             return code, d
         except Exception:
             return code, None

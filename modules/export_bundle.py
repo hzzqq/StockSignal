@@ -99,7 +99,7 @@ def _watch_rows(codes: list, fetcher) -> list:
     rows = []
     for c in codes:
         try:
-            q = fetcher.get_realtime_quote(c) or {}
+            q = fetcher.get_realtime_quote(c, as_index=False) or {}  # T-1306 自选股为个股
             cur = q.get("current")
             prev = q.get("prev_close")
             cur_ok = isinstance(cur, (int, float)) and pd.notna(cur)

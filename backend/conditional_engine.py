@@ -66,7 +66,7 @@ def build_trigger_notification(stock_code, stock_name, action, quantity,
 def _latest_price(code: str):
     try:
         from .api.market_routes import get_fetcher
-        q = get_fetcher().get_realtime_quote(code)
+        q = get_fetcher().get_realtime_quote(code, as_index=False)  # T-1306 个股价，勿取指数
         if q and q.get("current"):
             px = float(q["current"])
             return px if px > 0 else None

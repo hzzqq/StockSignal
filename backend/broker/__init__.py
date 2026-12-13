@@ -41,7 +41,7 @@ def _server_quote(code: str):
     """服务端直接取最新价（复用 market_routes 的 fetcher 单例）。失败返回 None。"""
     try:
         from ..api.market_routes import get_fetcher
-        data = get_fetcher().get_realtime_quote(code)
+        data = get_fetcher().get_realtime_quote(code, as_index=False)  # T-1306 下单价必须是个股价
         if data and data.get("current"):
             px = float(data["current"])
             return px if px > 0 else None

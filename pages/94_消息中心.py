@@ -98,7 +98,7 @@ def _build_movers():
     codes = [it.get("stock_code") for it in items if it.get("stock_code")]
     msgs = []
     # R-03: 收敛到 fetch_parallel.fetch_many（共享池 + 信号量限流 + 异常返回 None）
-    tasks = [(c, lambda c=c: FETCHER.get_realtime_quote(c)) for c in codes]
+    tasks = [(c, lambda c=c: FETCHER.get_realtime_quote(c, as_index=False)) for c in codes]  # T-1306 个股
     quotes_map = _fetch_many(tasks, max_workers=6)
     for code, q in quotes_map.items():
         if not q or not isinstance(q, dict):

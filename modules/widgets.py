@@ -185,7 +185,7 @@ def _build_index_card(info, fetcher, start_str):
     else:
         rt = None
         try:
-            rt = fetcher.get_realtime_quote(info['code'])
+            rt = fetcher.get_realtime_quote(info['code'], as_index=False)  # T-1306 行情卡是个股
         except Exception as e:
             logger.warning(f"[widgets] 处理异常: {e}")
             rt = None

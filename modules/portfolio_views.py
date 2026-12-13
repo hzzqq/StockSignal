@@ -64,7 +64,7 @@ def render_watchlist_monitor() -> None:
             # 但零留痕会让用户看到空态时无法判断「接口挂了」还是「真的没行情」。
             logger.warning("[自选股监控] 后端 /api/quote 取价失败，回退本地 fetcher: %s", exc)
         try:
-            q = fetcher.get_realtime_quote(code)
+            q = fetcher.get_realtime_quote(code, as_index=False)  # T-1306 自选股是个股
             if isinstance(q, dict) and q.get('current'):
                 return (code, q)
         except Exception as exc:  # noqa: BLE001
@@ -687,7 +687,7 @@ def render_position_manager() -> None:
                 if st.button('📤 批量平仓', key='pm_batch_close', width="stretch"):
                     try:
                         for _t in _pm_sel:
-                            _q = api_quote(_t) or fetcher.get_realtime_quote(_t)
+                            _q = api_quote(_t) or fetcher.get_realtime_quote(_t, as_index=False)  # T-1306 平仓价
                             _p = _q.get('current') if _q else None
                             if _p is None:
                                 _ks = (datetime.now() - pd.Timedelta(days=10)).strftime('%Y-%m-%d')
@@ -723,7 +723,7 @@ def render_position_manager() -> None:
                 with st.spinner('获取实时行情中…'):
                     buy_quote = api_quote(buy_ticker)
                     if buy_quote is None:
-                        buy_quote = fetcher.get_realtime_quote(buy_ticker)
+                        buy_quote = fetcher.get_realtime_quote(buy_ticker, as_index=False)  # T-1306 买入价
                 if buy_quote:
                     try:
                         _cur = buy_quote.get('current')
@@ -828,7 +828,7 @@ def render_position_manager() -> None:
                 with st.spinner('获取实时行情中…'):
                     sell_quote = api_quote(sell_ticker)
                     if sell_quote is None:
-                        sell_quote = fetcher.get_realtime_quote(sell_ticker)
+                        sell_quote = fetcher.get_realtime_quote(sell_ticker, as_index=False)  # T-1306 卖出价
                 if sell_quote:
                     try:
                         _cur = sell_quote.get('current')

@@ -631,7 +631,7 @@ def get_realtime_quote(code: str) -> Dict[str, Any]:  # noqa: UP006
 
     real_code = _resolve_code(code)
     fetcher = StockFetcher()
-    q = fetcher.get_realtime_quote(real_code)
+    q = fetcher.get_realtime_quote(real_code, as_index=False)  # T-1306 MCP 查的是个股现价
     # 市场时段（基于北京时间）：供 AI / 前端正确语境化「当前价」——
     # 收盘后/周末查到的其实是上一交易日收盘快照，避免被误报为实时价。
     session = page_widgets.current_trading_session()

@@ -318,7 +318,7 @@ def run_analysis(ticker: str, fetcher: StockFetcher | None = None, _use_cache: b
             return ""
     def _fetch_rt():
         try:
-            return fetcher.get_realtime_quote(ticker)
+            return fetcher.get_realtime_quote(ticker, as_index=False)  # T-1306 个股行情
         except Exception as e:
             logger.warning(f"[analysis_engine] 处理异常: {e}")
             messages.append(f"实时行情获取失败：{str(e)[:80]}")
