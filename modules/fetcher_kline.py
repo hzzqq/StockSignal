@@ -97,6 +97,11 @@ except Exception as _pp_err:  # noqa: BLE001
 # 此处 re-export 保持行为零变化（fetcher.py 内部 509/519/547/1174 行调用不受影响）。
 from modules.fetcher_core import _safe_json_loads  # noqa: F401, I001
 
+# T-1310：源「停更」判定阈值（自然日）。新浪日 K 是全量返回后按窗口过滤，
+# 北交所实测最新数据停在 2025-04-30（源整体停更），若只报「日期范围外/无数据」，
+# 运维会误判成网络故障或代码 bug。数据最新日早于请求起点超过该天数 → 明确报「源停更」。
+_SOURCE_STALE_DAYS = 30
+
 
 
 # R75 锁：flag 必须延迟读 modules.fetcher 模块对象（与 _feed_io._is_bs_available 同模式），
@@ -199,9 +204,17 @@ class KlineMixin:
                     df = self._safe_kline_df(df)
                     if df is not None:
                         # date 已统一为 datetime，下面的比较绝不会再抛 TypeError
+                        src_last = df["date"].max()  # 源返回的最后一根（可能是半年前）
                         df = df[(df["date"] >= _sd) & (df["date"] <= _ed)]
                         if not df.empty:
                             return df, None
+                        # T-1310：源能返回数据但停在请求窗口之前 —— 是「源停更」而非网络故障。
+                        # 北交所实测：新浪最新 2025-04-30，请求 2026-10~12 → 窗口内无数据。
+                        if src_last < _sd and (_sd - src_last).days > _SOURCE_STALE_DAYS:
+                            return None, (
+                                f"新浪: 源停更（该标的最近数据 {src_last.date()}，"
+                                f"比请求起点早 {(_sd - src_last).days} 天），非网络故障"
+                            )
                 return _fail("新浪", call_err, "日期范围外/无数据")
 
             if level == "L4":
