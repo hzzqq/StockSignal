@@ -23,6 +23,32 @@ import { StockVideos } from './StockVideos'
  */
 const DEEP_META = new Set(['code', 'name', 'industry', 'date', 'note', 'period', 'deep_analysis_available'])
 
+/**
+ * research-deep 技术字段的中文名 + 一句「怎么看」。
+ *
+ * 2026-12-13 老板反馈：这一栏全是 price / pe_ttm / ma5 这类英文 key，用户既不知道
+ * 是什么、也不知道拿来干什么。这里只做展示层翻译，后端契约 key 保持不变（行上留
+ * data-field 与 title 便于排查）；未登记的新键如实回退显示原 key 并标「暂无解读」，
+ * 不臆造口径。数值口径见 backend/api/read_routes.py::_w4c_deep_tech / research_deep。
+ */
+const DEEP_FIELD_META: Record<string, { label: string; hint: string }> = {
+  price: { label: '现价', hint: '最新成交价，下方收益与估值都按它折算' },
+  pe_ttm: { label: '市盈率（TTM）', hint: '股价 ÷ 最近 12 个月每股收益；越高越贵，亏损股为负不可比' },
+  pb: { label: '市净率', hint: '股价 ÷ 每股净资产；小于 1 说明跌破净资产，金融/周期股常看' },
+  market_cap: { label: '总市值（亿元）', hint: '股价 × 总股本；决定它在指数与行业里的权重档位' },
+  ma5: { label: '5 日均线', hint: '近 5 个交易日均价；收盘价站上算短线偏强' },
+  ma10: { label: '10 日均线', hint: '近 10 个交易日均价；短线趋势的分水岭' },
+  ma20: { label: '20 日均线', hint: '近 20 个交易日均价（约一个月）；最常用的多空分界' },
+  ma60: { label: '60 日均线', hint: '近 60 个交易日均价（约一个季度）；中期趋势方向' },
+  amplitude: { label: '振幅（%）', hint: '(当日最高 − 最低) ÷ 昨收；越大说明当天波动越剧烈' },
+  turnover: { label: '换手率（%）', hint: '成交量 ÷ 流通股本；越高说明筹码换手越活跃' },
+}
+
+function deepLabel(key: string): string {
+  return DEEP_FIELD_META[key]?.label ?? key
+}
+
+
 export function DeepView({ code, name }: { code: string; name?: string | null }) {
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['read', 'research-deep', code],
@@ -128,36 +154,45 @@ export function DeepBody({ data }: { data: ResearchDeep }) {
       summary={(() => {
         const rec = data as Record<string, unknown>
         const cell = (k: string) => (typeof rec[k] === 'number' ? fmtNum(rec[k]) : '—')
-        return `price ${cell('price')} · pe_ttm ${cell('pe_ttm')} · ma5 ${cell('ma5')}`
+        return `${deepLabel('price')} ${cell('price')} · ${deepLabel('pe_ttm')} ${cell('pe_ttm')} · ${deepLabel('ma5')} ${cell('ma5')}`
       })()}
       defaultOpen={true}
     >
+      <p className="mb-2 text-label text-sf-ink-3">
+        同步快照取自最新行情与日线，不是买卖建议；每行右侧写明这个数该怎么读。
+      </p>
       <div className="overflow-x-auto">
         <table className="w-full text-body border-collapse">
-          <caption className="sr-only">个股深度技术字段，列名取后端原始响应 key，未做重排</caption>
+          <caption className="sr-only">
+            {`个股同步技术指标（中文名对应后端字段：${techKeys.join(' / ')}）`}
+          </caption>
           <thead>
             <tr className="text-label text-sf-ink-3 border-b border-sf-line">
-              <th scope="col" className="text-left py-2 pr-3 font-normal">字段</th>
+              <th scope="col" className="text-left py-2 pr-3 font-normal whitespace-nowrap">指标</th>
               <th scope="col" className="text-left py-2 pr-3 font-normal tabular-nums">数值</th>
+              <th scope="col" className="text-left py-2 pl-3 font-normal">怎么看</th>
             </tr>
           </thead>
           <tbody className="text-sf-ink-2">
             {techKeys.map((k) => {
               const v = (data as Record<string, unknown>)[k]
               return (
-                <tr key={k} className="border-b border-sf-line last:border-0 hover:bg-sf-surface-2">
+                <tr key={k} data-field={k} className="border-b border-sf-line last:border-0 hover:bg-sf-surface-2">
                   <th
                     scope="row"
-                    className="text-left py-1.5 pr-3 font-normal text-sf-ink-3"
-                    style={{ color: inkForCell(k, undefined) }}
+                    title={k}
+                    className="text-left py-1.5 pr-3 font-normal text-sf-ink whitespace-nowrap"
                   >
-                    {k}
+                    {deepLabel(k)}
                   </th>
                   <td
-                    className="py-1.5 pr-3 tabular-nums"
+                    className="py-1.5 pr-3 tabular-nums whitespace-nowrap"
                     style={typeof v === 'number' ? { color: inkForCell(k, v) } : undefined}
                   >
                     {fmtNum(v)}
+                  </td>
+                  <td className="py-1.5 pl-3 text-label text-sf-ink-3">
+                    {DEEP_FIELD_META[k]?.hint ?? '该字段暂无中文解读'}
                   </td>
                 </tr>
               )

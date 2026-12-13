@@ -223,9 +223,9 @@ describe('W4-B · 个股研究页 ResearchView', () => {
     await expandKlineTable()
     expect(await screen.findByText('open', {}, FIND)).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: /深度分析/ }))
-    // 同步技术字段仍如实展示；56 键结果改由下方 analysis 任务提供，不再标「暂未接入」。
-    expect(await screen.findByText('pe_ttm', {}, FIND)).toBeTruthy()
-    expect(screen.getByText('ma5')).toBeTruthy()
+    // 同步技术字段仍如实展示（2026-12-13 起字段名中文化）；56 键结果改由下方 analysis 任务提供，不再标「暂未接入」。
+    expect(await screen.findByText('市盈率（TTM）', {}, FIND)).toBeTruthy()
+    expect(screen.getByText('5 日均线')).toBeTruthy()
     expect(screen.getByRole('button', { name: /生成深度分析/ })).toBeTruthy()
     expect(screen.queryByText(/V2 暂未接入/)).toBeNull()
     expect(screen.queryByText('open')).toBeNull()
@@ -245,8 +245,8 @@ describe('W4-B · 个股研究页 ResearchView', () => {
         <ResearchView search={{ view: 'deep', code: '600519' }} />
       </Providers>,
     )
-    expect(await screen.findByText('pe_ttm', {}, FIND)).toBeTruthy()
-    expect(screen.getByText('market_cap')).toBeTruthy()
+    expect(await screen.findByText('市盈率（TTM）', {}, FIND)).toBeTruthy()
+    expect(screen.getByText('总市值（亿元）')).toBeTruthy()
   })
 
   it('非法 code：仅给校验提示，不发请求、不渲染旧表', async () => {

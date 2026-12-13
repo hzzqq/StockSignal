@@ -28,10 +28,11 @@ const dataWithTech: ResearchDeep = {
 }
 
 function fieldRow(key: string): HTMLElement {
-  const th = screen.getByText(key)
-  const row = th.closest('tr')
+  // 2026-12-13 起字段列展示中文名，原始 key 只在 <th title> 与 data-field 上，
+  // 故按 data-field 定位（不靠可见文案，避免文案调整把守卫弄哑）。
+  const row = document.querySelector(`tr[data-field="${key}"]`)
   if (!row) throw new Error(`field row ${key} not found`)
-  return row
+  return row as HTMLElement
 }
 
 describe('DeepBody · 同步技术字段诚实渲染', () => {
@@ -62,6 +63,23 @@ describe('DeepBody · 同步技术字段诚实渲染', () => {
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.queryByRole('cell')).toBeNull()
     expect(screen.queryByText('—')).toBeNull()
+  })
+
+  it('字段名一律中文（老板 2026-12-13 反馈：英文 key 用户看不懂）', () => {
+    // mutation 反证：若行标题改回数据 key，queryByText('price') 会命中 → 本例红。
+    render(<DeepBody data={dataWithTech} />)
+
+    for (const k of ['price', 'pe_ttm', 'ma5', 'ma20', 'amplitude', 'pb', 'turnover']) {
+      expect(screen.queryByText(k), `不应出现裸英文 key ${k}`).toBeNull()
+      // 原始 key 仍可追溯：只留在 <th title> 上，不占可见文案。
+      expect(fieldRow(k).querySelector('th')?.getAttribute('title')).toBe(k)
+    }
+    for (const label of ['现价', '市盈率（TTM）', '5 日均线', '20 日均线', '振幅（%）', '市净率', '换手率（%）']) {
+      expect(screen.getByText(label), `中文名 ${label} 应渲染`).toBeTruthy()
+    }
+    // 每行都带「怎么看」解读（空值行同样给出，说明与数值无关）
+    expect(screen.getByText('怎么看')).toBeTruthy()
+    expect(screen.getByText(/股价 ÷ 最近 12 个月每股收益/)).toBeTruthy()
   })
 
   it('pb:null / turnover:null → 渲染为「—」，不显示 0、不编造', () => {

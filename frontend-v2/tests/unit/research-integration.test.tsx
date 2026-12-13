@@ -177,10 +177,10 @@ describe('④⑤ 表格折叠', () => {
     expect(screen.getByRole('table')).toBeTruthy()
     expect(screen.getByText('1523')).toBeTruthy()
     expect(screen.getByText('28.10')).toBeTruthy()
-    // 收起后 summary 摘要可见（price/pe_ttm/ma5，null 用「—」——本例无 null 值字段）
+    // 收起后 summary 摘要可见（中文名：现价/市盈率（TTM）/5 日均线，null 用「—」）
     fireEvent.click(within(region).getByRole('button', { name: '收起 ▴' }))
     expect(screen.queryByRole('table')).toBeNull()
-    expect(region.textContent).toContain('price 1523 · pe_ttm 28.10 · ma5 1508')
+    expect(region.textContent).toContain('现价 1523 · 市盈率（TTM） 28.10 · 5 日均线 1508')
   })
 })
 
