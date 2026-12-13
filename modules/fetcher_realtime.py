@@ -220,6 +220,15 @@ class RealtimeMixin:
                 "datetime": f"{data[30]} {data[31]}",
             }
 
+            # T-1308 实测（830799 艾融软件）：新浪对北交所只回名称、价格字段全 0。
+            # 0 元不是有效报价（与停牌同形），按「该源无行情」返回 None 交上层降级，
+            # 绝不把 0 写进缓存或当成价格展示（诚实语义：取不到显示「—」而非 0）。
+            if quote["current"] == 0 and quote["prev_close"] == 0:
+                logger.info(
+                    f"[StockFetcher] {ticker}({quote['name']}) 无有效报价：新浪价格字段全 0，按不可用处理"
+                )
+                return None
+
             self._write_cache(conn, "rt_quote_cache", cache_key, quote)
             return quote
         except Exception as e:

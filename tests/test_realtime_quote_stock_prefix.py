@@ -78,6 +78,55 @@ def feed(monkeypatch):
     return StockFetcher(), calls
 
 
+@pytest.fixture
+def zero_feed(monkeypatch):
+    """新浪对北交所的实测形态：能识别名称，但价格字段全 0（T-1308）。"""
+    db = os.path.join(tempfile.mkdtemp(), "cache.db")
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS rt_quote_cache "
+        "(cache_key TEXT PRIMARY KEY, data_json TEXT, updated_at TEXT)"
+    )
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(StockFetcher, "_get_conn", lambda self: sqlite3.connect(db))
+
+    calls: list[str] = []
+
+    class _Resp:
+        def __init__(self, text: str):
+            self._body = text.encode("gbk")
+
+        def read(self):
+            return self._body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def _fake_urlopen(req, timeout=None):
+        url = getattr(req, "full_url", None) or str(req)
+        code = url.rsplit("=", 1)[-1]
+        calls.append(code)
+        return _Resp(_sina_text(code, "艾融软件", 0.0, 0.0))
+
+    monkeypatch.setattr(rt_mod, "_safe_urlopen", _fake_urlopen)
+    return StockFetcher(), calls
+
+
+def test_zero_price_quote_is_unavailable(zero_feed):
+    """价格全 0 视为「该源无行情」→ None，绝不把 0 元当价格展示或写缓存。"""
+    fetcher, calls = zero_feed
+    assert fetcher.get_realtime_quote("830799", as_index=False) is None
+    assert calls == ["bj830799"], f"北交所应请求 bj 前缀，实测 {calls}"
+
+    # 0 价行情不得进缓存：第二次仍要触网（若写了缓存，这里会直接命中 0 元报价）
+    fetcher.get_realtime_quote("830799", as_index=False)
+    assert len(calls) == 2, f"0 价结果被写进缓存了：{calls}"
+
+
 def test_stock_mode_uses_sz_prefix_not_index(feed):
     """as_index=False → 请求 sz000001（平安银行），返回股价而非指数点位。"""
     fetcher, calls = feed
