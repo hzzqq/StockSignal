@@ -200,3 +200,86 @@ def test_research_deep_does_not_call_financial(client, token, monkeypatch):
     d = resp.get_json()["data"]
     assert d["price"] == 1688.0 and d["market_cap"] == 21000.0
     assert d["deep_analysis_available"] is False
+
+
+# ───────────── 4. /theme-transmission 两段取数缓存（T-1297）─────────────
+
+def test_theme_transmission_titles_cached_by_limit(client, token, monkeypatch):
+    """新闻标题按 limit 缓存 5 分钟：同 limit 二次请求不再回源；不同 limit 各一份。
+
+    缺陷实证（T-1297）：路由每次新建 EventMiner 抓新闻（实测 0.8s）+ 49 条标题
+    SnowNLP 情感分析（0.7s），稳态 1.1~1.5s，而新闻本身按分钟级变化。
+    """
+    calls = {"n": 0}
+
+    def _fake_titles(limit):
+        calls["n"] += 1
+        return ["算力需求超预期"] * limit
+
+    monkeypatch.setattr(rr, "_theme_transmission_titles", _fake_titles)
+    monkeypatch.setattr(rr, "_theme_transmission_index", lambda titles: {"算力": [{"code": "688256"}]})
+
+    r1 = client.get("/api/v2/read/theme-transmission?limit=33", headers=_auth(token))
+    r2 = client.get("/api/v2/read/theme-transmission?limit=33", headers=_auth(token))
+    assert r1.status_code == r2.status_code == 200
+    assert calls["n"] == 1, "同 limit 二次请求应命中 5 分钟档缓存，不再重抓新闻"
+    assert r2.get_json()["data"]["n_titles"] == 33
+
+    client.get("/api/v2/read/theme-transmission?limit=34", headers=_auth(token))
+    assert calls["n"] == 2, "不同 limit 必须是不同缓存键，各自回源一次"
+
+
+def test_theme_transmission_titles_failure_not_cached(client, token, monkeypatch):
+    """抓不到新闻标题（返回 None）→ 不缓存，下次请求诚实重试，仍给出 unavailable 信封。"""
+    calls = {"n": 0}
+
+    def _none_titles(limit):
+        calls["n"] += 1
+        return None
+
+    monkeypatch.setattr(rr, "_theme_transmission_titles", _none_titles)
+    monkeypatch.setattr(rr, "_theme_transmission_index", lambda titles: {"算力": [{"code": "688256"}]})
+
+    for _ in range(2):
+        resp = client.get("/api/v2/read/theme-transmission?limit=61", headers=_auth(token))
+        assert resp.status_code == 200
+        d = resp.get_json()["data"]
+        assert d["status"] == "unavailable"
+        assert d["entries"] == [] and d["n_titles"] == 0
+        assert "新闻标题" in d["reason"], "如实说明是标题取不到，不笼统归因"
+    assert calls["n"] == 2, "取不到标题不得缓存（否则瞬时失败被锁死 5 分钟）"
+
+
+def test_theme_transmission_concept_index_unavailable_not_cached(client, token, monkeypatch):
+    """真取数路径：概念成分股索引取不到 → 不缓存、下次诚实重抓，并说明是概念数据缺失。
+
+    新闻标题这一段的缓存照常生效（标题已拿到就不该因为概念挂了再抓一遍新闻）。
+    """
+    import pandas as pd
+    from modules import event_graph as evg_mod
+    from modules import news as news_mod
+
+    news_calls = {"n": 0}
+    idx_calls = {"n": 0}
+
+    class _FakeEM:
+        def mine_events(self, limit=60, auto_save=False):
+            news_calls["n"] += 1
+            return pd.DataFrame({"title": ["算力需求超预期"], "date": ["2026-12-11"]})
+
+    def _empty_index(titles, **kw):
+        idx_calls["n"] += 1
+        return {}
+
+    monkeypatch.setattr(news_mod, "EventMiner", _FakeEM)
+    monkeypatch.setattr(evg_mod, "build_index_for_titles", _empty_index)
+
+    for _ in range(2):
+        resp = client.get("/api/v2/read/theme-transmission?limit=77", headers=_auth(token))
+        assert resp.status_code == 200
+        d = resp.get_json()["data"]
+        assert d["status"] == "unavailable"
+        assert d["n_concepts"] == 0 and d["entries"] == []
+        assert "概念成分股索引" in d["reason"], "如实说明是概念数据取不到，不伪装成『没新闻』"
+    assert idx_calls["n"] == 2, "概念索引取不到不得缓存（否则 5 分钟内一直报不可用）"
+    assert news_calls["n"] == 1, "标题已缓存，不应因概念失败而重复抓新闻"

@@ -1958,8 +1958,11 @@ def test_theme_endpoint_ths_fallback_contract(client, token, monkeypatch):
 def test_theme_transmission_endpoint(client, token, monkeypatch):
     """theme-transmission（75 ④ 事件传导）：抓标题→命中概念→共现排序；取不到标题→unavailable；异常→仍 200。"""
     import pandas as pd
+    from modules import cache_utils
     from modules import event_graph as evg_mod
     from modules import news as news_mod
+
+    cache_utils.clear_cache()  # T-1297：端点结果有 5 分钟缓存，先清避免串扰
 
     class _FakeEM:
         def mine_events(self, limit=60, auto_save=False):
@@ -1984,6 +1987,9 @@ def test_theme_transmission_endpoint(client, token, monkeypatch):
     assert d["concepts_hit"] == ["算力"]
 
     # 2) 取不到标题 → unavailable（不编臆造题材表）
+    # T-1297：本端点结果有 5 分钟档缓存，换 fake 前必须先清，否则会命中上一步的 ok
+    cache_utils.clear_cache()
+
     class _FakeEMEmpty:
         def mine_events(self, limit=60, auto_save=False):
             return pd.DataFrame({"title": [], "date": []})
@@ -1995,6 +2001,8 @@ def test_theme_transmission_endpoint(client, token, monkeypatch):
     assert d2["entries"] == []
 
     # 3) 异常 → 仍 200、status=unavailable（不 500）
+    cache_utils.clear_cache()
+
     def _boom():
         raise RuntimeError("boom")
     monkeypatch.setattr(news_mod, "EventMiner", _boom)

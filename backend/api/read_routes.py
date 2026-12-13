@@ -5977,6 +5977,48 @@ def theme():
     return ok(data=_sanitize(data), message="theme")
 
 
+def _theme_transmission_unavailable(reason: str) -> dict:
+    """题材传导的统一不可用信封体（取不到标题 / 异常共用，绝不编臆造题材表）。"""
+    return {
+        "status": "unavailable",
+        "reason": reason,
+        "entries": [], "concepts_hit": [], "members_unavailable": [],
+        "n_titles": 0, "n_concepts": 0,
+    }
+
+
+def _theme_transmission_titles(limit: int) -> list | None:
+    """抓近期新闻标题（去空串）。取不到 → ``None``（**不缓存**，下次请求重试）。
+
+    T-1297：这一步是端点的大头——``EventMiner.mine_events`` 每次新建实例都会重抓
+    东财网页 + 财新（实测 0.8s），并对每条标题跑 SnowNLP 情感分析（49 条约 0.7s）。
+    新闻按分钟级变化，交给调用方按 ``TTL_TIERS["sentiment"]``（5 分钟）缓存。
+    懒 import 保留：调用方 monkeypatch 才生效。
+    """
+    from modules.news import EventMiner
+
+    df = EventMiner().mine_events(limit=limit, auto_save=False)
+    if df is None or getattr(df, "empty", True):
+        return None
+    titles = []
+    for _, r in df.iterrows():
+        title = str(r.get("title") or "").strip()
+        if title:
+            titles.append(title)
+    return titles or None
+
+
+def _theme_transmission_index(titles: list) -> dict | None:
+    """标题 → 概念成分股索引（拉真实概念名称 + 命中概念的成分股）。
+
+    取不到 → ``None``（不缓存）。与标题同档缓存，上游概念接口最多每 5 分钟打一次，
+    避免每次请求都回源把接口打到限流。
+    """
+    from modules import event_graph as evg
+
+    return evg.build_index_for_titles(titles) or None
+
+
 @bp.get("/theme-transmission")
 @jwt_required
 def theme_transmission():
@@ -5984,37 +6026,41 @@ def theme_transmission():
 
     复用 modules.news.EventMiner + modules.event_graph。取不到标题/概念→status='unavailable'，
     不编臆造题材表；任何异常→仍 200、status='unavailable'，不 500。
+
+    性能（T-1297）：两段有 I/O 的取数（新闻标题 / 概念成分股索引）各自按
+    ``TTL_TIERS["sentiment"]``（5 分钟）缓存，键含 limit；共现打分是纯计算，每次照跑。
+    任一段取不到都**不缓存**并如实说明是哪一段（失败不锁 5 分钟）。
     """
+    from modules.cache_utils import TTL_TIERS, cached_ttl
+
+    from ..utils.params import parse_limit_param
+
     try:
         from modules import event_graph as evg
-        from modules.news import EventMiner
 
-        from ..utils.params import parse_limit_param
         # 统一走有界 helper（lo=1 / hi=200），防 ?limit=-1 绕过条数上限
         limit = parse_limit_param("limit", default=60, hi=200)
-        df = EventMiner().mine_events(limit=limit, auto_save=False)
-        if df is None or getattr(df, "empty", True):
-            return ok(data=_sanitize({
-                "status": "unavailable",
-                "reason": "未取到任何新闻标题（网络不可用或新闻接口异常）",
-                "entries": [], "concepts_hit": [], "members_unavailable": [],
-                "n_titles": 0, "n_concepts": 0,
-            }), message="theme-transmission")
-
-        titles = []
-        for _, r in df.iterrows():
-            title = str(r.get("title") or "").strip()
-            if title:
-                titles.append(title)
+        titles = cached_ttl(
+            TTL_TIERS["sentiment"],
+            f"theme_transmission:titles:limit={limit}",
+            lambda: _theme_transmission_titles(limit),
+            skip_empty=True,
+        )
         if not titles:
-            return ok(data=_sanitize({
-                "status": "unavailable",
-                "reason": "未取到任何新闻标题",
-                "entries": [], "concepts_hit": [], "members_unavailable": [],
-                "n_titles": 0, "n_concepts": 0,
-            }), message="theme-transmission")
+            return ok(data=_sanitize(_theme_transmission_unavailable(
+                "未取到任何新闻标题（网络不可用或新闻接口异常）",
+            )), message="theme-transmission")
+        idx = cached_ttl(
+            TTL_TIERS["sentiment"],
+            f"theme_transmission:index:limit={limit}",
+            lambda: _theme_transmission_index(titles),
+            skip_empty=True,
+        )
+        if not idx:
+            return ok(data=_sanitize(_theme_transmission_unavailable(
+                "概念成分股索引不可用（未取到真实概念数据）",
+            )), message="theme-transmission")
 
-        idx = evg.build_index_for_titles(titles)
         res = evg.build_transmission(titles, idx)
         data = {
             "status": res.get("status", "empty"),
@@ -6029,12 +6075,9 @@ def theme_transmission():
         return ok(data=_sanitize(data), message="theme-transmission")
     except Exception as e:  # noqa: BLE001
         logging.getLogger(__name__).warning("[theme] transmission failed: %s", e)
-        return ok(data=_sanitize({
-            "status": "unavailable",
-            "reason": f"生成失败：{e}",
-            "entries": [], "concepts_hit": [], "members_unavailable": [],
-            "n_titles": 0, "n_concepts": 0,
-        }), message="theme-transmission")
+        return ok(data=_sanitize(_theme_transmission_unavailable(
+            f"生成失败：{e}",
+        )), message="theme-transmission")
 
 
 # ───────────────────────── 政策事件传导工作台（只读三层）─────────────────────────
