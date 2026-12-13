@@ -99,13 +99,11 @@ def _qq_headers() -> dict:
 
 
 def _qq_prefix(code: str) -> str:
-    """6/5 开头沪、0/3 开头深、4/8/9 开头北交所（920 等，实测 sh 前缀无效）。"""
+    """6 位代码 → 腾讯行情代码（sh/sz/bj 前缀，T-1307 统一走 market_of）。"""
+    from modules.fetcher_core import market_of
+
     c = str(code).strip()
-    if c.startswith(("4", "8", "9")):
-        return f"bj{c}"
-    if c.startswith(("6", "5")):
-        return f"sh{c}"
-    return f"sz{c}"
+    return f"{market_of(c) or 'sz'}{c}"
 
 
 def _qq_codes() -> list[str]:

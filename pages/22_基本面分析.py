@@ -448,17 +448,19 @@ def _fetch_financial_reports(code: str) -> dict:
     """直接调用 akshare 获取利润表/资产负债表/现金流量表（不限制 8 行）。"""
     import akshare as ak
     out = {}
+    from modules.fetcher_core import market_of  # T-1307 前缀单一真理源
+    sym = f"{market_of(code) or 'sh'}{code}"
     with _ssl_bypass():
         try:
-            out['income'] = ak.stock_financial_report_sina(symbol=f'sh{code}', indicator='利润表')
+            out['income'] = ak.stock_financial_report_sina(symbol=sym, indicator='利润表')
         except Exception:
             out['income'] = None
         try:
-            out['balance'] = ak.stock_financial_report_sina(symbol=f'sh{code}', indicator='资产负债表')
+            out['balance'] = ak.stock_financial_report_sina(symbol=sym, indicator='资产负债表')
         except Exception:
             out['balance'] = None
         try:
-            out['cash'] = ak.stock_financial_report_sina(symbol=f'sh{code}', indicator='现金流量表')
+            out['cash'] = ak.stock_financial_report_sina(symbol=sym, indicator='现金流量表')
         except Exception:
             out['cash'] = None
     return out

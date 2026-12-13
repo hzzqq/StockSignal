@@ -453,7 +453,8 @@ class RealtimeMixin:
         code = str(symbol) if symbol is not None else ""
         if not (code.isdigit() and len(code) == 6):
             return None, None, None
-        prefix = "sh" if code.startswith("6") else "sz"
+        # T-1307：前缀统一走 market_of（北交所 8/4/92 开头不再错拼 sz）
+        prefix = _get_sina_prefix(code, {})
         sym = f"{prefix}{code}"
         url = (
             "https://quotes.sina.cn/cn/api/json_v2.php/"

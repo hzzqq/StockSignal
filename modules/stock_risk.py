@@ -532,15 +532,11 @@ def _per_stock_cached(kind: str, code: str, fn):
 
 
 def _sina_symbol(code: str) -> str:
-    """6 位代码 → 新浪所需的市场前缀（``sh``/``sz``/``bj``）。"""
+    """6 位代码 → 新浪所需的市场前缀（``sh``/``sz``/``bj``，T-1307 走 market_of）。"""
+    from modules.fetcher_core import market_of
+
     c = str(code).strip().zfill(6)
-    if c.startswith(("60", "68", "90", "51", "58")):
-        return "sh" + c
-    if c.startswith(("00", "30", "20", "15", "16", "12")):
-        return "sz" + c
-    if c.startswith(("43", "83", "87", "88", "92")):
-        return "bj" + c
-    return "sh" + c
+    return f"{market_of(c) or 'sh'}{c}"
 
 
 def fetch_st_set():

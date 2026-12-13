@@ -130,18 +130,51 @@ def _resolve_cache_db_path(explicit):
     return _candidate
 
 
+def market_of(code) -> str:
+    """6 位 A 股代码 → 交易所前缀 ``sh`` / ``sz`` / ``bj``；非法代码返回 ``""``。
+
+    前缀判定的**单一真理源**（T-1307）。此前全仓有 5 套手写规则，互相对不上：
+    ``_feed_io._symbol_to_sina`` / ``fetcher_realtime`` 分时 / 新浪主路径都是
+    「6 开头 sh、其余 sz」→ **北交所（8/4/92 开头）全被拼成 sz8xxxxx**，必然取不到
+    数据；而 ``spot_rank._qq_prefix`` / ``stock_risk._sina_symbol`` 又把北交所判成 bj。
+    收敛后所有新浪/腾讯/BaoStock 前缀都从这里派生，不再各写一套。
+
+    口径（与 A 股实际代码段对齐，含 B 股与基金）：
+    - 沪市：60/68 A 股、51/58 基金、90 B 股；
+    - 深市：00/30 A 股、20 B 股、15/16/12 基金债券、39 指数；
+    - 北交所：43/83/87/88/92（920 新段）；
+    - 兜底：6/5 开头归沪、4/8/9 归北、其余归深（保持历史 ``_get_sina_prefix`` 行为）。
+    指数代码的 sh 前缀例外由调用方用 index_map 覆盖（见 ``_get_sina_prefix``）。
+    """
+    c = str(code).strip() if code is not None else ""
+    if not (c.isdigit() and len(c) == 6):
+        return ""
+    if c.startswith(("43", "83", "87", "88", "92")):
+        return "bj"
+    if c.startswith(("60", "68", "90", "51", "58")):
+        return "sh"
+    if c.startswith(("00", "30", "20", "15", "16", "12", "39")):
+        return "sz"
+    if c.startswith(("4", "8", "9")):
+        return "bj"
+    if c.startswith(("6", "5")):
+        return "sh"
+    return "sz"
+
+
 def _get_sina_prefix(ticker: str, index_map: dict) -> str:
-    """根据 6 位代码返回新浪市场前缀 sh/sz，正确处理指数代码。
+    """根据 6 位代码返回新浪市场前缀 sh/sz/bj，正确处理指数代码。
 
     :param index_map: 指数代码 -> 前缀映射（fetcher.StockFetcher._INDEX_SINA_PREFIX，
-        领域常量留 fetcher.py，本函数只消费）。
+        领域常量留 fetcher.py，本函数只消费）。指数映射优先于 ``market_of``：
+        如 000001 作指数时是 sh000001，作个股时由调用方传 as_index=False 走 market_of。
+
+    T-1307：市场判定统一委托 ``market_of``（北交所不再落成 sz）；非法代码保持
+    历史兜底 ``sz``（既有守卫 tests/test_fetcher_core_tier11 钉住）。
     """
     if ticker in index_map:
         return index_map[ticker]
-    code_int = int(ticker) if ticker.isdigit() else 0
-    if 600000 <= code_int <= 609999 or 688000 <= code_int <= 689999 or 510000 <= code_int <= 589999:
-        return "sh"
-    return "sz"
+    return market_of(ticker) or "sz"
 
 
 # ── Tier2 第一批（T-247 续）：K线清洗 / 行业关键词 / 周期重采样 ──

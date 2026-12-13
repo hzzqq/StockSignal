@@ -31,12 +31,12 @@ def normalize_symbol(code: Optional[str]) -> str:  # noqa: UP045
     """
     将股票代码规范化为带市场前缀的完整符号。
 
-    约定（A 股）：
+    约定（A 股，T-1307 委托 modules.fetcher_core.market_of 单一真理源）：
       6xxxxx / 688xxx -> sh（上交所 / 科创板）
       0xxxxx / 3xxxxx -> sz（深交所 / 创业板）
-      8xxxxx / 4xxxxx -> bj（北交所）
+      8xxxxx / 4xxxxx / 92xxxx -> bj（北交所）
       若已带 sh/sz/bj 前缀则原样返回（小写）。
-    空 / None 输入返回空字符串，绝不抛异常。
+    空 / None 输入返回空字符串，绝不抛异常；无法判定市场的代码原样返回。
     """
     if not code:
         return ""
@@ -46,13 +46,11 @@ def normalize_symbol(code: Optional[str]) -> str:  # noqa: UP045
     lowered = code.lower()
     if lowered.startswith(("sh", "sz", "bj")):
         return lowered
-    if code[0] == "6":
-        return "sh" + code
-    if code[0] in ("0", "3"):
-        return "sz" + code
-    if code[0] in ("8", "4"):
-        return "bj" + code
-    return code
+
+    from modules.fetcher_core import market_of
+
+    market = market_of(code)
+    return f"{market}{code}" if market else code
 
 
 def filter_by_market(items: Optional[List[Dict]], market: Optional[str]) -> List[Dict]:  # noqa: UP006, UP045

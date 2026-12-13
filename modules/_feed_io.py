@@ -18,6 +18,7 @@ import threading  # R77：BaoStock 首次登录锁（并行竞速串行化）
 from datetime import datetime, timedelta  # noqa: F401
 from modules.time_utils import now_cst_naive
 from modules.request_utils import _throttle  # T-249：per-host 节流延伸到 urllib 直连路径
+from modules.fetcher_core import market_of  # T-1307：市场前缀单一真理源
 import concurrent.futures as _cf  # noqa: F401
 
 def _req_host(req):
@@ -426,15 +427,13 @@ def _index_to_secid(symbol):
 
 
 def _symbol_to_bs(symbol):
-    """股票代码 -> BaoStock 格式：sh.600519 / sz.000858"""
-    prefix = "sh" if symbol.startswith("6") else "sz"
-    return f"{prefix}.{symbol}"
+    """股票代码 -> BaoStock 格式：sh.600519 / sz.000858 / bj.830799"""
+    return f"{market_of(symbol)}.{symbol}"
 
 
 def _symbol_to_sina(symbol):
-    """股票代码 -> 新浪格式：sh600519 / sz000858"""
-    prefix = "sh" if symbol.startswith("6") else "sz"
-    return f"{prefix}{symbol}"
+    """股票代码 -> 新浪格式：sh600519 / sz000858 / bj830799（T-1307 统一前缀判定）"""
+    return f"{market_of(symbol)}{symbol}"
 
 
 # ──────────────────────────────────────────────────────────
