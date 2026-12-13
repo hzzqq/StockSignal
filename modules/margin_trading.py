@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 # 绝不在模块导入期同步跑 socket 探测（否则会阻塞所有 import 本模块的页面）。
 from modules.fundflow import _ensure_proxy_and_ssl, _run_with_timeout  # noqa: I001
 from modules.fetch_parallel import fetch_many  # R78：共享有界线程池并行取数
-from modules.linear_trends import get_northbound_history_series
+from modules.linear_trends import _fetch_with_timeout_df, get_northbound_history_series
 from modules.cache_utils import _CACHE, _CACHE_LOCK, cached_ttl  # R-07：委托共享 TTL 缓存（含 skip_empty 语义）
 # 向后兼容：历史测试引用 margin_trading._MARGIN_CACHE.pop() / clear()
 _MARGIN_CACHE = _CACHE
@@ -201,12 +201,11 @@ def get_margin_trading_data(days=180):
         except Exception as e:
             logger.warning(f"get_margin_trading_data 最终失败：{e}")
             return pd.DataFrame()
-    # 强边界：东方财富 urllib 路径可能无限挂起，12s 硬超时后返回空 DF，由 UI 兜底
-    # 注意：_run_with_timeout 可能返回 None（超时）或空 DataFrame，不能用「or」
-    # （空 DataFrame 的 bool 值有歧义 → ValueError），必须显式判 None。
-    _result = _run_with_timeout(_fn, 12)
+    # 强边界：东方财富 urllib 路径可能无限挂起，12s 硬超时后返回空 DF，由 UI 兜底。
+    # T-1300 缺陷实证：此前把 _run_with_timeout 写在 _cached **外面**，真正的取数每次
+    # 请求都真跑（实测 0.3~0.5s），600s TTL 完全没生效；取数必须整体放进缓存 fn。
     return _cached(600, f"margin_trading_{days}",
-                   lambda: _result if _result is not None else pd.DataFrame(), skip_empty=True)
+                   lambda: _fetch_with_timeout_df(_fn, 12), skip_empty=True)
 
 
 def safe_yuan_to_yi(x):

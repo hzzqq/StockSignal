@@ -44,6 +44,34 @@ def test_to_yi_delegates_to_safe():
     assert mt._to_yi(None) == 0.0
 
 
+def test_margin_trading_data_cached_not_refetched(monkeypatch):
+    """T-1300：融资融券取数必须包在 _cached 里。
+
+    此前 ``_result = _run_with_timeout(...)`` 写在 _cached **外面**，600s TTL 完全没
+    生效——``/market-strength`` 每次请求都真跑 0.3~0.5s（实测 1.2s 里的主要残留）。
+    """
+    mt._MARGIN_CACHE.pop("margin_trading_30", None)
+    calls = {"sh": 0, "sz": 0}
+
+    def _fake_sh():
+        calls["sh"] += 1
+        return pd.DataFrame({"日期": ["2026-12-01"], "sh_rzmr": [1.0], "sh_rzye": [100.0]})
+
+    def _fake_sz():
+        calls["sz"] += 1
+        return pd.DataFrame({"日期": ["2026-12-01"], "sz_rzmr": [2.0], "sz_rzye": [200.0]})
+
+    monkeypatch.setattr(mt, "_fetch_margin_sh", _fake_sh)
+    monkeypatch.setattr(mt, "_fetch_margin_sz", _fake_sz)
+    monkeypatch.setattr(mt, "_fetch_index", lambda symbol: pd.DataFrame())
+
+    a = mt.get_margin_trading_data(days=30)
+    b = mt.get_margin_trading_data(days=30)
+    assert calls == {"sh": 1, "sz": 1}, f"第二次调用又回源了：{calls}"
+    assert not a.empty and len(a) == len(b)
+    mt._MARGIN_CACHE.pop("margin_trading_30", None)
+
+
 def test_delta_pct():
     # 合法输入行为不变
     assert mt._delta_pct(110, 100) == 10.0

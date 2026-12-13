@@ -190,7 +190,7 @@ def _now_ts():
 from modules.cache_utils import _CACHE, _CACHE_LOCK, cached_ttl
 
 
-def _cached(ttl, key, fn):
+def _cached(ttl, key, fn, skip_empty: bool = False):
     """基于时间戳的轻量缓存，避免对同一昂贵 akshare 调用短时间内重复请求。
 
     惰性触发代理/SSL 设置：原实现在模块导入时即同步执行 socket 探测，导致页面
@@ -198,9 +198,12 @@ def _cached(ttl, key, fn):
     import 不再阻塞，页面非网络部分可即时渲染。
 
     R85 double-check：fn() 在锁**外**执行（委托 cache_utils.cached_ttl 实现）。
+
+    ``skip_empty=True`` 时空结果（None / 空 DataFrame）不写缓存——避免网络瞬时失败
+    被锁死一整个 TTL；默认 False 保持既有调用方行为不变。
     """
     _ensure_proxy_and_ssl()  # 惰性、幂等；仅首次网络请求前执行一次 socket 探测
-    return cached_ttl(ttl, key, fn)
+    return cached_ttl(ttl, key, fn, skip_empty=skip_empty)
 
 
 def _retry_with_backoff(max_retries=3, base_delay=1.0):

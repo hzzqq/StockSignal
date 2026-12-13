@@ -64,6 +64,53 @@ def test_plot_northbound_history_empty():
     assert isinstance(fig, go.Figure)
 
 
+# ── T-1300：取数必须包在 _cached 里（此前缓存在外层，TTL 形同虚设）──
+def test_northbound_series_cached_not_refetched():
+    """第二次调用不得再回源：TTL 1800s 必须真的挡住取数（此前每请求真跑 1.3s）。"""
+    calls = {"n": 0}
+
+    def _fake():
+        calls["n"] += 1
+        return _nb_raw_df()
+
+    with mock.patch.object(lt, "_fetch_northbound_hist_raw", side_effect=_fake):
+        a = lt.get_northbound_history_series()
+        b = lt.get_northbound_history_series()
+    assert calls["n"] == 1, f"第二次调用又回源了（{calls['n']} 次），说明缓存在取数外层"
+    assert not a.empty and len(a) == len(b)
+
+
+def test_northbound_series_empty_not_cached():
+    """源失败 → 空结果不缓存，下次请求诚实重试，不把失败锁 30 分钟。"""
+    calls = {"n": 0}
+
+    def _boom():
+        calls["n"] += 1
+        raise RuntimeError("boom")
+
+    with mock.patch.object(lt, "_fetch_northbound_hist_raw", side_effect=_boom):
+        lt.get_northbound_history_series()
+        lt.get_northbound_history_series()
+    assert calls["n"] == 2, "空结果被缓存了（失败被锁死一整个 TTL）"
+
+
+def test_index_series_cached_not_refetched():
+    """三大指数序列同样：第二次调用不得再回源。"""
+    calls = {"n": 0}
+    days = [datetime(2026, 3, d) for d in range(2, 8)]
+
+    def _fake_index(symbol):
+        calls["n"] += 1
+        return pd.DataFrame({"date": [d.strftime("%Y-%m-%d") for d in days],
+                             symbol: [100.0 + i for i in range(len(days))]})
+
+    with mock.patch.object(lt, "_fetch_index", side_effect=_fake_index):
+        a = lt.get_index_series(days=180)
+        lt.get_index_series(days=180)
+    assert calls["n"] == 3, f"第二次调用又回源了（{calls['n']} 次，应为 3 个指数各一次）"
+    assert not a.empty and "sh000001" in a.columns
+
+
 def test_plot_northbound_history_traces():
     df = pd.DataFrame({
         "date": ["2024-01-01", "2024-01-02"],

@@ -178,6 +178,18 @@ def _add_ma_traces(fig, x, y, name, color, ma_periods, visible_default=True, ma_
         ))
 
 
+def _fetch_with_timeout_df(fn, secs: int = 12) -> pd.DataFrame:
+    """强边界取数：超时（返回 None）/异常兜底 → 空 DataFrame（上层按缺列降级，不编造）。
+
+    ⚠️ T-1300：这个「取数 + 兜底」必须**整体**放在 ``_cached`` 的 fn 里执行。
+    此前北向序列与指数序列写成 ``_result = _run_with_timeout(...)`` 再
+    ``_cached(..., lambda: _result)``——真正的取数在缓存**外面**每次都跑，TTL 形同虚设
+    （实测北向单次 1.3s，正是 ``/market-strength`` 1.2~1.5s 的全部来源）。
+    """
+    r = _run_with_timeout(fn, secs)
+    return r if r is not None else pd.DataFrame()
+
+
 # ───────────────────────── 1. 北向资金历史序列 ─────────────────────────
 @_retry_with_backoff(max_retries=3, base_delay=1.0)
 def _fetch_northbound_hist_raw():
@@ -227,11 +239,10 @@ def get_northbound_history_series():
             out["cumulative_yi"] = pd.NA
         out = out.dropna(subset=["date"]).reset_index(drop=True)
         return out
-    # 强边界：东方财富 urllib 路径可能无限挂起，12s 硬超时后返回空 DF，由 UI 兜底
-    # 注意：_run_with_timeout 可能返回 None（超时）或空 DataFrame，不能用「or」
-    _result = _run_with_timeout(_fn, 12)
+    # 强边界：东方财富 urllib 路径可能无限挂起，12s 硬超时后返回空 DF，由 UI 兜底。
+    # T-1300：取数必须放在 _cached 里面，否则 1800s TTL 完全不起作用（每请求真跑 1.3s）。
     return _cached(1800, "northbound_hist_series",
-                   lambda: _result if _result is not None else pd.DataFrame())
+                   lambda: _fetch_with_timeout_df(_fn), skip_empty=True)
 
 
 def plot_northbound_history(df, dark_mode=False, date_range=None, ma_periods=(),
@@ -516,11 +527,10 @@ def get_index_series(days=180):
         if len(df) > days:
             df = df.tail(days).reset_index(drop=True)
         return df
-    # 强边界：东方财富 urllib 路径可能无限挂起，12s 硬超时后返回空 DF，由 UI 兜底
-    # 注意：_run_with_timeout 可能返回 None（超时）或空 DataFrame，不能用「or」
-    _result = _run_with_timeout(_fn, 12)
+    # 强边界：东方财富 urllib 路径可能无限挂起，12s 硬超时后返回空 DF，由 UI 兜底。
+    # T-1300：取数必须放在 _cached 里面，否则 900s TTL 不起作用（每请求真跑 3 个指数）。
     return _cached(900, f"index_series_{days}",
-                   lambda: _result if _result is not None else pd.DataFrame())
+                   lambda: _fetch_with_timeout_df(_fn), skip_empty=True)
 
 
 def plot_index_series(df, dark_mode=False, date_range=None, ma_periods=(),
