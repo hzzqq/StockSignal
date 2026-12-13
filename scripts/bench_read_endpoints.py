@@ -103,7 +103,7 @@ def _measure(client, token, path: str, rounds: int, headers: dict) -> dict:
     times: list[float] = []
     last_status = None
     err = None
-    for _ in range(rounds + 1):  # 首次热身不计入（模块导入/缓存冷启动）
+    for i in range(rounds + 1):
         started = time.perf_counter()
         try:
             resp = client.get(path, headers=headers)
@@ -116,8 +116,11 @@ def _measure(client, token, path: str, rounds: int, headers: dict) -> dict:
             last_status = None
             err = f"{type(e).__name__}: {e}"[:160]
             break
-        else:
-            times.append(elapsed)
+        # 首次为热身，**不计入**正式样本（旧实现漏了这一步，导致冷启动被算成 P95，
+        # 把 /diagnostics 误标成 1.8s 的慢端点——实测稳态只有 50~60ms）。
+        if i == 0:
+            continue
+        times.append(elapsed)
 
     if not times:
         return {
@@ -185,13 +188,12 @@ def _render(m: dict) -> str:
         f"- 实测成功 {m['measured']} 个端点；偏慢（P95 ≥ {m['slow_ms']:.0f} ms）{len(slow)} 个。",
         f"- 不可测端点（鉴权/5xx/异常）：{'、'.join('`' + p + '`' for p in m['failed']) or '无'}",
         "",
-        "## 已知慢端点（实测记录，未在本轮修复）",
+        "## 首轮冷启动与稳态",
         "",
-        "- `/api/v2/read/diagnostics` 稳定在秒级：它每次都会经 `get_fetcher()` 取依赖健康，",
-        "  实例预热（登录/数据源握手）本身有固定成本。属真实开销，不是测量噪声；",
-        "  后续若要优化，方向是让体检复用常驻 fetcher 而不是每次新建。",
-        "- `/api/v2/read/p1-signals` 的 P50 与 P95 差距大（毫秒 vs 数百毫秒），是首次读盘的冷启动，",
-        "  不是每次都慢；`--check` 用「倍数 + 绝对增量」双阈值正是为了避免这类抖动误报。",
+        "- 表内是**稳态**值：每个端点先热身 1 次再计时，冷启动已剔除。",
+        "  首次请求本身仍有一次性的解析开销（P1 信号 11MB、fetcher 预热），属进程启动成本，不是每次都慢。",
+        "- 若某端点稳态仍明显偏慢，先排查是否又退回「每次新建 loader」——",
+        "  这类缺陷会让实例级 TTL 缓存彻底失效（T-1294 修过 `/diagnostics` 的这一处：1.8s → 约 60ms）。",
         "",
         "## 回归判定（`--check`）",
         "",

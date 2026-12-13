@@ -14,8 +14,9 @@
 - 内容优先：能直接从数据里拿到真实截止日（如 CSV 末行日期、信号 latest_date、
   快照 date 字段）就用它；拿不到才退到文件 mtime（mtime 只代表「文件更新过」，
   不代表「数据日期」，故标 unknown 风险更低时仍按 mtime 提示而非静默）。
-- P1 事件因子复用 ``P1SignalLoader`` 的内容 latest_date（与 event_position_adj 同源，
-  其内置 ttl 缓存，重复调用不重读 11MB）。
+- P1 事件因子复用 ``P1SignalLoader`` 的内容 latest_date（与 event_position_adj 同源）。
+  ⚠️ 口径纠偏（T-1294）：loader 的 ttl 缓存是**实例级**的，每次 new 一个实例等于缓存
+  从未生效——必须复用进程内单例，详见 ``_p1_event_latest_date``。
 - 本模块不触网、只读本地文件，离线可跑；CI / 用户均可 `python scripts/check_data_health.py`。
 """
 from __future__ import annotations
@@ -184,11 +185,32 @@ def _sqlite_col_max_date(path: str, table: str, col: str = "date",
     return _mtime_date(path)
 
 
+# ── P1 loader 单例（T-1294）──
+# 缺陷实证：此前 _p1_event_latest_date 每次都 new P1SignalLoader()，而 loader 的 ttl 缓存
+# 是**实例级**的（self._cache / self._files）；新实例等于缓存从未生效，每次都要
+# discover_source_dirs + 扫描目录 + 解析 11MB 的 signal_ev*.json，实测单次 1.8s。
+# 而 /diagnostics 一次请求会调用两次 health_rows（freshness + refresh_plan），
+# 于是 2.8~3.2s 的端点耗时几乎全由它贡献。
+# 修法：进程内复用同一个 loader；到期（TTL_TIERS["sentiment"]=300s）重建一次，
+# 既能重新扫描目录（P1 换文件名也能发现），又保留 loader 内部的 mtime 实时刷新。
+_P1_LOADER: dict[str, object] = {"loader": None, "ts": 0.0}
+
+
 def _p1_event_latest_date() -> str | None:
     """P1 事件信号真实数据截止日（内容 latest_date，与决策同源）。"""
     try:
+        import time as _t
+
         from modules.p1_signal import P1SignalLoader
-        return P1SignalLoader(ttl=TTL_TIERS["sentiment"]).latest_date("ev")
+
+        ttl = TTL_TIERS["sentiment"]
+        now = _t.time()
+        loader = _P1_LOADER.get("loader")
+        if loader is None or (now - float(_P1_LOADER.get("ts") or 0.0)) > ttl:
+            loader = P1SignalLoader(ttl=ttl)
+            _P1_LOADER["loader"] = loader
+            _P1_LOADER["ts"] = now
+        return loader.latest_date("ev")
     except Exception:  # noqa: BLE001
         return None  # ui_audit_exempt(T-239R2): except 内优雅降级哨兵-已审
 

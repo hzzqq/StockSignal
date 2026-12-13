@@ -1,29 +1,28 @@
 # 只读端点性能基线
 
-> 生成时间：2026-12-12 22:56 · 由 `python scripts/bench_read_endpoints.py` 进程内实测产出。
+> 生成时间：2026-12-13 13:43 · 由 `python scripts/bench_read_endpoints.py` 进程内实测产出。
 > 口径：每端点热身 1 次 + 正式 5 次取 P50/P95；`app.test_client()` 进程内调用，
 > 不含网络与网关开销；失败端点不编造耗时，单列在「不可测端点」。
 
 | 端点 | 状态 | P50 (ms) | P95 (ms) | 最大 (ms) | 标记 |
 |---|---|---|---|---|---|
-| `/api/v2/read/diagnostics` | 200 | 2816.8 | 3301.4 | 3301.4 | 偏慢 |
-| `/api/v2/read/p1-signals` | 200 | 1.6 | 862.0 | 862.0 | 偏慢 |
-| `/api/v2/read/breadth-history` | 200 | 36.2 | 37.4 | 37.4 |  |
-| `/api/v2/read/daily-snapshot` | 200 | 1.0 | 1.8 | 1.8 |  |
-| `/api/v2/read/decision-loop-health` | 200 | 0.9 | 1.6 | 1.6 |  |
+| `/api/v2/read/diagnostics` | 200 | 55.4 | 67.4 | 67.4 |  |
+| `/api/v2/read/breadth-history` | 200 | 33.9 | 41.9 | 41.9 |  |
+| `/api/v2/read/p1-signals` | 200 | 1.7 | 2.0 | 2.0 |  |
+| `/api/v2/read/decision-loop-health` | 200 | 0.8 | 1.2 | 1.2 |  |
+| `/api/v2/read/daily-snapshot` | 200 | 0.9 | 1.1 | 1.1 |  |
 | `/api/v2/read/backtest-runs` | 200 | 0.9 | 1.0 | 1.0 |  |
 | `/api/v2/read/data-refresh-state` | 200 | 0.8 | 0.8 | 0.8 |  |
 
-- 实测成功 7 个端点；偏慢（P95 ≥ 200 ms）2 个。
+- 实测成功 7 个端点；偏慢（P95 ≥ 200 ms）0 个。
 - 不可测端点（鉴权/5xx/异常）：无
 
-## 已知慢端点（实测记录，未在本轮修复）
+## 首轮冷启动与稳态
 
-- `/api/v2/read/diagnostics` 稳定在秒级：它每次都会经 `get_fetcher()` 取依赖健康，
-  实例预热（登录/数据源握手）本身有固定成本。属真实开销，不是测量噪声；
-  后续若要优化，方向是让体检复用常驻 fetcher 而不是每次新建。
-- `/api/v2/read/p1-signals` 的 P50 与 P95 差距大（毫秒 vs 数百毫秒），是首次读盘的冷启动，
-  不是每次都慢；`--check` 用「倍数 + 绝对增量」双阈值正是为了避免这类抖动误报。
+- 表内是**稳态**值：每个端点先热身 1 次再计时，冷启动已剔除。
+  首次请求本身仍有一次性的解析开销（P1 信号 11MB、fetcher 预热），属进程启动成本，不是每次都慢。
+- 若某端点稳态仍明显偏慢，先排查是否又退回「每次新建 loader」——
+  这类缺陷会让实例级 TTL 缓存彻底失效（T-1294 修过 `/diagnostics` 的这一处：1.8s → 约 60ms）。
 
 ## 回归判定（`--check`）
 
@@ -38,7 +37,7 @@ P95 超过基线 **2.0 倍**、且绝对增量 > **200 ms** 判为退化。
 
 <!-- perf-json
 {
-  "generated_at": "2026-12-12 22:56",
+  "generated_at": "2026-12-13 13:43",
   "rounds": 5,
   "degrade_factor": 2.0,
   "abs_slack_ms": 200.0,
@@ -48,21 +47,21 @@ P95 超过基线 **2.0 倍**、且绝对增量 > **200 ms** 判为退化。
       "path": "/api/v2/read/diagnostics",
       "status": 200,
       "ok": true,
-      "p50_ms": 2816.8,
-      "p95_ms": 3301.4,
-      "max_ms": 3301.4,
-      "rounds": 6,
-      "slow": true,
+      "p50_ms": 55.4,
+      "p95_ms": 67.4,
+      "max_ms": 67.4,
+      "rounds": 5,
+      "slow": false,
       "error": null
     },
     {
       "path": "/api/v2/read/decision-loop-health",
       "status": 200,
       "ok": true,
-      "p50_ms": 0.9,
-      "p95_ms": 1.6,
-      "max_ms": 1.6,
-      "rounds": 6,
+      "p50_ms": 0.8,
+      "p95_ms": 1.2,
+      "max_ms": 1.2,
+      "rounds": 5,
       "slow": false,
       "error": null
     },
@@ -70,10 +69,10 @@ P95 超过基线 **2.0 倍**、且绝对增量 > **200 ms** 判为退化。
       "path": "/api/v2/read/daily-snapshot",
       "status": 200,
       "ok": true,
-      "p50_ms": 1.0,
-      "p95_ms": 1.8,
-      "max_ms": 1.8,
-      "rounds": 6,
+      "p50_ms": 0.9,
+      "p95_ms": 1.1,
+      "max_ms": 1.1,
+      "rounds": 5,
       "slow": false,
       "error": null
     },
@@ -81,11 +80,11 @@ P95 超过基线 **2.0 倍**、且绝对增量 > **200 ms** 判为退化。
       "path": "/api/v2/read/p1-signals",
       "status": 200,
       "ok": true,
-      "p50_ms": 1.6,
-      "p95_ms": 862.0,
-      "max_ms": 862.0,
-      "rounds": 6,
-      "slow": true,
+      "p50_ms": 1.7,
+      "p95_ms": 2.0,
+      "max_ms": 2.0,
+      "rounds": 5,
+      "slow": false,
       "error": null
     },
     {
@@ -95,7 +94,7 @@ P95 超过基线 **2.0 倍**、且绝对增量 > **200 ms** 判为退化。
       "p50_ms": 0.9,
       "p95_ms": 1.0,
       "max_ms": 1.0,
-      "rounds": 6,
+      "rounds": 5,
       "slow": false,
       "error": null
     },
@@ -106,7 +105,7 @@ P95 超过基线 **2.0 倍**、且绝对增量 > **200 ms** 判为退化。
       "p50_ms": 0.8,
       "p95_ms": 0.8,
       "max_ms": 0.8,
-      "rounds": 6,
+      "rounds": 5,
       "slow": false,
       "error": null
     },
@@ -114,10 +113,10 @@ P95 超过基线 **2.0 倍**、且绝对增量 > **200 ms** 判为退化。
       "path": "/api/v2/read/breadth-history",
       "status": 200,
       "ok": true,
-      "p50_ms": 36.2,
-      "p95_ms": 37.4,
-      "max_ms": 37.4,
-      "rounds": 6,
+      "p50_ms": 33.9,
+      "p95_ms": 41.9,
+      "max_ms": 41.9,
+      "rounds": 5,
       "slow": false,
       "error": null
     }
