@@ -67,17 +67,27 @@ def test_core_endpoint_list_matches_script():
 
 
 def _declared_read_routes() -> set[str]:
-    """从 read_routes.py 源码静态提取已注册的只读 GET 路径（补回蓝图前缀）。
+    """静态提取 `/api/v2/read/*` 的 GET 端点（按各蓝图 url_prefix 拼接）。
 
     刻意**不 create_app**：启动 Flask 应用在本仓要拉起调度线程与大量模块初始化，
-    实测能让这一个守卫卡住数分钟。这里只需要「端点是否存在」这个静态事实。
+    实测能让这个守卫卡住数分钟。这里只需要「端点是否存在」这个静态事实。
 
-    注：装饰器里写的是蓝图内相对路径（`@bp.get("/daily-snapshot")`），
-    完整路径由注册时加的 `/api/v2/read` 前缀拼成。
+    注意：只读端点不止 `read_routes.py` 一个文件——`export_routes.py`
+    （prefix=/api/v2/read）与 `earnings_routes.py`（prefix=/api/v2，路径含 /read/）
+    也挂在同一命名空间下，所以必须逐文件解析自己的前缀再拼接。
     """
-    src = (ROOT / "backend" / "api" / "read_routes.py").read_text(encoding="utf-8")
-    rel = re.findall(r'@bp\.get\(\s*"([^"]+)"', src)
-    return {"/api/v2/read" + p for p in rel}
+    out: set[str] = set()
+    api_dir = ROOT / "backend" / "api"
+    for f in sorted(api_dir.glob("*.py")):
+        src = f.read_text(encoding="utf-8")
+        m = re.search(r'Blueprint\([^)]*url_prefix\s*=\s*"([^"]+)"', src)
+        if not m:
+            continue
+        prefix = m.group(1)
+        rels = re.findall(r'@bp\.get\(\s*"([^"]+)"', src)
+        rels += re.findall(r'@bp\.route\(\s*"([^"]+)"[^)]*methods\s*=\s*\[[^\]]*"GET"', src)
+        out |= {prefix + rel for rel in rels}
+    return {p for p in out if p.startswith("/api/v2/read")}
 
 
 def test_baseline_paths_exist_in_source():
@@ -87,3 +97,27 @@ def test_baseline_paths_exist_in_source():
     assert len(declared) > 20, f"正则没抓到端点（{len(declared)} 条），守卫本身可能失效"
     missing = sorted(recorded - declared)
     assert not missing, f"基线记录了不存在的端点：{missing}"
+
+
+AUDIT = ROOT / "docs" / "backend" / "READ-ENDPOINTS-AUDIT.md"
+
+
+def test_audit_is_separate_doc_and_not_used_for_regression():
+    """`--all` 全量体检必须单独落盘：混进基线会让联网端点的耗时污染 --check 阈值。"""
+    assert _payload()["endpoints"], "核心基线不能为空"
+    if not AUDIT.is_file():
+        return  # 还没跑过全量体检，不算错
+    text = AUDIT.read_text(encoding="utf-8")
+    m = re.search(r"<!-- perf-json\n(.*?)\n-->", text, re.S)
+    assert m, "全量体检文档缺少 perf-json 块"
+    data = json.loads(m.group(1))
+    paths = {r["path"] for r in data["endpoints"]}
+    assert paths, "全量体检没有任何端点记录"
+    # 必须真实存在，不允许写死已下线的端点
+    missing = sorted(paths - _declared_read_routes())
+    assert not missing, f"体检报告记录了不存在的端点：{missing}"
+    # 必须真的比核心基线更全，否则说明 --all 退化成核心清单
+    core_paths = {r["path"] for r in _payload()["endpoints"]}
+    assert paths - core_paths, "全量体检与核心基线端点集合相同，--all 疑似失效"
+    # 明确写明不参与回归判定
+    assert "不参与" in text, "全量体检文档必须声明不进 --check"

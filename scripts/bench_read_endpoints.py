@@ -34,6 +34,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 OUT_MD = ROOT / "docs" / "backend" / "READ-PERF-BASELINE.md"
+# 全量体检报告（--all）单独落盘：含联网类端点与首轮冷启动，**不进** --check 的回归判定，
+# 否则会把「本身就要联网」的端点当成性能退化，把基线阈值撑到没有意义。
+AUDIT_MD = ROOT / "docs" / "backend" / "READ-ENDPOINTS-AUDIT.md"
 
 # 核心端点：只读本地数据、不需要联网，能在任何机器上稳定复现。
 # 刻意不含 market-sentiment：它的指标缓存过期时会同步联网抓取（实测单轮 56s），
@@ -163,15 +166,24 @@ def _collect(paths: list[str], rounds: int) -> dict:
     }
 
 
-def _render(m: dict) -> str:
+def _render(m: dict, *, audit: bool = False) -> str:
     rows = sorted(m["endpoints"], key=lambda r: (r["p95_ms"] is None, -(r["p95_ms"] or 0)))
     slow = [r for r in rows if r["slow"]]
+    title = "只读端点全量体检" if audit else "只读端点性能基线"
+    intro = (
+        "全量可自动探测端点（含依赖上游抓取的个股/研报类）。"
+        "本报告只用于找慢点，**不参与** `--check` 的回归判定——"
+        "联网端点的耗时取决于外部源，不能当代码退化。"
+        if audit else
+        "不含网络与网关开销；失败端点不编造耗时，单列在「不可测端点」。"
+    )
     lines = [
-        "# 只读端点性能基线",
+        f"# {title}",
         "",
-        f"> 生成时间：{m['generated_at']} · 由 `python scripts/bench_read_endpoints.py` 进程内实测产出。",
+        f"> 生成时间：{m['generated_at']} · 由 `python scripts/bench_read_endpoints.py"
+        f"{' --all' if audit else ''}` 进程内实测产出。",
         f"> 口径：每端点热身 1 次 + 正式 {m['rounds']} 次取 P50/P95；`app.test_client()` 进程内调用，",
-        "> 不含网络与网关开销；失败端点不编造耗时，单列在「不可测端点」。",
+        f"> {intro}",
         "",
         "| 端点 | 状态 | P50 (ms) | P95 (ms) | 最大 (ms) | 标记 |",
         "|---|---|---|---|---|---|",
@@ -195,15 +207,33 @@ def _render(m: dict) -> str:
         "- 若某端点稳态仍明显偏慢，先排查是否又退回「每次新建 loader」——",
         "  这类缺陷会让实例级 TTL 缓存彻底失效（T-1294 修过 `/diagnostics` 的这一处：1.8s → 约 60ms）。",
         "",
-        "## 回归判定（`--check`）",
-        "",
-        f"P95 超过基线 **{m['degrade_factor']} 倍**、且绝对增量 > **{m['abs_slack_ms']:.0f} ms** 判为退化。",
-        "两个条件同时满足才算退化：纯毫秒级端点（如 2ms→4ms）不会因为倍数翻倍就误报。",
-        "",
+    ]
+    if audit:
+        lines += [
+            "## 怎么读这份报告",
+            "",
+            "- **60 秒以上**：重计算（如每日选股回测本身有 180 秒硬边界）或联网抓全市场快照，",
+            "  先确认是否本该命中缓存，再谈优化；不要直接当代码退化。",
+            "- **1~10 秒**：多数是多路取数或重算，对照核心基线（全部 ≤70ms）判断是否重复读了同一份数据。",
+            "- **100 毫秒~1 秒**：可接受，但要观察是否随数据量线性增长。",
+            "- **100 毫秒以内**：正常，不需要动。",
+            "",
+            "本报告**不参与**回归判定；防倒退请看 `READ-PERF-BASELINE.md` 的 `--check`。",
+            "",
+        ]
+    else:
+        lines += [
+            "## 回归判定（`--check`）",
+            "",
+            f"P95 超过基线 **{m['degrade_factor']} 倍**、且绝对增量 > **{m['abs_slack_ms']:.0f} ms** 判为退化。",
+            "两个条件同时满足才算退化：纯毫秒级端点（如 2ms→4ms）不会因为倍数翻倍就误报。",
+            "",
+        ]
+    lines += [
         "## 守卫边界",
         "",
         "- 基线反映的是「同一台机器、同一份数据」的相对变化，不是跨机器绝对值对比；",
-        "- 不覆盖写端点、需参端点（缺参会 400，测不出真实耗时）与依赖外网的个股类端点；",
+        "- 不覆盖写端点、需参端点（缺参会 400，测不出真实耗时）；",
         "- 重新生成后需同步 `doc` 内数字与守卫清单（`tests/test_read_perf_baseline.py`）。",
         "",
         "<!-- perf-json",
@@ -258,6 +288,9 @@ def main() -> int:
     ap.add_argument("--all", action="store_true", help="测全部可自动探测端点（含依赖外网的，慢）")
     ap.add_argument("--check", action="store_true", help="只比对不写文件，退化即 exit 1")
     args = ap.parse_args()
+    if args.all and args.check:
+        print("[perf] --all 与 --check 不能同用：全量含联网端点，不能作为回归判定依据")
+        return 2
 
     client, token = _client_and_token()
     paths = _auto_paths(client, token) if args.all else list(CORE_ENDPOINTS)
@@ -265,10 +298,11 @@ def main() -> int:
     if args.check:
         return _check(fresh)
 
-    OUT_MD.parent.mkdir(parents=True, exist_ok=True)
-    OUT_MD.write_text(_render(fresh), encoding="utf-8")
+    target = AUDIT_MD if args.all else OUT_MD
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(_render(fresh, audit=args.all), encoding="utf-8")
     slow = [r["path"] for r in fresh["endpoints"] if r["slow"]]
-    print(f"[perf] 已写 {OUT_MD.relative_to(ROOT)}")
+    print(f"[perf] 已写 {target.relative_to(ROOT)}")
     print(f"  实测 {fresh['measured']} 个端点，偏慢 {len(slow)} 个：{', '.join(slow) or '无'}")
     print(f"  不可测：{', '.join(fresh['failed']) or '无'}")
     return 0
