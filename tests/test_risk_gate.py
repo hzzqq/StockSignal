@@ -70,7 +70,10 @@ def test_apply_risk_gate_empty_scanmap_degrades():
 
 
 def test_scan_and_gate_restores_code_and_reasons(monkeypatch):
-    def fake_scan(items):
+    seen = {}
+
+    def fake_scan(items, **kw):
+        seen.update(kw)
         out = []
         for code, name in items:
             out.append(_fake_scan(code, high=(code == "600001")))
@@ -78,11 +81,15 @@ def test_scan_and_gate_restores_code_and_reasons(monkeypatch):
 
     monkeypatch.setattr(rg, "_scan_many", fake_scan)
     cands = [{"code": "sh600001", "name": "A"}, {"code": "600002", "name": "B"}]
-    gated, summary = rg.scan_and_gate(cands, top_k=2)
+    gated, summary = rg.scan_and_gate(cands, top_k=2, scan_timeout=3.0, scan_workers=4)
     # sh600001 -> 600001 high -> 踢出，但 code 还原为原始形态
     assert {k["code"] for k in summary["kicked"]} == {"sh600001"}
     assert len(gated) == 1
     assert gated[0]["code"] == "600002"
+    # T-1301：时间预算/并发度必须透传给批量扫描
+    assert seen == {"max_workers": 4, "timeout": 3.0}
+    # 真正扫完的只数（占位超时的不算）
+    assert summary["scanned_real"] == 2
 
 
 def test_pages_hook_risk_gate():

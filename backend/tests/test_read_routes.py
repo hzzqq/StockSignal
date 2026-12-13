@@ -2150,7 +2150,14 @@ def test_strong_endpoint(client, token, monkeypatch):
         "量比": [1.2, 0.9, 1.5, 2.1],
     })
     monkeypatch.setattr(sr_mod, "load_spot_with_source", lambda: (df, "东财实时快照（直连）"))
-    monkeypatch.setattr(rg_mod, "scan_and_gate", lambda cand, top_k: ([], {"kicked": []}))
+
+    seen_gate = {}
+
+    def _fake_gate(cand, top_k, **kw):
+        seen_gate.update(kw)
+        return [], {"kicked": [], "gate_size": len(cand), "scanned_real": len(cand)}
+
+    monkeypatch.setattr(rg_mod, "scan_and_gate", _fake_gate)
 
     # 1) 充分取数 → ok + 评分降序 + items 全量
     resp = client.get("/api/v2/read/strong", headers={"Authorization": f"Bearer {token}"})
@@ -2160,6 +2167,9 @@ def test_strong_endpoint(client, token, monkeypatch):
     d = body["data"]
     assert d["src_label"] == "东财实时快照（直连）"
     assert len(d["items"]) == 4
+    # T-1301：闸门必须带时间预算（旧行为是硬等 12s 边界后丢弃大部分结果）
+    assert 0 < float(seen_gate.get("scan_timeout") or 0) < 12, seen_gate
+    assert int(seen_gate.get("scan_workers") or 0) >= 1, seen_gate
     # score 降序：寒武纪(688256, chg 5.6) 评分最高，排第一
     assert d["items"][0]["code"] == "688256"
     top = d["items"][0]
@@ -2184,6 +2194,34 @@ def test_strong_endpoint(client, token, monkeypatch):
     assert resp3.status_code == 200
     d3 = resp3.get_json()["data"]
     assert d3["unavailable"] == ["strong_compute_failed"]
+
+
+def test_strong_endpoint_gate_partial_is_disclosed(client, token, monkeypatch):
+    """T-1301：六维排雷没扫完时必须如实标``risk_gate_partial``，不假装全覆盖。"""
+    import pandas as pd
+    from modules import risk_gate as rg_mod
+    from modules import spot_rank as sr_mod
+
+    df = pd.DataFrame({
+        "代码": ["600519", "000001"],
+        "名称": ["贵州茅台", "平安银行"],
+        "最新价": [1685.0, 11.5],
+        "涨跌幅": [3.5, -1.2],
+        "成交额": [5e9, 3e9],
+        "换手率": [1.5, 2.5],
+        "量比": [1.2, 0.9],
+    })
+    monkeypatch.setattr(sr_mod, "load_spot_with_source", lambda: (df, "东财实时快照（直连）"))
+    # 200 只只扫完 1 只 → 部分覆盖
+    monkeypatch.setattr(rg_mod, "scan_and_gate",
+                        lambda cand, top_k, **kw: ([], {"kicked": [],
+                                                        "gate_size": len(cand),
+                                                        "scanned_real": 1}))
+    resp = client.get("/api/v2/read/strong", headers={"Authorization": f"Bearer {token}"})
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    d = resp.get_json()["data"]
+    assert d["unavailable"] == ["risk_gate_partial"]
+    assert len(d["items"]) == 2, "部分覆盖不得影响榜单主体输出"
 
 
 def test_sector_rotation_endpoint(client, token, monkeypatch):

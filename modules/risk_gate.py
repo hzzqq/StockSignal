@@ -83,7 +83,9 @@ def apply_risk_gate(rows: list, scan_map: dict, top_k: int, gate_n: int) -> tupl
 
 
 def scan_and_gate(candidates: list, top_k: int, gate_n: int | None = None,
-                  code_key: str = "code", name_key: str = "name") -> tuple:
+                  code_key: str = "code", name_key: str = "name",
+                  scan_timeout: float | None = None,
+                  scan_workers: int | None = None) -> tuple:
     """页面便捷封装：对候选列表做一次六维排雷，返回 ``(gated, summary)``。
 
     - ``candidates``: ``[{code, name, ...score...}, ...]``；code 可为
@@ -91,6 +93,10 @@ def scan_and_gate(candidates: list, top_k: int, gate_n: int | None = None,
     - 内部规整为 6 位代码后调用 ``stock_risk.scan_many``（仅扫闸门段，控成本）
     - 还原原始 code 到返回结果（keep/tail 行 + kicked 项），页面无感
     - 扫描异常 -> ``scan_map`` 空 -> 全部 ``not_scanned`` 如实降级（不阻塞）
+    - ``scan_timeout``：整批取数硬边界（秒）。默认 None = 全局 CALL_TIMEOUT_CAP。
+      T-1301：``/strong`` 传小预算，避免 200 只候选把整批拖过边界后**全部丢弃**
+      （实测 12.2s 却只扫完 4 只）；未扫完的按 ``not_scanned`` 如实降级，
+      已扫完的结果会被 stock_risk 的逐股缓存留下，下次请求继续推进。
 
     返回结构与 ``apply_risk_gate`` 一致；gated 元素 code 还原为原始形态。
     """
@@ -106,13 +112,17 @@ def scan_and_gate(candidates: list, top_k: int, gate_n: int | None = None,
 
     head_items = [(r[code_key], r.get(name_key) or r[code_key]) for r in rows[:gate_n]]
     try:
-        results = _scan_many(head_items)
+        results = _scan_many(head_items, max_workers=scan_workers or 4,
+                             timeout=scan_timeout)
     except Exception as e:  # noqa: BLE001
         logger.warning("[risk_gate] 六维排雷扫描失败，如实降级: %s", e)
         results = []
     scan_map = {to_6digit(r.get("code")): r for r in results}
 
     gated, summary = apply_risk_gate(rows, scan_map, top_k, gate_n)
+    # T-1301：真正扫完的只数（排除「整批到点被砍、这只没扫」的占位结果）。
+    # ``scanned`` 只表示「有多少条结果占位」，包含超时占位，不能用来判断覆盖率。
+    summary["scanned_real"] = sum(1 for r in results if not r.get("timed_out"))
 
     # 还原原始 code（keep/tail 行 + kicked 项），页面无感
     for r in gated:

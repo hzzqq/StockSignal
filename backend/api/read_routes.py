@@ -6379,6 +6379,12 @@ def policy_sector_map():
         }), message="sector-map")
 
 
+# 强势榜二道闸的单次时间预算（秒）。六维排雷逐股要抓 5 份数据（约 1.5s/只），
+# 200 只候选 × 4~6 并发远超 fetch_many 的 12s 整批边界，旧行为是「等满 12.2s 再把
+# 除前几只外的结果全部丢弃」。改为小预算 + 逐股缓存累积，见 strong()。
+_STRONG_GATE_BUDGET_S = 3.0
+
+
 @bp.get("/strong")
 @jwt_required
 def strong():
@@ -6420,6 +6426,7 @@ def strong():
         # 二道闸：六维排雷（仅评分 Top 200 候选，控制扫描成本；失败降级放行）
         kicked_codes: set = set()
         kicked_names: list = []
+        gate_partial = False
         try:
             from modules.risk_gate import scan_and_gate
             cand = scored.sort_values("_score", ascending=False).head(200)
@@ -6429,13 +6436,23 @@ def strong():
                 if code_c
             ]
             if cand_list:
-                _gated, summary = scan_and_gate(cand_list, top_k=len(cand_list))
+                # T-1301：六维排雷每只候选要抓 5 份逐股数据（实测约 1.5s/只），
+                # 200 只远超 fetch_many 的 12s 整批边界 → 旧行为是「等 12.2s，
+                # 然后除前几只外结果全被丢弃」。改为小预算：按评分降序先扫可见段，
+                # 扫完的结果会进 stock_risk 逐股缓存，下次请求接着推进；
+                # 没扫到的按 not_scanned 如实降级，并在 unavailable 里明示「只扫了一部分」。
+                _gated, summary = scan_and_gate(
+                    cand_list, top_k=len(cand_list),
+                    scan_timeout=_STRONG_GATE_BUDGET_S, scan_workers=4)
                 for k in (summary.get("kicked") or []):
                     kicked_codes.add(str(k.get("code")))
                     kicked_names.append(_safe_str(k.get("name")))
+                gate_partial = (int(summary.get("scanned_real") or 0)
+                                < int(summary.get("gate_size") or 0))
         except Exception:  # noqa: BLE001 - 二道闸失败：降级放行，不阻断榜单
             kicked_codes = set()
             kicked_names = []
+            gate_partial = False
 
         items = []
         rank = 0
@@ -6464,7 +6481,7 @@ def strong():
             "items": items,
             "src_label": _safe_str(src_label) if src_label else "不可用",
             "kicked": kicked_names,
-            "unavailable": [],
+            "unavailable": (["risk_gate_partial"] if gate_partial else []),
             "date": None,
         }
         return ok(data=_sanitize(data), message="strong")

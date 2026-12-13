@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import logging
 import math
+import time
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -484,6 +485,52 @@ def _cache_put(key: str, data):
     return data
 
 
+# 逐股取数的熔断状态：kind -> {"fails": 连续失败数, "cool_until": 冷却截止时间戳}
+# 场景实证（T-1301）：东财风控期间 200 只候选 × 4 类逐股取数几乎全返回 None，
+# 而失败结果按诚实红线**不缓存**，于是每次刷新都要重打约 800 次上游（实测 12.1s），
+# 越打越限流。这里借鉴同仓 spot_rank 腾讯应急层的 cool_until 做法：连续失败达阈值
+# 就冷却一段时间，期间直接返回 None（→ 风险等级 unknown，仍如实不谎报安全），
+# 冷却结束自动重试，源恢复后由 _per_stock_cached 正常接回。
+_FAIL_STATE: dict = {}
+_FAIL_THRESHOLD = 8          # 连续失败 8 次判定该源当前不可用
+_FAIL_COOLDOWN = 120.0       # 冷却 120s，之后放行重试
+
+
+def _per_stock_cached(kind: str, code: str, fn):
+    """个股维度取数缓存 + 熔断（T-1301）。
+
+    缓存：成功结果复用 ``_CACHE_TTL``（1 小时），失败（None）**不缓存**——否则一次
+    网络抖动会把「未知」锁死一小时。
+
+    为什么需要：``scan_stock`` 对每只股票要抓 4 份**日频**数据（资产负债表商誉 /
+    质押明细 / 解禁队列 / 近一年公告标题）。``/strong`` 的二道闸对 Top 200 候选
+    排雷＝约 800 次上游请求，实测 12.2s，且每次刷新都重来——既是页面慢的主因，
+    也是东财限流的推手。
+
+    熔断：某类取数连续失败 ``_FAIL_THRESHOLD`` 次后冷却 ``_FAIL_COOLDOWN`` 秒，
+    期间直接返回 None（上层判 unknown，绝不降级成「低风险」）。
+    """
+    state = _FAIL_STATE.setdefault(kind, {"fails": 0, "cool_until": 0.0})
+    if time.time() < state["cool_until"]:
+        return None
+    key = f"{kind}:{code}"
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    val = fn(code)
+    if val is None:
+        state["fails"] += 1
+        if state["fails"] >= _FAIL_THRESHOLD:
+            state["cool_until"] = time.time() + _FAIL_COOLDOWN
+            state["fails"] = 0
+            logger.warning(
+                "[stock_risk] %s 取数连续失败 %d 次，冷却 %.0fs（期间按 unknown 降级，不硬打上游）",
+                kind, _FAIL_THRESHOLD, _FAIL_COOLDOWN)
+        return None
+    state["fails"] = 0
+    return _cache_put(key, val)
+
+
 def _sina_symbol(code: str) -> str:
     """6 位代码 → 新浪所需的市场前缀（``sh``/``sz``/``bj``）。"""
     c = str(code).strip().zfill(6)
@@ -715,19 +762,22 @@ def scan_stock(code: str, name: str | None = None, st_set=None) -> dict:
     comps["st"] = st_risk(name, is_st)
 
     try:
-        comps["goodwill"] = goodwill_risk(fetch_balance_sheet(c))
+        comps["goodwill"] = goodwill_risk(
+            _per_stock_cached("balance", c, fetch_balance_sheet))
     except Exception as e:  # noqa: BLE001
         comps["goodwill"] = _comp(RISK_UNKNOWN, None, f"商誉扫描异常: {e}")
         errors.append(f"goodwill: {e}")
 
     try:
-        comps["pledge"] = pledge_risk(fetch_pledge(c))
+        comps["pledge"] = pledge_risk(
+            _per_stock_cached("pledge", c, fetch_pledge))
     except Exception as e:  # noqa: BLE001
         comps["pledge"] = _comp(RISK_UNKNOWN, None, f"质押扫描异常: {e}")
         errors.append(f"pledge: {e}")
 
     try:
-        comps["unlock"] = unlock_risk(fetch_unlock_queue(c))
+        comps["unlock"] = unlock_risk(
+            _per_stock_cached("unlock", c, fetch_unlock_queue))
     except Exception as e:  # noqa: BLE001
         comps["unlock"] = _comp(RISK_UNKNOWN, None, f"解禁扫描异常: {e}")
         errors.append(f"unlock: {e}")
@@ -739,7 +789,8 @@ def scan_stock(code: str, name: str | None = None, st_set=None) -> dict:
         errors.append(f"reduction: {e}")
 
     try:
-        comps["litigation"] = litigation_risk(fetch_announcement_titles(c))
+        comps["litigation"] = litigation_risk(
+            _per_stock_cached("announce", c, fetch_announcement_titles))
     except Exception as e:  # noqa: BLE001
         comps["litigation"] = _comp(RISK_UNKNOWN, None, f"诉讼扫描异常: {e}")
         errors.append(f"litigation: {e}")
@@ -759,10 +810,13 @@ def scan_stock(code: str, name: str | None = None, st_set=None) -> dict:
     }
 
 
-def scan_many(codes_with_names, max_workers: int = 4, progress=None) -> list:
+def scan_many(codes_with_names, max_workers: int = 4, progress=None, timeout: float | None = None) -> list:
     """批量扫描。``codes_with_names`` 可为 ``[(code, name), ...]`` 或 ``{code: name}``。
 
     ``progress`` 可选回调 ``progress(done, total)``，便于页面显示进度。
+    ``timeout`` 整批硬边界（秒）；None 用全局 ``CALL_TIMEOUT_CAP``（12s）。
+    T-1301：``/strong`` 的二道闸改为传小预算（见 risk_gate.scan_and_gate），
+    避免 200 只候选每只 ~1.5s 的取数把整批拖过 12s 边界、导致「全批丢弃」。
     """
     import concurrent.futures  # noqa: F401
 
@@ -778,17 +832,19 @@ def scan_many(codes_with_names, max_workers: int = 4, progress=None) -> list:
     from modules.fetch_parallel import fetch_many
     _tasks = [(idx, lambda c=code, n=name: scan_stock(c, n, st_set))
               for idx, (code, name) in enumerate(items)]
-    _raw = fetch_many(_tasks, max_workers=max_workers)
+    _raw = fetch_many(_tasks, max_workers=max_workers, timeout=timeout)
     for idx, (code, name) in enumerate(items):  # noqa: B007
         result = _raw.get(idx)
         done += 1
         if result is not None:
             out.append(result)
         else:
-            # 等价旧 except Exception 分支：重建 error dict 保持输出结构一致
+            # 等价旧 except Exception 分支：重建 error dict 保持输出结构一致。
+            # T-1301：额外标 timed_out=True，让上层能区分「真扫过但失败」与
+            # 「整批到点被砍、这只根本没扫」——后者必须如实算作未覆盖，不能算已扫描。
             out.append({"code": code, "name": code, "components": {},
                         "report": build_risk_report({}),
-                        "errors": ["fetch_many 超时或异常"]})
+                        "errors": ["fetch_many 超时或异常"], "timed_out": True})
         if callable(progress):
             try:
                 progress(done, total)

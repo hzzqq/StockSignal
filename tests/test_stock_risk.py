@@ -214,8 +214,9 @@ def fake_ak(monkeypatch):
         begin_date=None, end_date=None: pd.DataFrame()
     monkeypatch.setitem(sys.modules, "akshare", mod)
 
-    # 清市场级缓存，避免跨测试污染
+    # 清市场级缓存 + 熔断状态，避免跨测试污染
     sr._market_cache.clear()
+    sr._FAIL_STATE.clear()
     return mod
 
 
@@ -414,3 +415,74 @@ def test_scan_stock_empty_notices_is_low_not_unknown(fake_ak, monkeypatch):
     assert sr.notices_risk(None)["level"] == sr.RISK_UNKNOWN
     assert sr.notices_risk({"available": True, "total": 0, "by_type": {},
                             "rows": [], "note": ""})["level"] == sr.RISK_LOW
+
+
+# ─────────────── T-1301：逐股取数缓存 + 熔断（/strong 二道闸 12.2s）───────────────
+def test_scan_stock_per_stock_fetch_cached(monkeypatch):
+    """同一只股票第二次扫描不得再回源：4 类日频数据各命中 1 小时缓存。
+
+    实证：/strong 的 Top 200 二道闸每次刷新要重打约 800 次上游（12.2s），
+    而这些数据（财报/质押/解禁/公告）一天才变一次。
+    """
+    sr._market_cache.clear()
+    sr._FAIL_STATE.clear()
+    calls = {"balance": 0, "pledge": 0, "unlock": 0, "announce": 0}
+
+    def _mk(kind, ret):
+        def _fn(code):
+            calls[kind] += 1
+            return ret
+
+        return _fn
+
+    monkeypatch.setattr(sr, "fetch_balance_sheet",
+                        _mk("balance", {"goodwill": 1e8, "equity": 100e8, "report_date": "2026-06-30"}))
+    monkeypatch.setattr(sr, "fetch_pledge", _mk("pledge", []))
+    monkeypatch.setattr(sr, "fetch_unlock_queue", _mk("unlock", []))
+    monkeypatch.setattr(sr, "fetch_announcement_titles", _mk("announce", []))
+    monkeypatch.setattr(sr, "fetch_notices", lambda c: _notice([]))
+    monkeypatch.setattr(sr, "_hold_rows_for", lambda c: [])
+
+    sr.scan_stock("600519", "贵州茅台")
+    sr.scan_stock("600519", "贵州茅台")
+    assert calls == {"balance": 1, "pledge": 1, "unlock": 1, "announce": 1}, \
+        f"第二次扫描又回源了：{calls}"
+
+
+def test_per_stock_fetch_breaker_cools_down(monkeypatch):
+    """连续失败达阈值 → 熔断冷却，期间不再打上游（仍返回 None = unknown）。"""
+    sr._market_cache.clear()
+    sr._FAIL_STATE.clear()
+    calls = {"n": 0}
+
+    def _none(code):
+        calls["n"] += 1
+        return None
+
+    for _ in range(sr._FAIL_THRESHOLD):
+        sr._per_stock_cached("pledge", "600000", _none)
+    assert calls["n"] == sr._FAIL_THRESHOLD
+    st = sr._FAIL_STATE["pledge"]
+    assert st["cool_until"] > 0, "达到阈值必须进入冷却"
+
+    # 冷却期内：不再调用取数，直接 unknown
+    for _ in range(5):
+        assert sr._per_stock_cached("pledge", "600001", _none) is None
+    assert calls["n"] == sr._FAIL_THRESHOLD, "冷却期内仍在打上游"
+
+
+def test_per_stock_fetch_success_resets_breaker(monkeypatch):
+    """中间成功一次就清零连续失败计数（不把偶发失败累积成熔断）。"""
+    sr._market_cache.clear()
+    sr._FAIL_STATE.clear()
+    state = {"n": 0}
+
+    def _flaky(code):
+        state["n"] += 1
+        return None if state["n"] <= 3 else []
+
+    for _ in range(3):
+        sr._per_stock_cached("unlock", "600000", _flaky)
+    assert sr._FAIL_STATE["unlock"]["fails"] == 3
+    sr._per_stock_cached("unlock", "600000", _flaky)  # 成功
+    assert sr._FAIL_STATE["unlock"]["fails"] == 0
