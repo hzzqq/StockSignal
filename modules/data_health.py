@@ -185,32 +185,17 @@ def _sqlite_col_max_date(path: str, table: str, col: str = "date",
     return _mtime_date(path)
 
 
-# ── P1 loader 单例（T-1294）──
-# 缺陷实证：此前 _p1_event_latest_date 每次都 new P1SignalLoader()，而 loader 的 ttl 缓存
-# 是**实例级**的（self._cache / self._files）；新实例等于缓存从未生效，每次都要
-# discover_source_dirs + 扫描目录 + 解析 11MB 的 signal_ev*.json，实测单次 1.8s。
-# 而 /diagnostics 一次请求会调用两次 health_rows（freshness + refresh_plan），
-# 于是 2.8~3.2s 的端点耗时几乎全由它贡献。
-# 修法：进程内复用同一个 loader；到期（TTL_TIERS["sentiment"]=300s）重建一次，
-# 既能重新扫描目录（P1 换文件名也能发现），又保留 loader 内部的 mtime 实时刷新。
-_P1_LOADER: dict[str, object] = {"loader": None, "ts": 0.0}
-
-
+# ── P1 走共享 loader（T-1294 / T-1296）──
+# 缺陷实证：P1SignalLoader 的 ttl 缓存是**实例级**的（self._cache / self._files），
+# 每次 new 一个实例等于缓存从未生效，每次都要扫描目录 + 解析 11MB signal_*.json
+# （实测单次 1.8s）。T-1296 把单例收口到 ``p1_signal.get_shared_loader``，
+# 这里与 event_long_list 共用同一实例，不再各自维护一份。
 def _p1_event_latest_date() -> str | None:
     """P1 事件信号真实数据截止日（内容 latest_date，与决策同源）。"""
     try:
-        import time as _t
+        from modules.p1_signal import get_shared_loader
 
-        from modules.p1_signal import P1SignalLoader
-
-        ttl = TTL_TIERS["sentiment"]
-        now = _t.time()
-        loader = _P1_LOADER.get("loader")
-        if loader is None or (now - float(_P1_LOADER.get("ts") or 0.0)) > ttl:
-            loader = P1SignalLoader(ttl=ttl)
-            _P1_LOADER["loader"] = loader
-            _P1_LOADER["ts"] = now
-        return loader.latest_date("ev")
+        return get_shared_loader(TTL_TIERS["sentiment"]).latest_date("ev")
     except Exception:  # noqa: BLE001
         return None  # ui_audit_exempt(T-239R2): except 内优雅降级哨兵-已审
 

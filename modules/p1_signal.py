@@ -32,6 +32,10 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
+# T-1296：共享 loader 的默认 TTL 取自项目档位常量（禁止裸数字）。
+# 必须是模块级 import——tests/test_ttl_import_guard.py 会在导入后断言 hasattr(mod, "TTL_TIERS")。
+from modules.cache_utils import TTL_TIERS  # noqa: I001
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -307,3 +311,33 @@ class P1SignalLoader:
         inter = len(a & b)
         union = len(a | b)
         return (inter / union if union else 0.0), inter
+
+
+# ── 进程内共享 loader（T-1296）──
+# 背景：``P1SignalLoader`` 的 ttl 缓存是**实例级**的（self._cache / self._files）。
+# 调用方每次 ``P1SignalLoader()`` 都等于缓存从未生效——每次都要扫描目录 + 解析
+# 11MB 的 signal_*.json，实测单次 1.5~1.8s。同类入口已经出现两处：
+#   - backend/api/read_routes.py::event_long_list  → event_driven_long_list
+#   - modules/data_health.py::_p1_event_latest_date
+# 因此收口到本函数：进程内复用同一 loader；TTL 到期重建一次（既能重新扫描目录、
+# 发现 P1 换文件名，又保留 loader 内部按文件 mtime 的实时刷新语义）。
+_SHARED_LOADER: dict = {"loader": None, "ts": 0.0}
+
+
+def get_shared_loader(ttl: int | None = None) -> P1SignalLoader:
+    """返回进程内共享的 :class:`P1SignalLoader`（默认 5 分钟档）。
+
+    ⚠️ 新代码不要直接 ``P1SignalLoader()``：实例级缓存会导致每次调用都重新解析
+    大文件。需要「立即重读」时用 ``get_shared_loader().invalidate(model)``。
+
+    :param ttl: 缓存秒数；None → ``TTL_TIERS["sentiment"]``（300s）。
+        共享实例的 ttl 以**创建时**为准，调用方统一用默认值即可。
+    """
+    eff_ttl = TTL_TIERS["sentiment"] if ttl is None else ttl
+    now = time.time()
+    loader = _SHARED_LOADER.get("loader")
+    if loader is None or (now - float(_SHARED_LOADER.get("ts") or 0.0)) > eff_ttl:
+        loader = P1SignalLoader(ttl=eff_ttl)
+        _SHARED_LOADER["loader"] = loader
+        _SHARED_LOADER["ts"] = now
+    return loader  # type: ignore[return-value]

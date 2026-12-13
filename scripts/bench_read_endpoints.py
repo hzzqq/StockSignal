@@ -50,6 +50,10 @@ CORE_ENDPOINTS = [
     "/api/v2/read/backtest-runs",
     "/api/v2/read/data-refresh-state",
     "/api/v2/read/breadth-history",
+    # T-1296：事件驱动看多榜（只读本地 P1 信号文件）。此前每次请求都 new 一个
+    # P1SignalLoader，实例级缓存从未生效，实测 1.5s；收口到共享 loader 后 ~1ms。
+    # 纳入基线正是为了钉住「不许回退到每次重建加载器」。
+    "/api/v2/read/event-long-list",
 ]
 
 # 慢端点判定（用于文档标注，不影响 --check 的判定阈值）
@@ -205,7 +209,8 @@ def _render(m: dict, *, audit: bool = False) -> str:
         "- 表内是**稳态**值：每个端点先热身 1 次再计时，冷启动已剔除。",
         "  首次请求本身仍有一次性的解析开销（P1 信号 11MB、fetcher 预热），属进程启动成本，不是每次都慢。",
         "- 若某端点稳态仍明显偏慢，先排查是否又退回「每次新建 loader」——",
-        "  这类缺陷会让实例级 TTL 缓存彻底失效（T-1294 修过 `/diagnostics` 的这一处：1.8s → 约 60ms）。",
+        "  这类缺陷会让实例级 TTL 缓存彻底失效（T-1294 修过 `/diagnostics` 的这一处：1.8s → 约 60ms；",
+        "  T-1296 修过同一根因的 `/event-long-list`：1.5s → 约 1ms，现已纳入核心基线守着）。",
         "",
     ]
     if audit:

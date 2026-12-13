@@ -1,20 +1,17 @@
-"""P1 loader 单例复用守卫（T-1294）。
+"""data_health 侧 P1 截止日取值守卫（T-1294 / T-1296）。
 
-真实缺陷：`_p1_event_latest_date` 每次 `new P1SignalLoader()`，而 loader 的 ttl 缓存
-是**实例级**的 → 缓存从未生效，每次都要扫描目录 + 解析 11MB 的 `signal_ev*.json`。
-实测单次 1.8s，而 `/diagnostics` 一次请求会调用两次 `health_rows`，端点因此稳定在
-2.8~3.2s。修法是进程内复用同一个 loader（到期重建）。
+真实缺陷：`_p1_event_latest_date` 曾每次 `new P1SignalLoader()`，而 loader 的 ttl 缓存
+是**实例级**的 → 缓存从未生效，每次扫描目录 + 解析 11MB 信号文件（单次 1.8s）。
+T-1296 把单例收口到 `modules.p1_signal.get_shared_loader`，本文件只钉 data_health 侧：
+  1. 必须走共享 loader，并显式传 sentiment 档 TTL；
+  2. latest_date 原样透传（不加工、不兜底成今天）；
+  3. 取数异常 → None（不编造），且不影响 health_rows 其它源。
 
-本守卫钉住四条语义，防止以后又改回「每次新建」：
-  1. 连续两次取截止日只构造一次 loader；
-  2. TTL 到期后重建（不是永久单例，避免永远看不到 P1 换文件）；
-  3. latest_date 原样透传，不加工；
-  4. 构造/读取异常时返回 None（不编造日期），且异常不写坏缓存。
+共享 loader 自身的「复用 / 到期重建」语义由 tests/test_p1_shared_loader.py 守卫。
 """
 from __future__ import annotations
 
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -24,54 +21,41 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import modules.data_health as dh  # noqa: E402
+import modules.p1_signal as p1  # noqa: E402
+from modules.cache_utils import TTL_TIERS  # noqa: E402
 
 
 class _FakeLoader:
-    made = 0
-    raises = None
     value = "2026-12-11"
-
-    def __init__(self, source_dirs=None, ttl=None):
-        type(self).made += 1
-        self.ttl = ttl
-        if type(self).raises:
-            raise type(self).raises
+    raises = None
+    calls = 0
 
     def latest_date(self, model):
         assert model == "ev", f"取截止日应只用 ev 模型，实际 {model}"
+        type(self).calls += 1
         if type(self).raises:
             raise type(self).raises
         return type(self).value
 
 
 @pytest.fixture(autouse=True)
-def _reset(monkeypatch):
-    _FakeLoader.made = 0
-    _FakeLoader.raises = None
+def _patch_shared(monkeypatch):
     _FakeLoader.value = "2026-12-11"
-    monkeypatch.setattr(dh, "_P1_LOADER", {"loader": None, "ts": 0.0})
-    import modules.p1_signal as p1
+    _FakeLoader.raises = None
+    _FakeLoader.calls = 0
+    captured: dict = {}
 
-    monkeypatch.setattr(p1, "P1SignalLoader", _FakeLoader)
-    yield
-    monkeypatch.setattr(dh, "_P1_LOADER", {"loader": None, "ts": 0.0})
+    def _fake_shared(ttl=None):
+        captured["ttl"] = ttl
+        return _FakeLoader()
+
+    monkeypatch.setattr(p1, "get_shared_loader", _fake_shared)
+    return captured
 
 
-def test_reuses_single_loader_across_calls():
-    """连续两次取截止日只构造一次 loader —— 这正是修复前 1.8s×2 的来源。"""
+def test_uses_shared_loader_with_sentiment_ttl(_patch_shared):
     assert dh._p1_event_latest_date() == "2026-12-11"
-    assert dh._p1_event_latest_date() == "2026-12-11"
-    assert _FakeLoader.made == 1, f"期望复用单例，实际构造 {_FakeLoader.made} 次"
-
-
-def test_rebuilds_after_ttl(monkeypatch):
-    """TTL 到期必须重建：永久单例会让 P1 换文件名后再也发现不了。"""
-    dh._p1_event_latest_date()
-    assert _FakeLoader.made == 1
-    ttl = dh.TTL_TIERS["sentiment"]
-    dh._P1_LOADER["ts"] = time.time() - ttl - 1  # 人为把上次构造时间调旧
-    dh._p1_event_latest_date()
-    assert _FakeLoader.made == 2, "TTL 过期后应重建 loader"
+    assert _patch_shared["ttl"] == TTL_TIERS["sentiment"], "应显式传 sentiment 档 TTL"
 
 
 def test_passes_through_latest_date():
@@ -79,20 +63,18 @@ def test_passes_through_latest_date():
     assert dh._p1_event_latest_date() == "2026-01-02"
 
 
-def test_returns_none_on_failure_without_poisoning_cache():
-    """异常时返回 None（不编造日期），且下次仍会重新尝试而不是缓存坏结果。"""
+def test_returns_none_on_failure():
+    """异常时返回 None（不编造日期），下次仍会重试。"""
     _FakeLoader.raises = RuntimeError("信号目录不可读")
     assert dh._p1_event_latest_date() is None
     _FakeLoader.raises = None
     assert dh._p1_event_latest_date() == "2026-12-11"
 
 
-def test_health_rows_uses_singleton():
-    """端到端：health_rows 两次调用也只构造一次 loader（对 /ops 与 /diagnostics 同时生效）。
-
-    不 patch assess_all_sources：那会绕过 source_as_of，测不到真实调用链。
-    其它源读的是本机 data/，读不到也只是 None（模块自带容错）。
-    """
-    dh.health_rows()
-    dh.health_rows()
-    assert _FakeLoader.made == 1, f"health_rows 未复用单例，构造 {_FakeLoader.made} 次"
+def test_health_rows_survives_p1_failure():
+    """P1 取数失败只让该源变 unknown，不影响其它源的判定与返回结构。"""
+    _FakeLoader.raises = RuntimeError("boom")
+    rows = dh.health_rows()
+    assert isinstance(rows, list) and rows, "health_rows 不应因单源失败返回空"
+    p1_row = next(r for r in rows if r["key"] == "p1_event")
+    assert p1_row["as_of"] is None and p1_row["status"] == "unknown"

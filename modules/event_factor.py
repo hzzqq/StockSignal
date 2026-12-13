@@ -304,8 +304,10 @@ def event_driven_long_list(top_n: int = 20, model: str = "ev",
     """
     if loader is None:
         try:
-            from modules.p1_signal import P1SignalLoader
-            loader = P1SignalLoader(ttl=TTL_TIERS["sentiment"])
+            from modules.p1_signal import get_shared_loader
+            # T-1296：必须走共享 loader。直接 P1SignalLoader() 会新建实例、
+            # 丢掉实例级缓存，每次请求都重新扫描目录并解析 11MB 信号文件（实测 1.5s）。
+            loader = get_shared_loader(TTL_TIERS["sentiment"])
         except Exception as e:  # pragma: no cover - 模块级依赖异常
             logger.warning(f"[event_factor] 事件驱动看多榜加载器不可用: {e}")
             return []
