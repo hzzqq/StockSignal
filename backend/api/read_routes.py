@@ -3679,6 +3679,59 @@ def _w4c_intraday(code):
         return None, None, None
 
 
+def _w4c_deep_quote(spot, kline):
+    """当日行情 + 52 周技术位（T-1305 老板「指标太少」；全部真实可算）。
+
+    - change_pct / high / low / amount：优先新浪五档快照 spot，缺失回退 K 线末根；
+    - high_52w / low_52w：K 线最近 250 个交易日收盘高低（约 52 周）；
+    - drawdown_52w：现价距 52 周高点的百分点（负数 = 回撤）。
+    任一源缺失只让对应字段为 None，绝不补 0、绝不拿 now() 兜底、绝不外推。
+    """
+    out = {
+        "change_pct": None, "high": None, "low": None, "amount": None,
+        "high_52w": None, "low_52w": None, "drawdown_52w": None,
+    }
+    s = spot if isinstance(spot, dict) else {}
+    cur = _w4b_num(s.get("current"))
+    prev = _w4b_num(s.get("prev_close"))
+    out["high"] = _w4b_num(s.get("high"))
+    out["low"] = _w4b_num(s.get("low"))
+    amt = _w4b_num(s.get("amount"))
+    if amt is not None:
+        out["amount"] = round(amt / 1e8, 2)  # 元 -> 亿元
+    if cur is not None and prev not in (None, 0):
+        out["change_pct"] = round((cur - prev) / prev * 100, 2)
+
+    kdf = kline if hasattr(kline, "columns") and len(kline) else None
+    if kdf is None:
+        return out
+    try:
+        last = kdf.iloc[-1]
+        close = kdf["close"]
+        if out["high"] is None:
+            out["high"] = _w4b_num(last.get("high"))
+        if out["low"] is None:
+            out["low"] = _w4b_num(last.get("low"))
+        last_close = _w4b_num(last.get("close"))
+        if out["change_pct"] is None and len(kdf) >= 2:
+            prev_c = _w4b_num(close.iloc[-2])
+            if last_close is not None and prev_c not in (None, 0):
+                out["change_pct"] = round((last_close - prev_c) / prev_c * 100, 2)
+        win = kdf.tail(250)  # 约 52 周
+        if len(win):
+            # 区间高低取「最高价 / 最低价」（与行情软件口径一致）；无该列才退回收盘价。
+            hi = win["high"] if "high" in kdf.columns else win["close"]
+            lo = win["low"] if "low" in kdf.columns else win["close"]
+            out["high_52w"] = _w4b_num(hi.max())
+            out["low_52w"] = _w4b_num(lo.min())
+        base = cur if cur is not None else last_close
+        if base is not None and out["high_52w"] not in (None, 0):
+            out["drawdown_52w"] = round((base - out["high_52w"]) / out["high_52w"] * 100, 2)
+    except Exception as e:  # noqa: BLE001 - 算错即该组字段保持 None，绝不编造
+        logging.getLogger(__name__).debug("行情派生计算失败，相关字段保持 None: %s", e)
+    return out
+
+
 @bp.get("/compare-one")
 @jwt_required
 def compare_one():
@@ -3728,6 +3781,10 @@ def compare_one():
 def research_deep():
     """24 页 deep 子视图的轻量同步技术面（price/pe_ttm/pb/market_cap + 技术字段）。
 
+    T-1305：老板「指标太少」→ 在原有 10 项基础上补 8 项真实可算字段：涨跌幅/今日高低/
+    成交额/量比/52 周高低/距 52 周高点；spot 缺失时涨跌幅与高低回退 K 线末根，52 周区间
+    由 K 线 recent 250 根的最高价/最低价算（为 0 或缺失一律 None，绝不补 0 或拿量能自算）。
+
     GET /api/v2/read/research-deep?code=600519。复用 _w4b_basic/_w4b_spot/_w4b_kline
     三源并行；pb / turnover（换手率）来自腾讯单票快照 _qq_spot_single，取不到为 null
     （市净率 0 无业务意义也视为无效；换手率 0 是合法真实值保留）。
@@ -3761,24 +3818,38 @@ def research_deep():
         _qq_pb = None
     bdict = basic if isinstance(basic, dict) else {}
     tech = _w4c_deep_tech(kline)
+    quote = _w4c_deep_quote(spot, kline)
     date = _w4b_kline_date(kline) or _w4b_spot_date(spot)
     data = {
         "code": code,
         "name": _w4b_str(bdict.get("name")),
         "industry": _w4b_str(bdict.get("industry")),
         "date": date,
+        # ── 行情（当日 + 52 周区间）：spot 优先，缺失回退 K 线，全缺为 null ──
         "price": _w4b_num(bdict.get("price")),
+        "change_pct": quote["change_pct"],
+        "high": quote["high"],
+        "low": quote["low"],
+        "amount": quote["amount"],              # 成交额（亿元）
+        # 腾讯单票快照「量比」；取不到 -> null（不拿成交量自算，避免口径混用）
+        "volume_ratio": _w4b_num(qq.get("量比")),
+        # ── 估值 / 规模 ──
         "pe_ttm": _w4b_num(bdict.get("pe_ttm")),
         "pb": _qq_pb,  # 腾讯单票快照「市净率」；取不到或为 0 -> null，不补值
         "market_cap": _w4b_num(bdict.get("market_cap")),
+        # ── 均线 / 波动 / 换手 ──
         "ma5": tech.get("ma5"),
         "ma10": tech.get("ma10"),
         "ma20": tech.get("ma20"),
         "ma60": tech.get("ma60"),
         "amplitude": tech.get("amplitude"),
         "turnover": _w4b_num(qq.get("换手率")),  # 腾讯单票快照「换手率」；取不到 -> null，0 保留
+        # ── 52 周技术位 ──
+        "high_52w": quote["high_52w"],
+        "low_52w": quote["low_52w"],
+        "drawdown_52w": quote["drawdown_52w"],
         "deep_analysis_available": False,
-        "note": _W4C_NOTE + "；轻量同步技术面（价格/PE/市值/均线/振幅）已返回，pb/换手率来自腾讯单票快照（取不到为 null）；56 键异步深度分析暂未接入，可走 POST /api/tasks type=analysis",
+        "note": _W4C_NOTE + "；轻量同步技术面（价格/涨跌幅/高低/成交额/量比/PE/市值/均线/振幅/52 周区间）已返回，pb/换手率/量比来自腾讯单票快照（取不到为 null）；56 键异步深度分析暂未接入，可走 POST /api/tasks type=analysis",
     }
     return ok(data=_sanitize(data), message="research-deep")
 

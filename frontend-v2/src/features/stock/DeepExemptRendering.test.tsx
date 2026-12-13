@@ -18,12 +18,20 @@ const dataWithTech: ResearchDeep = {
   date: '2026-11-06',
   deep_analysis_available: false,
   price: 1523,
+  change_pct: 1.23,
+  high: 1531,
+  low: 1512.8,
+  amount: 32.6,
+  volume_ratio: 1.08,
   pe_ttm: 28.1,
   ma5: 1508,
   ma20: 1476,
   amplitude: 2.21,
   pb: null,
   turnover: null,
+  high_52w: 1850,
+  low_52w: 1330,
+  drawdown_52w: -17.65,
   note: '轻量同步技术面已返回',
 }
 
@@ -69,34 +77,26 @@ describe('DeepBody · 同步技术字段诚实渲染', () => {
     // mutation 反证：若行标题改回数据 key，queryByText('price') 会命中 → 本例红。
     render(<DeepBody data={dataWithTech} />)
 
-    for (const k of ['price', 'pe_ttm', 'ma5', 'ma20', 'amplitude', 'pb', 'turnover']) {
+    const keys = Object.keys(dataWithTech).filter(
+      (k) => !['code', 'name', 'industry', 'date', 'note', 'period', 'deep_analysis_available'].includes(k),
+    )
+    for (const k of keys) {
       expect(screen.queryByText(k), `不应出现裸英文 key ${k}`).toBeNull()
       // 原始 key 仍可追溯：只留在 <th title> 上，不占可见文案。
       expect(fieldRow(k).querySelector('th')?.getAttribute('title')).toBe(k)
     }
-    for (const label of ['现价', '市盈率（TTM）', '5 日均线', '20 日均线', '振幅（%）', '市净率', '换手率（%）']) {
+    for (const label of ['现价', '涨跌幅（%）', '量比', '成交额（亿元）', '市盈率（TTM）', '5 日均线', '52 周最高', '距 52 周高点（%）']) {
       expect(screen.getByText(label), `中文名 ${label} 应渲染`).toBeTruthy()
     }
-    // 每行都带「怎么看」解读（空值行同样给出，说明与数值无关）
-    expect(screen.getByText('怎么看')).toBeTruthy()
-    expect(screen.getByText(/股价 ÷ 最近 12 个月每股收益/)).toBeTruthy()
   })
 
-  it('每个指标都写明具体使用场景（不能只给释义，老板 2026-12-13 追加要求）', () => {
-    // mutation 反证：若只渲染 hint 不渲染 use，则「用在：」缺失 → 本例红。
+  it('表格只有「指标 / 数值」两列，不再保留「怎么看」解读列（老板 2026-12-13 要求去掉）', () => {
     render(<DeepBody data={dataWithTech} />)
 
-    const rows = Array.from(document.querySelectorAll('tr[data-field]'))
-    expect(rows.length).toBe(7)
-    for (const row of rows) {
-      expect(row.textContent, `字段 ${row.getAttribute('data-field')} 缺使用场景`).toContain('用在：')
-      // 场景不能是占位符（只写「用在：—」这类空壳同样算缺失）
-      const use = row.textContent?.split('用在：')[1] ?? ''
-      expect(use.trim().length, `字段 ${row.getAttribute('data-field')} 场景过短`).toBeGreaterThan(8)
-    }
-    // 抽查两条具体场景文案，防止以后被改成空泛话术
-    expect(document.body.textContent).toContain('和自己的买入成本比算浮盈浮亏')
-    expect(document.body.textContent).toContain('只在同行业内横着比')
+    const headers = screen.getAllByRole('columnheader').map((el) => el.textContent)
+    expect(headers).toEqual(['指标', '数值'])
+    expect(screen.queryByText('怎么看')).toBeNull()
+    expect(screen.queryByText(/用在：/)).toBeNull()
   })
 
   it('pb:null / turnover:null → 渲染为「—」，不显示 0、不编造', () => {

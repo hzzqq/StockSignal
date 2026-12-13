@@ -1,18 +1,22 @@
 /**
  * research-deep 夹具诚实守卫 —— 防止 MSW 夹具造假污染「豁免态展示真实字段」的新行为。
  *
- * 真后端 read_routes.research_deep()（backend/api/read_routes.py:2145）对任意 6 位 code
- * 返回的字段全集固定为下列 16 键；pb/turnover 恒 null；无额外技术指标/财务派生键；
+ * 真后端 read_routes.research_deep()（backend/api/read_routes.py:research_deep）对任意 6 位
+ * code 返回的字段全集固定为下列 24 键（2026-12-13 T-1305 扩到 18 项技术指标）；
+ * pb/量比/换手率来自腾讯单票快照，源不可用时为 null，其余技术面由日线算；
  * deep_analysis_available 恒 false（56 键 analysis_engine 异步深度分析本轮未接入）。
- * 夹具若偷偷塞入假数据，在「豁免态仍渲染真实字段」的新前端行为下会直接展示给用户。
+ * 夹具若偷偷塞入假数据，在「同步技术字段照实渲染」的行为下会直接展示给用户。
  */
 import { describe, it, expect } from 'vitest'
 import { researchDeepFull } from '@/mocks/fixtures'
 
 /** 真后端 research_deep 返回的字段白名单（顺序无关，断言时排序比较）。 */
 const BACKEND_FIELD_SET = [
-  'code', 'name', 'industry', 'date', 'price', 'pe_ttm', 'pb', 'market_cap',
+  'code', 'name', 'industry', 'date',
+  'price', 'change_pct', 'high', 'low', 'amount', 'volume_ratio',
+  'pe_ttm', 'pb', 'market_cap',
   'ma5', 'ma10', 'ma20', 'ma60', 'amplitude', 'turnover',
+  'high_52w', 'low_52w', 'drawdown_52w',
   'deep_analysis_available', 'note',
 ].sort()
 
@@ -31,7 +35,7 @@ describe('researchDeepFull 夹具诚实守卫（对齐真后端 research_deep �
     ).toEqual([])
   })
 
-  it('pb 与 turnover 恒为 null（真后端无 pb 源 / 无流通股本源）', () => {
+  it('pb 与 turnover 保持 null（夹具演示「腾讯源不可用」的诚实空值，不补 0）', () => {
     expect(researchDeepFull.pb).toBeNull()
     expect(researchDeepFull.turnover).toBeNull()
   })

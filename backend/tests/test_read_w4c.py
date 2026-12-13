@@ -284,6 +284,48 @@ def test_research_deep_ok_envelope(client, token, monkeypatch):
     assert "56 键异步深度分析暂未接入" in d["note"]
 
 
+def test_research_deep_quote_fields(client, token, monkeypatch):
+    """T-1305：行情/52 周字段真值（涨跌幅、高低、成交额、量比、52 周区间、回撤）。"""
+    kl = _fake_kline_long()  # close=1..70, high=c+0.5, low=c-0.5
+    monkeypatch.setattr(rr, "_w4b_basic", lambda code: _fake_basic())
+    monkeypatch.setattr(rr, "_w4b_spot", lambda code: {
+        "datetime": "2026-11-07 15:00:00", "current": 70.0, "prev_close": 69.0,
+        "high": 71.0, "low": 68.0, "amount": 1_234_567_890.0,
+    })
+    monkeypatch.setattr(rr, "_w4b_kline", lambda code, period="daily": kl)
+    monkeypatch.setattr(rr, "_qq_spot_single", lambda code: {
+        "市净率": 5.6, "换手率": 0.42, "量比": 1.3,
+    })
+    resp = client.get("/api/v2/read/research-deep?code=600519", headers=_auth(token))
+    assert resp.status_code == 200, resp.get_data(as_text=True)[:200]
+    d = resp.get_json()["data"]
+    assert d["change_pct"] == round((70.0 - 69.0) / 69.0 * 100, 2)  # 1.45
+    assert d["high"] == 71.0 and d["low"] == 68.0
+    assert d["amount"] == round(1_234_567_890.0 / 1e8, 2)  # 12.35 亿元
+    assert d["volume_ratio"] == 1.3
+    # 52 周区间取 K 线收盘极值（70 根全在窗口内），回撤按现价对 52 周高点
+    assert d["high_52w"] == 70.5 and d["low_52w"] == 0.5
+    assert d["drawdown_52w"] == round((70.0 - 70.5) / 70.5 * 100, 2)  # -0.71
+
+
+def test_research_deep_quote_fields_fallback_and_null(client, token, monkeypatch):
+    """spot 缺失 -> 涨跌幅/高低回退 K 线；量比/成交额无源 -> null（不补 0、不自算）。"""
+    kl = _fake_kline_long()
+    monkeypatch.setattr(rr, "_w4b_basic", lambda code: _fake_basic())
+    monkeypatch.setattr(rr, "_w4b_spot", lambda code: None)
+    monkeypatch.setattr(rr, "_w4b_kline", lambda code, period="daily": kl)
+    monkeypatch.setattr(rr, "_qq_spot_single", lambda code: {})
+
+    d = client.get("/api/v2/read/research-deep?code=600519",
+                   headers=_auth(token)).get_json()["data"]
+    assert d["change_pct"] == round((70.0 - 69.0) / 69.0 * 100, 2)  # K 线末两根
+    assert d["high"] == 70.5 and d["low"] == 69.5  # K 线末根
+    assert d["amount"] is None, "成交额无源必须 null，不得用成交量估算"
+    assert d["volume_ratio"] is None, "量比无源必须 null，不得拿量能自算"
+    # 52 周区间仍由 K 线给出，回退基准=末根收盘
+    assert d["high_52w"] == 70.5 and d["drawdown_52w"] == round((70.0 - 70.5) / 70.5 * 100, 2)
+
+
 def test_research_deep_invalid_code(client, token):
     for qs in ("?code=abc", "?code=60051", ""):
         resp = client.get(f"/api/v2/read/research-deep{qs}", headers=_auth(token))
@@ -306,7 +348,8 @@ def test_research_deep_all_sources_fail_null(client, token, monkeypatch):
     assert obj["status"] == "ok" and obj["code"] == "ok", obj
     d = obj["data"]
     for k in ("price", "pe_ttm", "market_cap", "ma5", "ma10", "ma20", "ma60",
-              "amplitude"):
+              "amplitude", "change_pct", "high", "low", "amount", "volume_ratio",
+              "high_52w", "low_52w", "drawdown_52w"):
         assert d[k] is None, f"缺失源时 {k} 必须 null，实测 {d[k]}"
     assert d["pb"] is None and d["turnover"] is None
     assert d["date"] is None, "全源失败 -> date 必须 null，绝不 now()"

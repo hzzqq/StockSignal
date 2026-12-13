@@ -1220,14 +1220,15 @@ export const compareOneDateNull = {
 }
 
 // research-deep：严格按真后端 read_routes.research_deep() 口径的诚实夹具。
-// ⚠️ 真后端对任意 6 位 code 返回的字段全集固定为 16 键（见 backend/api/read_routes.py::research_deep）：
-//    code/name/industry/date/price/pe_ttm/pb/market_cap/ma5/ma10/ma20/ma60/amplitude/
-//    turnover/deep_analysis_available/note。
-//    - pb 恒 null（get_fundamentals 无 pb 源）、turnover 恒 null（kline 无流通股本源）；
+// ⚠️ 真后端对任意 6 位 code 返回的字段全集固定为 24 键（见 backend/api/read_routes.py::research_deep）：
+//    code/name/industry/date/price/change_pct/high/low/amount/volume_ratio/
+//    pe_ttm/pb/market_cap/ma5/ma10/ma20/ma60/amplitude/turnover/
+//    high_52w/low_52w/drawdown_52w/deep_analysis_available/note。
+//    - pb/量比/换手率来自腾讯单票快照，源不可用时 null（夹具用 null 演示诚实空值）；
 //    - 没有 rsi/macd/kdj/boll/revenue_yoy/profit_yoy/roe/gross_margin 这些键，后端从不返回；
 //    - deep_analysis_available 恒 false（56 键 analysis_engine 异步深度分析本轮未接入）。
-// 此处的价格/PE/市值/均线/振幅为演示用真实风格示例值（页面仅作展示）；industry 用 null
-// 让页面如实显示「—」，不编造行业；date 用真实 K 线日风格示例（非 now 兜底）。
+// 其余数值为演示用真实风格示例值（页面仅作展示）；industry 用 null 让页面如实显示「—」，
+// 不编造行业；date 用真实 K 线日风格示例（非 now 兜底）。
 // true 分支仅由组件测试显式注入响应覆盖，不是任何真实/MSW 端点的返回。
 export const researchDeepFull = {
   code: '600519',
@@ -1235,6 +1236,11 @@ export const researchDeepFull = {
   industry: null,
   date: '2026-11-06',
   price: 1523.5,
+  change_pct: 1.23,
+  high: 1531.0,
+  low: 1512.8,
+  amount: 32.6,
+  volume_ratio: 1.08,
   pe_ttm: 28.1,
   pb: null,
   market_cap: 19138.2,
@@ -1244,8 +1250,11 @@ export const researchDeepFull = {
   ma60: 1421.0,
   amplitude: 2.21,
   turnover: null,
+  high_52w: 1850.0,
+  low_52w: 1330.0,
+  drawdown_52w: -17.65,
   deep_analysis_available: false,
-  note: W4B_NOTE + '；轻量同步技术面（价格/PE/市值/均线/振幅）已返回；56 键异步深度分析暂未接入，可走 /legacy',
+  note: W4B_NOTE + '；轻量同步技术面（价格/涨跌幅/高低/成交额/量比/PE/市值/均线/振幅/52 周区间）已返回；56 键异步深度分析暂未接入，可走 /legacy',
 }
 
 // 豁免态：明确未接入（前端显示「56 键深度分析 V2 暂未接入，可走 /legacy 查看旧版」）。
