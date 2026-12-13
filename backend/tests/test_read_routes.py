@@ -1535,6 +1535,119 @@ def test_portfolio_endpoint(client, token, monkeypatch):
     assert body3["code"] == "compute_error"
 
 
+def test_portfolio_curve_uses_index_api_and_real_dates(client, token, monkeypatch):
+    """T-1298：净值曲线三处硬伤一起钉住。
+
+    1) 基准沪深300 必须走 get_index（指数链路）。此前用 get_daily("000300")，
+       个股映射把 000300 当深市票（sz.000300 / 0.000300），四源全取不到 →
+       基准线恒 None，且每次请求都重试退避（实测 1.7s 全耗在这）。
+    2) 日期轴必须是真交易日。此前取 df.index（RangeIndex）→ 曲线 date 变成 "0","1"…，
+       前端 x 轴显示行号，多标的还按行号对齐。
+    3) 组合线与基准线必须同起点 100。此前组合线多乘 100 起点 10000，基准被压成贴底直线。
+    """
+    import pandas as pd
+    from modules import portfolio as pf_mod
+
+    dates = pd.bdate_range("2026-03-02", periods=20).strftime("%Y-%m-%d").tolist()
+    pnl_df = pd.DataFrame([
+        {"ticker": "600519", "name": "贵州茅台", "buy_date": "2026-03-02", "buy_price": 1700.0,
+         "shares": 100, "remaining_shares": 100, "cost": 170000.0, "current_price": 1800.0,
+         "market_value": 180000.0, "realized_pnl": 0.0, "pnl": 10000.0, "pnl_pct": 5.88},
+    ])
+    attr_df = pd.DataFrame([
+        {"ticker": "600519", "name": "贵州茅台", "pnl": 10000.0, "pnl_pct": 5.88, "contribution": 100.0},
+    ])
+    seen = {"get_index": [], "get_daily": []}
+
+    class _Fetcher:
+        @staticmethod
+        def get_daily(symbol, start=None, end=None):
+            seen["get_daily"].append(symbol)
+            if symbol == "000300":  # 指数绝不能走个股接口
+                raise AssertionError("沪深300 属指数，必须走 get_index，不得用 get_daily")
+            # 真实形态：date 列 + RangeIndex（正是此前把日期当成行号的诱因）
+            return pd.DataFrame({"date": dates, "close": [100.0 + i for i in range(len(dates))]})
+
+        @staticmethod
+        def get_index(symbol, start=None, end=None):
+            seen["get_index"].append(symbol)
+            return pd.DataFrame({"date": dates, "close": [4000.0 + i for i in range(len(dates))]})
+
+    class _FakePM:
+        fetcher = _Fetcher()
+
+        def calc_pnl(self):
+            return pnl_df
+
+        def summary(self):
+            return {"total_cost": 170000.0, "total_market_value": 180000.0, "total_pnl": 10000.0,
+                    "total_pnl_pct": 5.88, "position_count": 1}
+
+        def pnl_attribution(self):
+            return attr_df
+
+    monkeypatch.setattr(pf_mod, "PortfolioManager", _FakePM)
+    resp = client.get("/api/v2/read/portfolio", headers={"Authorization": f"Bearer {token}"})
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    d = resp.get_json()["data"]
+
+    assert seen["get_index"] == ["000300"], "基准必须走指数接口"
+    assert d["curve_available"] is True
+    curve = d["curve"]
+    assert len(curve) == len(dates)
+    # 1) 日期是真交易日，不是行号
+    assert curve[0]["date"] == dates[0], f"日期轴仍是行号：{curve[0]['date']!r}"
+    assert curve[-1]["date"] == dates[-1]
+    # 2) 两条线同起点 100（此前组合线是 10000）
+    assert curve[0]["portfolio"] == 100.0, "组合线起点必须是 100"
+    assert curve[0]["benchmark"] == 100.0, "基准线起点必须是 100"
+    # 3) 基准线真的有数（此前恒 None）
+    assert all(c["benchmark"] is not None for c in curve), "基准线缺失（应取到沪深300）"
+
+
+def test_portfolio_curve_skips_when_date_close_mismatch(client, token, monkeypatch):
+    """日期轴与收盘价不等长 → 宁可不给曲线（curve_available=False），也不给错位曲线。"""
+    import pandas as pd
+    from modules import portfolio as pf_mod
+
+    pnl_df = pd.DataFrame([
+        {"ticker": "600519", "name": "贵州茅台", "buy_date": "2026-03-02", "buy_price": 1700.0,
+         "shares": 100, "remaining_shares": 100, "cost": 170000.0, "current_price": 1800.0,
+         "market_value": 180000.0, "realized_pnl": 0.0, "pnl": 10000.0, "pnl_pct": 5.88},
+    ])
+
+    class _Fetcher:
+        @staticmethod
+        def get_daily(symbol, start=None, end=None):
+            # 5 个日期配 4 个收盘价：长度不等
+            return pd.DataFrame({"date": ["2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06"],
+                                 "close": [100.0, 101.0, 102.0, 103.0]})
+
+        @staticmethod
+        def get_index(symbol, start=None, end=None):
+            raise RuntimeError("不应走到基准取数")
+
+    class _FakePM:
+        fetcher = _Fetcher()
+
+        def calc_pnl(self):
+            return pnl_df
+
+        def summary(self):
+            return {"total_cost": 170000.0, "total_market_value": 180000.0, "total_pnl": 10000.0,
+                    "total_pnl_pct": 5.88, "position_count": 1}
+
+        def pnl_attribution(self):
+            return pd.DataFrame()
+
+    monkeypatch.setattr(pf_mod, "PortfolioManager", _FakePM)
+    resp = client.get("/api/v2/read/portfolio", headers={"Authorization": f"Bearer {token}"})
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    d = resp.get_json()["data"]
+    assert d["curve_available"] is False
+    assert d["curve"] == [], "长度不等时必须放弃曲线，不得截断拼接"
+
+
 def test_portfolio_missing_market_value_weight_pct_none(client, token, monkeypatch):
     """持仓市值缺失：缺市值者 weight_pct=None（不补 0、不参与分母），unavailable 标注。"""
     import pandas as pd

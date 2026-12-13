@@ -4804,6 +4804,19 @@ def _int(v):
         return None
 
 
+def _kline_dates(df) -> list:
+    """日线 DataFrame 的日期轴（``YYYY-MM-DD`` 字符串列表）。
+
+    T-1298 缺陷实证：``get_daily`` / ``get_index`` 返回的是「``date`` 列 + RangeIndex」
+    形态，此前无条件取 ``df.index``，于是整条净值曲线的 date 变成 "0","1","2"…
+    （前端 x 轴显示行号），多标的还按**行号**对齐（停牌/上市时间不同的持仓数据
+    错位相加）。这里优先取 ``date`` 列，没有才退回索引。
+    """
+    cols = getattr(df, "columns", [])
+    vals = df["date"].tolist() if "date" in cols else df.index.tolist()
+    return [str(v)[:10] for v in vals]
+
+
 def _build_portfolio_curve(pm, pnl, attr):
     """尽力而为的组合净值曲线（基准沪深300）。
 
@@ -4835,14 +4848,16 @@ def _build_portfolio_curve(pm, pnl, attr):
             if df is None or df.empty or "close" not in df.columns:
                 return [], False, f"daily_missing:{t}"
             df = df.copy()
-            df["_d"] = df.index if df.index.name else df.get("date")
-            # 归一化到起点 100
             closes = df["close"].astype(float).tolist()
             if not closes or closes[0] == 0:
                 return [], False, f"bad_close:{t}"
+            dates = _kline_dates(df)
+            if len(dates) != len(closes):
+                # 日期轴与收盘价不等长 = 无法按日期对齐，宁可不给曲线也不给错位曲线
+                return [], False, f"date_close_mismatch:{t}"
             base = closes[0]
             series[t] = {
-                "dates": [str(x)[:10] for x in (df.index if not df.index.name else df.index)],
+                "dates": dates,
                 "norm": [c / base * 100 for c in closes],
                 "shares": rs,
             }
@@ -4864,15 +4879,24 @@ def _build_portfolio_curve(pm, pnl, attr):
             for d in common:
                 combo[idx[d]] += pos[d] * s["shares"]
         total_shares = sum(s["shares"] for s in series.values())
-        combo = [c / total_shares * 100 for c in combo]
+        # 每只标的已归一到起点 100，故按股数加权后再除以总股数即回到 100 基准。
+        # ⚠️ T-1298：此前多乘了一个 100，组合线起点是 10000 而基准线是 100，
+        # 两条线同轴对比时基准被压成一条贴底直线（等于图不可读）。
+        combo = [c / total_shares for c in combo]
 
-        # 基准
+        # 基准：沪深300 属**指数**，必须走 get_index（is_index 链路）。
+        # ⚠️ T-1298 缺陷实证：此前用 get_daily("000300")，而个股映射规则是「6 开头=沪、
+        # 其余=深」，000300 被当成深市股票（BaoStock sz.000300 / 东财 0.000300 / 新浪 sz000300），
+        # 四个源全部取不到 → 基准线长期恒为 None（页面基准曲线一直空着），
+        # 且每次请求都要重试退避（实测 1.7s 里 1.4s 是这段的 sleep）。
+        # get_index 走 _market_data_io.fetch_index：akshare sh000300 / BaoStock sh.000300 /
+        # 东财 1.000300，且结果落 index_cache（实测首次 175ms、之后 6ms）。
         bench = [None] * len(common)
         try:
-            bdf = pm.fetcher.get_daily(_PF_BENCH, start=start, end=None)
+            bdf = pm.fetcher.get_index(_PF_BENCH, start=start, end=None)
             if bdf is not None and not bdf.empty and "close" in bdf.columns:
                 bcloses = bdf["close"].astype(float).tolist()
-                bdates = [str(x)[:10] for x in bdf.index]
+                bdates = _kline_dates(bdf)
                 bbase = bcloses[0] if bcloses and bcloses[0] != 0 else None
                 if bbase:
                     bmap = {d: c / bbase * 100 for d, c in zip(bdates, bcloses, strict=False)}
