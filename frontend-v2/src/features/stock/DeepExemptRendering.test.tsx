@@ -82,6 +82,23 @@ describe('DeepBody · 同步技术字段诚实渲染', () => {
     expect(screen.getByText(/股价 ÷ 最近 12 个月每股收益/)).toBeTruthy()
   })
 
+  it('每个指标都写明具体使用场景（不能只给释义，老板 2026-12-13 追加要求）', () => {
+    // mutation 反证：若只渲染 hint 不渲染 use，则「用在：」缺失 → 本例红。
+    render(<DeepBody data={dataWithTech} />)
+
+    const rows = Array.from(document.querySelectorAll('tr[data-field]'))
+    expect(rows.length).toBe(7)
+    for (const row of rows) {
+      expect(row.textContent, `字段 ${row.getAttribute('data-field')} 缺使用场景`).toContain('用在：')
+      // 场景不能是占位符（只写「用在：—」这类空壳同样算缺失）
+      const use = row.textContent?.split('用在：')[1] ?? ''
+      expect(use.trim().length, `字段 ${row.getAttribute('data-field')} 场景过短`).toBeGreaterThan(8)
+    }
+    // 抽查两条具体场景文案，防止以后被改成空泛话术
+    expect(document.body.textContent).toContain('和自己的买入成本比算浮盈浮亏')
+    expect(document.body.textContent).toContain('只在同行业内横着比')
+  })
+
   it('pb:null / turnover:null → 渲染为「—」，不显示 0、不编造', () => {
     render(<DeepBody data={dataWithTech} />)
 
