@@ -36,6 +36,11 @@ TEST_SMOKE_SECRET = os.environ.get("STOCKSIGNAL_TEST_SECRET", "stocksignal-smoke
 # 空值 / "0" / 非 "1" 均视为不绕过。R-08 从 fundflow / ssl_helper 收敛至此。
 SSL_BYPASS = os.environ.get("STOCKSIGNAL_SSL_BYPASS", "") == "1"
 
+# 分时数据陈旧上限（自然日，T-1309）：新浪分钟接口对北交所停止更新后仍返回旧数据
+# （实测 830799 返回 2025-04-30 的 239 行，距当时约 600 天）。「陈旧但非空」比空态更误导，
+# 超过该阈值一律视为不可用；15 天可容忍春节 7~9 天休市 + 前后周末。
+INTRADAY_STALE_DAYS = int(os.environ.get("STOCKSIGNAL_INTRADAY_STALE_DAYS", "15"))
+
 
 # ── 不变量校验（防线程泄漏的关键闸门）──────────────────────────────────
 # CALL_TIMEOUT_CAP 必须大于 REQUEST_TIMEOUT，否则底层网络不会先被传输层超时唤醒、

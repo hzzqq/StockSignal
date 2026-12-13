@@ -21,6 +21,7 @@ import pandas as pd  # 原在抽离块内，StockFetcher 大量使用 DataFrame
 import numpy as np  # 原在抽离块内，StockFetcher 用到 np.  # noqa: F401
 
 from modules.time_utils import now_cst_str, now_cst_naive  # noqa: F401
+from modules.site_config import INTRADAY_STALE_DAYS  # T-1309 分时陈旧阈值（配置单源）
 from modules.fetcher_core import _build_cache_key
 
 
@@ -221,9 +222,13 @@ class RealtimeMixin:
             }
 
             # T-1308 实测（830799 艾融软件）：新浪对北交所只回名称、价格字段全 0。
-            # 0 元不是有效报价（与停牌同形），按「该源无行情」返回 None 交上层降级，
-            # 绝不把 0 写进缓存或当成价格展示（诚实语义：取不到显示「—」而非 0）。
+            # 0 元不是有效报价（与停牌同形）。T-1309 起先试腾讯单票快照兜底，
+            # 再不行才按「该源无行情」返回 None——绝不把 0 写进缓存或当成价格展示。
             if quote["current"] == 0 and quote["prev_close"] == 0:
+                fallback = self._qq_quote(ticker)
+                if fallback is not None:
+                    self._write_cache(conn, "rt_quote_cache", cache_key, fallback)
+                    return fallback
                 logger.info(
                     f"[StockFetcher] {ticker}({quote['name']}) 无有效报价：新浪价格字段全 0，按不可用处理"
                 )
@@ -233,6 +238,14 @@ class RealtimeMixin:
             return quote
         except Exception as e:
             logger.info(f"[StockFetcher] 获取实时行情失败 ({ticker}): {e}")
+            # T-1309：先试腾讯单票快照（同一时刻的新数据，比本地过期缓存新鲜）
+            fallback = self._qq_quote(ticker)
+            if fallback is not None:
+                try:
+                    self._write_cache(conn, "rt_quote_cache", cache_key, fallback)
+                except Exception as e2:  # noqa: BLE001 - 写缓存失败不影响本次返回
+                    logger.debug(f"[fetcher] 兜底结果写缓存失败: {e2}")
+                return fallback
             # 数据源不可用 → 回退到「过期缓存」兜底（与 daily/index/sector 同策略）。
             # 避免 akshare/新浪全路挂时实时行情直接变 None，页面行情卡白。
             try:
@@ -240,11 +253,91 @@ class RealtimeMixin:
                 if stale is not None:
                     logger.info(f"[StockFetcher] 实时行情回退过期缓存 ({ticker})")
                     return stale
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.warning(f"[fetcher] 处理异常: {e}")
             return None
         finally:
             conn.close()
+
+    def _qq_quote(self, ticker):
+        """腾讯 qt.gtimg.cn 单票快照 → 与 ``get_realtime_quote`` 同形 dict | None。
+
+        T-1309：新浪实时源的两个已知空洞——北交所只回名称+0 价、被限流时直接断连。
+        腾讯对北交所仍返回真实价（实测 830799 = 34.28），故作为兜底源。
+        返回 None 表示「腾讯也拿不到有效价」，绝不补 0、不臆造档位。
+        """
+        try:
+            import requests
+
+            from modules.spot_rank import _qq_headers, _qq_prefix
+
+            resp = requests.get(
+                "https://qt.gtimg.cn/q=" + _qq_prefix(ticker),
+                headers=_qq_headers(), timeout=6,
+            )
+            resp.raise_for_status()
+            text = resp.content.decode("gbk", errors="replace")
+            if '="' not in text:
+                return None
+            body = text.split('="', 1)[1].rstrip('";').rstrip('"')
+            f = body.split("~")
+            if len(f) < 50 or not f[3]:
+                return None
+
+            def num(v):
+                try:
+                    val = float(v)
+                except (TypeError, ValueError):
+                    # ui_audit_exempt: 腾讯字段为空/非数值时按缺失处理，绝不编造数值
+                    return None
+                return None if (np.isnan(val) or np.isinf(val)) else val
+
+            cur = num(f[3])
+            if cur is None or cur == 0:  # 0 元不是有效报价
+                return None
+
+            def _pair(i, base):
+                """买卖档位：腾讯为「价,量(手)」交替，量换算成股与新浪对齐。"""
+                out = []
+                for k in range(i):
+                    px = num(f[base + 2 * k])
+                    vol = num(f[base + 2 * k + 1])
+                    if px is None or vol is None:
+                        continue
+                    out.append({"price": px, "volume": int(vol * 100)})
+                return out
+
+            raw_dt = f[30] if len(f) > 30 else ""
+            dt = (
+                f"{raw_dt[0:4]}-{raw_dt[4:6]}-{raw_dt[6:8]} "
+                f"{raw_dt[8:10]}:{raw_dt[10:12]}:{raw_dt[12:14]}"
+                if isinstance(raw_dt, str) and len(raw_dt) >= 14 and raw_dt[:14].isdigit()
+                else None
+            )
+            amount_wan = num(f[37]) if len(f) > 37 else None
+            # 实测腾讯对北交所只给现价/昨收，最高/最低/成交额/量为 0——
+            # 0 元不是真实极值，按缺失（None）输出，前端显示「—」而不是 0。
+            high = num(f[33]) if len(f) > 33 else None
+            low = num(f[34]) if len(f) > 34 else None
+            vol_shou = num(f[36]) if len(f) > 36 else None
+            return {
+                "ticker": ticker,
+                "name": f[1] or None,
+                "open": num(f[5]),
+                "prev_close": num(f[4]),
+                "current": cur,
+                "high": high if high not in (None, 0) else None,
+                "low": low if low not in (None, 0) else None,
+                "volume": int(vol_shou * 100) if vol_shou not in (None, 0) else None,
+                "amount": round(amount_wan * 10000, 2) if amount_wan not in (None, 0) else None,
+                "bid": _pair(5, 9),
+                "ask": _pair(5, 19),
+                "datetime": dt,
+                "source": "qq",
+            }
+        except Exception as e:  # noqa: BLE001 - 兜底源失败即「没有更多源」，不抛给调用方
+            logger.info(f"[StockFetcher] 腾讯兜底行情不可用 ({ticker}): {e}")
+            return None
 
     def get_global_index_quote(self, info):
         """获取海外指数行情，返回绘图所需的统一字段字典；全部失败返回 None。
@@ -508,6 +601,18 @@ class RealtimeMixin:
             if not dates:
                 return None, None, None
             target = trade_date if trade_date in dates else dates[0]
+            # T-1309：源停更时返回的是很久以前的分时（实测北交所 830799 = 2025-04-30），
+            # 「陈旧但非空」比空态更误导 -> 超过 INTRADAY_STALE_DAYS 天视为不可用，
+            # 让上层如实显示「暂无分时数据」，而不是画一年前的图。
+            try:
+                age = (now_cst_naive() - datetime.strptime(str(target)[:10], "%Y-%m-%d")).days
+            except (TypeError, ValueError):
+                age = None
+            if age is not None and age > INTRADAY_STALE_DAYS:
+                logger.info(
+                    f"[StockFetcher] {code} 分时数据陈旧（{target}，距今 {age} 天 > {INTRADAY_STALE_DAYS} 天），按不可用处理"
+                )
+                return None, None, None
             sub = df[df["_date"] == target].copy().drop(columns=["_date"])
             if sub.empty:
                 return None, None, None
