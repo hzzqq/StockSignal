@@ -60,7 +60,7 @@ def test_bj_daily_skips_race(bt):
         fetcher.get_daily("830799", start="2026-10-01", end="2026-12-13")
     assert calls["n"] == 0, f"不该调用任何源，实测 {calls['n']} 次"
     msg = str(ei.value)
-    assert "跳过四源竞速" in msg, msg
+    # T-1315 后抛错给的是市场结论（比「跳过竞速」这句内部实现更能解释给用户）
     assert "北交所日线" in msg, msg
 
 
@@ -127,3 +127,45 @@ def test_explain_unavailable_survives_expiry():
             "展示层不该因过期而失去解释能力"
     finally:
         sm.SOURCE_MATRIX[("bj", "daily")] = _FRESH
+
+
+# ── T-1315：抛错文案里的「换 600519 验证」对北交所是死循环 ──
+
+def test_get_daily_error_drops_misleading_advice_for_bj(bt):
+    """北交所失败文案必须给市场结论，不得再建议换茅台验证网络。"""
+    fetcher, _ = bt
+    with pytest.raises(RuntimeError) as ei:
+        fetcher.get_daily("830799", start="2026-10-01", end="2026-12-13")
+    msg = str(ei.value)
+    assert "北交所日线" in msg, msg
+    assert "600519" not in msg, f"误导建议未去掉：{msg}"
+
+
+def test_get_daily_keeps_advice_for_supported_market(bt):
+    """沪深失败仍保留「换大盘股验证网络」建议——对沪深这个建议是对的。"""
+    fetcher, _ = bt
+    with pytest.raises(RuntimeError) as ei:
+        fetcher.get_daily("600519", start="2026-10-01", end="2026-12-13")
+    assert "建议用 600519" in str(ei.value)
+
+
+def test_get_kline_weekly_keeps_daily_layer_reason(bt, monkeypatch):
+    """沪深周线失败时，日线层的真实原因要出现在 detail 里，不能只剩「RuntimeError」。"""
+    monkeypatch.setattr(fetcher_mod, "_AK_OK", False)
+    fetcher, _ = bt
+    with pytest.raises(RuntimeError) as ei:
+        fetcher.get_kline("600519", start="2026-10-01", end="2026-12-13", period="weekly")
+    msg = str(ei.value)
+    assert "日线聚合: 无法获取" in msg, f"日线层原因被吞成类型名：{msg}"
+    assert "L1: stub 无数据" in msg, msg
+
+
+def test_get_kline_weekly_reports_market_reason(bt, monkeypatch):
+    """周/月/年线也要能说清原因：此前 except 只记异常类型名，日线层原因被整段吞掉。"""
+    monkeypatch.setattr(fetcher_mod, "_AK_OK", False)  # 跳过 L1 原生周期，直接走日线聚合
+    fetcher, _ = bt
+    with pytest.raises(RuntimeError) as ei:
+        fetcher.get_kline("830799", start="2026-10-01", end="2026-12-13", period="weekly")
+    msg = str(ei.value)
+    assert "北交所日线" in msg, msg
+    assert "600519" not in msg, f"周线仍给误导建议：{msg}"

@@ -24,6 +24,8 @@ from modules.time_utils import now_cst_str, now_cst_naive  # noqa: F401
 from modules.fetcher_core import _build_cache_key
 # T-1314：已知无源市场（如北交所日线）不再白等两轮四源竞速；结论带有效期与逃生阀。
 from modules.source_matrix import blocked_reason as _source_blocked_reason
+# T-1315：抛错时把「该市场无可用源」的定性结论带给调用方，替代误导性的「换 600519 验证」。
+from modules.source_matrix import explain_unavailable as _source_explain_unavailable
 from modules.timeout_exec import _pool as _shared_pool  # T-383：四源竞速复用进程级共享池
 
 
@@ -440,6 +442,13 @@ class KlineMixin:
             if df is None or df.empty:
                 detail = "、".join(errors) if errors else "未知原因"
                 stock_name = self._code_to_name.get(symbol, "未知")
+                # T-1315：该市场已证实无可用源时，别再建议「换 600519 验证网络」——
+                # 对北交所那是死循环（茅台能取 ≠ 北交所能取），误导性比没说更差。
+                market_note = _source_explain_unavailable(symbol, "daily")
+                if market_note:
+                    raise RuntimeError(
+                        f"无法获取 {stock_name}({symbol}) 的K线数据。\n原因：{market_note}"
+                    )
                 raise RuntimeError(
                     f"无法获取 {stock_name}({symbol}) 的K线数据，请确认代码正确。\n"
                     f"原因：{detail}。建议用 600519(贵州茅台) 等大盘股验证网络，或稍后重试。"
@@ -626,11 +635,19 @@ class KlineMixin:
                         errors.append("日线聚合: 无数据")
                 except Exception as e:
                     logger.warning(f"[fetcher] 处理异常: {e}")
-                    errors.append(f"日线聚合: {type(e).__name__}")
+                    # T-1315：只记类型名会把日线层精心构造的原因（源停更 / 已跳过竞速）全丢掉，
+                    # 周/月/年线用户于是永远看不到「为什么取不到」；截断防超长。
+                    errors.append(f"日线聚合: {str(e)[:150]}")
 
             if df is None or df.empty:
                 detail = "、".join(errors) if errors else "未知原因"
                 stock_name = self._code_to_name.get(symbol, "未知")
+                # T-1315：同上，市场已证实无源时不再给「换 600519 验证」的误导建议。
+                market_note = _source_explain_unavailable(symbol, "daily")
+                if market_note:
+                    raise RuntimeError(
+                        f"无法获取 {stock_name}({symbol}) 的{period}K线数据。\n原因：{market_note}"
+                    )
                 raise RuntimeError(
                     f"无法获取 {stock_name}({symbol}) 的{period}K线数据，请确认代码正确。\n"
                     f"原因：{detail}。建议用 600519(贵州茅台) 等大盘股验证网络，或稍后重试。"
