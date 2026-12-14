@@ -1,8 +1,8 @@
 {
-  "snapshot_count": 41,
+  "snapshot_count": 54,
   "snapshot_date_range": [
     "2026-08-31",
-    "2026-11-23"
+    "2026-12-14"
   ],
   "temperature_min_max": [
     11.4,
@@ -14,11 +14,11 @@
   ],
   "position_clamp_5_95_ok": true,
   "cycle_distribution": {
-    "修复试探": 16,
-    "主升高潮": 7,
-    "退潮": 10,
-    "修复确认": 4,
-    "高潮分化": 2,
+    "修复试探": 21,
+    "主升高潮": 8,
+    "退潮": 11,
+    "修复确认": 8,
+    "高潮分化": 4,
     "冰点": 2
   },
   "scenario_samples": [
@@ -157,51 +157,51 @@
       "梯队断档（晋级率<20%）：减仓 6%"
     ]
   ],
-  "prediction_count": 41,
-  "prediction_scored": 24,
-  "prediction_hit_rate": 0.375,
+  "prediction_count": 54,
+  "prediction_scored": 31,
+  "prediction_hit_rate": 0.3870967741935484,
   "note": "样本量小时如实标注，不推断统计显著性",
   "grouped_stats": {
     "by_cycle": [
       {
         "cycle": "主升高潮",
         "group": "进攻期",
-        "n": 7,
-        "n_call": 7,
-        "hits": 3,
-        "accuracy": 42.9,
-        "avg_pct": 48.9,
-        "avg_realized": -0.31
+        "n": 8,
+        "n_call": 8,
+        "hits": 4,
+        "accuracy": 50.0,
+        "avg_pct": 47.8,
+        "avg_realized": -0.03
       },
       {
         "cycle": "修复确认",
         "group": "进攻期",
-        "n": 4,
-        "n_call": 3,
-        "hits": 2,
-        "accuracy": 66.7,
-        "avg_pct": 45.0,
-        "avg_realized": -0.21
+        "n": 8,
+        "n_call": 7,
+        "hits": 3,
+        "accuracy": 42.9,
+        "avg_pct": 53.4,
+        "avg_realized": -0.33
       },
       {
         "cycle": "高潮分化",
         "group": "分化期",
-        "n": 2,
+        "n": 4,
         "n_call": 2,
         "hits": 1,
         "accuracy": 50.0,
-        "avg_pct": 37.5,
-        "avg_realized": -0.21
+        "avg_pct": 42.0,
+        "avg_realized": -0.82
       },
       {
         "cycle": "修复试探",
         "group": "修复期",
-        "n": 16,
-        "n_call": 2,
+        "n": 21,
+        "n_call": 3,
         "hits": 0,
         "accuracy": 0.0,
-        "avg_pct": 29.0,
-        "avg_realized": -0.38
+        "avg_pct": 34.1,
+        "avg_realized": -0.08
       },
       {
         "cycle": "冰点",
@@ -216,60 +216,60 @@
       {
         "cycle": "退潮",
         "group": "防守期",
-        "n": 10,
-        "n_call": 10,
-        "hits": 3,
-        "accuracy": 30.0,
-        "avg_pct": 10.3,
-        "avg_realized": 0.3
+        "n": 11,
+        "n_call": 11,
+        "hits": 4,
+        "accuracy": 36.4,
+        "avg_pct": 9.8,
+        "avg_realized": 0.23
       }
     ],
     "by_group": [
       {
         "group": "进攻期",
-        "n": 11,
-        "n_call": 10,
-        "hits": 5,
-        "accuracy": 50.0,
-        "avg_pct": 47.5,
-        "avg_realized": -0.28
+        "n": 16,
+        "n_call": 15,
+        "hits": 7,
+        "accuracy": 46.7,
+        "avg_pct": 50.6,
+        "avg_realized": -0.17
       },
       {
         "group": "分化期",
-        "n": 2,
+        "n": 4,
         "n_call": 2,
         "hits": 1,
         "accuracy": 50.0,
-        "avg_pct": 37.5,
-        "avg_realized": -0.21
+        "avg_pct": 42.0,
+        "avg_realized": -0.82
       },
       {
         "group": "修复期",
-        "n": 18,
-        "n_call": 2,
+        "n": 23,
+        "n_call": 3,
         "hits": 0,
         "accuracy": 0.0,
-        "avg_pct": 28.9,
-        "avg_realized": -0.44
+        "avg_pct": 33.6,
+        "avg_realized": -0.15
       },
       {
         "group": "防守期",
-        "n": 10,
-        "n_call": 10,
-        "hits": 3,
-        "accuracy": 30.0,
-        "avg_pct": 10.3,
-        "avg_realized": 0.3
+        "n": 11,
+        "n_call": 11,
+        "hits": 4,
+        "accuracy": 36.4,
+        "avg_pct": 9.8,
+        "avg_realized": 0.23
       }
     ],
     "summary": {
-      "n": 41,
-      "scored": 24,
-      "n_call": 24,
-      "hits": 9,
-      "accuracy": 37.5,
+      "n": 54,
+      "scored": 31,
+      "n_call": 31,
+      "hits": 12,
+      "accuracy": 38.7,
       "start": "2026-08-31",
-      "end": "2026-11-23"
+      "end": "2026-12-14"
     }
   }
 }

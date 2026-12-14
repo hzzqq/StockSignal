@@ -1521,5 +1521,42 @@
         "accuracy": 30.0
       }
     ]
+  },
+  {
+    "run_at": "2026-12-14T15:09:38",
+    "snapshot_count": 54,
+    "prediction_count": 54,
+    "scored": 31,
+    "hit_rate": 0.3870967741935484,
+    "cycle_distribution": {
+      "修复试探": 21,
+      "主升高潮": 8,
+      "退潮": 11,
+      "修复确认": 8,
+      "高潮分化": 4,
+      "冰点": 2
+    },
+    "by_group": [
+      {
+        "group": "进攻期",
+        "n_call": 15,
+        "accuracy": 46.7
+      },
+      {
+        "group": "分化期",
+        "n_call": 2,
+        "accuracy": 50.0
+      },
+      {
+        "group": "修复期",
+        "n_call": 3,
+        "accuracy": 0.0
+      },
+      {
+        "group": "防守期",
+        "n_call": 11,
+        "accuracy": 36.4
+      }
+    ]
   }
 ]
