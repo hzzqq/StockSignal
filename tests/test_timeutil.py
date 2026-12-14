@@ -79,6 +79,8 @@ def test_no_deprecated_utcnow_in_source():
                     val = node.func.value
                     if isinstance(val, ast.Name) and val.id == "datetime" and node.func.attr in banned:
                         offenders.append(f"{os.path.relpath(path, root)}:{node.lineno}: {node.func.attr}()")
+    _scan_n = len(list(Path(root).rglob("*.py")))
+    assert _scan_n >= 600, f"源码只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert not offenders, "发现已弃用的 UTC 时间调用，应统一改用 backend.utils.timeutil:\n" + "\n".join(offenders)
 
 

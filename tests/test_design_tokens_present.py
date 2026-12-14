@@ -122,6 +122,8 @@ def test_no_bare_border_radius_px():
                     continue
                 if bare.search(ln):
                     offenders.append(f"{f.relative_to(ROOT)}:{i}")
+    _scan_n = sum(len(list(r.rglob("*.py"))) for r in roots)
+    assert _scan_n >= 300, f"modules/pages/backend 只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert offenders == [], (
         f"border-radius 裸单值 px 回潮（应改 var(--ss-radius-xs/sm//lg/card/pill)）：{offenders}"
     )

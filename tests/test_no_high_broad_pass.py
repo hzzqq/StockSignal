@@ -143,6 +143,8 @@ def test_no_new_high_broad_pass():
                 if key not in ALLOWLIST and not file_level:
                     violations.append(v)
 
+    _scan_n = sum(len(list((ROOT / d).rglob("*.py"))) for d in SCAN_DIRS)
+    assert _scan_n >= 200, f"modules/pages 只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert not violations, (
         f"❌ 发现 {len(violations)} 处新 HIGH 级 broad+pure pass（不在 allowlist 内）：\n"
         + "\n".join(f"    {v['file']}:{v['lineno']}" for v in violations)

@@ -60,5 +60,7 @@ def test_bare_silent_handlers_are_audited():
                 if "ui_audit_exempt" in prev or "noqa" in prev:
                     continue
                 offenders.append(f"{p.relative_to(ROOT)}:{node.lineno}")
+    _scan_n = sum(len(list((ROOT / d).rglob("*.py"))) for d in GUARDED_DIRS)
+    assert _scan_n >= 300, f"四目录只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert not offenders, \
         "存在未审计的裸静默吞异常（须加 ui_audit_exempt 标注）：\n  " + "\n  ".join(offenders)

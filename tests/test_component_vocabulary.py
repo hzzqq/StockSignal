@@ -37,6 +37,8 @@ def test_no_sf_card_calls_in_pages():
             if "sf_card(" in ln:
                 offenders.append(f.name)
                 break
+    _scan_n = len(list(PAGES.glob("*.py")))
+    assert _scan_n >= 60, f"pages 只扫到 {_scan_n} 个文件，扫描面失效会让守卫空集恒真"
     assert offenders == [], f"以下页面仍调用 sf_card：{offenders}"
 
 
@@ -102,6 +104,8 @@ def test_no_legacy_info_banner_calls():
                     continue
                 if legacy.search(ln):
                     offenders.append(f"{f.relative_to(ROOT)}:{i}")
+    _scan_n = sum(len(list(r.rglob("*.py"))) for r in roots)
+    assert _scan_n >= 300, f"四目录只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert offenders == [], f"仍调用 legacy info_banner（应改 xc_info_banner）：{offenders}"
 
 
@@ -153,6 +157,8 @@ def test_no_legacy_section_header_calls():
                     offenders.append(f"{f.relative_to(ROOT)}:{i}")
             if xc_call.search(src) and not xc_import.search(src):
                 undefined.append(str(f.relative_to(ROOT)))
+    _scan_n = sum(len(list(r.rglob("*.py"))) for r in roots)
+    assert _scan_n >= 300, f"四目录只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert offenders == [], f"仍调用 legacy section_header（应改 xc_section_header）：{offenders}"
     assert undefined == [], f"调用 xc_section_header 但未从 modules.ui_kit 导入：{undefined}"
 

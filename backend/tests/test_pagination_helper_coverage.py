@@ -95,6 +95,8 @@ def test_pagination_params_must_use_bounded_helpers():
             if _uses_raw_args(node.value):
                 bad.append((rel, node.lineno, "/".join(_target_names(node))))
 
+    _scan_n = len(glob.glob(os.path.join(BACKEND_DIR, "api", "**", "*.py"), recursive=True))
+    assert _scan_n >= 20, f"backend/api 只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert not bad, (
         "发现分页参数使用裸解析（应改用 parse_limit_param / parse_page_param，"
         "否则 ?limit=-1 可绕过条数上限拉全表）:\n"

@@ -69,6 +69,8 @@ def test_no_broad_silent_swallow():
             if _is_broad(node) and _silently_passes(node):
                 bad.append((rel, node.lineno))
 
+    _scan_n = len(glob.glob(os.path.join(BACKEND_DIR, "**", "*.py"), recursive=True))
+    assert _scan_n >= 120, f"backend 只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert not bad, (
         "发现宽泛静默吞异常（except Exception: pass）——错误会被无声吞掉、日志无痕。\n"
         "请至少改为 logger.debug/warning 留痕，或改用具体异常类型窄捕获:\n"

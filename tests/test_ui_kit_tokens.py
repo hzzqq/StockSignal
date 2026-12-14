@@ -107,6 +107,8 @@ def test_pages_no_hardcoded_light_bg():
         hit = [b for b in banned if b in low]
         if hit:
             offenders.append(f"{p.name}: {hit}")
+    _scan_n = len(list((ROOT / "pages").rglob("*.py")))
+    assert _scan_n >= 60, f"pages 只扫到 {_scan_n} 个文件，扫描面失效会让守卫空集恒真"
     assert not offenders, f"pages 存在硬编码浅色底，应改走 ui_kit token: {offenders}"
 
 

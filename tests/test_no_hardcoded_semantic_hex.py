@@ -36,6 +36,8 @@ def test_no_hardcoded_semantic_hex():
                 for i, line in enumerate(f, 1):
                     if SEMANTIC_HEX.search(line) and not REPORT_HEX.search(line):
                         hits.append((fn, i, line.strip()))
+    _scan_n = len([f for _, _, fs in os.walk(PAGES) for f in fs if f.endswith(".py")])
+    assert _scan_n >= 60, f"pages 只扫到 {_scan_n} 个文件，扫描面失效会让守卫空集恒真"
     assert not hits, (
         "发现交易屏仍硬编码 A 股语义色（应改用 colors.UP_COLOR / colors.DOWN_COLOR）：\n"
         + "\n".join(f"  {fn}:{i}  {ln}" for fn, i, ln in hits)

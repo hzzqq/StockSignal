@@ -139,6 +139,8 @@ def test_no_undefined_xc_sector_markup_in_pages():
             continue
         if "xc-sector-card" in src or "xc-sector-grid" in src:
             bad.append(str(p.relative_to(ROOT)))
+    _scan_n = len(list((ROOT / "pages").rglob("*.py")))
+    assert _scan_n >= 60, f"pages 只扫到 {_scan_n} 个文件，扫描面失效会让守卫空集恒真"
     assert not bad, (
         "以下文件仍含未定义的 .xc-sector-card/.xc-sector-grid 反模式（应改走 xc_kpi_grid）：\n  "
         + "\n  ".join(bad)

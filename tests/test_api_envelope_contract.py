@@ -85,6 +85,8 @@ def test_all_api_routes_use_envelope():
                     continue
                 # 其它非调用返回值（变量、三元、字面量字符串等）允许
                 continue
+    _scan_n = len(glob.glob(os.path.join(root, "**", "*.py"), recursive=True))
+    assert _scan_n >= 20, f"backend/api 只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert not violations, (
         "发现未走统一信封的 API 路由返回（应改为 response.ok/fail）:\n"
         + "\n".join(f"  {p}:{ln} {n}() -> {kind}" for p, n, ln, kind in violations)

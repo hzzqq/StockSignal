@@ -131,6 +131,9 @@ def test_logs_do_not_interpolate_credentials():
                     tgt = e.attr if isinstance(e, ast.Attribute) else (e.id if isinstance(e, ast.Name) else None)
                     if tgt and any(s in tgt.lower() for s in SENSITIVE_LOG):
                         bad.append((rel, node.lineno, f"{nm}() -> {{{tgt}}}"))
+    _scan_n = len(glob.glob(os.path.join(ROOT, "backend", "**", "*.py"), recursive=True)
+                   + glob.glob(os.path.join(ROOT, "modules", "**", "*.py"), recursive=True))
+    assert _scan_n >= 200, f"backend+modules 只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert not bad, (
         "日志中插值了凭证变量（凭据会落盘到日志文件）:\n"
         + "\n".join(f"  {p}:{ln} {why}" for p, ln, why in sorted(set(bad)))

@@ -264,4 +264,6 @@ def test_page_no_duplicate_inline_scroll_button_in_other_pages():
         for line in text.splitlines():
             if line.startswith("st.markdown(") and "回到顶部</button>" in line:
                 offenders.append(f"{p.name}: {line.strip()[:80]}")
+    _scan_n = len(list(pages_dir.glob("*.py")))
+    assert _scan_n >= 60, f"pages 只扫到 {_scan_n} 个文件，扫描面失效会让守卫空集恒真"
     assert not offenders, "存在重复的 inline 回到顶部按钮：\n" + "\n".join(offenders)

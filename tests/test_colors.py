@@ -124,4 +124,6 @@ def test_no_other_module_redefines_colors(name):
             locals_ = _local_assign_values(tree, {name})
             if locals_:
                 offenders.append(rel)
+    _scan_n = len(list(Path(ROOT).rglob("*.py")))
+    assert _scan_n >= 800, f"全仓只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert not offenders, f"模块 {offenders} 重复定义了 {name}（应统一从 modules.colors 导入）"

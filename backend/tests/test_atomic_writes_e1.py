@@ -44,6 +44,7 @@ from backend.tasks import worker as w  # noqa: E402
 
 # ── 1. p1_sync 原子复制 ────────────────────────────────────────────
 def test_p1_sync_copy_complete_no_tmp_residue(tmp_path):
+    # guard_scan_exempt: 遍历本次测试的临时目录，空即正确（语义就是「没有残留」），不是扫描面
     src_dir = tmp_path / "src"
     dst_dir = tmp_path / "dst"
     src_dir.mkdir()
@@ -84,6 +85,7 @@ def _make_worker(monkeypatch, tmp_path):
 
 
 def test_worker_persist_atomic_and_corruption_keeps_old_file(monkeypatch, tmp_path):
+    # guard_scan_exempt: 遍历本次测试的临时目录，空即正确（语义就是「没有残留」），不是扫描面
     worker = _make_worker(monkeypatch, tmp_path)
     task = w.Task("t1", "analysis", {"code": "sh600519"}, w.time.time())
     worker._tasks["t1"] = task
@@ -160,6 +162,7 @@ def test_alert_rules_concurrent_save_no_stomp(tmp_path):
 
 
 def test_recommend_engine_concurrent_save_no_stomp(tmp_path):
+    # guard_scan_exempt: 遍历本次测试的临时目录，空即正确（语义就是「没有残留」），不是扫描面
     data_dir = str(tmp_path)
 
     def _write(i):

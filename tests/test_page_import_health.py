@@ -59,6 +59,8 @@ def test_all_page_module_imports_resolve():
             for a in node.names:
                 if a.name != "*" and not hasattr(mod, a.name):
                     bad.append(f"{p.name}: {node.module}.{a.name} 不存在")
+    _scan_n = len(list(PAGES_DIR.rglob("*.py")))
+    assert _scan_n >= 60, f"pages 只扫到 {_scan_n} 个文件，扫描面失效会让守卫空集恒真"
     assert not bad, f"页面 modules 导入存在断点（下沉/改名未同步？）:\n" + "\n".join(f" - {b}" for b in bad)
 
 

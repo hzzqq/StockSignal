@@ -197,6 +197,8 @@ def test_no_module_hardcodes_p1_abs_path():
                     continue
                 if "P1" in n.value and drive.search(n.value):
                     offenders.append(f"{p.relative_to(root)}:{n.lineno}")
+    _scan_n = sum(len(list((root / s).rglob("*.py"))) for s in ("modules", "pages", "scripts", "backend"))
+    assert _scan_n >= 300, f"四目录只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
     assert not offenders, (
         "以下位置硬编码了 P1 的机器绝对路径，应改为复用 "
         "modules.p1_signal.discover_source_dirs()：\n  " + "\n  ".join(offenders)
