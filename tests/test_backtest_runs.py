@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 
 from modules.backtest_runs import (
-    clear_runs, get_run, list_runs, new_run_id, record_run, sanitize,
+    clear_runs, format_cost_cell, get_run, list_runs, new_run_id, record_run, sanitize,
 )
 
 _PROJECT_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
@@ -58,3 +58,44 @@ def test_page30_integrates_registry():
     assert "backtest_runs" in src, "30 页必须引用 backtest_runs 注册表"
     assert "record_run(" in src, "回测完成后必须记录 run"
     assert "fragment_run_history" in src, "必须渲染历史回测记录"
+
+
+# ── 成本口径落盘 / 展示（T-1322）──────────────────────────────────
+class TestCostParamsRecorded:
+    """费率单源化后，run 记录必须带成本，否则解释不了同参数下的收益差异。"""
+
+    def test_format_cost_cell_complete(self):
+        cell = format_cost_cell({"commission": 0.00025, "slippage_pct": 0.001,
+                                 "stamp_tax_pct": 0.0005})
+        assert cell == "佣金 0.025% · 滑点 0.100% · 印花税(卖出) 0.050%"
+
+    def test_legacy_record_not_backfilled(self):
+        """旧记录没有成本键 → 如实写「未记录」，绝不补当前默认值。"""
+        assert format_cost_cell({}) == "未记录（旧版本）"
+        assert format_cost_cell(None) == "未记录（旧版本）"
+        legacy = {"ticker": "600519", "start": "2024-01-01", "end": "2024-12-31"}
+        assert format_cost_cell(legacy) == "未记录（旧版本）"
+        assert "0.0" not in format_cost_cell(legacy), "缺失字段不得被补成 0"
+
+    def test_partial_record_marks_missing_only(self):
+        cell = format_cost_cell({"commission": 0.0})
+        assert "佣金 0.000%" in cell, "真实 0 费率要保留，不能被当成缺失"
+        assert "滑点 —" in cell and "印花税(卖出) —" in cell
+
+    def test_page30_records_three_cost_params(self):
+        src = _read_page()
+        for key in ("\"commission\":", "\"slippage_pct\":", "\"stamp_tax_pct\":"):
+            assert key in src, f"record_run 的 params 缺成本键 {key}（费率变了历史记录无法解释）"
+        assert "slippage_pct=SLIPPAGE_RATE" in src and "stamp_tax_pct=STAMP_TAX_RATE" in src, (
+            "run 调用须显式传三档成本，否则记录值与实际生效值可能漂移"
+        )
+
+    def test_page30_history_shows_cost_column(self):
+        src = _read_page()
+        assert "成本口径" in src, "历史记录表须展示成本口径列"
+        assert "format_cost_cell(p)" in src, "成本列须走统一格式化（缺失如实标注）"
+
+
+def _read_page() -> str:
+    with open(os.path.join(_PROJECT_ROOT, "pages", "30_策略回测.py"), encoding="utf-8") as f:
+        return f.read()

@@ -18,7 +18,7 @@ from modules.ui_kit import stat_tile, xc_error_box, xc_handle_error, xc_info_ban
 render_standard_page(title="策略回测", icon="⚙️", layout="wide")
 
 from modules.backtest import Backtester  # noqa: I001
-from modules.trading_costs import COMMISSION_MIN, COMMISSION_RATE
+from modules.trading_costs import COMMISSION_MIN, COMMISSION_RATE, SLIPPAGE_RATE, STAMP_TAX_RATE
 # Visualizer + 其常量全部延迟导入（节省 ~0.95s plotly+matplotlib 链）
 # SF_* / UP_COLOR / DOWN_COLOR / _is_dark 均在函数内按需导入
 from modules.search_ui import stock_search_input
@@ -221,6 +221,10 @@ def fragment_manual_backtest():
                     keywords=keywords,
                     initial_capital=initial_capital,
                     commission=commission,
+                    # 三档成本全部显式传：默认值虽已单源，但这里显式写死本次实际生效值，
+                    # 记录与行为才不会因为将来改默认值而漂移（T-1322）。
+                    slippage_pct=SLIPPAGE_RATE,
+                    stamp_tax_pct=STAMP_TAX_RATE,
                     stop_loss_pct=stop_loss_pct,
                     take_profit_pct=take_profit_pct,
                     trailing_stop_pct=trailing_stop_pct,
@@ -238,7 +242,12 @@ def fragment_manual_backtest():
                     record_run(
                         params={"ticker": bt_ticker, "start": bt_start.strftime("%Y-%m-%d"),
                                 "end": bt_end.strftime("%Y-%m-%d"), "strategy": strategy,
-                                "initial_capital": initial_capital},
+                                "initial_capital": initial_capital,
+                                # 成本口径一并落盘：费率调整后，历史记录仍能解释
+                                # 「同样的标的/区间/策略，为什么收益不一样」（T-1322）。
+                                "commission": commission,
+                                "slippage_pct": SLIPPAGE_RATE,
+                                "stamp_tax_pct": STAMP_TAX_RATE},
                         status="success",
                         summary=s,
                     )
@@ -1098,7 +1107,7 @@ def fragment_run_history():
     """G12：历史回测运行记录（run ID 持久化，跨刷新/切页/重启可回溯）。"""
     import pandas as pd
     try:
-        from modules.backtest_runs import list_runs
+        from modules.backtest_runs import format_cost_cell, list_runs
         runs = list_runs(limit=30)
     except Exception:  # noqa: BLE001
         runs = []
@@ -1117,11 +1126,15 @@ def fragment_run_history():
             "标的": p.get("ticker", ""),
             "策略": p.get("strategy", ""),
             "区间": f"{p.get('start', '')}~{p.get('end', '')}",
+            "成本口径": format_cost_cell(p),
             "状态": r.get("status", ""),
             "收益率%": sm.get("total_return_pct"),
             "胜率%": sm.get("win_rate_pct"),
         })
     st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True, height=260)
+    st.caption("成本口径 = 本次回测实际扣减的三档费率（佣金/滑点/印花税仅卖出）。"
+               "标「未记录（旧版本）」的是费率落盘之前的老记录，不能与现行口径直接横向比较——"
+               "同样参数下收益差异很可能来自费率不同，不是策略变好或变坏。")
 
 
 # ==================================================================

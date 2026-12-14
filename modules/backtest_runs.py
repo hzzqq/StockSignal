@@ -92,6 +92,35 @@ def record_run(params: dict, status: str = "success", summary: dict | None = Non
     return rec if _save_all(runs, path) else None
 
 
+# ── 成本口径（T-1322）──────────────────────────────────────────────
+# run 记录必须带上「本次实际生效」的三档费率：回测页的默认值跟 modules/trading_costs
+# 单源，费率一旦调整，历史记录若不带成本就无法解释「为什么同样的参数收益不一样」。
+# 旧版本记录（T-1322 前）没有这三个键——展示时如实写「未记录」，绝不补默认值，
+# 补了会让用户以为当时是按现行费率算的（诚实红线）。
+COST_PARAM_KEYS = ("commission", "slippage_pct", "stamp_tax_pct")
+_COST_LABELS = {"commission": "佣金", "slippage_pct": "滑点", "stamp_tax_pct": "印花税(卖出)"}
+
+
+def _fmt_pct(v) -> str:
+    try:
+        return f"{float(v) * 100:.3f}%"
+    except (TypeError, ValueError):
+        # ui_audit_exempt: 成本值非数值时给占位符，缺失语义由 format_cost_cell 统一标注
+        return "—"
+
+
+def format_cost_cell(params: dict | None) -> str:
+    """把三档成本格式化成历史记录表的一格；缺字段如实标注，不补默认值。"""
+    p = params or {}
+    vals = [p.get(k) for k in COST_PARAM_KEYS]
+    if all(v is None for v in vals):
+        return "未记录（旧版本）"
+    return " · ".join(
+        f"{_COST_LABELS[k]} {'—' if v is None else _fmt_pct(v)}"
+        for k, v in zip(COST_PARAM_KEYS, vals)
+    )
+
+
 def list_runs(limit: int = 20, path: str | None = None) -> list:
     """按时间倒序返回最近运行记录。"""
     runs = _load_all(path)
