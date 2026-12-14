@@ -54,6 +54,16 @@ describe('buildPatternCsv', () => {
     expect(csv).not.toContain('命中')
   })
 
+  it('不可用但没有 reason → 备注留空，不写 null', () => {
+    const csv = buildPatternCsv(
+      scan({
+        results: [{ code: '601318', available: false, patterns: [], reason: null, n_bars: 0 }],
+      }),
+    )
+    expect(csv.split('\n')[1]).toBe('601318,,,,,不可用,0,')
+    expect(csv).not.toContain('null')
+  })
+
   it('无结果 → 空串（不导出只有表头的文件）', () => {
     expect(buildPatternCsv(scan({ results: [], n_scanned: 0 }))).toBe('')
   })

@@ -48,6 +48,13 @@ describe('buildSixDimCsv', () => {
     expect(csv.split('\n')[1]).toBe(',300750,,,,,未完成')
   })
 
+  it('数据在但综合分 / 数据日为 null → 留空（不写 0、不用当前日期兜底）', () => {
+    const csv = buildSixDimCsv([
+      { code: '600000', name: '浦发银行', data: six({ code: '600000', overall: null, date: null }), failed: false },
+    ])
+    expect(csv.split('\n')[1]).toBe('浦发银行,600000,,6/6,无,,成功')
+  })
+
   it('空数组 → 空串（不导出只有表头的文件）', () => {
     expect(buildSixDimCsv([])).toBe('')
   })

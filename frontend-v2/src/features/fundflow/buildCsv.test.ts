@@ -23,6 +23,18 @@ describe('buildIndustryCsv', () => {
   it('空数组 → 空串（调用方据此不出按钮）', () => {
     expect(buildIndustryCsv([])).toBe('')
   })
+
+  it('NaN / Infinity 视为无值留空（不写成 NaN / Infinity 脏值）', () => {
+    const csv = buildIndustryCsv([{ industry: '煤炭', net: Number.NaN, inflow: Number.POSITIVE_INFINITY }])
+    expect(csv).toContain('煤炭,,,,,,')
+    expect(csv).not.toContain('NaN')
+    expect(csv).not.toContain('Infinity')
+  })
+
+  it('行业名带逗号按 RFC4180 转义，导出后列不错位', () => {
+    const csv = buildIndustryCsv([{ industry: '银行,保险', net: 1 }])
+    expect(csv).toContain('"银行,保险",,,,1,,')
+  })
 })
 
 describe('buildMarketCsv', () => {
