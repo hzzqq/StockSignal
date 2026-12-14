@@ -7000,6 +7000,19 @@ def _diag_shepherd_history():
         }
 
 
+def _diag_trading_calendar():
+    """交易日历覆盖状态（只读、零网络）。
+
+    T-1320：日历只内置到 2027 年，缺失年份会退化成「工作日」近似——法定节假日被当成
+    交易日，决策/新鲜度判定随之失真。该退化此前完全无声，这里让运维在面板上看得见。
+    """
+    try:
+        from modules.trading_calendar import calendar_status
+        return calendar_status()
+    except Exception as e:  # noqa: BLE001 - 诊断字段本身失败不得拖垮整个 diagnostics
+        return {"available": False, "reason": f"{type(e).__name__}: {e}"[:200]}
+
+
 @bp.get("/diagnostics")
 @jwt_required
 def diagnostics():
@@ -7014,6 +7027,7 @@ def diagnostics():
         "freshness": _diag_freshness(),
         "refresh_plan": _diag_refresh_plan(),
         "shepherd_history": _diag_shepherd_history(),
+        "trading_calendar": _diag_trading_calendar(),
         "endpoints": _diag_endpoints(),
         "probe": _diag_network_probe() if want_probe else None,
         "note": _DIAG_NOTE,
