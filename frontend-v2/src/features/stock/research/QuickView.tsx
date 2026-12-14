@@ -55,6 +55,8 @@ export function QuickView({
     )
   }
   // 折叠卡摘要：最新收盘取末行（后端 stock-kline rows 按 date 升序，旧→新）/ 权威数据日 / 根数；缺失如实「—」。
+  // T-1312：rows 空不等于「没有这只票」——空态提示优先直出后端 note（源停更 / 限流 / 该市场无可用源），
+  // 缺失才回落到通用口径，不再显示「rows 为空数组」这类用户看不懂的技术黑话。
   const rows = kline.data?.rows ?? []
   const lastRow = rows.length > 0 ? rows[rows.length - 1] : null
   const lastClose = lastRow !== null && typeof lastRow.close === 'number' ? fmtNum(lastRow.close) : '—'
@@ -191,7 +193,7 @@ export function QuickView({
         error={kline.error}
         isEmpty={!!kline.data && kline.data.rows.length === 0}
         emptyLabel="暂无 K 线数据"
-        emptyHint="rows 为空数组，未做填充"
+        emptyHint={kline.data?.note ?? '该标的暂无日线数据'}
       >
         {kline.data && kline.data.rows.length > 0 ? (
           /* 超长 OHLC 表折叠：折叠态只留摘要行，children（整张表）不渲染；

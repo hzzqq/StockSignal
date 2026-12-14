@@ -180,6 +180,30 @@ describe('ResearchView · 分时数据不得静默省略（诚实红线）', () 
     expect(screen.queryByText('暂无分时数据')).toBeNull()
   })
 
+  it('K 线 rows 空且后端给了 note → 空态直出真实原因，不再显示技术黑话', async () => {
+    // T-1312：后端 stock-kline 在取数失败 / 该市场无可用源时会给 note（含实测证据），
+    // 空态必须优先展示它；旧文案「rows 为空数组，未做填充」对用户等于没说。
+    server.use(
+      http.get('/api/v2/read/stock-kline', () =>
+        ok({
+          code: '600519',
+          period: 'daily',
+          rows: [],
+          date: null,
+          note: '北交所日线当前没有任何可用数据源（2026-12-14 实测）：新浪=有真实数据但源整体停更，最新只到 2025-04-30。',
+          error: 'source_unavailable',
+        }),
+      ),
+    )
+    mockIntraday(INTRADAY_ROWS)
+    renderView()
+
+    expect(await screen.findByText('暂无 K 线数据', {}, FIND)).toBeTruthy()
+    const hits = await screen.findAllByText(/没有任何可用数据源/, {}, FIND)
+    expect(hits.length).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByText(/rows 为空数组/)).toBeNull()
+  }, 15000)
+
   it('prev_close=null → 分时图仍渲染并如实标注「暂无昨收基准」', async () => {
     mockIntraday(INTRADAY_ROWS, null)
     renderView()

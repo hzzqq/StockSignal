@@ -2910,6 +2910,54 @@ _W4B_PERF_KEYS = (
 )
 
 
+# ── T-1312：K 线取数失败原因不得被洗成「暂无数据」──
+# 缺陷证据：_w4b_kline 吞掉异常返回 None → 端点 rows=[] + 固定 note，前端只显示
+# 「暂无 K 线数据」，用户分不清 代码错 / 源停更 / 限流 / 网络故障。北交所更糟：
+# 那里根本没有可用源，却给出「建议用 600519 验证网络」的死循环建议。
+# 做法：以 (code|period|start|end) 为键记录**最近一次**失败原因，端点取用后即清（pop 语义）；
+# 不改 _w4b_kline 调用形态（大量测试 monkeypatch 依赖两参数签名）。
+# 并发注：同标的同窗口两次请求共用一个键，成功者会清掉失败者的记录 → 该次请求回落通用
+# 口径（只是说明不够具体，绝不出错数据）。
+_W4B_KLINE_FAIL: dict[str, dict] = {}
+_W4B_KLINE_FAIL_LOCK = threading.Lock()
+_W4B_KLINE_FAIL_MAX = 256
+
+
+def _w4b_kline_fail_key(code, period, start, end):
+    return f"{code}|{period}|{start}|{end}"
+
+
+def _w4b_kline_note_failure(code, period, start, end, kind, detail):
+    """记录一次取数失败。kind: fetch_failed（抛异常）/ empty（源返回空集合）。"""
+    key = _w4b_kline_fail_key(code, period, start, end)
+    with _W4B_KLINE_FAIL_LOCK:
+        if len(_W4B_KLINE_FAIL) >= _W4B_KLINE_FAIL_MAX:
+            _W4B_KLINE_FAIL.clear()
+        _W4B_KLINE_FAIL[key] = {"kind": kind, "detail": detail}
+
+
+def _w4b_kline_take_failure(code, period, start, end):
+    """取走并清除该次调用的失败原因（无记录返回 None）。"""
+    key = _w4b_kline_fail_key(code, period, start, end)
+    with _W4B_KLINE_FAIL_LOCK:
+        return _W4B_KLINE_FAIL.pop(key, None)
+
+
+def _w4b_kline_note(failure):
+    """把一次失败翻译成用户能看懂的一句话；failure 为空则回落通用口径。"""
+    if not failure:
+        return _W4B_NOTE
+    kind = failure.get("kind")
+    detail = str(failure.get("detail") or "")[:180]
+    if kind == "empty":
+        return "K 线取数成功但源返回空集合：该标的在此时间窗口内无数据（非网络故障）"
+    if kind == "timeout":
+        return f"K 线取数超时：多源未在硬边界内返回（{detail or '无更多信息'}）"
+    if detail:
+        return f"K 线取数失败：{detail}"
+    return _W4B_NOTE
+
+
 def _w4b_limit(default, hi=200):
     """分页条数一律走 parse_limit_param（钳下界 1、防负数穿透）；lazy 导入以免改动
     文件顶部 import 区（既有 21 端点一字不动）。"""
@@ -2973,17 +3021,24 @@ def _w4b_kline(code, period="daily", start=None, end=None):
 
     start/end 缺省时仍用 now()-400d 作查询窗口（仅框定范围，非数据日）、end 传 None
     由底层补今天；旧两参数调用形态保持不变（大量测试 monkeypatch 依赖该签名）。
+
+    T-1312：失败原因经 ``_w4b_kline_note_failure`` 记入 (code|period|start|end) 键，
+    由端点取用——本函数仍返回 None，调用方行为零变化。
     """
+    _fail_key = (code, period, start, end)  # 必须在 start 被改写前取原始入参
     try:
         from ..api.market_routes import get_fetcher
         if start is None:
             start = (datetime.now() - timedelta(days=400)).strftime("%Y-%m-%d")  # 仅查询窗口
         df = get_fetcher().get_kline(code, start, end, period, "qfq")
-    except Exception:  # noqa: BLE001
-        # ui_audit_exempt: 已知静默降级 — 取数或转换失败返回空值，上层按空态处理，不伪造结果
+    except Exception as exc:  # noqa: BLE001
+        # ui_audit_exempt: 已知静默降级 — 取数失败返回 None，原因交由端点如实展示（T-1312）
+        _w4b_kline_note_failure(*_fail_key, "fetch_failed", f"{type(exc).__name__}: {exc}")
         return None
     if df is None or not hasattr(df, "columns") or len(df) == 0:
+        _w4b_kline_note_failure(*_fail_key, "empty", "")
         return None
+    _w4b_kline_take_failure(*_fail_key)  # 成功即清掉历史失败记录，避免陈旧原因污染
     return df
 
 
@@ -3556,11 +3611,27 @@ def stock_kline():
             res = fetch_many([("kline", lambda: _w4b_kline(code, period))])
         else:
             res = fetch_many([("kline", lambda: _w4b_kline(code, period, start, end))])
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        # T-1312：竞速层自身抛错也要留原因，不能只 res = {} 就当「没数据」
+        _w4b_kline_note_failure(code, period, start, end, "fetch_failed",
+                                f"{type(exc).__name__}: {exc}")
         res = {}
     rows, date = _w4b_kline_rows(res.get("kline"), limit, start, end)
+    failure = _w4b_kline_take_failure(code, period, start, end)
+    if failure is None and "kline" not in res and not rows:
+        # fetch_many 未返回该项 = 整批硬超时/线程池没轮到，如实归类为超时
+        failure = {"kind": "timeout", "detail": "多源竞速未在 CALL_TIMEOUT_CAP 内返回"}
+    # 只有真拿不到 rows 时才把失败原因写进 note；有数据时保持原口径，不误伤正常响应。
+    note, error = _W4B_NOTE, None
+    if not rows:
+        from modules.source_matrix import explain_unavailable
+        market_note = explain_unavailable(code, "daily")
+        if market_note:
+            note, error = market_note, "source_unavailable"
+        elif failure:
+            note, error = _w4b_kline_note(failure), failure.get("kind")
     data = {"code": code, "period": period, "start": start, "end": end,
-            "rows": rows, "date": date, "note": _W4B_NOTE}
+            "rows": rows, "date": date, "note": note, "error": error}
     return ok(data=_sanitize(data), message="stock-kline")
 
 
