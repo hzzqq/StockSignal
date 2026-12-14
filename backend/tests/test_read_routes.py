@@ -1297,6 +1297,10 @@ def test_backtest_endpoint(client, token, monkeypatch):
     import pandas as pd
     from modules.backtest import Backtester
     from modules.backtest_result import BacktestResult
+    import backend.api.read_routes as rr
+
+    # 旁路遥测替换掉：本测试不写真实 data/backtest_runs.json（那是老板的运行时数据）。
+    monkeypatch.setattr(rr, "_record_backtest_run", lambda params, summary: None)
 
     n = 30
     idx = pd.date_range("2024-01-02", periods=n, freq="B")
@@ -1361,6 +1365,101 @@ def test_backtest_endpoint(client, token, monkeypatch):
     )
     assert resp3.status_code == 400
     assert resp3.get_json()["code"] == "invalid_param"
+
+
+def test_backtest_endpoint_records_run_with_single_source_cost(client, token, monkeypatch):
+    """v2 回测成功 → 写 run 记录，且记录的成本 == 实际传给引擎的成本 == trading_costs 单源。
+
+    T-1323：费率单源化后，记录若不带成本，就无法解释「同标的/区间/策略为何收益不同」；
+    记录值若与传参不一致（比如记录常量但调用用默认值），等于谎报。
+    """
+    import pandas as pd
+    from modules.backtest import Backtester
+    from modules.backtest_result import BacktestResult
+    from modules import trading_costs as tc
+    import backend.api.read_routes as rr
+
+    n = 10
+    idx = pd.date_range("2024-01-02", periods=n, freq="B")
+    df = pd.DataFrame({
+        "date": idx,
+        "close": [100 + i for i in range(n)],
+        "position": [1] * n,
+        "cash": [0.0] * n,
+        "total_asset": [100000 + i * 100.0 for i in range(n)],
+        "cumulative_return": [i * 0.1 for i in range(n)],
+        "daily_return": [0.1] * n,
+        "drawdown": [0.0] * n,
+    })
+    engine_kwargs: dict = {}
+
+    def _fake_run(ticker, start, end, strategy="multi_factor", **kw):
+        engine_kwargs.update(kw)
+        return BacktestResult(ticker, strategy, df, 100000, [])
+
+    monkeypatch.setattr(Backtester, "run", staticmethod(_fake_run))
+    recorded: list = []
+    monkeypatch.setattr(rr, "_record_backtest_run",
+                        lambda params, summary: recorded.append((params, summary)))
+
+    resp = client.get(
+        "/api/v2/read/backtest?ticker=600519&start=2024-01-01&end=2024-12-31&strategy=dual_trend",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    assert resp.get_json()["status"] == "ok"
+
+    # 传到引擎的成本 == 单源常量（不是默认值兜底，命名明确才不会漂移）
+    assert engine_kwargs["commission"] == tc.COMMISSION_RATE
+    assert engine_kwargs["slippage_pct"] == tc.SLIPPAGE_RATE
+    assert engine_kwargs["stamp_tax_pct"] == tc.STAMP_TAX_RATE
+
+    assert len(recorded) == 1, recorded
+    params, summary = recorded[0]
+    assert params["commission"] == tc.COMMISSION_RATE
+    assert params["slippage_pct"] == tc.SLIPPAGE_RATE
+    assert params["stamp_tax_pct"] == tc.STAMP_TAX_RATE
+    assert params["ticker"] == "600519" and params["strategy"] == "dual_trend"
+    assert params["start"] == "2024-01-01" and params["end"] == "2024-12-31"
+    assert params["source"] == "v2-read-backtest"
+    assert params["initial_capital"] is not None, "本金也要落盘，否则无法复现"
+    assert summary, "summary 不能为空（历史记录的价值就在于可回溯指标）"
+
+
+def test_backtest_endpoint_skips_record_when_data_empty(client, token, monkeypatch):
+    """取数为空 → 不写 run 记录：没跑成不算一次运行，绝不能留下编造的历史。"""
+    import pandas as pd
+    from modules.backtest import Backtester
+    from modules.backtest_result import BacktestResult
+    import backend.api.read_routes as rr
+
+    def _fake_run_empty(ticker, start, end, strategy="multi_factor", **kw):
+        return BacktestResult(ticker, strategy, pd.DataFrame(), 100000, [])
+
+    monkeypatch.setattr(Backtester, "run", staticmethod(_fake_run_empty))
+    recorded: list = []
+    monkeypatch.setattr(rr, "_record_backtest_run",
+                        lambda params, summary: recorded.append((params, summary)))
+
+    resp = client.get(
+        "/api/v2/read/backtest?ticker=600519&start=2024-01-01&end=2024-12-31",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 200
+    assert resp.get_json()["code"] == "insufficient_data"
+    assert recorded == [], recorded
+
+
+def test_record_backtest_run_swallows_write_failure(monkeypatch):
+    """注册表写失败只留日志、不向上抛：旁路遥测绝不能拖垮回测响应。"""
+    import modules.backtest_runs as br
+    import backend.api.read_routes as rr
+
+    def _boom(**kw):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(br, "record_run", _boom)
+    rr._record_backtest_run({"ticker": "600519"}, {})  # 不应抛异常
 
 
 def test_market_panorama_endpoint(client, token, monkeypatch):

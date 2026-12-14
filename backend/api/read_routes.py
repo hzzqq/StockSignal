@@ -4676,6 +4676,21 @@ def _daily_picker_unavailable(params: dict, reason: str) -> dict:
     }
 
 
+def _record_backtest_run(params: dict, summary: dict) -> None:
+    """旁路遥测：把本次 v2 回测写入 run 注册表（data/backtest_runs.json）。
+
+    与 v1 策略回测页共用同一份注册表（运维页 /read/backtest-runs 可查）。
+    写入失败只留日志、绝不影响回测响应——结果比历史记录重要。
+    测试用 monkeypatch 替换本函数，避免写老板的真实运行时数据。
+    """
+    try:
+        from modules.backtest_runs import record_run
+        record_run(params=params, status="success", summary=summary)
+    except Exception as e:  # noqa: BLE001 - 旁路遥测失败不阻断回测
+        logging.getLogger(__name__).warning(
+            "[v2/read/backtest] run 记录写入失败（回测结果不受影响）：%s", e)
+
+
 @bp.get("/backtest")
 @jwt_required
 def backtest():
@@ -4691,6 +4706,10 @@ def backtest():
 
     ticker 非法 → fail(400, invalid_param)；start/end 非法 → 回落演示窗口；
     取数为空 → 诚实 status=error（insufficient_data）。
+
+    副作用（T-1323）：成功且数据非空时，会把本次回测写入 run 注册表
+    data/backtest_runs.json（含三档成本与 source 标记），供运维页
+    /api/v2/read/backtest-runs 与 v1 策略回测页共用回溯；写入失败只留日志，不影响响应。
     """
     ticker = (request.args.get("ticker") or "").strip()
     if not re.fullmatch(r"\d{6}", ticker):
@@ -4707,13 +4726,20 @@ def backtest():
     if strategy not in _BT_STRATEGIES:
         strategy = "multi_factor"
 
+    # 成本费率取单源（modules/trading_costs）：显式传入并落进 run 记录，
+    # 保证「记录的成本 = 本次实际生效的成本」（T-1323）。
+    from modules.trading_costs import COMMISSION_RATE, SLIPPAGE_RATE, STAMP_TAX_RATE
+
     # 整段 run 套硬边界：实时取数阻塞也不会拖垮整体（与 factor-analysis 同款红线）。
     try:
         from modules.backtest import Backtester
         from modules.timeout_exec import run_with_timeout
         bt = Backtester()
         res = run_with_timeout(
-            lambda: bt.run(ticker, start, end, strategy=strategy),
+            lambda: bt.run(ticker, start, end, strategy=strategy,
+                           commission=COMMISSION_RATE,
+                           slippage_pct=SLIPPAGE_RATE,
+                           stamp_tax_pct=STAMP_TAX_RATE),
             timeout=CALL_TIMEOUT_CAP,
         )
     except Exception as e:  # noqa: BLE001 - 构造/取数异常：诚实降级，不 500
@@ -4749,6 +4775,19 @@ def backtest():
         })
 
     summary = res.summary()
+    # 旁路遥测：写入 run 注册表（与 v1 回测页同一份 data/backtest_runs.json）。
+    # 带上三档成本，费率调整后仍能解释「同参数为何收益不同」；写入失败不影响响应。
+    _record_backtest_run(
+        {
+            "ticker": ticker, "start": start, "end": end, "strategy": strategy,
+            "initial_capital": summary.get("initial_capital"),
+            "commission": COMMISSION_RATE,
+            "slippage_pct": SLIPPAGE_RATE,
+            "stamp_tax_pct": STAMP_TAX_RATE,
+            "source": "v2-read-backtest",
+        },
+        summary,
+    )
     data = {
         "ticker": ticker,
         "strategy": strategy,
