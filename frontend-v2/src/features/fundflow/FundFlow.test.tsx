@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { FundFlow } from './FundFlow'
@@ -170,5 +170,41 @@ describe('FundFlow 三态 + 四块渲染', () => {
     expect((emptyLead as HTMLElement).style.color).toContain('var(--color-brand-ink)')
     // 资金流向语义「红=净流入、绿=净流出」不得被染色
     expect(screen.queryByText('红=净流入、绿=净流出')).toBeNull()
+  })
+})
+
+describe('35 导出（T-1329）', () => {
+  it('三张明细表各有导出按钮，缺失值文案如实说明不补 0', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<FundFlow />)
+    await screen.findByText('融资融券趋势（融资买入额 & 融资余额）')
+    expect(screen.getByRole('button', { name: '导出行业资金流CSV' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '导出大盘主力资金流CSV' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '导出融资融券明细CSV' })).toBeTruthy()
+    // 行业与大盘各 2 条 → 两块提示各自如实报行数（与表格所见一致）
+    expect(screen.getAllByText('导出当前 2 条；缺失字段在 CSV 中留空，不补 0')).toHaveLength(2)
+  })
+
+  it('点击导出真的走 Blob 下载（创建对象 URL 一次），文件名与数据源一致', async () => {
+    mocked.mockResolvedValue(okData)
+    const createUrl = vi.fn(() => 'blob:mock')
+    const revokeUrl = vi.fn()
+    URL.createObjectURL = createUrl
+    URL.revokeObjectURL = revokeUrl
+    renderWithClient(<FundFlow />)
+    await screen.findByText('融资融券趋势（融资买入额 & 融资余额）')
+    fireEvent.click(screen.getByRole('button', { name: '导出行业资金流CSV' }))
+    expect(createUrl).toHaveBeenCalledTimes(1)
+    expect(revokeUrl).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('已导出 资金流向_行业板块.csv（2 条）')).toBeTruthy()
+  })
+
+  it('行业块可用但 rows 为空 → 不出导出按钮，绝不导出只有表头的空文件', async () => {
+    mocked.mockResolvedValue({ ...okData, industry: { available: true, rows: [] } })
+    renderWithClient(<FundFlow />)
+    await screen.findByText('行业板块资金流向')
+    expect(screen.queryByRole('button', { name: '导出行业资金流CSV' })).toBeNull()
+    // 其他块仍有数据 → 导出按钮照常在，证明不是整页没渲染
+    expect(screen.getByRole('button', { name: '导出大盘主力资金流CSV' })).toBeTruthy()
   })
 })

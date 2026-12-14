@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { csvCell, rowsToCsv } from './exportCsv'
+import { csvCell, rowsToCsv } from './csv'
 
 /**
  * CSV 序列化（T-1328）：转义、缺失留空、BOM。

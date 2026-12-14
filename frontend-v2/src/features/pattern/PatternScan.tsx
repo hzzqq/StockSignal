@@ -4,6 +4,8 @@ import { Card } from '@/shared/ui/Card'
 import { Button } from '@/shared/ui/Button'
 import { StockSearchInput } from '@/shared/ui/StockSearchInput'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
+import { CsvExportButton } from '@/shared/ui/CsvExport'
+import { buildPatternCsv } from './buildPatternCsv'
 import type { PatternItem } from '@/api/schemas/patternScan'
 
 /**
@@ -187,6 +189,12 @@ export function PatternScan() {
               ))}
             </div>
           )}
+          <CsvExportButton
+            csv={buildPatternCsv(result)}
+            filename="形态扫描结果.csv"
+            label="形态扫描结果"
+            count={result.results.length}
+          />
         </div>
       )}
 

@@ -9,7 +9,7 @@ import { openKLine } from '@/features/stock/charts/klineOverlayStore'
 import { FinancialTable, PERF_LABELS } from '../stock/FundamentalsView'
 import { FinancialTrendChart, hasFinite } from '../stock/FinancialTrendChart'
 import { Button } from '@/shared/ui/Button'
-import { downloadCsv, rowsToCsv } from './exportCsv'
+import { downloadCsv, rowsToCsv } from '@/lib/csv'
 
 /**
  * 财报弹窗（财报日历行点击详情），壳形态完全仿 KLineModal：

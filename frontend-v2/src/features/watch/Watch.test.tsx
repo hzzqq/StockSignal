@@ -124,6 +124,36 @@ describe('Watch 三态 + KPI + 三块内容 + 空态', () => {
     expect(mSix).toHaveBeenCalledTimes(3)
   })
 
+  it('批量体检结果可导出 CSV（T-1329）：按钮出现且点击走 Blob 下载', async () => {
+    mocked.mockResolvedValue(okData)
+    mSix.mockImplementation(async (code: string) => ({
+      code,
+      name: code === '600519' ? '贵州茅台' : null,
+      dims: { technical: 70, capital: 60, value: 50, growth: 40, fundamental: 30, cycle: 20 },
+      overall: 60.4,
+      coverage: 6,
+      missing: [],
+      date: '2026-12-04',
+      raw: {
+        pe: null, pb: null, roe: null, profit_yoy: null,
+        state: null, turnover: null, vol_ratio: null, pos60: null,
+      },
+      note: null,
+    }))
+    const createUrl = vi.fn(() => 'blob:mock')
+    URL.createObjectURL = createUrl
+    URL.revokeObjectURL = vi.fn()
+    renderWithClient(<Watch />)
+    await screen.findByText('📈 自选股涨跌榜（实时快照）')
+    // 未点体检 → 无导出按钮（没有结果就不给空文件）
+    expect(screen.queryByRole('button', { name: '导出体检结果CSV' })).toBeNull()
+    fireEvent.click(screen.getByText('🩺 开始批量体检'))
+    const btn = await screen.findByRole('button', { name: '导出体检结果CSV' })
+    fireEvent.click(btn)
+    expect(createUrl).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('已导出 批量体检_六维评分.csv（3 条）')).toBeTruthy()
+  })
+
   it('全部行情缺失 → 涨跌榜如实提示，不渲染空表', async () => {
     mocked.mockResolvedValue({
       ...okData,

@@ -8,6 +8,9 @@ import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { DOM_COLOR } from '@/shared/charts/palette'
+import { CsvExportButton } from '@/shared/ui/CsvExport'
+import { buildSixDimCsv } from './buildSixDimCsv'
+import { DIM_CN } from './dims'
 // v1 自选股 / 垃圾股 / 自定义打写的写能力（后端早有 REST 端点，v2 此前只有只读盯盘壳）。
 import { WatchWritePanels } from './WatchWritePanels'
 
@@ -82,16 +85,6 @@ function sourceLabel(source: unknown): string {
   if (source === 'akshare') return '真实'
   if (source === 'estimate') return '估算'
   return '缺失'
-}
-
-/** 六维中文名（仅用于「缺失维」展示，顺序无关）。 */
-const DIM_CN: Record<string, string> = {
-  technical: '技术',
-  capital: '资金',
-  value: '价值',
-  growth: '成长',
-  fundamental: '基本面',
-  cycle: '周期',
 }
 
 // 板块异动内联条：宽度按 |净额| 相对最大值的比例。
@@ -318,6 +311,21 @@ export function Watch() {
                         </tbody>
                       </table>
                     </div>
+                  )}
+                  {scanning && (
+                    <CsvExportButton
+                      csv={buildSixDimCsv(
+                        sixRows.map(({ code, name, q: sq }) => ({
+                          code,
+                          name,
+                          data: sq.data,
+                          failed: sq.isError,
+                        })),
+                      )}
+                      filename="批量体检_六维评分.csv"
+                      label="体检结果"
+                      count={sixRows.length}
+                    />
                   )}
                   <div className="mt-2 text-[11px] opacity-70">
                     口径：六维各 0–100；缺失维不计入综合分、也不补 0；数据日取 K 线权威日期，取不到显示「—」。

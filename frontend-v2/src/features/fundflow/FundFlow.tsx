@@ -9,6 +9,8 @@ import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
 import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
+import { CsvExportButton } from '@/shared/ui/CsvExport'
+import { buildIndustryCsv, buildMarginCsv, buildMarketCsv } from './buildCsv'
 
 /**
  * 35 页「资金流向」V2 化落地（对应 IA-MIGRATION.md Tier1）。
@@ -225,6 +227,12 @@ function IndustryBlock({ rows, available }: { rows: FundFlowIndustryRow[]; avail
           hint="点击表头在降序 / 升序间切换；缺失值恒排末尾、不补 0；净额红涨绿跌。"
         />
       </div>
+      <CsvExportButton
+        csv={buildIndustryCsv(rows)}
+        filename="资金流向_行业板块.csv"
+        label="行业资金流"
+        count={rows.length}
+      />
     </Card>
   )
 }
@@ -295,6 +303,12 @@ function MarketBlock({ rows, available }: { rows: FundFlowMarketRow[]; available
           </tbody>
         </table>
       </div>
+      <CsvExportButton
+        csv={buildMarketCsv(rows)}
+        filename="资金流向_大盘主力.csv"
+        label="大盘主力资金流"
+        count={rows.length}
+      />
     </Card>
   )
 }
@@ -390,6 +404,12 @@ function MarginBlock({ rows, latest, available }: { rows: FundFlowMarginRow[]; l
       <div className="mt-2 text-xs text-sf-ink-3">
         数据来源：东方财富融资融券（沪+深），北交所无公开宏观融资融券序列，故合计未含 BJ。金额单位均为亿元。
       </div>
+      <CsvExportButton
+        csv={buildMarginCsv(rows)}
+        filename="资金流向_融资融券明细.csv"
+        label="融资融券明细"
+        count={rows.length}
+      />
     </Card>
   )
 }

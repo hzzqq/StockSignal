@@ -1,6 +1,6 @@
 # StockSignal v2 · 前端实测指标
 
-> 生成时间：2026-12-14 23:53 · 由 `python scripts/gen_frontend_v2_metrics.py` 实跑产出。
+> 生成时间：2026-12-15 00:28 · 由 `python scripts/gen_frontend_v2_metrics.py` 实跑产出。
 > 数据来源：`vite build` 产物体积（原始 / gzip）+ `vitest run` JSON 报告 + `v2Mapping.statusCounts()`。
 >
 > 改前端代码或新增测试后**必须重跑本脚本**；`tests/test_frontend_v2_docs_metrics.py`
@@ -8,25 +8,25 @@
 
 | 指标 | 实测值 |
 |---|---|
-| 测试文件 | 209 |
-| 测试用例 | 1651 passed / 2 skipped（failed 0） |
+| 测试文件 | 213 |
+| 测试用例 | 1673 passed / 2 skipped（failed 0） |
 | vitest 整轮耗时 | 13.6 s |
 | 四档覆盖 | 74 native + 0 data + 0 v1-only + 0 v1-pinned = 74 |
-| 主包（index） | 122.24 kB / gzip 41.13 kB |
+| 主包（index） | 122.32 kB / gzip 41.16 kB |
 | echarts 分包 | 681.05 kB / gzip 223.48 kB |
 | tanstack 分包 | 118.65 kB / gzip 38.66 kB |
 | 构建耗时 | 0.81 s |
 
 <!-- metrics-json
 {
-  "generated_at": "2026-12-14 23:53",
+  "generated_at": "2026-12-15 00:28",
   "bundle": {
     "build_seconds": 0.81,
     "groups": {
       "index": {
         "file_count": 1,
-        "raw_kb": 122.24,
-        "gzip_kb": 41.13
+        "raw_kb": 122.32,
+        "gzip_kb": 41.16
       },
       "echarts": {
         "file_count": 1,
@@ -39,15 +39,15 @@
         "gzip_kb": 38.66
       },
       "other": {
-        "file_count": 101,
-        "raw_kb": 1357.67,
-        "gzip_kb": 438.9
+        "file_count": 103,
+        "raw_kb": 1361.42,
+        "gzip_kb": 440.59
       }
     }
   },
   "tests": {
-    "files": 209,
-    "passed": 1651,
+    "files": 213,
+    "passed": 1673,
     "skipped": 2,
     "failed": 0,
     "wall_seconds": 13.6
@@ -60,9 +60,9 @@
   },
   "claims": {
     "four_tier": "74 native + 0 data + 0 v1-only + 0 v1-pinned = 74",
-    "tests": "1651 passed / 2 skipped",
-    "files": "209 文件",
-    "main_bundle": "122.24 kB / gzip 41.13 kB",
+    "tests": "1673 passed / 2 skipped",
+    "files": "213 文件",
+    "main_bundle": "122.32 kB / gzip 41.16 kB",
     "echarts_bundle": "681.05 kB / gzip 223.48 kB"
   }
 }
