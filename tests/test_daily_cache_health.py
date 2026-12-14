@@ -14,7 +14,9 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
@@ -164,3 +166,41 @@ def test_repair_apply_removes_only_bad_rows(tmp_path, monkeypatch):
     assert len(kept) == 1 and kept[0]["date"].startswith("2026-01-05"), "只应剔除脏行，保留真实数据"
     assert json.loads(cov) == {"start": "2024-01-01"}, "元数据键不得被改写"
     assert list((tmp_path / "bak").rglob("*.json")), "写库前必须备份原数据"
+
+
+def test_cli_end_to_end(tmp_path):
+    """CLI 层端到端：体检报问题 → dry-run 不改库 → apply 只剔脏行 → 幂等。
+
+    函数级用例已覆盖判定逻辑，这条锁的是 argparse 参数、退出码与脚本间接力
+    （改脚本时最容易把「dry-run 偷偷写库」或「apply 不备份」放回来）。
+    """
+    db = tmp_path / "c.db"
+    _mk_db(db)
+    health = _ROOT / "scripts" / "healthcheck_daily_cache.py"
+    repair = _ROOT / "scripts" / "repair_daily_cache.py"
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+
+    def run(*args):
+        return subprocess.run([sys.executable, *map(str, args)], cwd=str(_ROOT),
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", env=env)
+
+    r = run(health, "--db", db)
+    assert r.returncode == 0, r.stderr
+    assert "价格非正：3" in r.stdout and "合计问题条目：4" in r.stdout, r.stdout
+
+    before = db.read_bytes()
+    r = run(repair, "--db", db)
+    assert r.returncode == 0 and "dry-run" in r.stdout, r.stdout
+    assert db.read_bytes() == before, "CLI dry-run 不得改库"
+
+    r = run(repair, "--db", db, "--apply", "--backup-dir", tmp_path / "bak")
+    assert r.returncode == 0 and "已剔除 1 行" in r.stdout, r.stdout
+    assert list((tmp_path / "bak").rglob("*.json")), "CLI apply 必须先备份"
+
+    r = run(health, "--db", db)
+    assert "价格非正：0" in r.stdout and "OHLC 关系违反" in r.stdout, r.stdout
+    assert "价格非正：0" in r.stdout and "合计问题条目：0" in r.stdout, r.stdout
+
+    r = run(repair, "--db", db)
+    assert "未发现价格硬错误行" in r.stdout, "二次执行必须幂等"

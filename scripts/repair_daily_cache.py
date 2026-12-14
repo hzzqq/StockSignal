@@ -66,6 +66,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="本地日线缓存脏行剔除（默认 dry-run）")
     ap.add_argument("--db", default=str(_DEFAULT_DB))
     ap.add_argument("--apply", action="store_true", help="真正写库（默认只打印计划）")
+    ap.add_argument("--backup-dir", default=str(_BACKUP_ROOT),
+                    help="备份根目录（默认 E:/tmp；测试用临时目录避免污染）")
     args = ap.parse_args(argv)
 
     db = Path(args.db)
@@ -88,7 +90,7 @@ def main(argv=None) -> int:
             print("[修复] dry-run：未修改任何数据（加 --apply 才写库）")
             return 0
 
-        backup_dir = _BACKUP_ROOT / f"cache_backup_{time.strftime('%Y%m%d_%H%M%S')}"
+        backup_dir = Path(args.backup_dir) / f"cache_backup_{time.strftime('%Y%m%d_%H%M%S')}"
         removed = apply_plan(conn, plan, backup_dir)
         print(f"[修复] 已剔除 {removed} 行，原数据备份在 {backup_dir}")
         return 0
