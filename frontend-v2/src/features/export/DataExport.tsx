@@ -92,7 +92,7 @@ export function DataExport() {
         <Card>
           <EmptyStateModern
             title="该日期无归档快照"
-            description={notFound ? 'data/snapshots 中无该日期归档' : undefined}
+            description={notFound ? '该日期没有归档快照（导出后才会有）' : undefined}
           />
         </Card>
       )}

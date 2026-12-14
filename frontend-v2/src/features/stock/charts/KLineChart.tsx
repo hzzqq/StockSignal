@@ -48,7 +48,7 @@ export function KLineChart({ rows, priceDomain, maPeriods = [...DEFAULT_MA_PERIO
   const model = useMemo(() => buildKlineModel(rows, maPeriods), [rows, maPeriods])
 
   if (model === null) {
-    return <EmptyStateModern title="K 线图暂无数据可绘制" description="rows 为空数组，未做补零或日期兜底" />
+    return <EmptyStateModern title="K 线图暂无数据可绘制" description="所选区间没有可绘制的 K 线（未做补零或日期兜底）" />
   }
 
   const option = buildKlineOption(model, priceDomain, events, theme)

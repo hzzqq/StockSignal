@@ -227,7 +227,7 @@ function AnnouncementsSection() {
           error={q.error}
           isEmpty={!!d && d.available && d.total === 0}
           emptyLabel="该日期/类型下无公告"
-          emptyHint="空属真实数据，非错误；可换日期或报告类型"
+          emptyHint="该日期/报告类型下没有数据（属真实情况，不是错误）"
           onRetry={() => q.refetch()}
           retrying={q.isRefetching}
         >
@@ -342,7 +342,7 @@ export function EventPoolView() {
         error={longList.error}
         isEmpty={!longList.data?.items?.length}
         emptyLabel="无信号"
-        emptyHint="P1 榜单不可用或为空，未做任何填充"
+        emptyHint="P1 榜单暂不可用（未做任何填充）"
         onRetry={() => longList.refetch()}
         retrying={longList.isRefetching}
       >

@@ -95,7 +95,7 @@ export function FinancialHunter({ search }: FinancialHunterProps) {
         error={q.error}
         isEmpty={!!q.data && q.data.rows.length === 0}
         emptyLabel="暂无财报数据"
-        emptyHint="rows 为空数组，未做填充"
+        emptyHint="该标的暂无财报数据（未做任何填充，不代表业绩为 0）"
       >
         {q.data ? (
           <HunterBody

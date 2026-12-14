@@ -56,7 +56,7 @@ describe('Alerts 四态 + 诚实空态', () => {
     mockedRules.mockResolvedValue(null as unknown as Record<string, unknown>)
     renderWithClient(<Alerts />)
     await expect(screen.findByText('暂无告警规则')).resolves.toBeTruthy()
-    expect(screen.getByText(/alert_rules.json 当前缺失/)).toBeTruthy()
+    expect(screen.getByText(/预警规则尚未创建/)).toBeTruthy()
   })
 
   it('日志缺失 → 暂无告警日志', async () => {

@@ -46,7 +46,7 @@ export function WebApps() {
           isError={false}
           isEmpty={!q.data || q.data.length === 0}
           emptyLabel="暂无作品"
-          emptyHint="webapps/*/meta.json 未找到"
+          emptyHint="暂无已安装的扩展应用"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {q.data?.map((w) => (

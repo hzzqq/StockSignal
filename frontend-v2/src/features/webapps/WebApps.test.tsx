@@ -67,6 +67,6 @@ describe('WebApps 四态', () => {
     mocked.mockResolvedValue([])
     renderWithClient(<WebApps />)
     await expect(screen.findByText('暂无作品')).resolves.toBeTruthy()
-    expect(screen.getByText(/webapps\//)).toBeTruthy()
+    expect(screen.getByText(/暂无已安装的扩展应用/)).toBeTruthy()
   })
 })

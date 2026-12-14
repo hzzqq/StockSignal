@@ -102,7 +102,7 @@ describe('P1Signals 四态', () => {
     mocked.mockResolvedValue({})
     renderWithClient(<P1Signals />)
     await expect(screen.findByText('暂无 P1 信号文件')).resolves.toBeTruthy()
-    expect(screen.getByText(/data\/p1_signals/)).toBeTruthy()
+    expect(screen.getByText(/暂未生成量化信号/)).toBeTruthy()
   })
 
   it('name 为 null 或缺失时显示「—」（诚实空，不编造名称）', async () => {

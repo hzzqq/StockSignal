@@ -104,7 +104,7 @@ describe('77 · 财报猎手', () => {
     queryCode('000003')
     // QueryState 空态文案（诚实提示，非编造数据）
     expect(await screen.findByText('暂无财报数据', {}, { timeout: 5000 })).toBeTruthy()
-    expect(screen.getByText('rows 为空数组，未做填充')).toBeTruthy()
+    expect(screen.getByText('该标的暂无财报数据（未做任何填充，不代表业绩为 0）')).toBeTruthy()
     // 不应渲染任何财报列名（报告期等）
     expect(screen.queryByText('报告期')).toBeNull()
   })

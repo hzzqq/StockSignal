@@ -220,7 +220,7 @@ export function P1Signals() {
         error={q.error}
         isEmpty={entries.length === 0}
         emptyLabel="暂无 P1 信号文件"
-        emptyHint="暂未生成本地量化信号文件（data/p1_signals/ 目录为空或未同步）"
+        emptyHint="暂未生成量化信号（等待每日任务同步后自动出现）"
         onRetry={() => q.refetch()}
         retrying={q.isRefetching}
       >

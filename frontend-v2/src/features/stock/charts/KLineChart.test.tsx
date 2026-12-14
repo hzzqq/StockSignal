@@ -82,7 +82,7 @@ describe('KLineChart · 缺失数据不得臆断涨跌方向（诚实红线）',
   it('rows 为空 → 诚实空态，不画空图表', () => {
     render(<KLineChart rows={[]} priceDomain="market" />)
     expect(screen.getByText('K 线图暂无数据可绘制')).toBeTruthy()
-    expect(screen.getByText('rows 为空数组，未做补零或日期兜底')).toBeTruthy()
+    expect(screen.getByText('所选区间没有可绘制的 K 线（未做补零或日期兜底）')).toBeTruthy()
   })
 
   it('自定义均线：只绘制所选周期，legend/series 不含未选周期', () => {

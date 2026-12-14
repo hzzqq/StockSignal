@@ -165,7 +165,7 @@ function WidgetBreadth() {
         error={q.error}
         isEmpty={Array.isArray(q.data) && q.data.length === 0}
         emptyLabel="暂无广度时序数据"
-        emptyHint="breadth-timeseries 为空数组，未做填充"
+        emptyHint="广度时间序列暂无数据（未做任何填充）"
       >
         {q.data && q.data.length > 0 ? <BreadthBody rows={q.data} /> : null}
       </QueryState>
@@ -203,7 +203,7 @@ function WidgetEventPool() {
         error={q.error}
         isEmpty={!!q.data && (!q.data.pool || q.data.pool.length === 0)}
         emptyLabel="事件因子池为空"
-        emptyHint="pool 为空数组，未做填充"
+        emptyHint="候选池暂无数据（未做任何填充）"
       >
         {q.data ? <EventBody data={q.data} /> : null}
       </QueryState>
@@ -247,7 +247,7 @@ function WidgetBacktestRuns() {
         error={q.error}
         isEmpty={!!q.data && (!q.data.runs || q.data.runs.length === 0)}
         emptyLabel="暂无回测运行记录"
-        emptyHint="runs 为空数组，未做填充"
+        emptyHint="暂无回测记录（未做任何填充）"
       >
         {q.data ? <BacktestBody data={q.data} /> : null}
       </QueryState>
@@ -298,7 +298,7 @@ function WidgetRegime() {
         error={q.error}
         isEmpty={!!q.data && (!rep?.available || !latest)}
         emptyLabel="市场状态机数据未就绪"
-        emptyHint="regime available=false 或 latest 缺失，未编造状态"
+        emptyHint="市场状态数据缺失，未编造状态"
       >
         {latest ? (
           <div className="flow">
@@ -339,7 +339,7 @@ function WidgetLadder() {
         error={q.error}
         isEmpty={!!q.data && (!latest || dist.length === 0)}
         emptyLabel="连板梯队数据未就绪"
-        emptyHint="ladder-detail 无最新一日分布，未编造梯队"
+        emptyHint="最新交易日暂无连板梯队分布，未编造"
       >
         {latest && dist.length > 0 ? (
           <div className="flow">
@@ -389,7 +389,7 @@ function WidgetLimitStats() {
         error={q.error}
         isEmpty={!!q.data && !latest}
         emptyLabel="牧羊人情绪指标未就绪"
-        emptyHint="breadth-history 为空，未编造涨停/炸板"
+        emptyHint="广度历史暂无数据，未编造涨停/炸板"
       >
         {latest ? (
           <div className="flow">

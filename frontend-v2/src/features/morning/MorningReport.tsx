@@ -357,7 +357,7 @@ function EventLongListCard() {
         error={q.error}
         isEmpty={!!q.data && rows.length === 0}
         emptyLabel="暂无 P1 事件信号"
-        emptyHint="未找到 P1 信号（data/p1_signals/ 或 P1 产出目录）；接入真实信号后此处自动出现候选池"
+        emptyHint="暂未同步 P1 信号（接入真实信号后此处自动出现候选池）"
       >
         {rows.length > 0 && (
           <>

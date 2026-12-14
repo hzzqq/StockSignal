@@ -86,7 +86,7 @@ describe('DataExport · 95 数据导出 · 归档快照 + 错误按 code 分流'
     renderWithClient(<DataExport />)
     await pickDate('2026-03-01')
     await expect(screen.findByText('该日期无归档快照')).resolves.toBeTruthy()
-    expect(screen.getByText('data/snapshots 中无该日期归档')).toBeTruthy()
+    expect(screen.getByText('该日期没有归档快照（导出后才会有）')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByText('权威数据日')).toBeNull()
   })

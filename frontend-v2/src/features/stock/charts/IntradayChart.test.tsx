@@ -58,7 +58,7 @@ describe('IntradayChart · 图表本体不折叠且诚实红线不回归', () =>
   it('rows 为空 → 诚实空态，不画空图表', () => {
     render(<IntradayChart rows={[]} priceDomain="market" />)
     expect(screen.getByText('分时图暂无数据可绘制')).toBeTruthy()
-    expect(screen.getByText('rows 为空数组，未做补零或日期兜底')).toBeTruthy()
+    expect(screen.getByText('该标的当日没有可绘制的分时（未做补零或日期兜底）')).toBeTruthy()
   })
 
   it('昨收缺失 → 不画基准线（无 markLine），价格线/量柱中性色，不臆断涨跌', () => {

@@ -21,7 +21,7 @@ export function Alerts() {
           error={rulesQ.error}
           isEmpty={!rulesQ.data}
           emptyLabel="暂无告警规则"
-          emptyHint="data/alert_rules.json 当前缺失"
+          emptyHint="预警规则尚未创建（创建后自动出现在这里）"
         >
           {rulesQ.data && (
             <pre className="text-xs text-sf-ink-2 whitespace-pre-wrap">
@@ -38,7 +38,7 @@ export function Alerts() {
           error={logQ.error}
           isEmpty={!logQ.data}
           emptyLabel="暂无告警日志"
-          emptyHint="data/alerts.log 当前缺失"
+          emptyHint="暂无预警触发记录"
         >
           {logQ.data && (
             <pre className="text-xs text-sf-ink-2 whitespace-pre-wrap max-h-72 overflow-auto">

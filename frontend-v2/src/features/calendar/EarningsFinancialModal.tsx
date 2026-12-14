@@ -187,7 +187,7 @@ export function EarningsFinancialModal({ open, onClose, code, name }: EarningsFi
             error={fin.error}
             isEmpty={!!fin.data && finRows.length === 0}
             emptyLabel="暂无财报数据"
-            emptyHint="rows 为空数组，未做填充"
+            emptyHint="该区间暂无财报数据（未做任何填充，不代表业绩为 0）"
           >
             <FinancialTable rows={finRows} />
             {/* 利润表趋势：与 /stock/fundamentals 共用同一份 income rows 与图表组件；

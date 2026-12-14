@@ -176,7 +176,7 @@ export function QuickView({
             error={intraday.error}
             isEmpty={!intraday.data || intraday.data.rows.length === 0}
             emptyLabel="暂无分时数据"
-            emptyHint="分时 rows 为空数组，未做填充或补零"
+            emptyHint="暂无分时数据（未做填充或补零）"
           >
             {intraday.data && intraday.data.rows.length > 0 ? (
               <IntradayChart

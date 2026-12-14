@@ -37,7 +37,7 @@ export function IntradayChart({ rows, prevClose, priceDomain, height = 340 }: In
 
   if (model === null) {
     return (
-      <EmptyStateModern title="分时图暂无数据可绘制" description="rows 为空数组，未做补零或日期兜底" />
+      <EmptyStateModern title="分时图暂无数据可绘制" description="该标的当日没有可绘制的分时（未做补零或日期兜底）" />
     )
   }
 

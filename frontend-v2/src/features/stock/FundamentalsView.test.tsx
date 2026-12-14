@@ -117,7 +117,7 @@ describe('FundamentalsView · 已有 E2E 未覆盖的独立源/归一化边界',
     renderView()
 
     expect(await screen.findByText('暂无财报数据', {}, FIND)).toBeTruthy()
-    expect(screen.getByText('rows 为空数组，未做填充')).toBeTruthy()
+    expect(screen.getByText('该标的暂无财报数据（未做任何填充，不代表业绩为 0）')).toBeTruthy()
     expect(screen.getByText('权威数据日：2026-11-06')).toBeTruthy()
     expect(screen.getByTestId('perf-roe').textContent).not.toBe('缺失')
   })

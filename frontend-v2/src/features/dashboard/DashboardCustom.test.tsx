@@ -338,7 +338,7 @@ describe('DashboardCustom · 各 widget 四态 + 诚实渲染', () => {
     mBreadth.mockResolvedValue([])
     renderWithClient(<DashboardCustom />)
     expect(await screen.findByText('暂无广度时序数据')).toBeTruthy()
-    expect(screen.getByText('breadth-timeseries 为空数组，未做填充')).toBeTruthy()
+    expect(screen.getByText('广度时间序列暂无数据（未做任何填充）')).toBeTruthy()
   })
 
   it('breadth 错误 → role=alert', async () => {

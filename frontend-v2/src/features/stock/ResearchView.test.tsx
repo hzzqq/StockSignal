@@ -125,7 +125,7 @@ describe('ResearchView · 分时数据不得静默省略（诚实红线）', () 
     renderView()
 
     expect(await screen.findByText('暂无分时数据', {}, FIND)).toBeTruthy()
-    expect(screen.getByText('分时 rows 为空数组，未做填充或补零')).toBeTruthy()
+    expect(screen.getByText('暂无分时数据（未做填充或补零）')).toBeTruthy()
     // 主数据源独立：K 线表照常渲染（折叠卡需先展开）
     await expandKlineTable()
     expect(await screen.findByText('open', {}, FIND)).toBeTruthy()

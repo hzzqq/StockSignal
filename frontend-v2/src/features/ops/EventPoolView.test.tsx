@@ -157,7 +157,7 @@ describe('EventPoolView · I3 事件驱动看多榜', () => {
     mockedLong.mockResolvedValue({ items: [], count: 0, note: '演示：空榜' })
     renderWithClient(<EventPoolView />)
     expect(await screen.findByText('无信号')).toBeTruthy()
-    expect(screen.getByText('P1 榜单不可用或为空，未做任何填充')).toBeTruthy()
+    expect(screen.getByText('P1 榜单暂不可用（未做任何填充）')).toBeTruthy()
     expect(mockedLong).toHaveBeenCalledWith(20)
   })
 
@@ -207,7 +207,7 @@ describe('EventPoolView · 60 公告速览', () => {
     mockedAnnc.mockResolvedValue({ ...anncOk, total: 0, by_type: {}, rows: [], shown: 0 })
     renderWithClient(<EventPoolView />)
     expect(await screen.findByText('该日期/类型下无公告')).toBeTruthy()
-    expect(screen.getByText(/空属真实数据，非错误/)).toBeTruthy()
+    expect(screen.getByText(/该日期\/报告类型下没有数据/)).toBeTruthy()
   })
 
   it('公告源失败 → role=alert 真实原因，不编造公告', async () => {
