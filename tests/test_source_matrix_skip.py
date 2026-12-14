@@ -158,6 +158,9 @@ def test_get_kline_weekly_keeps_daily_layer_reason(bt, monkeypatch):
     msg = str(ei.value)
     assert "日线聚合: 无法获取" in msg, f"日线层原因被吞成类型名：{msg}"
     assert "L1: stub 无数据" in msg, msg
+    # detail 会被拼进单行错误信息，日线层的换行必须压平（否则 UI/日志里出现突兀的多行）
+    seg = msg.split("日线聚合:", 1)[1].split("。建议", 1)[0]
+    assert "\n" not in seg, f"日线层原因带入换行：{seg!r}"
 
 
 def test_get_kline_weekly_reports_market_reason(bt, monkeypatch):

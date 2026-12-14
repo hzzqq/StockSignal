@@ -636,8 +636,9 @@ class KlineMixin:
                 except Exception as e:
                     logger.warning(f"[fetcher] 处理异常: {e}")
                     # T-1315：只记类型名会把日线层精心构造的原因（源停更 / 已跳过竞速）全丢掉，
-                    # 周/月/年线用户于是永远看不到「为什么取不到」；截断防超长。
-                    errors.append(f"日线聚合: {str(e)[:150]}")
+                    # 周/月/年线用户于是永远看不到「为什么取不到」；换行压平防 detail 变多行、截断防超长。
+                    _why = str(e).replace("\n", " ")[:150]
+                    errors.append(f"日线聚合: {_why}")
 
             if df is None or df.empty:
                 detail = "、".join(errors) if errors else "未知原因"
