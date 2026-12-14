@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { useEarningsCalendar } from '@/lib/queries'
+import { recentAnnualReportLabels } from '@/lib/reportPeriods'
 import { Card } from '@/shared/ui/Card'
 import { Loading, ErrorState } from '@/shared/ui/States'
 import { EmptyStateModern } from '@/shared/ui/EmptyStateModern'
 import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
 import { EarningsFinancialModal } from './EarningsFinancialModal'
+import { downloadCsv, rowsToCsv } from './exportCsv'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
 import { Button } from '@/shared/ui/Button'
 
 const MARKETS = ['沪深京', '沪市', '深市'] as const
-const PERIODS = ['2026年报', '2025年报', '2024年报', '2023年报'] as const
+// T-1328：年报窗口按当前日期推导（此前写死 ['2026年报','2025年报',...]，跨年后默认就是旧一年度）
+const PERIODS = recentAnnualReportLabels(4)
 
 /** 端点已把 akshare 原始列规整成「披露时间」，但保留旧列名兼容（akshare 换版本 / 旧快照）。
  *  候选列全部取不到时如实返回「—」，不补零、不编造日期。 */
@@ -37,6 +40,27 @@ function pickReportPeriod(row: Record<string, unknown>, fallback: string): strin
 const A_SHARE_CODE_RE = /^\d{6}$/
 
 /**
+ * 导出当前展示的披露日历（T-1328）。
+ *
+ * 列与页面表格一致（代码/名称/报告期/披露时间/状态）；页面上的「—」在 CSV 里留空，
+ * 方便 Excel 直接算，也避免把占位符当真实值。
+ */
+export function buildCalendarCsv(
+  rows: Record<string, unknown>[],
+  fallbackPeriod: string,
+): string {
+  const blank = (v: string): string => (v === '—' ? '' : v)
+  const data = rows.map((r) => ({
+    代码: r['股票代码'] ?? r['代码'] ?? '',
+    名称: r['股票简称'] ?? r['名称'] ?? '',
+    报告期: blank(pickReportPeriod(r, fallbackPeriod)),
+    披露时间: blank(pickDisclosure(r)),
+    状态: blank(pickStatus(r)),
+  }))
+  return rowsToCsv(data, ['代码', '名称', '报告期', '披露时间', '状态'])
+}
+
+/**
  * 16 财报日历（v2 native /earnings-calendar）：财报预约披露日历（真实 akshare 数据源）。
  * 复用新增只读端点 /api/v2/read/earnings-calendar（包装 modules.fundflow.get_disclosure_calendar）。
  * 诚实红线：数据源限流/未披露时后端返回 unavailable=true + 空 rows，前端显诚实空态，绝不编造行；
@@ -44,9 +68,11 @@ const A_SHARE_CODE_RE = /^\d{6}$/
  */
 export function EarningsCalendar() {
   const [market, setMarket] = useState<string>('沪深京')
-  const [period, setPeriod] = useState<string>('2025年报')
+  // T-1328：默认期跟随「当前年报披露窗口」，不再写死 2025年报（跨年后默认就是旧一年度）
+  const [period, setPeriod] = useState<string>(PERIODS[0] ?? '')
   const [selectedCode, setSelectedCode] = useState<string | null>(null)
   const [selectedName, setSelectedName] = useState<string | undefined>(undefined)
+  const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const q = useEarningsCalendar(market, period)
   const rows = q.data?.rows ?? []
 
@@ -176,6 +202,24 @@ export function EarningsCalendar() {
               </tbody>
             </table>
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="导出披露日历 CSV"
+              onClick={() => {
+                const csv = buildCalendarCsv(rows, q.data?.period ?? '')
+                const name = `披露日历_${q.data?.market ?? '沪深京'}_${q.data?.period ?? ''}.csv`
+                setSaveMsg(downloadCsv(csv, name) ? `已导出 ${rows.length} 条到 ${name}` : '未能保存（浏览器不支持下载）')
+              }}
+            >
+              导出披露日历 CSV
+            </Button>
+            <span className="text-xs text-sf-ink-3">
+              {`导出当前展示的 ${rows.length} 条；缺失字段在 CSV 中留空，不补 0`}
+            </span>
+          </div>
+          {saveMsg && <p className="mt-2 text-xs text-sf-ink-3">{saveMsg}</p>}
           {q.data?.note && <p className="mt-3 text-xs text-sf-ink-3">{q.data.note}</p>}
         </CollapsibleCard>
       )}

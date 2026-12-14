@@ -8,6 +8,7 @@ import { handlers } from '@/mocks/handlers'
 import { Providers } from '@/app/providers'
 import { Me } from '@/features/me/Me'
 import { EarningsCalendar } from '@/features/calendar/EarningsCalendar'
+import { latestAnnualReportLabel } from '@/lib/reportPeriods'
 import { ReviewNotes } from '@/features/review/ReviewNotes'
 
 /**
@@ -76,9 +77,12 @@ describe('16 财报日历（/earnings-calendar）', () => {
     const selects = screen.getAllByRole('combobox')
     expect(selects.length).toBe(2)
     expect(screen.getByText('沪深京')).toBeTruthy()
-    expect(screen.getByText('2025年报')).toBeTruthy()
+    expect(screen.getByText(latestAnnualReportLabel())).toBeTruthy()
     // 大表默认折叠（CollapsibleCard）：等数据到位 → 先展开再断言表内容（真实性断言保留）
-    await waitFor(() => expect(screen.getByText(/沪深京 · 2025年报/)).toBeTruthy(), { timeout: 5000 })
+    await waitFor(
+      () => expect(screen.getByText(new RegExp(`沪深京 · ${latestAnnualReportLabel()}`))).toBeTruthy(),
+      { timeout: 5000 },
+    )
     fireEvent.click(screen.getByRole('button', { name: '展开 ▾' }))
     // 默认 MSW 返回 6 行 → 表格与数据来源注记落地
     await waitFor(() => expect(screen.getByText('贵州茅台')).toBeTruthy(), { timeout: 5000 })

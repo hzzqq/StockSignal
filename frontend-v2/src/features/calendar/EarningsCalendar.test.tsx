@@ -3,7 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { EarningsCalendar as EarningsCalendarData } from '@/api/schemas/read'
-import { EarningsCalendar } from './EarningsCalendar'
+import { latestAnnualReportLabel } from '@/lib/reportPeriods'
+import { EarningsCalendar, buildCalendarCsv } from './EarningsCalendar'
 
 vi.mock('@/api/read', () => ({
   getEarningsCalendar: vi.fn(),
@@ -88,8 +89,7 @@ describe('EarningsCalendar 四态 + 诚实降级', () => {
     await expect(screen.findByText('该市场/报告期暂无披露日历数据')).resolves.toBeTruthy()
   })
 
-  it('代码单元格提供原生按钮入口：键盘可达财报弹窗（aria-label 与「展开 ▾」区分）', async () => {
-    mocked.mockResolvedValue(okData)
+  it('代码单元格提供原生按钮入口：键盘可达财报弹窗（aria-label 与「展开 ▾」区分）', async () => {    mocked.mockResolvedValue(okData)
     renderWithClient(<EarningsCalendar />)
     await screen.findByText(/沪深京 · 2025年报/)
     fireEvent.click(screen.getByRole('button', { name: '展开 ▾' }))
@@ -102,5 +102,29 @@ describe('EarningsCalendar 四态 + 诚实降级', () => {
     // 弹窗打开：dialog 可见文案
     expect(await screen.findByRole('dialog')).toBeTruthy()
     expect(screen.getByText(/· 财报详情/)).toBeTruthy()
+  })
+
+  it('默认报告期 = 当前年报披露窗口（不写死年份）+ 下拉首项同源', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<EarningsCalendar />)
+    await screen.findByText(/沪深京 · 2025年报/)
+    // 缺陷回归（T-1328）：此前默认写死 '2025年报'，跨年后页面默认就是旧一年度
+    expect(mocked).toHaveBeenCalledWith('沪深京', latestAnnualReportLabel())
+    const select = screen.getByLabelText('报告期') as HTMLSelectElement
+    expect(select.value).toBe(latestAnnualReportLabel())
+  })
+
+  it('导出披露日历 CSV：列与表格一致，缺失「—」留空（不写占位符、不补 0）', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<EarningsCalendar />)
+    await screen.findByText(/沪深京 · 2025年报/)
+    fireEvent.click(screen.getByRole('button', { name: '展开 ▾' }))
+    expect(await screen.findByRole('button', { name: '导出披露日历 CSV' })).toBeTruthy()
+
+    const csv = buildCalendarCsv(okData.rows, okData.period)
+    expect(csv.split('\n')[0]).toBe('\uFEFF代码,名称,报告期,披露时间,状态')
+    // 该行无披露时间（夹具缺失）→ 空单元格；有值列原样
+    expect(csv).toContain('600000,浦发银行,2025年报,,已披露')
+    expect(csv).not.toContain('—')
   })
 })

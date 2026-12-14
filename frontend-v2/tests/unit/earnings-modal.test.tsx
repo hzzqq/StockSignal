@@ -6,6 +6,7 @@ import { setupServer } from 'msw/node'
 import { http, HttpResponse } from 'msw'
 import { handlers } from '@/mocks/handlers'
 import { EarningsCalendar } from '@/features/calendar/EarningsCalendar'
+import { latestAnnualReportLabel } from '@/lib/reportPeriods'
 
 /**
  * 财报日历折叠 + 行点击财报弹窗（earnings-modal）守卫：
@@ -66,8 +67,8 @@ function renderCalendar() {
 
 /** 等数据到位 → 展开折叠卡 → 等表格出现。 */
 async function expandTable() {
-  await screen.findByText(/沪深京 · 2025年报/)
-  fireEvent.click(screen.getByRole('button', { name: '展开 ▾' }))
+  // 各用例可用 server.use 覆盖返回的报告期，故不按标题文本等待，只等折叠卡出现
+  fireEvent.click(await screen.findByRole('button', { name: '展开 ▾' }))
   await screen.findByRole('table')
 }
 
@@ -81,7 +82,7 @@ async function openModalByRowClick() {
 describe('① 大表折叠（CollapsibleCard）', () => {
   it('折叠态不渲染 table，summary 精确为「6 条 · 最近披露日 2026-03-20」（披露时间最小值）', async () => {
     renderCalendar()
-    await screen.findByText(/沪深京 · 2025年报/)
+    await screen.findByText(new RegExp(`沪深京 · ${latestAnnualReportLabel()}`))
     // 折叠态：连日历表一起不渲染（CollapsibleCard 不渲染 children）
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.getByText('6 条 · 最近披露日 2026-03-20')).toBeTruthy()
@@ -125,7 +126,7 @@ describe('③ 弹窗关闭时不发请求（查询不挂载不发请求）', () 
   it('未点击任何行（open=false）：个股域 fundamentals/financials 零请求', async () => {
     renderCalendar()
     // 等日历数据到位（说明日历查询已完成，给足个股查询若误挂载的触发窗口）
-    await screen.findByText(/沪深京 · 2025年报/)
+    await screen.findByText(new RegExp(`沪深京 · ${latestAnnualReportLabel()}`))
     await waitFor(() => expect(calls.fundamentals).toBe(0))
     expect(calls.financials).toBe(0)
   })

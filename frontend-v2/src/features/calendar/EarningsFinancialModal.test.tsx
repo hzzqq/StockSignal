@@ -76,4 +76,18 @@ describe('EarningsFinancialModal · 利润表趋势内嵌', () => {
     fireEvent.click(screen.getByTestId('fin-tab-balance'))
     expect(screen.queryByTestId('income-trend')).toBeNull()
   })
+
+  it('三表有数据 → 提供「导出三表 CSV」入口（T-1328，v1 三表页有导出）', async () => {
+    renderModal('600519', '贵州茅台')
+    const btn = await screen.findByRole('button', { name: '导出财报三表 CSV' }, FIND)
+    expect(btn.tagName).toBe('BUTTON')
+    // 导出按钮与表格同处内容区（折叠卡/空态之外的可见入口）
+    expect(screen.getByText(/导出当前 \d+ 行/)).toBeTruthy()
+  })
+
+  it('rows 空 → 不渲染导出入口（不导出空文件）', async () => {
+    renderModal('000003')
+    await screen.findByText('暂无财报数据', {}, FIND)
+    expect(screen.queryByRole('button', { name: '导出财报三表 CSV' })).toBeNull()
+  })
 })

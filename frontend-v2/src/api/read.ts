@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { apiFetch } from './client'
+import { latestAnnualReportLabel } from '@/lib/reportPeriods'
 import {
   DailySnapshotSchema,
   P1SignalSchema,
@@ -224,7 +225,10 @@ export function getUserDashboard(): Promise<UserDashboard> {
 }
 
 /** GET /api/v2/read/earnings-calendar?market=&period= —— 财报披露日历（16 页 财报日历 数据源） */
-export function getEarningsCalendar(market = '沪深京', period = '2025年报'): Promise<EarningsCalendar> {
+export function getEarningsCalendar(
+  market = '沪深京',
+  period: string = latestAnnualReportLabel(),
+): Promise<EarningsCalendar> {
   const q = `earnings-calendar?market=${encodeURIComponent(market)}&period=${encodeURIComponent(period)}`
   return readValidated(q, EarningsCalendarSchema)
 }

@@ -8,6 +8,8 @@ import { QueryState } from '@/shared/ui/States'
 import { openKLine } from '@/features/stock/charts/klineOverlayStore'
 import { FinancialTable, PERF_LABELS } from '../stock/FundamentalsView'
 import { FinancialTrendChart, hasFinite } from '../stock/FinancialTrendChart'
+import { Button } from '@/shared/ui/Button'
+import { downloadCsv, rowsToCsv } from './exportCsv'
 
 /**
  * 财报弹窗（财报日历行点击详情），壳形态完全仿 KLineModal：
@@ -73,6 +75,7 @@ function HeadStat({ label, field, value }: { label: string; field?: string; valu
 export function EarningsFinancialModal({ open, onClose, code, name }: EarningsFinancialModalProps) {
   const [report, setReport] = useState<ReportKey>('income')
   const [trendMetric, setTrendMetric] = useState<IncomeTrendMetric>('营业总收入')
+  const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const fund = useFundamentals(code ?? '')
   const fin = useFinancialsReport(code ?? '', report)
 
@@ -190,6 +193,29 @@ export function EarningsFinancialModal({ open, onClose, code, name }: EarningsFi
             emptyHint="该区间暂无财报数据（未做任何填充，不代表业绩为 0）"
           >
             <FinancialTable rows={finRows} />
+            {/* T-1328：v1 三表页有「导出 CSV」，v2 只做了展示；这里补上，列与表格一致 */}
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label="导出财报三表 CSV"
+                onClick={() => {
+                  const label = REPORT_TABS.find((t) => t.key === report)?.label ?? report
+                  const name = `财报_${label}_${code}.csv`
+                  setSaveMsg(
+                    downloadCsv(rowsToCsv(finRows), name)
+                      ? `已导出 ${finRows.length} 行到 ${name}`
+                      : '未能保存（浏览器不支持下载）',
+                  )
+                }}
+              >
+                导出三表 CSV
+              </Button>
+              <span className="text-xs text-sf-ink-3">
+                {`导出当前 ${finRows.length} 行；缺失单元格留空，不补 0`}
+              </span>
+            </div>
+            {saveMsg && <p className="mt-2 text-xs text-sf-ink-3">{saveMsg}</p>}
             {/* 利润表趋势：与 /stock/fundamentals 共用同一份 income rows 与图表组件；
                 缺失指标不绘图、不补 0（hasFinite 为 false 时只给诚实提示）。 */}
             {report === 'income' && (
