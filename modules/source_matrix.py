@@ -14,6 +14,9 @@
 """
 from __future__ import annotations
 
+import os
+from datetime import date
+
 from modules.fetcher_core import market_of
 
 _MARKET_LABEL = {"bj": "北交所", "sh": "沪市", "sz": "深市"}
@@ -58,4 +61,45 @@ def explain_unavailable(symbol, kind: str = "daily") -> str | None:
     return (
         f"{market_label}{kind_label}当前没有任何可用数据源（{entry.get('verified_at')} 实测）："
         f"{evidence}。这不是代码问题，也不是你这边网络的问题；沪深标的可正常取数。"
+    )
+
+
+# ── 行为决策：结论有效期与逃生阀（T-1314）──
+# ``explain_unavailable`` 只是「展示事实」，可以长期有效（文案里自带实测日期）；
+# ``blocked_reason`` 会**改变取数行为**（跳过四源竞速），必须保守——结论超过有效期即失效，
+# 回到完整竞速，避免矩阵过期把已恢复的源永久封死。
+MATRIX_STALE_DAYS = 14
+FORCE_PROBE_ENV = "SS_FORCE_SOURCE_PROBE"
+
+
+def matrix_age_days(entry, today=None):
+    """结论距今天数；verified_at 不可解析返回 None（新鲜度无法判断）。"""
+    try:
+        verified = date.fromisoformat(str(entry.get("verified_at")))
+    except (TypeError, ValueError, AttributeError):
+        # ui_audit_exempt: 日期不可解析 → 返回「新鲜度未知」，调用方据此回落完整竞速（不改变行为）
+        return None
+    return ((today or date.today()) - verified).days
+
+
+def blocked_reason(symbol, kind: str = "daily", today=None) -> str | None:
+    """该标的是否可跳过四源竞速：返回人话原因表示「跳」，None 表示「照常探测」。
+
+    三个条件同时满足才跳：矩阵登记 ``no_source``、结论未过期（≤ MATRIX_STALE_DAYS）、
+    且未设置 ``SS_FORCE_SOURCE_PROBE=1``。任何一条不满足都回到完整竞速。
+    """
+    if str(os.environ.get(FORCE_PROBE_ENV, "")).strip() in ("1", "true", "True"):
+        return None
+    market = market_of(symbol)
+    entry = matrix_entry(market, kind)
+    if not entry or entry.get("status") != "no_source":
+        return None
+    age = matrix_age_days(entry, today)
+    if age is None or age > MATRIX_STALE_DAYS:
+        return None
+    return (
+        f"{_MARKET_LABEL.get(market, market)}{_KIND_LABEL.get(kind, kind)}"
+        f"已按 {entry.get('verified_at')} 实测结论跳过四源竞速"
+        f"（{age} 天前验证，结论 {MATRIX_STALE_DAYS} 天内有效；"
+        f"如需强制重试设置 {FORCE_PROBE_ENV}=1）"
     )

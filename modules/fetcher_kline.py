@@ -22,6 +22,8 @@ import numpy as np  # 原在抽离块内，StockFetcher 用到 np.  # noqa: F401
 
 from modules.time_utils import now_cst_str, now_cst_naive  # noqa: F401
 from modules.fetcher_core import _build_cache_key
+# T-1314：已知无源市场（如北交所日线）不再白等两轮四源竞速；结论带有效期与逃生阀。
+from modules.source_matrix import blocked_reason as _source_blocked_reason
 from modules.timeout_exec import _pool as _shared_pool  # T-383：四源竞速复用进程级共享池
 
 
@@ -360,9 +362,16 @@ class KlineMixin:
             # ── 并行竞速：四源（akshare / BaoStock / 新浪 / 东方财富）并发，先成功者胜出 ──
             # T-383：改用进程级共享池（timeout_exec._pool），不再每次调用自建 4 线程池；
             # 竞速语义（FIRST_COMPLETED + 两轮各 10s 硬边界）与取消策略完全保留。
+            # T-1314：该市场已证实无可用源且结论未过期 → 不再白等两轮竞速（约 20s）。
+            # 只省时间、不改变诚实语义：L5 缓存兜底照常尝试，全失败仍如实抛错。
+            skip_reason = _source_blocked_reason(symbol, "daily")
+            if skip_reason:
+                logger.info("[StockFetcher] %s 跳过四源竞速：%s", symbol, skip_reason)
+                errors.append(skip_reason)
             levels = ["L1", "L2", "L3", "L4"]
-            futs = {_shared_pool().submit(self._fetch_level, lv, symbol, start, end, adjust): lv
-                    for lv in levels}
+            futs = ({} if skip_reason else
+                    {_shared_pool().submit(self._fetch_level, lv, symbol, start, end, adjust): lv
+                     for lv in levels})
             try:
                 # 第一轮：任一源完成即检查（成功立即采用，不再等慢源）
                 done, not_done = _cf.wait(futs, timeout=10, return_when=_cf.FIRST_COMPLETED)
