@@ -18,6 +18,7 @@ from modules.ui_kit import stat_tile, xc_error_box, xc_handle_error, xc_info_ban
 render_standard_page(title="策略回测", icon="⚙️", layout="wide")
 
 from modules.backtest import Backtester  # noqa: I001
+from modules.trading_costs import COMMISSION_MIN, COMMISSION_RATE
 # Visualizer + 其常量全部延迟导入（节省 ~0.95s plotly+matplotlib 链）
 # SF_* / UP_COLOR / DOWN_COLOR / _is_dark 均在函数内按需导入
 from modules.search_ui import stock_search_input
@@ -76,7 +77,7 @@ with st.expander("📖 策略方法论说明", expanded=False):
 - close < MA20 且 MA20 拐头向下：趋势走坏，止损离场（V5 增加拐头判定，避免单日毛刺误杀）
 - RSI14 从 92 以上回落至 90 以下：超买回落，获利了结（V5 阈值由 80/75 上移至 92/90，让利润奔跑）
 
-**交易成本**：买入佣金 + 滑点；卖出佣金 + 印花税 + 滑点（默认各 0.1%，印花税仅卖出；手续费率可在下方参数中调整）。
+**交易成本**：买入佣金 + 滑点；卖出佣金 + 印花税 + 滑点（默认按现行费率：佣金 0.025%（万 2.5）、滑点 0.1% 双边、印花税 0.05% 仅卖出，取自 `modules/trading_costs.py`；手续费率可在下方参数中调整，论文口径的千一保守值把滑杆调到 0.1% 即可复现）。
 
 **风险管理**（可在下方参数中调整）：
 - 止盈 3%：小利润目标，提高胜率
@@ -190,7 +191,15 @@ def fragment_manual_backtest():
 
         col_c1, col_c2 = st.columns(2)
         with col_c1:
-            commission = st.slider("手续费率(%)", min_value=0.0, max_value=0.5, value=0.1, step=0.01) / 100
+            # 默认值跟单源（trading_costs 的万 2.5），不再写死 0.1%——写死会让页面口径
+            # 与成本单源分叉（T-1322）。help 如实披露「未计最低佣金/过户费」的回测局限。
+            commission = st.slider(
+                "手续费率(%)", min_value=0.0, max_value=0.5,
+                value=round(COMMISSION_RATE * 100, 3), step=0.005,
+                help=(f"默认按现行费率万 2.5（{COMMISSION_RATE * 100:.3f}%）；"
+                      f"券商另有单笔最低 {COMMISSION_MIN:.0f} 元佣金与过户费，"
+                      "本页按成交比例近似，未计这两项"),
+            ) / 100
         with col_c2:
             show_benchmark = st.checkbox("显示基准（买入持有）", value=True)
 
@@ -477,7 +486,7 @@ def fragment_daily_picker():
         - **累计收益** 为正（🟢）代表模拟盈利，为负（🔴）代表模拟亏损。
         - **今日推荐** = 用昨天数据选的，今天可买；**明日推荐** = 用今天数据选的，明天可买。
 
-        ⚠️ **风险提示**：回测收益是历史模拟，存在未来函数偏差、参数过拟合等局限；模拟已计入交易成本（买入佣金+滑点，卖出佣金+印花税+滑点，默认各 0.1%），但无法还原真实盘口的流动性冲击，**仅供参考，不构成任何投资建议**。实盘请务必结合自身风险承受能力。
+        ⚠️ **风险提示**：回测收益是历史模拟，存在未来函数偏差、参数过拟合等局限；模拟已计入交易成本（买入佣金+滑点，卖出佣金+印花税+滑点；默认佣金 0.025%、滑点 0.1% 双边、印花税 0.05% 仅卖出，未计单笔最低佣金与过户费），但无法还原真实盘口的流动性冲击，**仅供参考，不构成任何投资建议**。实盘请务必结合自身风险承受能力。
         """)
 
     with st.expander("📖 选股评分说明", expanded=False):

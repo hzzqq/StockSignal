@@ -14,6 +14,11 @@ from .fetcher import StockFetcher
 from .cleaner import DataCleaner
 from .signal import SignalEngine
 from .strategies import STRATEGY_REGISTRY, get_strategy
+# T-1322：成本默认值单源到 modules/trading_costs（印花税 2023-08-28 已减半至 0.05%、
+# 佣金万 2.5）。此前这里写死 0.001/0.001/0.001，与 trading_costs 形成两套口径，
+# 且写死值会随时间静默过期（同 T-1320/T-1321 的时间炸弹族）。
+# 论文/答辩口径（千一保守值）不靠默认值承载——调用时显式传参即可（见 docs R10 附注）。
+from .trading_costs import COMMISSION_RATE, SLIPPAGE_RATE, STAMP_TAX_RATE
 
 import logging
 
@@ -53,9 +58,10 @@ class Backtester:
         self.exit_threshold = self.config.get("signal", {}).get("exit_threshold", 40)
 
     def run(self, ticker, start, end, strategy="multi_factor",
-            keywords=None, initial_capital=100000, commission=0.001,
+            keywords=None, initial_capital=100000, commission=COMMISSION_RATE,
             stop_loss_pct=0.05, take_profit_pct=0.03, trailing_stop_pct=0.0,
-            max_holding=15, min_holding=2, slippage_pct=0.001, stamp_tax_pct=0.001):
+            max_holding=15, min_holding=2, slippage_pct=SLIPPAGE_RATE,
+            stamp_tax_pct=STAMP_TAX_RATE):
         """
         运行回测。
         :param ticker: 股票代码
@@ -64,14 +70,15 @@ class Backtester:
         :param strategy: 策略类型 event_driven / ma_cross / multi_factor
         :param keywords: 事件关键词列表（event_driven 策略用）
         :param initial_capital: 初始资金
-        :param commission: 单边手续费率
+        :param commission: 单边佣金率（默认取 modules.trading_costs.COMMISSION_RATE，万 2.5）
         :param stop_loss_pct: 止损比例（如 0.07 表示 7%）
         :param take_profit_pct: 止盈比例（如 0.10 表示 10%）
         :param trailing_stop_pct: 移动止损回撤比例
         :param max_holding: 最大持仓周期（交易日）
         :param min_holding: 最小持仓周期（交易日），避免频繁进出
-        :param slippage_pct: 滑点比例（默认 0.1%）
-        :param stamp_tax_pct: 印花税比例（默认 0.1%，仅卖出）
+        :param slippage_pct: 滑点比例（默认取 trading_costs.SLIPPAGE_RATE，0.1% 双边）
+        :param stamp_tax_pct: 印花税比例（默认取 trading_costs.STAMP_TAX_RATE，0.05% 仅卖出；
+            论文/答辩的千一保守口径请显式传 0.001，不要改默认值）
         :return: BacktestResult 对象
         """
         valid_strategies = set(STRATEGY_REGISTRY.keys())
@@ -473,9 +480,10 @@ class Backtester:
                 signals.append(0)
         return signals
 
-    def _simulate(self, df, signals, initial_capital=100000, commission=0.001,
+    def _simulate(self, df, signals, initial_capital=100000, commission=COMMISSION_RATE,
                   stop_loss_pct=0.05, take_profit_pct=0.03, trailing_stop_pct=0.0,
-                  max_holding=15, min_holding=2, slippage_pct=0.001, stamp_tax_pct=0.001):
+                  max_holding=15, min_holding=2, slippage_pct=SLIPPAGE_RATE,
+                  stamp_tax_pct=STAMP_TAX_RATE):
         """
         模拟交易过程，支持手续费、滑点、印花税、止损、止盈、移动止损、最大/最小持有周期。
         :return: (DataFrame, trades_list)

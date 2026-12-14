@@ -131,6 +131,10 @@ def main(n_users: int = 10000, universe_size: int = UNIVERSE_SIZE, seed: int = 2
             take_profit_pct=rng.choice(TP_GRID),
             max_holding=rng.choice(HOLD_GRID),
             min_holding=2,
+            # T-1322：历史产物 reports/virtual_users_sim.json 的口径钉在千一（减半前税率）。
+            # backtest 默认值已改为 trading_costs 现行费率（万 2.5 / 0.05%），这里显式钉住旧口径，
+            # 否则重跑会让既有产物与 docs/创新点与竞品对比.md 的描述漂移。
+            commission=0.001, slippage_pct=0.001, stamp_tax_pct=0.001,
         )
         try:
             res_df, trades = bt._simulate(df_w, sig_w, initial_capital=100000, **params)
