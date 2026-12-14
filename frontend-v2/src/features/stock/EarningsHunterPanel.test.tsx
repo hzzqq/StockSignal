@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { setupServer } from 'msw/node'
 import { http, HttpResponse } from 'msw'
 import { handlers } from '@/mocks/handlers'
+import { EARNINGS_PERIODS } from '@/api/schemas/earningsHunter'
 import { Providers } from '@/app/providers'
 import { EarningsHunterPanel } from './EarningsHunterPanel'
 
@@ -83,11 +84,11 @@ describe('EarningsHunterPanel · 条件变更必须手动重扫', () => {
     await waitFor(() => expect(calls.count).toBe(1), FIND)
 
     fireEvent.change(screen.getByRole('combobox', { name: '业绩预告报告期' }), {
-      target: { value: '20251231' },
+      target: { value: EARNINGS_PERIODS[1] },
     })
     await new Promise((r) => setTimeout(r, 300))
     expect(calls.count).toBe(1) // 切期即失效，不自动请求
-    expect(calls.params.join(',')).toBe('20260630') // 唯一请求以初值 period 发出
+    expect(calls.params.join(',')).toBe(EARNINGS_PERIODS[0]) // 唯一请求以初值 period 发出（最近已披露期）
 
     fireEvent.click(screen.getByRole('button', { name: '扫描业绩预告' }))
     await waitFor(() => expect(calls.count).toBe(2), FIND)

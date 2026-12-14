@@ -27,6 +27,7 @@ from backend.app import create_app  # noqa: E402
 from backend.config import Config  # noqa: E402
 from backend.extensions import db  # noqa: E402
 from backend.models import User  # noqa: E402
+from modules.report_periods import recent_report_periods  # noqa: E402
 
 PROBE_DIR = "E:/tmp/ss_probe_d"
 
@@ -159,7 +160,7 @@ def test_earnings_hunter_happy_path(client, auth, monkeypatch):
     # 缺省不过滤 → 5 行，按业绩变动幅度降序（NaN 排最后）
     pcts = [row["_pct"] for row in d["rows"]]
     assert pcts == [20.0, 10.0, 5.0, -30.0, None], d
-    assert calls == ["20260630"], calls  # 缺省报告期
+    assert calls == [recent_report_periods(1)[0]], calls  # 缺省 = 最近已披露报告期（T-1321）
 
 
 def test_earnings_hunter_filter_and_desc_order(client, auth, monkeypatch):
@@ -201,13 +202,26 @@ def test_earnings_hunter_fetch_error_degrades(client, auth, monkeypatch):
     assert len(d["reason"]) <= 180, d
 
 
-@pytest.mark.parametrize("period", ["20240630", "20260631", "2026", "abc", ""])
-def test_earnings_hunter_period_not_whitelisted_422(client, auth, monkeypatch, period):
+@pytest.mark.parametrize("period", ["20991231", "20261231", "20260631", "2026", "abc", ""])
+def test_earnings_hunter_period_invalid_422(client, auth, monkeypatch, period):
     calls = _install_fetch(monkeypatch)
     r = client.get("/api/v2/read/earnings-hunter",
                    query_string={"period": period}, headers=auth)
     _assert_validation_422(r)
-    assert calls == [], calls  # 白名单拦截在取数之前
+    assert calls == [], calls  # 非法期拦截在取数之前
+
+
+@pytest.mark.parametrize("period", ["20240630", "20251231", recent_report_periods(1)[0]])
+def test_earnings_hunter_period_accepted(client, auth, monkeypatch, period):
+    """历史季末与「最近已披露期」都必须放行（T-1321：不再是逐年写死的枚举）。
+
+    写死枚举的反面风险是过度收紧——2026 三季报披露完后必须能查，历史财报也必须能查。
+    """
+    calls = _install_fetch(monkeypatch)
+    r = client.get("/api/v2/read/earnings-hunter",
+                   query_string={"period": period}, headers=auth)
+    assert r.status_code == 200, r.text[:300]
+    assert calls == [period], calls
 
 
 @pytest.mark.parametrize("signals", ["利好,涨停", "利空,", "中性 中性", "优选"])

@@ -26,6 +26,8 @@ import threading  # noqa: F401
 
 from modules.time_utils import now_cst, now_cst_str
 from modules.cache_utils import TTL_TIERS  # R-14（修复：此前误写进模块 docstring 内未执行，NameError）
+# T-1321：报告期缺省按披露截止日推导，禁止写死（写死会随时间越查越旧，且不报错）
+from modules.report_periods import latest_annual_report_label, latest_disclosed_period
 
 import logging
 
@@ -634,8 +636,9 @@ def _estimate_individual_fund_flow(code):
 
 
 # ───────────────────────── 财报 / 业绩 ─────────────────────────
-def get_earnings_report(period="20260331"):
-    """业绩报表。period 形如 20260331（报告期，如 一季报=0331）。返回 DataFrame。"""
+def get_earnings_report(period=None):
+    """业绩报表。period 形如 20260331（报告期，如 一季报=0331）；缺省=最近已披露报告期。返回 DataFrame。"""
+    period = period or latest_disclosed_period()
     def _fn():
         import akshare as ak
         df = ak.stock_yjbb_em(date=period)
@@ -656,8 +659,9 @@ def get_earnings_report(period="20260331"):
     return _cached(1800, f"yjbb_{period}", _fn)
 
 
-def get_earnings_forecast(period="20260331"):
-    """业绩预告（best-effort，接口不稳定时返回空 DataFrame）。"""
+def get_earnings_forecast(period=None):
+    """业绩预告（best-effort，接口不稳定时返回空 DataFrame）。缺省=最近已披露报告期。"""
+    period = period or latest_disclosed_period()
     def _fn():
         import akshare as ak
         try:
@@ -671,14 +675,16 @@ def get_earnings_forecast(period="20260331"):
     return _cached(1800, f"yjyg_{period}", _fn)
 
 
-def get_disclosure_calendar(market="沪市", period="2025年报"):
+def get_disclosure_calendar(market="沪市", period=None):
     """财报披露日历（best-effort）。返回 DataFrame(股票代码, 股票简称, 报告期, 披露时间, 披露状态, ...)。
 
     说明：akshare 的 stock_report_disclosure 目前仅支持年报，季报/中报会 KeyError；
     本函数对季报参数做 best-effort 映射到同一年年报，并把不支持的“京市”回退为“沪深京”。
+    period 缺省 = 当前年报披露窗口（如 "2026年报"），不写死年份。
     """
     import re as _re
 
+    period = period or latest_annual_report_label()
     # 京市不是 stock_report_disclosure 支持的 market 参数，回退到沪深京
     if market == "京市":
         market = "沪深京"

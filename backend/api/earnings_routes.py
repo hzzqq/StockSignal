@@ -16,14 +16,14 @@ from flask import Blueprint, request
 
 from modules.financial_hunter import SIGNAL_ORDER, annotate, scan
 from modules.fundflow import get_earnings_forecast
+# T-1321：报告期改为按披露截止日推导，不再写死枚举（枚举每年要人改，漏改即功能失效）
+from modules.report_periods import is_valid_report_period, recent_report_periods
 
 from ..auth.decorators import jwt_required
 from ..utils.response import fail, ok
 
 bp = Blueprint("earnings_hunter", __name__, url_prefix="/api/v2")
 
-_PERIODS = ["20260630", "20260331", "20251231", "20250930", "20250630"]
-_PERIODS_TXT = "/".join(_PERIODS)
 _EMPTY_REASON = "该报告期暂无业绩预告数据（可能未到披露期或接口暂不可用）"
 _PCT_MIN, _PCT_MAX = -200.0, 200.0
 _MAX_ROWS = 100
@@ -50,7 +50,7 @@ def _nan_to_none(v):
 def earnings_hunter():
     """业绩预告信号扫描。
 
-    query: period?（报告期，须在白名单内，缺省 20260630）,
+    query: period?（报告期，季末 YYYYMMDD 且不晚于今天；缺省=最近已披露报告期）,
            min_pct?（-200~200 的数值，按业绩变动幅度过滤）,
            signals?（逗号分隔，取值 ⊆ 利好/偏多/中性/偏空/利空）
     返回: {available, reason, rows, n_total, n_scanned, signal_counts}
@@ -59,9 +59,9 @@ def earnings_hunter():
     # ---- period 白名单（区分「未提供」与「显式空值」）----
     period = request.args.get("period")
     if period is None:
-        period = _PERIODS[0]
-    if period not in _PERIODS:
-        return fail(message=f"period 须为 {_PERIODS_TXT} 之一",
+        period = recent_report_periods(1)[0]
+    if not is_valid_report_period(period):
+        return fail(message=f"period 须为合法报告期（季末 YYYYMMDD，如 {'/'.join(recent_report_periods(5))}）",
                     code="validation_error", http_status=422)
 
     # ---- min_pct：可选 float，-200..200（NaN/inf 在范围判断中被拒）----

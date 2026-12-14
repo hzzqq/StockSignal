@@ -28,6 +28,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Callable  # noqa: F401, UP035
 
+from modules.report_periods import latest_annual_report_label, latest_disclosed_period
+
 # ───────────────────────── 常量与默认阈值 ─────────────────────────
 
 # 日频序列新鲜度 SLA（自然日）：数据最新日期距「参考交易日」超过 RED 天即红灯
@@ -48,10 +50,12 @@ EARNINGS_KEYS = ["每股收益", "净利润", "净利润同比%", "营业总收�
 FORECAST_MIN_COLS = 1
 DISCLOSURE_MIN_COLS = 1
 
-# 报告期（默认最近披露窗口：2026 三季报）
-DEFAULT_EARNINGS_PERIOD = "20260930"
+# 报告期（T-1321：按法定披露截止日推导，禁止写死——写死会随时间越查越旧，
+# 体检却仍显示「正常」，属静默降级）。此处是 CLI 一次性进程的默认值，
+# 长驻进程请走 summarize() 的按调用日推导。
+DEFAULT_EARNINGS_PERIOD = latest_disclosed_period()
 DEFAULT_DISCLOSURE_MARKET = "沪深京"
-DEFAULT_DISCLOSURE_PERIOD = "2026年报"
+DEFAULT_DISCLOSURE_PERIOD = latest_annual_report_label()
 
 
 # ───────────────────────── 交易日工具 ─────────────────────────
@@ -217,15 +221,20 @@ def check_best_effort(df, name: str, min_cols=1) -> dict:
 
 # ───────────────────────── 汇总 ─────────────────────────
 def summarize(providers: dict, today: date | None = None,
-              earnings_period: str = DEFAULT_EARNINGS_PERIOD,
+              earnings_period: str | None = None,
               disclosure_market: str = DEFAULT_DISCLOSURE_MARKET,
-              disclosure_period: str = DEFAULT_DISCLOSURE_PERIOD) -> dict:
+              disclosure_period: str | None = None) -> dict:
     """跑全量 fundflow 体检。providers 为 {名称: 无参可调用}，返回该接口真实产物。
 
     命名约定：industry / northbound_history / northbound_fund_flow / market_fund_flow /
               earnings_report / earnings_forecast / disclosure_calendar。
+
+    报告期缺省时按 ``today``（默认今天）现场推导——不取模块常量，避免长驻进程
+    跨年/跨季仍用旧期。
     """
     today = today or date.today()
+    earnings_period = earnings_period or latest_disclosed_period(today)
+    disclosure_period = disclosure_period or latest_annual_report_label(today)
     rows = []
 
     def _add(name, checker):

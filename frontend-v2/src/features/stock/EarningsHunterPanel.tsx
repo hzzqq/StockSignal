@@ -35,7 +35,8 @@ const INPUT_CLS =
   'mt-1 rounded-tile border border-sf-line bg-sf-surface px-2.5 py-1.5 text-body text-sf-ink outline-none focus:border-sf-accent'
 
 export function EarningsHunterPanel() {
-  const [period, setPeriod] = useState<EarningsPeriod>('20260630')
+  // T-1321：默认期跟随「最近已披露报告期」，不再写死（写死会随时间越来越旧）
+  const [period, setPeriod] = useState<EarningsPeriod>(EARNINGS_PERIODS[0])
   const [minPct, setMinPct] = useState('0')
   const [signals, setSignals] = useState<EarningsSignal[]>(['利好', '偏多'])
   const [enabled, setEnabled] = useState(false)

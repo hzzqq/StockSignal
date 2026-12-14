@@ -44,6 +44,7 @@ import pandas as pd
 from flask import Blueprint, g, request
 
 from modules import policy_store, sector_map
+from modules.report_periods import latest_annual_report_label
 from modules.site_config import CALL_TIMEOUT_CAP
 
 from ..auth.decorators import jwt_required
@@ -3509,7 +3510,7 @@ def earnings_calendar():
     market = (request.args.get("market") or "沪深京").strip()
     if market not in ("沪市", "深市", "沪深京"):
         market = "沪深京"
-    period = (request.args.get("period") or "2025年报").strip()
+    period = (request.args.get("period") or latest_annual_report_label()).strip()
     try:
         from modules.fundflow import get_disclosure_calendar
         df = get_disclosure_calendar(market=market, period=period)

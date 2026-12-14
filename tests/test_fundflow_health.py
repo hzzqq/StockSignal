@@ -165,3 +165,14 @@ class TestSummarize:
         p["industry"] = lambda: pd.DataFrame()
         text2 = h.render_report(h.summarize(p, today=TODAY))
         assert "红灯" in text2
+
+    def test_period_defaults_follow_today(self):
+        """T-1321：报告期缺省必须按 today 推导，不许退回写死常量（写死会静默查旧期）。"""
+        assert h.summarize({}, today=date(2027, 6, 1))["earnings_period"] == "20270331"
+        assert h.summarize({}, today=date(2027, 6, 1))["disclosure_period"] == "2027年报"
+        assert h.summarize({}, today=date(2027, 3, 1))["disclosure_period"] == "2026年报"
+
+    def test_explicit_period_wins(self):
+        s = h.summarize({}, today=date(2027, 6, 1), earnings_period="20251231",
+                        disclosure_period="2024年报")
+        assert s["earnings_period"] == "20251231" and s["disclosure_period"] == "2024年报"
