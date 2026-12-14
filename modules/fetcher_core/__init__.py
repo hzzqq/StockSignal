@@ -196,6 +196,21 @@ def _safe_kline_df(df):
         df = df.copy()
         df["date"] = pd.to_datetime(df["date"], errors="coerce")
         df = df.dropna(subset=["date"])
+        # T-1317：价格硬错误行必须丢掉。实测 data/cache.db 里 daily_688143 的
+        # 2024-11-06 一行是 O=0 H=0 L=0 而 C=27.58 —— 旧校验只查列与日期，
+        # 这种行会一路落盘，被 ATR / 支撑阻力 / 回测成交价直接使用。
+        # 只丢「确定错误」：不碰停牌（volume=0 正常）、不碰除权跳空（价格跳变正常）。
+        px = df[["open", "close", "high", "low"]].apply(pd.to_numeric, errors="coerce")
+        hi_bound = px[["open", "close"]].max(axis=1)
+        lo_bound = px[["open", "close"]].min(axis=1)
+        bad = (px <= 0).any(axis=1)
+        bad |= (px["high"] < hi_bound - 1e-6) & px["high"].notna()
+        bad |= (px["low"] > lo_bound + 1e-6) & px["low"].notna()
+        n_bad = int(bad.sum())
+        if n_bad:
+            logger.warning(
+                "[fetcher] 丢弃 %d 行价格无效 K 线（OHLC<=0 或高低越界），避免脏数据落盘", n_bad)
+            df = df[~bad]
         return df if not df.empty else None
     except Exception as e:
         logger.warning(f"[fetcher] 处理异常: {e}")
