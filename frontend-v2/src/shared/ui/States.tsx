@@ -88,6 +88,7 @@ export function QueryState({
   emptyHint,
   onRetry,
   retrying,
+  loadingLabel,
 }: {
   isLoading: boolean
   isError: boolean
@@ -98,8 +99,10 @@ export function QueryState({
   emptyHint?: ReactNode
   onRetry?: () => void
   retrying?: boolean
+  /** 可选加载文案：同页有多块数据源时，让用户分得清哪块在加载（默认「加载中…」）。 */
+  loadingLabel?: string
 }) {
-  if (isLoading) return <Loading />
+  if (isLoading) return <Loading label={loadingLabel} />
   if (isError) {
     const msg = error instanceof Error ? error.message : '加载失败'
     return <ErrorState message={msg} onRetry={onRetry} retrying={retrying} />

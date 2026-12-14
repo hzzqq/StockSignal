@@ -13,6 +13,7 @@ import { EChart } from '@/shared/charts/EChart'
 import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
+import { BacktestRunHistory } from './BacktestRunHistory'
 
 /**
  * 30 页「策略回测」V2 化落地（对应 IA-MIGRATION.md W4 后续簇）。
@@ -125,6 +126,8 @@ export function Backtest() {
       >
         {data ? <BacktestBody data={data} /> : null}
       </QueryState>
+
+      <BacktestRunHistory />
 
       <DailyPickerPanel />
     </div>

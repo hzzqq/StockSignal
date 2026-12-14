@@ -6,9 +6,12 @@ import { Backtest } from './Backtest'
 import type { Backtest as BacktestData } from '@/api/schemas/read'
 
 // 隔离真实 API：只替换 getBacktest；图表组件在 jsdom 不可用，mock 为 null。
+// T-1325：页面底部新增历史记录面板，它走 getBacktestRuns——此处给空记录，
+// 让本文件继续只聚焦回测三态（历史面板的行为由 BacktestRunHistory.test.tsx 覆盖）。
 vi.mock('@/api/read', () => ({
   getBacktest: vi.fn(),
   getDailyPickerBacktest: vi.fn(),
+  getBacktestRuns: vi.fn(() => Promise.resolve({ runs: [] })),
 }))
 vi.mock('@/shared/charts/EChart', () => ({
   EChart: () => null,
