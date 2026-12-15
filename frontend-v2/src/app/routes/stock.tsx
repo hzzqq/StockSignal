@@ -1,7 +1,12 @@
 import { Suspense } from 'react'
-import { createRoute } from '@tanstack/react-router'
+import { createRoute, useNavigate } from '@tanstack/react-router'
 import { appRoute } from './base'
-import { resolveResearchSearch, resolveCompareSearch } from '@/lib/deeplink'
+import {
+  resolveResearchSearch,
+  resolveCompareSearch,
+  resolveEarningsSearch,
+  type EarningsRouteSearch,
+} from '@/lib/deeplink'
 import type { ResearchRouteSearch, CompareRouteSearch } from '@/lib/deeplink'
 import {
   LazyCompareView,
@@ -51,12 +56,19 @@ const fundamentalsRoute = createRoute({
   component: FundamentalsRouteView,
 })
 
-/** 薄 wrapper：只读取已由 validateSearch 预选的 search，传给纯组件（E2E 无需 RouterProvider）。 */
+/** 薄 wrapper：只读取已由 validateSearch 预选的 search，传给纯组件（E2E 无需 RouterProvider）。
+ *  T-1333：页面内改视图 / 换股后 `replace` 回写 URL，复制地址即可分享当前视图。 */
 function ResearchRouteView() {
   const search = researchRoute.useSearch()
+  const navigate = useNavigate()
   return (
     <Suspense fallback={<RouteLoading />}>
-      <LazyResearchView search={search} />
+      <LazyResearchView
+        search={search}
+        onSearchChange={(s) =>
+          void navigate({ to: '/stock/research', search: s, replace: true })
+        }
+      />
     </Suspense>
   )
 }
@@ -83,13 +95,20 @@ const compareRoute = createRoute({
   component: CompareRouteView,
 })
 
-/** 薄 wrapper：把字符串态 search 经 resolveCompareSearch 归一后传给纯组件。 */
+/** 薄 wrapper：把字符串态 search 经 resolveCompareSearch 归一后传给纯组件；
+ *  代码集合变化后 `replace` 回写 URL（T-1333），分享链接即当前对比列表。 */
 function CompareRouteView() {
   const search = compareRoute.useSearch()
+  const navigate = useNavigate()
   const resolved = resolveCompareSearch(search) as CompareRouteSearch
   return (
     <Suspense fallback={<RouteLoading />}>
-      <LazyCompareView search={resolved} />
+      <LazyCompareView
+        search={resolved}
+        onSearchChange={(next) =>
+          void navigate({ to: '/stock/compare', search: next, replace: true })
+        }
+      />
     </Suspense>
   )
 }
@@ -123,11 +142,28 @@ function FinancialHunterRouteView() {
 }
 
 // 16 财报日历（v2 native，旧 16 财报日历页）：财报披露日历（真实 akshare 数据源）。
+// T-1333：?market=&period= 入边 + 页面改选后回写，报告期/市场可分享（v1 是 session_state，会话关掉就丢）。
 const earningsCalendarRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/earnings-calendar',
-  component: LazyEarningsCalendar,
+  validateSearch: (raw: Record<string, unknown>): EarningsRouteSearch => resolveEarningsSearch(raw),
+  component: EarningsCalendarRouteView,
 })
+
+function EarningsCalendarRouteView() {
+  const search = earningsCalendarRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyEarningsCalendar
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/earnings-calendar', search: next, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 const eventBacktestRoute = createRoute({
   getParentRoute: () => appRoute,

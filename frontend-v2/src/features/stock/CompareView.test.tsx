@@ -193,3 +193,30 @@ describe('CompareView · 中文字段标签 / 股票名称列头 / 多色对比�
     ).toBeTruthy()
   }, 10000)
 })
+
+/**
+ * T-1333 · 深链回写：改代码列表后 URL 要跟着走，否则分享出去还是旧对比。
+ * 首帧不回写（避免把默认值硬塞进地址栏）；非法码不写，只写合法 6 位码。
+ */
+describe('多股对比 · 深链回写（T-1333）', () => {
+  it('首帧不回调（不把默认值写进地址栏）', () => {
+    const onSearchChange = vi.fn()
+    mocked.mockResolvedValue({} as never)
+    renderWithClient(<CompareView search={{ codes: ['600519', '000001'] }} onSearchChange={onSearchChange} />)
+    expect(onSearchChange).not.toHaveBeenCalled()
+  })
+
+  it('新增合法代码 → 回写去重后的 codes 与 period', async () => {
+    const onSearchChange = vi.fn()
+    mocked.mockResolvedValue({} as never)
+    renderWithClient(<CompareView search={{ codes: ['600519'], period: 'weekly' }} onSearchChange={onSearchChange} />)
+    fireEvent.change(screen.getByLabelText('股票代码（逗号分隔）'), {
+      target: { value: '600519, 000001, abc' },
+    })
+    await waitFor(() =>
+      expect(onSearchChange).toHaveBeenLastCalledWith({ codes: '600519,000001', period: 'weekly' }),
+    )
+    // 非 6 位码不得写进地址栏
+    expect(JSON.stringify(onSearchChange.mock.calls)).not.toContain('abc')
+  })
+})

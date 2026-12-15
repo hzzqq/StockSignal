@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { StockSearchInput } from '@/shared/ui/StockSearchInput'
 import { SectionTitle } from '@/shared/ui/EmphasisText'
 import type { ResearchRouteSearch, ResearchView as ViewMode } from '@/lib/deeplink'
+import { serializeResearchSearch } from '@/lib/deeplink'
 import type { KlineParams, KlinePeriod } from '@/api/stock'
 import { useStockKline, useStockProfile } from '@/lib/queries'
 import { ProfileCard } from './research/ProfileCard'
@@ -36,9 +37,11 @@ const YMD_RE = /^\d{4}-\d{2}-\d{2}$/
 export interface ResearchViewProps {
   /** 来自 validateSearch 的 {view?, code?}；全 optional，E2E 可直接传字面量。 */
   search?: ResearchRouteSearch
+  /** 参数变更时回写 URL（T-1333，由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: ResearchRouteSearch) => void
 }
 
-export function ResearchView({ search }: ResearchViewProps) {
+export function ResearchView({ search, onSearchChange }: ResearchViewProps) {
   const [view, setView] = useState<ViewMode>(() =>
     search?.view === 'deep' ? 'deep' : 'quick',
   )
@@ -53,6 +56,11 @@ export function ResearchView({ search }: ResearchViewProps) {
   const [end, setEnd] = useState('')
 
   const valid = CODE_RE.test(input)
+  /** 切换子视图并回写 URL（非法输入不把 code 写进地址栏）。 */
+  function changeView(next: ViewMode) {
+    setView(next)
+    onSearchChange?.(serializeResearchSearch(next, valid ? input : undefined))
+  }
   // 前端只做快速失败：日期须为 YYYY-MM-DD 且 start<=end；非法区间不发给后端，
   // 退化为只按周期取数并显式提示，绝不把非法日期拼进 query 让后端 400。
   const startOk = start === '' || YMD_RE.test(start)
@@ -100,7 +108,7 @@ export function ResearchView({ search }: ResearchViewProps) {
           type="button"
           role="radio"
           aria-checked={view === 'quick'}
-          onClick={() => setView('quick')}
+          onClick={() => changeView('quick')}
           className={`rounded-tile border px-4 py-2 text-body ${
             view === 'quick'
               ? 'border-sf-line bg-sf-surface-2 text-sf-ink'
@@ -113,7 +121,7 @@ export function ResearchView({ search }: ResearchViewProps) {
           type="button"
           role="radio"
           aria-checked={view === 'deep'}
-          onClick={() => setView('deep')}
+          onClick={() => changeView('deep')}
           className={`rounded-tile border px-4 py-2 text-body ${
             view === 'deep'
               ? 'border-sf-line bg-sf-surface-2 text-sf-ink'
@@ -134,6 +142,8 @@ export function ResearchView({ search }: ResearchViewProps) {
             onSelect={(code, item) => {
               setInput(code)
               setCodeName(item?.name ?? null)
+              // 选中合法代码才回写 URL，分享出去的地址就是当前这只票
+              onSearchChange?.(serializeResearchSearch(view, code))
             }}
           />
         </div>

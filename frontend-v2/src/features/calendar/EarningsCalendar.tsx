@@ -10,6 +10,7 @@ import { downloadCsv, rowsToCsv } from '@/lib/csv'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
 import { Button } from '@/shared/ui/Button'
+import { serializeEarningsSearch, type EarningsRouteSearch } from '@/lib/deeplink'
 
 const MARKETS = ['沪深京', '沪市', '深市'] as const
 // T-1328：年报窗口按当前日期推导（此前写死 ['2026年报','2025年报',...]，跨年后默认就是旧一年度）
@@ -66,10 +67,22 @@ export function buildCalendarCsv(
  * 诚实红线：数据源限流/未披露时后端返回 unavailable=true + 空 rows，前端显诚实空态，绝不编造行；
  * 仅年报披露日历可得（akshare 限制），季报/中报由后端 best-effort 映射年报，页面如实呈现。
  */
-export function EarningsCalendar() {
-  const [market, setMarket] = useState<string>('沪深京')
+export function EarningsCalendar({
+  search,
+  onSearchChange,
+}: {
+  /** 来自 validateSearch 的 ?market=&period=（T-1333）；缺省由页面回落当前披露窗口。 */
+  search?: EarningsRouteSearch
+  /** 参数变更时回写 URL（由路由 wrapper 提供；纯组件测试可不传）。 */
+  onSearchChange?: (s: EarningsRouteSearch) => void
+} = {}) {
+  const [market, setMarket] = useState<string>(search?.market ?? '沪深京')
   // T-1328：默认期跟随「当前年报披露窗口」，不再写死 2025年报（跨年后默认就是旧一年度）
-  const [period, setPeriod] = useState<string>(PERIODS[0] ?? '')
+  const [period, setPeriod] = useState<string>(search?.period ?? PERIODS[0] ?? '')
+  // 深链带来的报告期可能不在「最近 4 期」里（如 ?period=2022年报）→ 临时并进选项，
+  // 否则下拉会显示空白、用户以为参数丢了。
+  const periodOptions =
+    period !== '' && !PERIODS.includes(period) ? [period, ...PERIODS] : PERIODS
   const [selectedCode, setSelectedCode] = useState<string | null>(null)
   const [selectedName, setSelectedName] = useState<string | undefined>(undefined)
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
@@ -94,7 +107,11 @@ export function EarningsCalendar() {
           <Select
             label="市场"
             value={market}
-            onChange={(e) => setMarket(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value
+              setMarket(next)
+              onSearchChange?.(serializeEarningsSearch(next, period))
+            }}
           >
             {MARKETS.map((m) => (
               <option key={m} value={m}>
@@ -105,9 +122,13 @@ export function EarningsCalendar() {
           <Select
             label="报告期"
             value={period}
-            onChange={(e) => setPeriod(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value
+              setPeriod(next)
+              onSearchChange?.(serializeEarningsSearch(market, next))
+            }}
           >
-            {PERIODS.map((p) => (
+            {periodOptions.map((p) => (
               <option key={p} value={p}>
                 {p}
               </option>

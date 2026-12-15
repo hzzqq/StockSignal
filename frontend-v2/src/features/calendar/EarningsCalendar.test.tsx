@@ -128,3 +128,37 @@ describe('EarningsCalendar 四态 + 诚实降级', () => {
     expect(csv).not.toContain('—')
   })
 })
+
+/**
+ * T-1333 · 深链：?market=&period= 打开即还原；改选后回写 URL（v1 靠 session_state，会话丢了就没了）。
+ */
+describe('16 财报日历 · 深链（T-1333）', () => {
+  it('深链报告期不在最近 4 期时也进下拉（否则下拉空白，用户以为参数丢了）', async () => {
+    mocked.mockResolvedValue({ ...okData, market: '沪市', period: '2022年报' })
+    renderWithClient(<EarningsCalendar search={{ market: '沪市', period: '2022年报' }} />)
+    expect(await screen.findByText(/沪市 · 2022年报/)).toBeTruthy()
+    // 请求按深链参数发出，而不是默认市场/默认期
+    expect(mocked).toHaveBeenCalledWith('沪市', '2022年报')
+    const select = screen.getByLabelText('报告期') as HTMLSelectElement
+    expect(select.value).toBe('2022年报')
+    expect(Array.from(select.options).some((o) => o.value === '2022年报')).toBe(true)
+  })
+
+  it('切市场 → 回写 {market, period} 保留当前报告期', async () => {
+    const onSearchChange = vi.fn()
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<EarningsCalendar search={{ market: '沪深京', period: '2025年报' }} onSearchChange={onSearchChange} />)
+    await screen.findByText(/沪深京 · 2025年报/)
+    fireEvent.change(screen.getByLabelText('市场'), { target: { value: '深市' } })
+    expect(onSearchChange).toHaveBeenCalledWith({ market: '深市', period: '2025年报' })
+  })
+
+  it('切报告期 → 回写 {market, period} 保留当前市场', async () => {
+    const onSearchChange = vi.fn()
+    mocked.mockResolvedValue({ ...okData, market: '沪市' })
+    renderWithClient(<EarningsCalendar search={{ market: '沪市', period: '2025年报' }} onSearchChange={onSearchChange} />)
+    await screen.findByText(/沪市 · 2025年报/)
+    fireEvent.change(screen.getByLabelText('报告期'), { target: { value: '2024年报' } })
+    expect(onSearchChange).toHaveBeenCalledWith({ market: '沪市', period: '2024年报' })
+  })
+})

@@ -403,3 +403,33 @@ describe('均线自定义叠加（11 股票选取）', () => {
     }, FIND)
   })
 })
+
+/**
+ * T-1333 · 深链回写：页面内改视图 / 换股要写回 URL，否则复制地址发出去还是旧视图。
+ * 这里只测纯组件的回调契约（路由 wrapper 的 navigate 由路由层负责）。
+ */
+describe('个股研究 · 深链回写（T-1333）', () => {
+  it('切到「深度分析」→ 回写 {view: deep, code: 当前合法代码}', async () => {
+    const onSearchChange = vi.fn()
+    render(
+      <Providers>
+        <ResearchView search={{ view: 'quick', code: '600519' }} onSearchChange={onSearchChange} />
+      </Providers>,
+    )
+    await screen.findByRole('radiogroup', { name: '研究视图' }, FIND)
+    fireEvent.click(screen.getByRole('radio', { name: /深度分析/ }))
+    expect(onSearchChange).toHaveBeenCalledWith({ view: 'deep', code: '600519' })
+  })
+
+  it('切回「快速选取」同样回写，且不带非法 code', async () => {
+    const onSearchChange = vi.fn()
+    render(
+      <Providers>
+        <ResearchView search={{ view: 'deep', code: '600519' }} onSearchChange={onSearchChange} />
+      </Providers>,
+    )
+    await screen.findByRole('radiogroup', { name: '研究视图' }, FIND)
+    fireEvent.click(screen.getByRole('radio', { name: /快速选取/ }))
+    expect(onSearchChange).toHaveBeenCalledWith({ view: 'quick', code: '600519' })
+  })
+})

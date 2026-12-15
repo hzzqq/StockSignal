@@ -84,3 +84,59 @@ export function resolveCompareSearch(raw: Record<string, unknown>): CompareRoute
   if (period) out.period = period
   return out
 }
+
+// ═══════════════════ T-1333 · 出边序列化（把当前视图写回 URL）═══════════════════
+// 背景：入边（打开链接还原视图）早就有了，但页面里改完代码 / 视图 / 区间后 URL 不变，
+// 用户复制地址发给别人，对方看到的还是旧视图——「可分享」只成立了一半。
+// 这里做成与 resolve* 对偶的纯函数：**非法值一律不写键**（不把 `?code=` 这种空壳塞进地址栏）。
+
+/** 组件状态 → /stock/research 的 search。code 非 6 位时不写键（不写空壳）。 */
+export function serializeResearchSearch(
+  view: ResearchView,
+  code?: string,
+): ResearchRouteSearch {
+  return withCode(view, pickCode(code))
+}
+
+/** 组件状态 → /stock/compare 的 search。非 6 位码过滤、去重保序；period 非法不写。 */
+export function serializeCompareSearch(
+  codes: string[],
+  period?: string,
+): { codes?: string; period?: string } {
+  const arr = Array.from(new Set(codes.filter((c) => COMPARE_CODE_RE.test(c))))
+  const out: { codes?: string; period?: string } = {}
+  if (arr.length > 0) out.codes = arr.join(',')
+  if (period !== undefined && (COMPARE_PERIODS as readonly string[]).includes(period)) {
+    out.period = period
+  }
+  return out
+}
+
+// ═══════════════════ 16 财报日历（?market=...&period=...）═══════════════════
+// v1 16 页用 session_state 记市场/报告期，会话结束即丢；v2 改成 URL 可分享，
+// 且报告期是「年报 + 年份」，格式非法一律不写键，交给页面回落当前披露窗口。
+
+export const EARNINGS_MARKETS = ['沪深京', '沪市', '深市', '北交所'] as const
+export type EarningsMarket = (typeof EARNINGS_MARKETS)[number]
+
+export type EarningsRouteSearch = { market?: EarningsMarket; period?: string }
+
+const PERIOD_RE = /^\d{4}年报$/
+
+/** ?market=沪市&period=2025年报 → 归一；非法值不写键（由页面回落默认）。 */
+export function resolveEarningsSearch(raw: Record<string, unknown>): EarningsRouteSearch {
+  const out: EarningsRouteSearch = {}
+  if (typeof raw.market === 'string' && (EARNINGS_MARKETS as readonly string[]).includes(raw.market)) {
+    out.market = raw.market as EarningsMarket
+  }
+  if (typeof raw.period === 'string' && PERIOD_RE.test(raw.period)) out.period = raw.period
+  return out
+}
+
+/** 组件状态 → /earnings-calendar 的 search；非法值不写键。 */
+export function serializeEarningsSearch(
+  market?: string,
+  period?: string,
+): EarningsRouteSearch {
+  return resolveEarningsSearch({ market, period })
+}

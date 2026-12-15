@@ -50,11 +50,11 @@ const code = ROUTE_FILES
   .map((f) => stripComments(readFileSync(resolve(APP, f), 'utf-8')))
   .join('\n')
 
-// 允许静态的只有：首屏登录页、鉴权外壳，以及 5 个要用 useSearch() 的薄 wrapper
+// 允许静态的只有：首屏登录页、鉴权外壳，以及要用 useSearch()/useNavigate() 的薄 wrapper
 const STATIC_OK = new Set([
   'LoginPage', 'AppShell',
   'DataRouteView', 'ResearchRouteView', 'FundamentalsRouteView', 'CompareRouteView',
-  'FinancialHunterRouteView',
+  'FinancialHunterRouteView', 'EarningsCalendarRouteView',
 ])
 
 describe('路由文件保持路由级懒加载', () => {
@@ -72,15 +72,25 @@ describe('路由文件保持路由级懒加载', () => {
     const lazyCount = refs.filter((r) => r.startsWith('Lazy')).length
     expect(lazyCount).toBeGreaterThanOrEqual(20)
     const defs = lazyDefs(code)
-    expect(defs.length).toBe(lazyCount)
+    // 定义数与引用数不必相等：薄 wrapper 里是 `<LazyXxx />` 用法（不是 component: 引用），
+    // 但每个定义至少要被用到一次（定义 + 至少一处使用），防止留下死定义。
+    for (const def of defs) {
+      expect(code.split(def).length - 1, `${def} 只有定义没有使用`).toBeGreaterThanOrEqual(2)
+    }
     for (const r of refs.filter((x) => x.startsWith('Lazy'))) {
       expect(defs, `${r} 没有对应的 lazyRouteComponent 定义`).toContain(r)
     }
   })
 
-  it('5 个 wrapper 内部确实走 React.lazy + Suspense（不是假懒加载）', () => {
+  it('每个薄 wrapper 内部确实走 React.lazy + Suspense（不是假懒加载）', () => {
+    // 直接 React.lazy 的页面（lazy.tsx 里 ResearchView 等）数量固定；
+    // Suspense 数量应等于 wrapper 数量——新增 wrapper 必须自己带 Suspense，这里自动对账。
     expect(code.match(/lazy\(\(\) => import\(/g)?.length ?? 0).toBe(5)
-    expect(code.match(/<Suspense fallback=\{<RouteLoading \/>\}>/g)?.length ?? 0).toBe(5)
+    const wrappers = componentRefs(code).filter((r) => r.endsWith('RouteView'))
+    expect(wrappers.length).toBeGreaterThanOrEqual(6)
+    expect(code.match(/<Suspense fallback=\{<RouteLoading \/>\}>/g)?.length ?? 0).toBe(
+      wrappers.length,
+    )
     expect(code).toContain('role="status"')
   })
 })

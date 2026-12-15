@@ -1,5 +1,5 @@
 import { StockSearchInput } from '@/shared/ui/StockSearchInput'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { Card } from '@/shared/ui/Card'
 import { EmptyStateModern } from '@/shared/ui/EmptyStateModern'
@@ -11,6 +11,7 @@ import { getCompareOne, type ComparePeriod } from '@/api/stock'
 import type { CompareOne } from '@/api/schemas/stock'
 import { inkForCell } from '@/lib/domainColor'
 import { fmtNum } from '@/lib/format'
+import { serializeCompareSearch } from '@/lib/deeplink'
 import type { CompareRouteSearch } from '@/lib/deeplink'
 import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
@@ -203,9 +204,11 @@ export function compareStockColors(codes: string[]): string[] {
 export interface CompareViewProps {
   /** 来自 resolveCompareSearch 的 {codes?, period?}；全 optional，E2E 可直接传字面量。 */
   search?: CompareRouteSearch
+  /** codes 变更时回写 URL（T-1333，由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: { codes?: string; period?: string }) => void
 }
 
-export function CompareView({ search }: CompareViewProps) {
+export function CompareView({ search, onSearchChange }: CompareViewProps) {
   const [codesInput, setCodesInput] = useState<string>(
     () => (search?.codes ?? []).join(','),
   )
@@ -231,6 +234,17 @@ export function CompareView({ search }: CompareViewProps) {
 
   const { rows, perCode } = useCompareMany(codes, period)
   const fields = unionFields(rows)
+
+  // T-1333：代码集合变化时回写 URL（跳过首帧，避免把默认值硬塞进地址栏）。
+  // 只写合法 6 位码；非法输入不写，用户地址栏仍是上一次有效视图。
+  const syncedRef = useRef(false)
+  useEffect(() => {
+    if (!syncedRef.current) {
+      syncedRef.current = true
+      return
+    }
+    onSearchChange?.(serializeCompareSearch(codes, period))
+  }, [codes, period, onSearchChange])
 
   return (
     <div className="flow">
