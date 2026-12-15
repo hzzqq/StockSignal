@@ -1,6 +1,8 @@
 import { Suspense } from 'react'
-import { createRoute } from '@tanstack/react-router'
+import { createRoute, useNavigate } from '@tanstack/react-router'
 import { appRoute } from './base'
+import { resolveBacktestSearch } from '@/lib/deeplink'
+import type { BacktestRouteSearch } from '@/lib/deeplink'
 import {
   LazyBacktest,
   LazyCatalogView,
@@ -77,11 +79,30 @@ const factorRoute = createRoute({
   component: LazyFactorAnalysis,
 })
 
+// 30 策略回测（v1 → v2 迁移）：单标的回测 + 每日选股批量回测。
+// T-1336：?ticker=&start=&end=&strategy= 入边 + 点「运行回测」回写，跑出某次结果可分享。
 const backtestRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/backtest',
-  component: LazyBacktest,
+  validateSearch: (raw: Record<string, unknown>): BacktestRouteSearch =>
+    resolveBacktestSearch(raw),
+  component: BacktestRouteView,
 })
+
+function BacktestRouteView() {
+  const search = backtestRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyBacktest
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/backtest', search: next, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 // 管理端（92 用户管理 V2 化）：底部固定入口，不进 NAV（保持导航分组/图标唯一守卫）
 const usersRoute = createRoute({

@@ -13,6 +13,7 @@ import { EChart } from '@/shared/charts/EChart'
 import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
+import { serializeBacktestSearch, type BacktestRouteSearch } from '@/lib/deeplink'
 import { BacktestRunHistory } from './BacktestRunHistory'
 
 /**
@@ -50,15 +51,36 @@ function chgColor(v: unknown): string {
   return 'var(--color-sf-ink-2)'
 }
 
-export function Backtest() {
-  const [form, setForm] = useState<BacktestParams>({
-    ticker: '600519',
-    start: '2024-01-01',
-    end: '2024-12-31',
-    strategy: 'multi_factor',
-  })
-  const [params, setParams] = useState<BacktestParams>(form)
+/** 回测默认参数（URL 缺省某字段时逐个回落，不做整体丢弃）。 */
+const DEFAULT_FORM: BacktestParams = {
+  ticker: '600519',
+  start: '2024-01-01',
+  end: '2024-12-31',
+  strategy: 'multi_factor',
+}
 
+/** 深链 → 表单初值；非法值在 resolveBacktestSearch 阶段已被丢掉，这里只补默认。 */
+function initialForm(search?: BacktestRouteSearch): BacktestParams {
+  return {
+    ticker: search?.ticker ?? DEFAULT_FORM.ticker,
+    start: search?.start ?? DEFAULT_FORM.start,
+    end: search?.end ?? DEFAULT_FORM.end,
+    strategy: search?.strategy ?? DEFAULT_FORM.strategy,
+  }
+}
+
+export function Backtest({
+  search,
+  onSearchChange,
+}: {
+  /** 来自 validateSearch 的 ?ticker=&start=&end=&strategy=（T-1336）。 */
+  search?: BacktestRouteSearch
+  /** 点「运行回测」后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: BacktestRouteSearch) => void
+} = {}) {
+  // form = 正在编辑的草稿；params = 已运行出结果的那次参数。URL 只跟 params 走。
+  const [form, setForm] = useState<BacktestParams>(() => initialForm(search))
+  const [params, setParams] = useState<BacktestParams>(() => initialForm(search))
   const q = useBacktest(params)
   const data = q.data
 
@@ -109,7 +131,11 @@ export function Backtest() {
         </div>
         <button
           type="button"
-          onClick={() => setParams(form)}
+          onClick={() => {
+            setParams(form)
+            // 只把「已运行」的参数写进地址栏；表单草稿改动不触发导航。
+            onSearchChange?.(serializeBacktestSearch(form))
+          }}
           className="mt-3 rounded-tile bg-[var(--color-btn-bg)] px-4 py-1.5 text-sm font-medium text-[var(--color-btn-ink)] hover:opacity-90"
         >
           运行回测

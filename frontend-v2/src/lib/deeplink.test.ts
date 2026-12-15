@@ -12,6 +12,8 @@ import {
   serializeCodeSearch,
   resolveStrengthSearch,
   serializeStrengthSearch,
+  resolveBacktestSearch,
+  serializeBacktestSearch,
 } from './deeplink'
 
 describe('resolveCompareSearch 多股对比深链归一', () => {
@@ -136,5 +138,49 @@ describe('13 市场强弱区间（T-1335）', () => {
     expect(s).toEqual({ window: 60 })
     expect(resolveStrengthSearch(s)).toEqual(s)
     expect(serializeStrengthSearch(999)).toEqual({})
+  })
+})
+
+describe('30 策略回测（T-1336）', () => {
+  it('四个字段全合法才全写键', () => {
+    expect(
+      resolveBacktestSearch({
+        ticker: '000001',
+        start: '2023-01-01',
+        end: '2023-06-30',
+        strategy: 'dual_trend',
+      }),
+    ).toEqual({ ticker: '000001', start: '2023-01-01', end: '2023-06-30', strategy: 'dual_trend' })
+  })
+
+  it('非法值逐个丢弃，不产生空壳键', () => {
+    expect(
+      resolveBacktestSearch({
+        ticker: '60051',
+        start: '2026-02-30', // 日历上不存在
+        end: '2023/06/30', // 格式不对
+        strategy: 'magic',
+      }),
+    ).toEqual({})
+    expect(resolveBacktestSearch({ start: '2024-02-29' })).toEqual({ start: '2024-02-29' })
+    expect(resolveBacktestSearch({ start: '2023-02-29' })).toEqual({})
+    expect(resolveBacktestSearch({})).toEqual({})
+  })
+
+  it('部分字段合法时只写合法项，序列化与解析对偶', () => {
+    const s = serializeBacktestSearch({
+      ticker: '600519',
+      start: '2024-01-01',
+      end: '2024-12-31',
+      strategy: 'ma_cross',
+    })
+    expect(s).toEqual({
+      ticker: '600519',
+      start: '2024-01-01',
+      end: '2024-12-31',
+      strategy: 'ma_cross',
+    })
+    expect(resolveBacktestSearch(s)).toEqual(s)
+    expect(serializeBacktestSearch({ ticker: 'abc', strategy: 'x' })).toEqual({})
   })
 })

@@ -193,3 +193,67 @@ export function resolveStrengthSearch(raw: Record<string, unknown>): StrengthRou
 export function serializeStrengthSearch(windowSize?: number): StrengthRouteSearch {
   return resolveStrengthSearch({ window: windowSize })
 }
+
+// ═══════════════════ T-1336 · 30 策略回测（?ticker=&start=&end=&strategy=）═══════════════════
+// 回测是「填表 → 运行」式页面：URL 只表达**已运行出结果的那次参数**（点「运行回测」才回写），
+// 不表达表单草稿——否则改个日期就导航一次，且打开链接时地址栏与画面也对不上。
+// 诚实红线：日期必须是真实存在的 YYYY-MM-DD（2026-02-30 拒收），策略必须在白名单内，
+// 非法值一律不写键。
+
+export const BACKTEST_STRATEGIES = [
+  'multi_factor',
+  'ma_cross',
+  'event_driven',
+  'dual_trend',
+] as const
+export type BacktestStrategy = (typeof BACKTEST_STRATEGIES)[number]
+
+export type BacktestRouteSearch = {
+  ticker?: string
+  start?: string
+  end?: string
+  strategy?: BacktestStrategy
+}
+
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/** 只认日历上真实存在的日期，不做时区换算（输入框本来就是本地日期字符串）。 */
+function pickDate(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const m = DATE_RE.exec(raw)
+  if (!m) return undefined
+  const y = Number(m[1])
+  const mo = Number(m[2])
+  const d = Number(m[3])
+  const dt = new Date(Date.UTC(y, mo - 1, d))
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d
+    ? raw
+    : undefined
+}
+
+export function resolveBacktestSearch(raw: Record<string, unknown>): BacktestRouteSearch {
+  const out: BacktestRouteSearch = {}
+  const ticker = pickCode(raw.ticker)
+  if (ticker !== undefined) out.ticker = ticker
+  const start = pickDate(raw.start)
+  if (start !== undefined) out.start = start
+  const end = pickDate(raw.end)
+  if (end !== undefined) out.end = end
+  if (
+    typeof raw.strategy === 'string' &&
+    (BACKTEST_STRATEGIES as readonly string[]).includes(raw.strategy)
+  ) {
+    out.strategy = raw.strategy as BacktestStrategy
+  }
+  return out
+}
+
+/** 已运行参数 → /backtest 的 search；缺省/非法字段不写键。 */
+export function serializeBacktestSearch(p: {
+  ticker?: string
+  start?: string
+  end?: string
+  strategy?: string
+}): BacktestRouteSearch {
+  return resolveBacktestSearch(p)
+}

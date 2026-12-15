@@ -145,3 +145,52 @@ describe('Backtest 三态 + 字段渲染', () => {
     expect(screen.getByText('（全胜/无交易）')).toBeTruthy()
   })
 })
+
+/**
+ * T-1336：?ticker=&start=&end=&strategy= 深链。
+ * 回测是「填表 → 运行」页，URL 只跟已运行的那次参数走：入边要直接跑该组合，
+ * 表单改动但没点运行则不得改地址栏。
+ */
+describe('Backtest · 参数深链（T-1336）', () => {
+  it('带参打开即按该组合发起回测，表单同步为深链值', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(
+      <Backtest
+        search={{
+          ticker: '000001',
+          start: '2023-01-01',
+          end: '2023-06-30',
+          strategy: 'dual_trend',
+        }}
+      />,
+    )
+    await screen.findByText('累计收益')
+    expect(mocked.mock.calls[0][0]).toEqual({
+      ticker: '000001',
+      start: '2023-01-01',
+      end: '2023-06-30',
+      strategy: 'dual_trend',
+    })
+    // 页面顶部「起始日期」与每日选股面板同名，取第一个（回测参数卡）。
+    expect((screen.getAllByLabelText(/起始日期/)[0] as HTMLInputElement).value).toBe('2023-01-01')
+    expect((screen.getByLabelText('策略') as HTMLSelectElement).value).toBe('dual_trend')
+  })
+
+  it('只改表单不运行不回写；点「运行回测」才把当前参数写回 URL', async () => {
+    mocked.mockResolvedValue(okData)
+    const onChange = vi.fn()
+    renderWithClient(<Backtest onSearchChange={onChange} />)
+    await screen.findByText('累计收益')
+
+    fireEvent.change(screen.getByLabelText('策略'), { target: { value: 'ma_cross' } })
+    expect(onChange).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByText('运行回测'))
+    expect(onChange).toHaveBeenCalledWith({
+      ticker: '600519',
+      start: '2024-01-01',
+      end: '2024-12-31',
+      strategy: 'ma_cross',
+    })
+  })
+})
