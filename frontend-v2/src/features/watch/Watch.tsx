@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
+import type { QueryKey } from '@tanstack/react-query'
 import type { WatchlistItem, WatchAlert, SectorItem } from '@/api/schemas/read'
 import { getSixDim } from '@/api/stock'
 import { useWatch } from '@/lib/queries'
@@ -9,6 +10,7 @@ import { QueryState } from '@/shared/ui/States'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { DOM_COLOR } from '@/shared/charts/palette'
 import { CsvExportButton } from '@/shared/ui/CsvExport'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 import { buildSixDimCsv } from './buildSixDimCsv'
 import { DIM_CN } from './dims'
 // v1 自选股 / 垃圾股 / 自定义打写的写能力（后端早有 REST 端点，v2 此前只有只读盯盘壳）。
@@ -94,6 +96,9 @@ function sectorBarWidth(net: unknown, maxAbs: number): number {
   return Math.min(100, (v / maxAbs) * 100)
 }
 
+// 自动刷新要失效的查询键（模块级常量：引用稳定，定时器不会每次渲染重建）。
+const WATCH_REFRESH_KEYS: QueryKey[] = [['read', 'watch']]
+
 export function Watch() {
   const q = useWatch()
   const d = q.data
@@ -156,6 +161,8 @@ export function Watch() {
         红涨绿跌；聚合自选股实时行情（现价 / 涨跌额 / 涨跌幅 / 振幅 / 成交量 / 成交额）、逐只主力资金流、
         板块资金异动与资金流阈值预警。行情为加载时点快照，非实时逐笔；缺失字段显示「—」，不补 0。非投资建议。
       </div>
+
+      <AutoRefreshBar queryKeys={WATCH_REFRESH_KEYS} />
 
       <QueryState
         isLoading={q.isLoading}

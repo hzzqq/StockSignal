@@ -124,6 +124,16 @@ describe('Watch 三态 + KPI + 三块内容 + 空态', () => {
     expect(mSix).toHaveBeenCalledTimes(3)
   })
 
+  it('盯盘页带自动刷新冠档（T-1331）：默认关闭并如实说明是快照', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<Watch />)
+    await screen.findByText('盯盘数量')
+    const group = screen.getByRole('group', { name: '自动刷新设置' })
+    expect(group).toBeTruthy()
+    expect(screen.getByText(/当前为进入页面时的快照，不会自己更新/)).toBeTruthy()
+    expect(screen.getByLabelText('自动刷新间隔')).toBeTruthy()
+  })
+
   it('批量体检结果可导出 CSV（T-1329）：按钮出现且点击走 Blob 下载', async () => {
     mocked.mockResolvedValue(okData)
     mSix.mockImplementation(async (code: string) => ({

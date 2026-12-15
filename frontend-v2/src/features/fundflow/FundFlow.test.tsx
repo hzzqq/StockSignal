@@ -173,6 +173,16 @@ describe('FundFlow 三态 + 四块渲染', () => {
   })
 })
 
+describe('35 自动刷新（T-1331）', () => {
+  it('资金流向页带自动刷新冠档：默认关闭，如实说明是进页快照', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<FundFlow />)
+    await screen.findByText('行业板块资金流向')
+    expect(screen.getByRole('group', { name: '自动刷新设置' })).toBeTruthy()
+    expect(screen.getByText(/当前为进入页面时的快照，不会自己更新/)).toBeTruthy()
+  })
+})
+
 describe('35 导出（T-1329）', () => {
   it('三张明细表各有导出按钮，缺失值文案如实说明不补 0', async () => {
     mocked.mockResolvedValue(okData)

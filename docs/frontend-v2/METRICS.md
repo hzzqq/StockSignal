@@ -1,6 +1,6 @@
 # StockSignal v2 · 前端实测指标
 
-> 生成时间：2026-12-15 00:53 · 由 `python scripts/gen_frontend_v2_metrics.py` 实跑产出。
+> 生成时间：2026-12-15 14:30 · 由 `python scripts/gen_frontend_v2_metrics.py` 实跑产出。
 > 数据来源：`vite build` 产物体积（原始 / gzip）+ `vitest run` JSON 报告 + `v2Mapping.statusCounts()`。
 >
 > 改前端代码或新增测试后**必须重跑本脚本**；`tests/test_frontend_v2_docs_metrics.py`
@@ -8,25 +8,25 @@
 
 | 指标 | 实测值 |
 |---|---|
-| 测试文件 | 214 |
-| 测试用例 | 1684 passed / 2 skipped（failed 0） |
-| vitest 整轮耗时 | 13.7 s |
+| 测试文件 | 215 |
+| 测试用例 | 1690 passed / 2 skipped（failed 0） |
+| vitest 整轮耗时 | 15.7 s |
 | 四档覆盖 | 74 native + 0 data + 0 v1-only + 0 v1-pinned = 74 |
-| 主包（index） | 122.32 kB / gzip 41.16 kB |
+| 主包（index） | 122.36 kB / gzip 41.19 kB |
 | echarts 分包 | 681.05 kB / gzip 223.48 kB |
 | tanstack 分包 | 118.65 kB / gzip 38.66 kB |
-| 构建耗时 | 0.8 s |
+| 构建耗时 | 1.06 s |
 
 <!-- metrics-json
 {
-  "generated_at": "2026-12-15 00:53",
+  "generated_at": "2026-12-15 14:30",
   "bundle": {
-    "build_seconds": 0.8,
+    "build_seconds": 1.06,
     "groups": {
       "index": {
         "file_count": 1,
-        "raw_kb": 122.32,
-        "gzip_kb": 41.16
+        "raw_kb": 122.36,
+        "gzip_kb": 41.19
       },
       "echarts": {
         "file_count": 1,
@@ -39,18 +39,18 @@
         "gzip_kb": 38.66
       },
       "other": {
-        "file_count": 103,
-        "raw_kb": 1361.42,
-        "gzip_kb": 440.59
+        "file_count": 104,
+        "raw_kb": 1363.27,
+        "gzip_kb": 441.55
       }
     }
   },
   "tests": {
-    "files": 214,
-    "passed": 1684,
+    "files": 215,
+    "passed": 1690,
     "skipped": 2,
     "failed": 0,
-    "wall_seconds": 13.7
+    "wall_seconds": 15.7
   },
   "status": {
     "native": 74,
@@ -60,9 +60,9 @@
   },
   "claims": {
     "four_tier": "74 native + 0 data + 0 v1-only + 0 v1-pinned = 74",
-    "tests": "1684 passed / 2 skipped",
-    "files": "214 文件",
-    "main_bundle": "122.32 kB / gzip 41.16 kB",
+    "tests": "1690 passed / 2 skipped",
+    "files": "215 文件",
+    "main_bundle": "122.36 kB / gzip 41.19 kB",
     "echarts_bundle": "681.05 kB / gzip 223.48 kB"
   }
 }

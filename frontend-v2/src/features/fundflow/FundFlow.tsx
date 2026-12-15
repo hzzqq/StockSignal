@@ -1,4 +1,5 @@
 import type { EChartsOption } from 'echarts'
+import type { QueryKey } from '@tanstack/react-query'
 import type { FundFlow as FundFlowData, FundFlowNorthbound, FundFlowIndustryRow, FundFlowMarketRow, FundFlowMarginRow } from '@/api/schemas/read'
 import { useFundFlow } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
@@ -10,6 +11,7 @@ import { EChart } from '@/shared/charts/EChart'
 import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { CsvExportButton } from '@/shared/ui/CsvExport'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 import { buildIndustryCsv, buildMarginCsv, buildMarketCsv } from './buildCsv'
 
 /**
@@ -45,6 +47,9 @@ function DeltaTag({ text, dir }: { text: string; dir: 'up' | 'down' | 'flat' }) 
   )
 }
 
+// 自动刷新要失效的查询键（模块级常量：引用稳定，定时器不会每次渲染重建）。
+const FUNDFLOW_REFRESH_KEYS: QueryKey[] = [['read', 'fund-flow']]
+
 export function FundFlow() {
   const q = useFundFlow()
   const d = q.data
@@ -64,6 +69,8 @@ export function FundFlow() {
         <LeadText>逐块诚实降级，非实时、非投资建议</LeadText>
         {`。`}
       </div>
+
+      <AutoRefreshBar queryKeys={FUNDFLOW_REFRESH_KEYS} />
 
       <QueryState
         isLoading={q.isLoading}
