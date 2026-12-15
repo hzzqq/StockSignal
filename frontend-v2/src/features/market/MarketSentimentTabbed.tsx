@@ -3,6 +3,7 @@ import { MarketSentiment } from './MarketSentiment'
 import { MarketDrivers } from './MarketDrivers'
 import { PageTabs } from '@/shared/ui/PageTabs'
 import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
+import type { SentimentRouteSearch } from '@/lib/deeplink'
 
 /** /market-sentiment 页面双 tab：情绪温度计（主）+ 市场驱动力五维。
  *
@@ -16,7 +17,13 @@ const TABS = [
   { key: 'drivers', label: '市场驱动力' },
 ] as const
 
-export function MarketSentimentTabbed() {
+export function MarketSentimentTabbed({
+  search,
+  onSearchChange,
+}: {
+  search?: SentimentRouteSearch
+  onSearchChange?: (s: SentimentRouteSearch) => void
+} = {}) {
   const [tab, setTab] = useState<string>(() => {
     try {
       const v = sessionStorage.getItem(TAB_KEY)
@@ -40,7 +47,7 @@ export function MarketSentimentTabbed() {
     <div className="flow">
       <AutoRefreshBar />
       <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="市场情绪视图切换">
-      {tab === 'drivers' ? <MarketDrivers /> : <MarketSentiment />}
+      {tab === 'drivers' ? <MarketDrivers /> : <MarketSentiment search={search} onSearchChange={onSearchChange} />}
     </PageTabs>
     </div>
   )

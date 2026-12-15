@@ -153,7 +153,7 @@ describe('W4-F · 接线守卫（源码真扫）', () => {
       'router.tsx',
       'routes/base.tsx',
       'routes/lazy.tsx',
-      'routes/market.ts',
+      'routes/market.tsx',
       'routes/stock.tsx',
       'routes/ops.tsx',
     ].map((f) => src(`frontend-v2/src/app/${f}`)).join('\n')

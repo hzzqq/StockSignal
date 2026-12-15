@@ -5,6 +5,10 @@ import { Loading, ErrorState } from '@/shared/ui/States'
 import { EmptyStateModern } from '@/shared/ui/EmptyStateModern'
 import { SectionTitle } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
+import {
+  serializeSentimentSearch,
+  type SentimentRouteSearch,
+} from '@/lib/deeplink'
 
 /** 迷你走势：把近 40 日序列画成折线；含 null 时按有效点缩放，全 null 显「—」。 */
 function Spark({ values }: { values: Array<number | null> }) {
@@ -31,8 +35,16 @@ function Spark({ values }: { values: Array<number | null> }) {
 /** 50 市场情绪·广度与情绪温度计（v2 native /market-sentiment）：实时市场驱动力（21 指标）。
  *  诚实红线：单源失败优雅降级、网络全失败回落 SQLite 缓存；综合温度样本不足返回 null（不补零）；
  *  缺值（value/heat 为 null）显「—」，不编造。days 可选（默认 180，上限 1200）。 */
-export function MarketSentiment() {
-  const [days, setDays] = useState(180)
+export function MarketSentiment({
+  search,
+  onSearchChange,
+}: {
+  /** 来自 validateSearch 的 ?days=（T-1334）；缺/非法由页面回落 180。 */
+  search?: SentimentRouteSearch
+  /** 改回溯天数时回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: SentimentRouteSearch) => void
+} = {}) {
+  const [days, setDays] = useState(search?.days ?? 180)
   const q = useMarketSentiment(days)
   const data = q.data
 
@@ -52,7 +64,11 @@ export function MarketSentiment() {
           label="回溯天数"
           className="w-40"
           value={days}
-          onChange={(e) => setDays(Number(e.target.value))}
+          onChange={(e) => {
+            const next = Number(e.target.value)
+            setDays(next)
+            onSearchChange?.(serializeSentimentSearch(next))
+          }}
         >
           {[90, 180, 250, 500, 750, 1200].map((d) => (
             <option key={d} value={d}>

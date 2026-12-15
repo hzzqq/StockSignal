@@ -13,6 +13,7 @@ import { EChart } from '@/shared/charts/EChart'
 import { CHART } from '@/shared/charts/palette'
 import { fmtNum } from '@/lib/format'
 import { EVENT_LEVEL_COLORS, EVENT_LEVEL_COLORS_LIGHT, levelColor } from '@/lib/eventLevels'
+import { serializeCodeSearch, type CodeRouteSearch } from '@/lib/deeplink'
 import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /**
@@ -110,8 +111,16 @@ function buildTimelineOption(events: StockEventItem[], theme: Theme): EChartsOpt
   }
 }
 
-export function StockEventTracker() {
-  const [code, setCode] = useState<string | null>(null)
+export function StockEventTracker({
+  search,
+  onSearchChange,
+}: {
+  /** 来自 validateSearch 的 ?code=（T-1334）；打开链接即还原到那只票。 */
+  search?: CodeRouteSearch
+  /** 选中股票后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: CodeRouteSearch) => void
+} = {}) {
+  const [code, setCode] = useState<string | null>(search?.code ?? null)
   const q = useStockEvents(code)
   const ef = useEventFactorSignal(code)
   const { theme } = useTheme()
@@ -132,7 +141,10 @@ export function StockEventTracker() {
             label="个股代码 / 名称 / 拼音首字母"
             value={code ?? ''}
             placeholder="如 600519、茅台、gzmt"
-            onSelect={(next) => setCode(next)}
+            onSelect={(next) => {
+              setCode(next)
+              onSearchChange?.(serializeCodeSearch(next))
+            }}
           />
         </div>
         {!code && (

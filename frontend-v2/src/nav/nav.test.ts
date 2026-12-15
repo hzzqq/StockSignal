@@ -67,7 +67,7 @@ describe('NAV · 侧栏分类单一真理源', () => {
     const routes = [
       '../app/router.tsx',
       '../app/routes/base.tsx',
-      '../app/routes/market.ts',
+      '../app/routes/market.tsx',
       '../app/routes/stock.tsx',
       '../app/routes/ops.tsx',
     ].map((f) => read(f)).join('\n')

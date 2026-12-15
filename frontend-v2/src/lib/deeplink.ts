@@ -140,3 +140,36 @@ export function serializeEarningsSearch(
 ): EarningsRouteSearch {
   return resolveEarningsSearch({ market, period })
 }
+
+// ═══════════════════ T-1334 · 50 市场情绪（?days=...）═══════════════════
+// v1 50 页用 session_state 记回溯天数；v2 只有组件内 useState，刷新即回默认。
+// 只接受页面下拉里真实存在的档位，其它值不写键（避免地址栏出现后端不认的天数）。
+
+export const SENTIMENT_DAYS = [90, 180, 250, 500, 750, 1200] as const
+export type SentimentRouteSearch = { days?: number }
+
+export function resolveSentimentSearch(raw: Record<string, unknown>): SentimentRouteSearch {
+  const v = typeof raw.days === 'string' ? Number(raw.days) : raw.days
+  return typeof v === 'number' && (SENTIMENT_DAYS as readonly number[]).includes(v)
+    ? { days: v }
+    : {}
+}
+
+export function serializeSentimentSearch(days?: number): SentimentRouteSearch {
+  return resolveSentimentSearch({ days })
+}
+
+// ═══════════════════ 通用单只标的（?code=...）═══════════════════
+// 23 事件追踪等「一次只看一只票」的页面共用；非法码不写键，
+// 与 /stock/fundamentals、/financial-hunter 的内联写法同语义（那两处保持原状不动）。
+
+export type CodeRouteSearch = { code?: string }
+
+export function resolveCodeSearch(raw: Record<string, unknown>): CodeRouteSearch {
+  const code = pickCode(raw.code)
+  return code === undefined ? {} : { code }
+}
+
+export function serializeCodeSearch(code?: string): CodeRouteSearch {
+  return resolveCodeSearch({ code })
+}

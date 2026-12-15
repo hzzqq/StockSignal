@@ -18,7 +18,7 @@ const ROUTE_FILES = [
   'router.tsx',
   'routes/base.tsx',
   'routes/lazy.tsx',
-  'routes/market.ts',
+  'routes/market.tsx',
   'routes/stock.tsx',
   'routes/ops.tsx',
 ]
@@ -55,6 +55,7 @@ const STATIC_OK = new Set([
   'LoginPage', 'AppShell',
   'DataRouteView', 'ResearchRouteView', 'FundamentalsRouteView', 'CompareRouteView',
   'FinancialHunterRouteView', 'EarningsCalendarRouteView',
+  'StockEventsRouteView', 'MarketSentimentRouteView',
 ])
 
 describe('路由文件保持路由级懒加载', () => {

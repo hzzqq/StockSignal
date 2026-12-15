@@ -1,5 +1,9 @@
-import { createRoute, redirect } from '@tanstack/react-router'
+import { Suspense } from 'react'
+import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { appRoute } from './base'
+import { resolveCodeSearch, resolveSentimentSearch } from '@/lib/deeplink'
+import type { CodeRouteSearch, SentimentRouteSearch } from '@/lib/deeplink'
+import { RouteLoading } from './lazy'
 import {
   LazyAlerts,
   LazyBreadthDivergence,
@@ -170,11 +174,28 @@ const eventsRoute = createRoute({
   component: LazyEventPoolView,
 })
 
+// 23 个股事件追踪（T-1334）：?code= 入边 + 选股回写，分享即某只票的事件时间轴。
 const stockEventsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/stock-events',
-  component: LazyStockEventTracker,
+  validateSearch: (raw: Record<string, unknown>): CodeRouteSearch => resolveCodeSearch(raw),
+  component: StockEventsRouteView,
 })
+
+function StockEventsRouteView() {
+  const search = stockEventsRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyStockEventTracker
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/stock-events', search: next, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 const panoramaRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -298,11 +319,29 @@ const limitUpReviewRoute = createRoute({
 })
 
 // 50 市场情绪·广度与情绪温度计（v2 native /market-sentiment）：实时市场驱动力（21 指标）。
+// T-1334：?days= 入边 + 改档回写，回溯窗口可分享（v1 是 session_state，刷新就丢）。
 const marketSentimentRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/market-sentiment',
-  component: LazyMarketSentiment,
+  validateSearch: (raw: Record<string, unknown>): SentimentRouteSearch =>
+    resolveSentimentSearch(raw),
+  component: MarketSentimentRouteView,
 })
+
+function MarketSentimentRouteView() {
+  const search = marketSentimentRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyMarketSentiment
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/market-sentiment', search: next, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 // 13 市场强弱一览（v1 → v2 迁移，2026-12-06）：归一化多线 + 信号灯。
 const marketStrengthRoute = createRoute({

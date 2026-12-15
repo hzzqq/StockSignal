@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MarketSentiment } from './MarketSentiment'
@@ -81,5 +81,27 @@ describe('MarketSentiment 三态 + 维度渲染 + 诚实降级', () => {
     renderWithClient(<MarketSentiment />)
     await expect(screen.findByText(/市场情绪数据暂时取不到/)).resolves.toBeTruthy()
     expect(screen.getByText(/网络与缓存均不可用/)).toBeTruthy()
+  })
+})
+
+/**
+ * T-1334 · 深链：?days= 打开即还原回溯窗口；改档后回写 URL（v1 是 session_state，刷新就丢）。
+ */
+describe('50 市场情绪 · 深链（T-1334）', () => {
+  it('?days=250 打开：按 250 取数、下拉显示 250', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<MarketSentiment search={{ days: 250 }} />)
+    await screen.findByText(/市场情绪 · 温度计/)
+    expect(mocked).toHaveBeenCalledWith(250)
+    expect((screen.getByLabelText('回溯天数') as HTMLSelectElement).value).toBe('250')
+  })
+
+  it('改档 → 回写 {days}', async () => {
+    const onSearchChange = vi.fn()
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<MarketSentiment search={{ days: 180 }} onSearchChange={onSearchChange} />)
+    await screen.findByText(/市场情绪 · 温度计/)
+    fireEvent.change(screen.getByLabelText('回溯天数'), { target: { value: '750' } })
+    expect(onSearchChange).toHaveBeenCalledWith({ days: 750 })
   })
 })

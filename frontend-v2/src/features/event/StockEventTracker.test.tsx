@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -274,5 +274,23 @@ describe('StockEventTracker · I3 事件因子五源区块', () => {
     renderWithClient(<StockEventTracker />)
     expect(mockedFactor).not.toHaveBeenCalled()
     expect(mockedEvents).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * T-1334 · 深链：?code= 打开即还原到那只票的事件时间轴；首帧不回写（URL 已是该代码）。
+ */
+describe('个股事件追踪 · 深链（T-1334）', () => {
+  it('?code=600519 打开即按该代码取数，不需要先手动选股', async () => {
+    const onSearchChange = vi.fn()
+    renderWithClient(
+      <StockEventTracker search={{ code: '600519' }} onSearchChange={onSearchChange} />,
+    )
+    // 首帧不回写（打开时 URL 已经是这个代码）
+    expect(onSearchChange).not.toHaveBeenCalled()
+    // 真的按深链代码取数（不是空跑一个壳）
+    await waitFor(() =>
+      expect(mockedEvents.mock.calls.some((c) => c[0] === '600519')).toBe(true),
+    )
   })
 })

@@ -6,6 +6,10 @@ import {
   serializeCompareSearch,
   resolveEarningsSearch,
   serializeEarningsSearch,
+  resolveSentimentSearch,
+  serializeSentimentSearch,
+  resolveCodeSearch,
+  serializeCodeSearch,
 } from './deeplink'
 
 describe('resolveCompareSearch 多股对比深链归一', () => {
@@ -85,5 +89,32 @@ describe('财报日历深链（resolveEarningsSearch / serializeEarningsSearch�
     const s = serializeEarningsSearch('深市', '2024年报')
     expect(s).toEqual({ market: '深市', period: '2024年报' })
     expect(resolveEarningsSearch(s)).toEqual(s)
+  })
+})
+
+describe('50 市场情绪回溯天数（T-1334）', () => {
+  it('只接受下拉里真实存在的档位，其它值不写键', () => {
+    expect(resolveSentimentSearch({ days: '250' })).toEqual({ days: 250 })
+    expect(resolveSentimentSearch({ days: 90 })).toEqual({ days: 90 })
+    expect(resolveSentimentSearch({ days: '365' })).toEqual({})
+    expect(resolveSentimentSearch({ days: 'abc' })).toEqual({})
+    expect(resolveSentimentSearch({})).toEqual({})
+  })
+
+  it('序列化与解析对偶（改档 → URL → 再打开同档）', () => {
+    const s = serializeSentimentSearch(750)
+    expect(s).toEqual({ days: 750 })
+    expect(resolveSentimentSearch(s)).toEqual(s)
+  })
+})
+
+describe('通用单只代码深链（T-1334）', () => {
+  it('合法 6 位写键，非法/缺省不写（不产生空壳）', () => {
+    expect(resolveCodeSearch({ code: '600519' })).toEqual({ code: '600519' })
+    expect(resolveCodeSearch({ code: 'abc' })).toEqual({})
+    expect(resolveCodeSearch({ code: '60051' })).toEqual({})
+    expect(resolveCodeSearch({})).toEqual({})
+    expect(serializeCodeSearch('000001')).toEqual({ code: '000001' })
+    expect(serializeCodeSearch('xxxxxx')).toEqual({})
   })
 })
