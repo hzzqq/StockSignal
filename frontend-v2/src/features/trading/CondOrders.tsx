@@ -10,6 +10,7 @@ import {
 } from '@/lib/queries/realTrading'
 import { Card } from '@/shared/ui/Card'
 import { QueryState } from '@/shared/ui/States'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /**
  * 44 智能条件单（v1 → v2 迁移，2026-12-06 老板明确授权接入真实下单）。
@@ -108,6 +109,7 @@ export function CondOrders() {
           数据源 /cond-orders（交易时段后台扫描 + 可手动扫描）
         </span>
       </div>
+      <AutoRefreshBar />
       <div role="alert" className="rounded-tile border border-sf-warn bg-sf-surface px-3 py-2 text-body text-sf-warn">
         {accountLoading
           ? '账户模式加载中：暂不能创建或扫描条件单。'

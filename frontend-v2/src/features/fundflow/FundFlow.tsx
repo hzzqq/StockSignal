@@ -1,5 +1,4 @@
 import type { EChartsOption } from 'echarts'
-import type { QueryKey } from '@tanstack/react-query'
 import type { FundFlow as FundFlowData, FundFlowNorthbound, FundFlowIndustryRow, FundFlowMarketRow, FundFlowMarginRow } from '@/api/schemas/read'
 import { useFundFlow } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
@@ -47,9 +46,6 @@ function DeltaTag({ text, dir }: { text: string; dir: 'up' | 'down' | 'flat' }) 
   )
 }
 
-// 自动刷新要失效的查询键（模块级常量：引用稳定，定时器不会每次渲染重建）。
-const FUNDFLOW_REFRESH_KEYS: QueryKey[] = [['read', 'fund-flow']]
-
 export function FundFlow() {
   const q = useFundFlow()
   const d = q.data
@@ -70,7 +66,7 @@ export function FundFlow() {
         {`。`}
       </div>
 
-      <AutoRefreshBar queryKeys={FUNDFLOW_REFRESH_KEYS} />
+      <AutoRefreshBar />
 
       <QueryState
         isLoading={q.isLoading}

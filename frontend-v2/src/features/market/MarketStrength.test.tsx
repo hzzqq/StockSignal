@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactElement } from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { MarketStrength as MarketStrengthData } from '@/api/schemas/read'
 import {
   MarketStrength,
@@ -24,6 +26,12 @@ vi.mock('@/shared/charts/EChart', () => ({
 }))
 
 import { useMarketStrength, useWatchlistAvg } from '@/lib/queries'
+/** 页面顶部有 AutoRefreshBar（用 useQueryClient），测试需提供 QueryClient。 */
+function renderPage(node: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
+}
+
 
 const mocked = vi.mocked(useMarketStrength)
 const mockedWl = vi.mocked(useWatchlistAvg)
@@ -66,27 +74,27 @@ beforeEach(() => {
 describe('MarketStrength · 页面四态', () => {
   it('loading 显示加载占位（role=status）', () => {
     mocked.mockReturnValue(setState({ isLoading: true }))
-    render(<MarketStrength />)
+    renderPage(<MarketStrength />)
     expect(screen.getByRole('status')).toBeTruthy()
     expect(screen.getByText(/加载中/)).toBeTruthy()
   })
 
   it('error 显示错误态（role=alert）', () => {
     mocked.mockReturnValue(setState({ isError: true, error: new Error('市场强弱加载失败') }))
-    render(<MarketStrength />)
+    renderPage(<MarketStrength />)
     expect(screen.getByRole('alert').textContent).toContain('市场强弱加载失败')
   })
 
   it('available=false → 诚实空态，原因原文透出', () => {
     mocked.mockReturnValue(setState({ data: unavailableData }))
-    render(<MarketStrength />)
+    renderPage(<MarketStrength />)
     expect(screen.getByText(/暂无市场强弱数据/)).toBeTruthy()
     expect(screen.getByText(/网络\/数据源均不可用/)).toBeTruthy()
   })
 
   it('ok 渲染信号灯/分位/图表/明细表，缺失值显「—」不补 0', () => {
     mocked.mockReturnValue(setState({ data: okData }))
-    render(<MarketStrength />)
+    renderPage(<MarketStrength />)
     expect(screen.getByText('综合信号灯')).toBeTruthy()
     expect(screen.getAllByText(/历史分位/).length).toBeGreaterThan(0)
     expect(screen.getByTestId('echart').getAttribute('aria-label')).toContain('缺失值断线不补0')
@@ -111,7 +119,7 @@ describe('MarketStrength · 页面四态', () => {
       isError: false,
       error: null,
     }))
-    render(<MarketStrength />)
+    renderPage(<MarketStrength />)
     fireEvent.click(screen.getByLabelText('叠加我的自选股区间归一化均值'))
     expect(await screen.findByText(/已叠加 2\/3 只/)).toBeTruthy()
     expect(screen.getByText(/1 只取数失败已跳过/)).toBeTruthy()

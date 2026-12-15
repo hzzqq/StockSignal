@@ -12,6 +12,7 @@ import type { CompareOne } from '@/api/schemas/stock'
 import { inkForCell } from '@/lib/domainColor'
 import { fmtNum } from '@/lib/format'
 import type { CompareRouteSearch } from '@/lib/deeplink'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /**
  * W4-C · 多股对比页（/stock/compare，旧 24 页衍生）。
@@ -237,6 +238,8 @@ export function CompareView({ search }: CompareViewProps) {
         <h1 className="text-lg font-semibold">个股对比</h1>
         <span className="text-label text-sf-ink-3">数据源 compare-one</span>
       </div>
+
+      <AutoRefreshBar />
 
       {/* 代码输入：逗号分隔；组件内过滤 6 位，非法码静默忽略（不写进查询）。 */}
       <label className="flex flex-wrap items-center gap-3 text-body">

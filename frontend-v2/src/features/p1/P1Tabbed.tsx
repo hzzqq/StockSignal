@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { P1Signals } from './P1Signals'
 import { ConstructionDiagnostics } from './ConstructionDiagnostics'
 import { PageTabs } from '@/shared/ui/PageTabs'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /** /p1 页面双 tab：量化信号（主）+ 组合构建诊断。
  *
@@ -36,8 +37,11 @@ export function P1Tabbed() {
   }
 
   return (
-    <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="P1 视图切换">
+    <div className="flow">
+      <AutoRefreshBar />
+      <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="P1 视图切换">
       {tab === 'construction' ? <ConstructionDiagnostics /> : <P1Signals />}
     </PageTabs>
+    </div>
   )
 }

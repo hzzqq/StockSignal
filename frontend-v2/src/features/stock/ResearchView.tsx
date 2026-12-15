@@ -10,6 +10,7 @@ import { QuickView } from './research/QuickView'
 import { DeepView } from './research/DeepView'
 
 export { DeepBody } from './research/DeepView'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /**
  * W4-B · 个股研究页（/stock/research，旧 24 页）。
@@ -79,6 +80,7 @@ export function ResearchView({ search }: ResearchViewProps) {
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
         <SectionTitle as="h1">个股研究</SectionTitle>
+        <AutoRefreshBar />
         <span className="text-label text-sf-ink-3">数据源 stock-kline</span>
         <Link
           to="/stock/fundamentals"

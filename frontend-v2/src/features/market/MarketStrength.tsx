@@ -8,6 +8,7 @@ import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
 import { CHART } from '@/shared/charts/palette'
 import { fmtNum } from '@/lib/format'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /**
  * 13 市场强弱一览（v1 → v2 迁移，2026-12-06）。
@@ -204,6 +205,8 @@ export function MarketStrength() {
           看《市场驱动力》五维拆解 →
         </a>
       </div>
+
+      <AutoRefreshBar />
 
       <QueryState
         isLoading={q.isLoading}

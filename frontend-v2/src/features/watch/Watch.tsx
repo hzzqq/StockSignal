@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
-import type { QueryKey } from '@tanstack/react-query'
 import type { WatchlistItem, WatchAlert, SectorItem } from '@/api/schemas/read'
 import { getSixDim } from '@/api/stock'
 import { useWatch } from '@/lib/queries'
@@ -97,8 +96,6 @@ function sectorBarWidth(net: unknown, maxAbs: number): number {
 }
 
 // 自动刷新要失效的查询键（模块级常量：引用稳定，定时器不会每次渲染重建）。
-const WATCH_REFRESH_KEYS: QueryKey[] = [['read', 'watch']]
-
 export function Watch() {
   const q = useWatch()
   const d = q.data
@@ -162,7 +159,7 @@ export function Watch() {
         板块资金异动与资金流阈值预警。行情为加载时点快照，非实时逐笔；缺失字段显示「—」，不补 0。非投资建议。
       </div>
 
-      <AutoRefreshBar queryKeys={WATCH_REFRESH_KEYS} />
+      <AutoRefreshBar />
 
       <QueryState
         isLoading={q.isLoading}

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactElement } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { CondOrders } from './CondOrders'
 
@@ -28,6 +30,12 @@ const mToggle = vi.mocked(useToggleCondOrder)
 const mDelete = vi.mocked(useDeleteCondOrder)
 const mScan = vi.mocked(useScanCondOrders)
 const asState = <T,>(o: Record<string, unknown>) => o as unknown as T
+/** 页面顶部有 AutoRefreshBar（用 useQueryClient），测试需提供 QueryClient。 */
+function renderPage(node: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
+}
+
 
 const pending = {
   id: 7, stock_code: '600519', stock_name: '贵州茅台', trigger_type: 'margin_stock',
@@ -60,13 +68,13 @@ beforeEach(() => vi.clearAllMocks())
 describe('CondOrders · 页面', () => {
   it('列表加载中显示占位', () => {
     install({ isLoading: true, data: undefined })
-    render(<CondOrders />)
+    renderPage(<CondOrders />)
     expect(screen.getByRole('status')).toBeTruthy()
   })
 
   it('渲染条件单摘要与状态', () => {
     install()
-    render(<CondOrders />)
+    renderPage(<CondOrders />)
     expect(screen.getByText('贵州茅台')).toBeTruthy()
     expect(screen.getByText(/融资买入额 ≥ 5000 万元/)).toBeTruthy()
     expect(screen.getByText('待触发')).toBeTruthy()
@@ -74,7 +82,7 @@ describe('CondOrders · 页面', () => {
 
   it('创建条件单提交正确 payload', () => {
     const { createMutate } = install()
-    render(<CondOrders />)
+    renderPage(<CondOrders />)
     fireEvent.click(screen.getByRole('button', { name: '创建条件单' }))
     expect(createMutate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -87,7 +95,7 @@ describe('CondOrders · 页面', () => {
 
   it('启停与删除二次确认调用正确', () => {
     const { toggleMutate, deleteMutate } = install()
-    render(<CondOrders />)
+    renderPage(<CondOrders />)
     fireEvent.click(screen.getByRole('button', { name: '停用' }))
     expect(toggleMutate).toHaveBeenCalledWith({ id: 7, active: false })
 
@@ -98,26 +106,26 @@ describe('CondOrders · 页面', () => {
 
   it('手动扫描调用并展示统计', () => {
     const { scanMutate } = install()
-    render(<CondOrders />)
+    renderPage(<CondOrders />)
     fireEvent.click(screen.getByRole('button', { name: '立即扫描一轮' }))
     expect(scanMutate).toHaveBeenCalled()
     mScan.mockReturnValue(asState({
       mutate: scanMutate, isPending: false, error: null,
       data: { checked: 3, triggered: 1, filled: 1, failed: 0, expired: 0 },
     }))
-    render(<CondOrders />)
+    renderPage(<CondOrders />)
     expect(screen.getByText(/检查 3 · 触发 1/)).toBeTruthy()
   })
 
   it('实盘账户显示真实资金警告', () => {
     install({}, { data: { live_mode: true, broker_type: 'qmt' } })
-    render(<CondOrders />)
+    renderPage(<CondOrders />)
     expect(screen.getByText(/当前为实盘，将触发真实资金委托/)).toBeTruthy()
   })
 
   it('实盘创建条件单必须先勾选确认，改字段后自动失效', () => {
     const { createMutate } = install({}, { data: { live_mode: true, broker_type: 'qmt' } })
-    render(<CondOrders />)
+    renderPage(<CondOrders />)
     const btn = screen.getByRole('button', { name: '创建条件单' }) as HTMLButtonElement
     expect(btn.disabled).toBe(true)
 
@@ -139,7 +147,7 @@ describe('CondOrders · 页面', () => {
 
   it('账户未就绪时不谎报模拟，创建与扫描均禁用', () => {
     install({}, { data: undefined, isLoading: false, isError: false })
-    render(<CondOrders />)
+    renderPage(<CondOrders />)
     expect(screen.getByText(/账户模式未知/)).toBeTruthy()
     expect((screen.getByRole('button', { name: '创建条件单' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: '立即扫描一轮' }) as HTMLButtonElement).disabled).toBe(true)
@@ -147,7 +155,7 @@ describe('CondOrders · 页面', () => {
 
   it('账户加载失败同样禁用并提示，不显示模拟账本', () => {
     install({}, { data: undefined, isError: true, error: new Error('account down') })
-    render(<CondOrders />)
+    renderPage(<CondOrders />)
     expect(screen.getByText(/账户模式加载失败/)).toBeTruthy()
     expect(screen.queryByText(/当前为模拟账本/)).toBeNull()
     expect((screen.getByRole('button', { name: '创建条件单' }) as HTMLButtonElement).disabled).toBe(true)
@@ -155,7 +163,7 @@ describe('CondOrders · 页面', () => {
 
   it('实盘手动扫描需二次点击确认', () => {
     const { scanMutate } = install({}, { data: { live_mode: true, broker_type: 'qmt' } })
-    render(<CondOrders />)
+    renderPage(<CondOrders />)
     fireEvent.click(screen.getByRole('button', { name: '立即扫描一轮' }))
     expect(scanMutate).not.toHaveBeenCalled()
     expect(screen.getByText(/再次点击将立即扫描/)).toBeTruthy()

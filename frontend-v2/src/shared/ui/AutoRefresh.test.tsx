@@ -1,28 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { QueryKey } from '@tanstack/react-query'
 import { AutoRefreshBar } from './AutoRefresh'
 
 /**
- * 自动刷新（T-1331）：v1 盯盘页 60s 自动刷新，v2 补开关。
- * 锁四条：① 默认关，推进多久都不刷；② 开启后按间隔失效查询；
- * ③ 页面隐藏时暂停、切回来立即补一次；④ 关闭后停止，且「立即刷新」始终可用。
+ * 自动刷新（T-1331 / T-1332）：v1 盯盘类页面 60s 自动刷新，v2 补开关。
+ * 锁五条：① 默认关，推进多久都不刷；② 开启后按间隔失效查询；
+ * ③ 页面隐藏时暂停、切回来立即补一次；④ 关闭后停止，且「立即刷新」始终可用；
+ * ⑤ 只刷 `['read', ...]` 数据查询，不碰登录态 / 搜索建议。
  */
-const KEYS: QueryKey[] = [['read', 'watch']]
-
-function renderBar(onInvalidate: () => void) {
+function renderBar() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  vi.spyOn(client, 'invalidateQueries').mockImplementation(async () => {
-    onInvalidate()
-    return undefined
-  })
-  const utils = render(
+  const spy = vi.spyOn(client, 'invalidateQueries').mockImplementation(async () => undefined)
+  render(
     <QueryClientProvider client={client}>
-      <AutoRefreshBar queryKeys={KEYS} />
+      <AutoRefreshBar />
     </QueryClientProvider>,
   )
-  return { client, ...utils }
+  return spy
+}
+
+/** 选间隔（按钮组）：'60 秒' / '120 秒' / '关'。 */
+function pick(label: string) {
+  fireEvent.click(screen.getByRole('button', { name: label }))
+}
+
+/** 取最近一次 invalidateQueries 的 predicate 并求值（判断到底刷了哪些 query）。 */
+function lastPredicateHits(spy: ReturnType<typeof renderBar>, key: unknown[]): boolean {
+  const call = spy.mock.calls.at(-1)?.[0]
+  const predicate = call?.predicate
+  if (!predicate) throw new Error('未按 predicate 调用 invalidateQueries')
+  return predicate({ queryKey: key } as never)
 }
 
 /** 模拟页面可见性（jsdom 默认 hidden=false）。 */
@@ -51,18 +59,18 @@ afterEach(() => {
 })
 
 describe('AutoRefreshBar', () => {
-  it('默认关闭：推进 10 分钟也不触发任何重取，并如实说明是快照', () => {
-    const spy = vi.fn()
-    renderBar(spy)
+  it('默认关闭（「关」按下）：推进 10 分钟也不触发重取，并如实说明是快照', () => {
+    const spy = renderBar()
+    expect(screen.getByRole('button', { name: '关' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByText(/当前为进入页面时的快照，不会自己更新/)).toBeTruthy()
     advance(10 * 60_000)
     expect(spy).not.toHaveBeenCalled()
   })
 
   it('选 60 秒后按间隔重取：60s 一次、120s 两次，并显示上次刷新时刻', () => {
-    const spy = vi.fn()
-    renderBar(spy)
-    fireEvent.change(screen.getByLabelText('自动刷新间隔'), { target: { value: '60000' } })
+    const spy = renderBar()
+    pick('60 秒')
+    expect(screen.getByRole('button', { name: '60 秒' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByText(/每 60 秒重取/)).toBeTruthy()
     advance(60_000)
     expect(spy).toHaveBeenCalledTimes(1)
@@ -71,10 +79,20 @@ describe('AutoRefreshBar', () => {
     expect(screen.getByText(/上次刷新/)).toBeTruthy()
   })
 
+  it('只刷只读数据查询：read 命中，登录态 / 搜索建议 / 健康检查不刷', () => {
+    const spy = renderBar()
+    pick('60 秒')
+    advance(60_000)
+    expect(lastPredicateHits(spy, ['read', 'watch'])).toBe(true)
+    expect(lastPredicateHits(spy, ['read', 'fund-flow'])).toBe(true)
+    expect(lastPredicateHits(spy, ['auth', 'me'])).toBe(false)
+    expect(lastPredicateHits(spy, ['stock-search', '600519', 10])).toBe(false)
+    expect(lastPredicateHits(spy, ['health'])).toBe(false)
+  })
+
   it('页面隐藏时暂停，切回可见立即补刷一次', () => {
-    const spy = vi.fn()
-    renderBar(spy)
-    fireEvent.change(screen.getByLabelText('自动刷新间隔'), { target: { value: '60000' } })
+    const spy = renderBar()
+    pick('60 秒')
     setHidden(true)
     advance(5 * 60_000)
     expect(spy).not.toHaveBeenCalled()
@@ -83,13 +101,12 @@ describe('AutoRefreshBar', () => {
     expect(spy).toHaveBeenCalledTimes(1)
   })
 
-  it('改回关闭后不再重取；「立即刷新」在关闭状态下仍可用', () => {
-    const spy = vi.fn()
-    renderBar(spy)
-    fireEvent.change(screen.getByLabelText('自动刷新间隔'), { target: { value: '60000' } })
+  it('改回「关」后不再重取；「立即刷新」在关闭状态下仍可用', () => {
+    const spy = renderBar()
+    pick('60 秒')
     advance(60_000)
     expect(spy).toHaveBeenCalledTimes(1)
-    fireEvent.change(screen.getByLabelText('自动刷新间隔'), { target: { value: '0' } })
+    pick('关')
     advance(10 * 60_000)
     expect(spy).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByText('立即刷新'))

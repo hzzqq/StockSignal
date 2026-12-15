@@ -8,6 +8,7 @@ import { RetestButton } from '@/shared/ui/RetestButton'
 import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { openKLine } from '@/features/stock/charts/klineOverlayStore'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /**
  * 10 页「行情看板」V2 化（对应 V2-STATUS-PLAN Tier2 最后一页）。
@@ -148,6 +149,8 @@ export function QuoteBoard() {
     <div className="quote-board">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <SectionTitle as="h1">行情看板</SectionTitle>
+      <AutoRefreshBar />
+        
         {ms?.text ? (
           <span
             className="inline-block rounded px-2 py-1 text-[11px] border"

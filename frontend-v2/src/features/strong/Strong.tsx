@@ -7,6 +7,7 @@ import { QueryState } from '@/shared/ui/States'
 import { CHART } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /**
  * 76 页「实时强势榜」V2 化（对应 V2-STATUS-PLAN Tier2）。
@@ -116,6 +117,7 @@ export function Strong() {
   return (
     <div className="strong">
       <SectionTitle as="h1">实时强势榜</SectionTitle>
+      <AutoRefreshBar />
       <div className="text-xs text-sf-ink-3">
         全市场多因子强势 Top N：涨幅 0.40 + 量比 0.30 + 换手 0.20 + 成交额 0.10（启发式，非预测）。
         红涨绿跌；奖牌只给前 3，其余按评分降序。数据源东财实时快照（接口受限时自动切换应急源，页内如实标注）。

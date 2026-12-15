@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { MarketSentiment } from './MarketSentiment'
 import { MarketDrivers } from './MarketDrivers'
 import { PageTabs } from '@/shared/ui/PageTabs'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /** /market-sentiment 页面双 tab：情绪温度计（主）+ 市场驱动力五维。
  *
@@ -36,8 +37,11 @@ export function MarketSentimentTabbed() {
   }
 
   return (
-    <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="市场情绪视图切换">
+    <div className="flow">
+      <AutoRefreshBar />
+      <PageTabs tabs={TABS} active={tab} onChange={pick} ariaLabel="市场情绪视图切换">
       {tab === 'drivers' ? <MarketDrivers /> : <MarketSentiment />}
     </PageTabs>
+    </div>
   )
 }

@@ -16,6 +16,7 @@ import {
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Button } from '@/shared/ui/Button'
 import { useToast } from '@/shared/ui/Toast'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 
 function StockTag({
@@ -196,6 +197,7 @@ export function ForumView() {
     <div className="flow">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <SectionTitle as="h1">股吧社区</SectionTitle>
+        <AutoRefreshBar />
         <span className="text-label text-sf-ink-3">
           发帖 / 评论 / 点赞 / 删除 · 社区数据（演示态为 MSW 模拟响应，非真实后端数据）。
         </span>

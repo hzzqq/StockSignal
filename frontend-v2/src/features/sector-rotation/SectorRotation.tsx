@@ -8,6 +8,7 @@ import { QueryState } from '@/shared/ui/States'
 import { EChart } from '@/shared/charts/EChart'
 import { CHART, DOM_COLOR } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /**
  * 12 页「板块轮动热力图」V2 化（对应 V2-STATUS-PLAN Tier2）。
@@ -179,6 +180,7 @@ export function SectorRotation() {
   return (
     <div className="sector-rotation">
       <SectionTitle as="h1">板块轮动热力图</SectionTitle>
+      <AutoRefreshBar />
       <div className="text-xs text-sf-ink-3">
         红涨绿跌；热力图块大小代表资金净流入（亿元），颜色代表涨跌幅。各视图独立取数。
         行业资金流接口可能受网络限制，稍后重试即可。

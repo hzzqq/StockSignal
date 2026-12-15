@@ -4,6 +4,7 @@ import { Card } from '@/shared/ui/Card'
 import { SectionTitle } from '@/shared/ui/EmphasisText'
 // v1 47 价格预警 / 94 市场异动提醒的写能力（后端早有 REST 端点，v2 此前整批悬空）。
 import { AlertWritePanels } from './AlertWritePanels'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /** 74 告警引擎：展示告警规则与触发日志（当前数据文件缺失 → 诚实渲染「无数据」）。 */
 export function Alerts() {
@@ -13,6 +14,7 @@ export function Alerts() {
   return (
     <div className="space-y-4">
       <SectionTitle as="h1">告警引擎</SectionTitle>
+      <AutoRefreshBar />
 
       <Card title="告警规则（alert_rules.json）">
         <QueryState

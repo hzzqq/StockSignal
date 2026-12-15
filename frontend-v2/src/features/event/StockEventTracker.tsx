@@ -13,6 +13,7 @@ import { EChart } from '@/shared/charts/EChart'
 import { CHART } from '@/shared/charts/palette'
 import { fmtNum } from '@/lib/format'
 import { EVENT_LEVEL_COLORS, EVENT_LEVEL_COLORS_LIGHT, levelColor } from '@/lib/eventLevels'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /**
  * 个股事件追踪（v1 pages/23_事件追踪.py 的「爬取 + 时间轴 + 好坏判定」迁移）。
@@ -119,6 +120,7 @@ export function StockEventTracker() {
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
         <SectionTitle as="h1">个股事件追踪</SectionTitle>
+        <AutoRefreshBar />
         <span className="text-label text-sf-ink-3">
           v1 23 页迁移 · 公开事件爬取 / 时间轴 / 五档好坏判定
         </span>

@@ -5,6 +5,7 @@ import { Card } from '@/shared/ui/Card'
 import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
 import { Stat } from '@/shared/ui/Stat'
 import { PaperWritePanels } from './PaperWritePanels'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /** 42 模拟交易：账本归属当前登录用户（JWT 用户隔离，authz 修复）——持仓 / 成交 / 权益曲线。 */
 export function PaperTrades() {
@@ -16,6 +17,7 @@ export function PaperTrades() {
   return (
     <div className="space-y-4">
       <h1 className="text-lg font-semibold">模拟交易账本</h1>
+      <AutoRefreshBar />
       <Card>
         <span className="text-xs text-sf-ink-2">当前账本：</span>
         <span className="text-body text-sf-ink">{me?.username ?? '未登录'}</span>

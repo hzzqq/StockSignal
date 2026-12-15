@@ -2,6 +2,7 @@ import { useDailySnapshot } from '@/lib/queries'
 import { SnapshotView } from './SnapshotView'
 import { QueryState } from '@/shared/ui/States'
 import { SectionTitle } from '@/shared/ui/EmphasisText'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /** 54 今日决策面板：渲染后端算好的当日快照，前端不重算任何仓位规则（PLAN.md §5）。 */
 export function DecisionPanel() {
@@ -9,6 +10,7 @@ export function DecisionPanel() {
   return (
     <div className="space-y-4">
       <SectionTitle as="h1">今日决策面板</SectionTitle>
+      <AutoRefreshBar />
       <QueryState
         isLoading={q.isLoading}
         isError={q.isError}

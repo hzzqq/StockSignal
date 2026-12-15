@@ -131,7 +131,7 @@ describe('Watch 三态 + KPI + 三块内容 + 空态', () => {
     const group = screen.getByRole('group', { name: '自动刷新设置' })
     expect(group).toBeTruthy()
     expect(screen.getByText(/当前为进入页面时的快照，不会自己更新/)).toBeTruthy()
-    expect(screen.getByLabelText('自动刷新间隔')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '60 秒' })).toBeTruthy()
   })
 
   it('批量体检结果可导出 CSV（T-1329）：按钮出现且点击走 Blob 下载', async () => {

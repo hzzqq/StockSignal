@@ -12,6 +12,7 @@ import { fmtNum } from '@/lib/format'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { FinancialTrendChart, hasFinite } from './FinancialTrendChart'
 import { FinancialMiniGrid } from './FinancialMiniGrid'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /**
  * W4-B · 基本面分析页（/stock/fundamentals，旧 22 页）。
@@ -91,6 +92,7 @@ export function FundamentalsView({ search }: FundamentalsViewProps) {
     <div className="flow">
       <div className="flex flex-wrap items-center gap-3">
         <SectionTitle as="h1">基本面分析</SectionTitle>
+        <AutoRefreshBar />
         <span className="text-label text-sf-ink-3">数据源 fundamentals / financials</span>
         <Link
           to="/stock/research"

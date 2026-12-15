@@ -6,6 +6,7 @@ import {
 } from '@/lib/leadLag'
 import { Card } from '@/shared/ui/Card'
 import { QueryState } from '@/shared/ui/States'
+import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 
 /**
  * 维度领先-滞后矩阵（/matrix）—— v1 `66_维度领先滞后矩阵.py` 的 v2 等价页面。
@@ -31,6 +32,8 @@ export function LeadLagMatrixView() {
           真实广度日序列 · 错位窗口 0–{MAX_LAG} 个交易日
         </span>
       </div>
+
+      <AutoRefreshBar />
 
       <Card title="统计口径与数据边界">
         <div className="flow text-body text-sf-ink-2">
