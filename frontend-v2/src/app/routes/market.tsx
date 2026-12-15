@@ -1,8 +1,8 @@
 import { Suspense } from 'react'
 import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { appRoute } from './base'
-import { resolveCodeSearch, resolveSentimentSearch } from '@/lib/deeplink'
-import type { CodeRouteSearch, SentimentRouteSearch } from '@/lib/deeplink'
+import { resolveCodeSearch, resolveSentimentSearch, resolveStrengthSearch } from '@/lib/deeplink'
+import type { CodeRouteSearch, SentimentRouteSearch, StrengthRouteSearch } from '@/lib/deeplink'
 import { RouteLoading } from './lazy'
 import {
   LazyAlerts,
@@ -344,11 +344,29 @@ function MarketSentimentRouteView() {
 }
 
 // 13 市场强弱一览（v1 → v2 迁移，2026-12-06）：归一化多线 + 信号灯。
+// T-1335：?window= 入边 + 改区间回写，看图区间可分享（v1 是 session_state，刷新就丢）。
 const marketStrengthRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/market-strength',
-  component: LazyMarketStrength,
+  validateSearch: (raw: Record<string, unknown>): StrengthRouteSearch =>
+    resolveStrengthSearch(raw),
+  component: MarketStrengthRouteView,
 })
+
+function MarketStrengthRouteView() {
+  const search = marketStrengthRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyMarketStrength
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/market-strength', search: next, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 // 17 市场魔方（v1 → v2 迁移，2026-12-06）：全球/日韩/有色/AI 四 tab。
 const marketCubeRoute = createRoute({

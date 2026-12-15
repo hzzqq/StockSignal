@@ -173,3 +173,23 @@ export function resolveCodeSearch(raw: Record<string, unknown>): CodeRouteSearch
 export function serializeCodeSearch(code?: string): CodeRouteSearch {
   return resolveCodeSearch({ code })
 }
+
+// ═══════════════════ T-1335 · 13 市场强弱（?window=...）═══════════════════
+// 只暴露「区间」这一个真正影响读图的维度：序列勾选依赖后端当日返回的 series keys，
+// 写进 URL 会随数据源变动失效；均线周期/类型属个人看图习惯，默认值即可。
+// 区间必须落在页面按钮组真实存在的档位上，其它值不写键（避免地址栏出现后端不认的窗口）。
+
+export const STRENGTH_WINDOWS = [30, 60, 90, 180] as const
+export type StrengthWindow = (typeof STRENGTH_WINDOWS)[number]
+export type StrengthRouteSearch = { window?: StrengthWindow }
+
+export function resolveStrengthSearch(raw: Record<string, unknown>): StrengthRouteSearch {
+  const v = typeof raw.window === 'string' ? Number(raw.window) : raw.window
+  return typeof v === 'number' && (STRENGTH_WINDOWS as readonly number[]).includes(v)
+    ? { window: v as StrengthWindow }
+    : {}
+}
+
+export function serializeStrengthSearch(windowSize?: number): StrengthRouteSearch {
+  return resolveStrengthSearch({ window: windowSize })
+}

@@ -10,6 +10,8 @@ import {
   serializeSentimentSearch,
   resolveCodeSearch,
   serializeCodeSearch,
+  resolveStrengthSearch,
+  serializeStrengthSearch,
 } from './deeplink'
 
 describe('resolveCompareSearch 多股对比深链归一', () => {
@@ -116,5 +118,23 @@ describe('通用单只代码深链（T-1334）', () => {
     expect(resolveCodeSearch({})).toEqual({})
     expect(serializeCodeSearch('000001')).toEqual({ code: '000001' })
     expect(serializeCodeSearch('xxxxxx')).toEqual({})
+  })
+})
+
+describe('13 市场强弱区间（T-1335）', () => {
+  it('只接受按钮组里真实存在的档位，其它值不写键', () => {
+    expect(resolveStrengthSearch({ window: '30' })).toEqual({ window: 30 })
+    expect(resolveStrengthSearch({ window: 180 })).toEqual({ window: 180 })
+    expect(resolveStrengthSearch({ window: '365' })).toEqual({})
+    expect(resolveStrengthSearch({ window: '0' })).toEqual({})
+    expect(resolveStrengthSearch({ window: 'abc' })).toEqual({})
+    expect(resolveStrengthSearch({})).toEqual({})
+  })
+
+  it('序列化与解析对偶（改区间 → URL → 再打开同区间）', () => {
+    const s = serializeStrengthSearch(60)
+    expect(s).toEqual({ window: 60 })
+    expect(resolveStrengthSearch(s)).toEqual(s)
+    expect(serializeStrengthSearch(999)).toEqual({})
   })
 })

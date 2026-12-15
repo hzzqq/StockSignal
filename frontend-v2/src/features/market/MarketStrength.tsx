@@ -9,6 +9,12 @@ import { EChart } from '@/shared/charts/EChart'
 import { CHART } from '@/shared/charts/palette'
 import { fmtNum } from '@/lib/format'
 import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
+import {
+  serializeStrengthSearch,
+  STRENGTH_WINDOWS as WINDOWS,
+  type StrengthRouteSearch,
+  type StrengthWindow,
+} from '@/lib/deeplink'
 
 /**
  * 13 市场强弱一览（v1 → v2 迁移，2026-12-06）。
@@ -24,7 +30,7 @@ import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
  */
 
 const DAYS = 180
-const WINDOWS = [30, 60, 90, 180] as const
+/** 区间档位单一真理源在 @/lib/deeplink（深链白名单与按钮组必须同源，防两处漂移）。 */
 const MA_OPTIONS = [5, 10, 20, 60] as const
 const SERIES_COLORS = [
   CHART.s1, CHART.s2, CHART.s3, CHART.s4, CHART.s5, CHART.s6, CHART.s7, CHART.s8,
@@ -187,7 +193,15 @@ export function buildStrengthCsv(
   return `\uFEFF${rows.map((r) => r.map(csvCell).join(',')).join('\n')}`
 }
 
-export function MarketStrength() {
+export function MarketStrength({
+  search,
+  onSearchChange,
+}: {
+  /** 来自 validateSearch 的 ?window=（T-1335）；打开链接即还原到同一区间。 */
+  search?: StrengthRouteSearch
+  /** 改区间后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: StrengthRouteSearch) => void
+} = {}) {
   const q = useMarketStrength(DAYS)
   const data = q.data
 
@@ -218,14 +232,24 @@ export function MarketStrength() {
         onRetry={() => q.refetch()}
         retrying={q.isRefetching}
       >
-        {data ? <MarketStrengthBody data={data} /> : null}
+        {data ? (
+          <MarketStrengthBody data={data} search={search} onSearchChange={onSearchChange} />
+        ) : null}
       </QueryState>
     </div>
   )
 }
 
-function MarketStrengthBody({ data }: { data: MarketStrengthData }) {
-  const [windowSize, setWindowSize] = useState<(typeof WINDOWS)[number]>(180)
+function MarketStrengthBody({
+  data,
+  search,
+  onSearchChange,
+}: {
+  data: MarketStrengthData
+  search?: StrengthRouteSearch
+  onSearchChange?: (s: StrengthRouteSearch) => void
+}) {
+  const [windowSize, setWindowSize] = useState<StrengthWindow>(search?.window ?? 180)
   const [selected, setSelected] = useState<string[]>(() => data.series.map((s) => s.key))
   const [maPeriods, setMaPeriods] = useState<number[]>([20])
   const [maType, setMaType] = useState<'sma' | 'ema'>('sma')
@@ -357,7 +381,11 @@ function MarketStrengthBody({ data }: { data: MarketStrengthData }) {
             <button
               key={w}
               type="button"
-              onClick={() => setWindowSize(w)}
+              onClick={() => {
+                setWindowSize(w)
+                onSearchChange?.(serializeStrengthSearch(w))
+              }}
+              aria-pressed={windowSize === w}
               className={`rounded-tile border px-3 py-1 text-label ${
                 windowSize === w
                   ? 'border-sf-accent text-sf-ink'

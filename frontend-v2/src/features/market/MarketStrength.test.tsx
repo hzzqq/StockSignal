@@ -147,6 +147,34 @@ describe('MarketStrength · 页面四态', () => {
   })
 })
 
+/** T-1335：?window= 深链。区间是唯一写进 URL 的看图维度，入边还原 + 改档回写必须双向成立。 */
+describe('MarketStrength · 区间深链（T-1335）', () => {
+  it('?window=60 打开即还原到 60 天区间（按钮选中态 + KPI 同步）', () => {
+    mocked.mockReturnValue(setState({ data: okData }))
+    renderPage(<MarketStrength search={{ window: 60 }} />)
+    expect(screen.getByText('窗口 60 天')).toBeTruthy()
+    expect(screen.getByText('近 60 天').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('近 180 天').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('改区间回写 URL；缺省 URL 时回默认 180 天', () => {
+    mocked.mockReturnValue(setState({ data: okData }))
+    const onChange = vi.fn()
+    renderPage(<MarketStrength search={{ window: 30 }} onSearchChange={onChange} />)
+    expect(screen.getByText('近 30 天').getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(screen.getByText('近 90 天'))
+    expect(onChange).toHaveBeenCalledWith({ window: 90 })
+    expect(screen.getByText('窗口 90 天')).toBeTruthy()
+  })
+
+  it('不带 search 时默认 180 天（不写 URL 也不影响默认视图）', () => {
+    mocked.mockReturnValue(setState({ data: okData }))
+    renderPage(<MarketStrength />)
+    expect(screen.getByText('窗口 180 天')).toBeTruthy()
+  })
+})
+
 describe('MarketStrength · 纯函数', () => {
   it('normalizeWindow 首个有效非零值=100；null 保留；全空返回全 null', () => {
     expect(normalizeWindow([40, 50, 45])).toEqual([100, 125, 112.5])
