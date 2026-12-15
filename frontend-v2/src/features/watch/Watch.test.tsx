@@ -202,3 +202,56 @@ describe('Watch 三态 + KPI + 三块内容 + 空态', () => {
     expect(await screen.findByText('暂无盯盘数据')).toBeTruthy()
   })
 })
+
+/**
+ * T-1337：?flow=&alert= 深链 + v1 14 页两项筛选的 v2 补齐。
+ * 方向筛选按主力净流入符号判定；「中性」不算预警（未触发阈值）。
+ */
+describe('Watch · 筛选深链（T-1337）', () => {
+  it('?flow=in 打开只留净流入的两只，并如实给出筛选计数', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<Watch search={{ flow: 'in' }} />)
+    expect(await screen.findByText('筛选后 2 / 共 3 只')).toBeTruthy()
+    expect(screen.getAllByText('+5.00 亿').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('+8.40 亿').length).toBeGreaterThan(0)
+    // 净流出的平安银行被筛掉（表格行消失）
+    expect(screen.queryByText('-2.00 亿')).toBeNull()
+  })
+
+  it('点「仅净流出」回写 URL，表格随之只剩净流出的一只', async () => {
+    mocked.mockResolvedValue(okData)
+    const onChange = vi.fn()
+    renderWithClient(<Watch onSearchChange={onChange} />)
+    await screen.findByText('全部')
+    fireEvent.click(screen.getByText('仅净流出'))
+    expect(onChange).toHaveBeenCalledWith({ flow: 'out' })
+    expect(await screen.findByText('筛选后 1 / 共 3 只')).toBeTruthy()
+  })
+
+  it('?alert=1 只留强/弱预警两只；取消后回写空 search（不留空壳）', async () => {
+    mocked.mockResolvedValue(okData)
+    const onChange = vi.fn()
+    renderWithClient(<Watch search={{ alert: true }} onSearchChange={onChange} />)
+    expect(await screen.findByText('筛选后 2 / 共 3 只')).toBeTruthy()
+    // 中性档的宁德时代不算预警，被筛掉
+    expect(screen.queryByText('+8.40 亿')).toBeNull()
+
+    fireEvent.click(screen.getByText('只看预警（强/弱）'))
+    expect(onChange).toHaveBeenCalledWith({})
+    expect(await screen.findByText('筛选后 3 / 共 3 只')).toBeTruthy()
+  })
+
+  it('缺失资金流的行不参与方向筛选，但如实告知数量（不当成 0）', async () => {
+    mocked.mockResolvedValue({
+      ...okData,
+      watchlist: [
+        ...(okData.watchlist ?? []),
+        { code: '601398', name: '工商银行', note: '', fund: { source: 'estimate', main_net: null, main_net_pct: null, big_net: null, super_net: null, latest_date: null } },
+      ],
+    })
+    renderWithClient(<Watch search={{ flow: 'out' }} />)
+    // 缺失资金流的行在方向筛选下不参与，并被如实告知
+    expect(await screen.findByText(/另有 1 只未取到主力资金流，不参与方向筛选/)).toBeTruthy()
+    expect(screen.getByText('筛选后 1 / 共 4 只')).toBeTruthy()
+  })
+})

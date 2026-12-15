@@ -12,6 +12,12 @@ import { CsvExportButton } from '@/shared/ui/CsvExport'
 import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
 import { buildSixDimCsv } from './buildSixDimCsv'
 import { DIM_CN } from './dims'
+import {
+  serializeWatchSearch,
+  WATCH_FLOWS,
+  type WatchFlow,
+  type WatchRouteSearch,
+} from '@/lib/deeplink'
 // v1 自选股 / 垃圾股 / 自定义打写的写能力（后端早有 REST 端点，v2 此前只有只读盯盘壳）。
 import { WatchWritePanels } from './WatchWritePanels'
 
@@ -95,8 +101,46 @@ function sectorBarWidth(net: unknown, maxAbs: number): number {
   return Math.min(100, (v / maxAbs) * 100)
 }
 
+/** 资金方向档位的中文标签（键与 WATCH_FLOWS 同源，漏配 TS 直接报错）。 */
+const FLOW_LABELS: Record<WatchFlow, string> = {
+  all: '全部',
+  in: '仅净流入',
+  out: '仅净流出',
+}
+
+/**
+ * 盯盘表筛选（T-1337，对齐 v1 14 页的「资金方向」+「只看预警」）：
+ *  - 方向按主力净流入符号判定，取不到资金流的行**不参与方向筛选**（不当作 0 塞进某一侧）；
+ *  - 只看预警只认「强/弱」两档——「中性」是未触发阈值，不能算预警。
+ */
+export function filterWatchItems(
+  items: WatchlistItem[],
+  flow: WatchFlow,
+  onlyAlert: boolean,
+  alertCodes: Set<string>,
+): WatchlistItem[] {
+  return items.filter((w) => {
+    if (onlyAlert) {
+      const code = w.code
+      if (typeof code !== 'string' || !alertCodes.has(code)) return false
+    }
+    const net = w.fund?.main_net
+    if (flow === 'in') return isNum(net) && net > 0
+    if (flow === 'out') return isNum(net) && net < 0
+    return true
+  })
+}
+
 // 自动刷新要失效的查询键（模块级常量：引用稳定，定时器不会每次渲染重建）。
-export function Watch() {
+export function Watch({
+  search,
+  onSearchChange,
+}: {
+  /** 来自 validateSearch 的 ?flow=&alert=（T-1337）。 */
+  search?: WatchRouteSearch
+  /** 改筛选后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: WatchRouteSearch) => void
+} = {}) {
   const q = useWatch()
   const d = q.data
   const watchlist = (d?.watchlist ?? []).filter((w): w is WatchlistItem => !!w)
@@ -104,6 +148,19 @@ export function Watch() {
   const alerts = (d?.alerts ?? []).filter((a): a is WatchAlert => !!a)
   const unavailable = (d?.unavailable ?? []).filter((k): k is string => typeof k === 'string')
   const summary = d?.summary
+
+  const [flow, setFlow] = useState<WatchFlow>(search?.flow ?? 'all')
+  const [onlyAlert, setOnlyAlert] = useState<boolean>(search?.alert ?? false)
+
+  // 预警只认强/弱两档（中性=未触发阈值，不算预警）。
+  const alertCodes = new Set(
+    alerts
+      .filter((a) => a.level === '强' || a.level === '弱')
+      .map((a) => a.code)
+      .filter((c): c is string => typeof c === 'string'),
+  )
+  const fundRows = filterWatchItems(watchlist, flow, onlyAlert, alertCodes)
+  const missingFund = watchlist.filter((w) => !isNum(w.fund?.main_net)).length
 
   const isEmpty = !!d && watchlist.length === 0 && sectorItems.length === 0
 
@@ -345,6 +402,57 @@ export function Watch() {
                   当前账号暂无自选股。请在 v1 实时盯盘页或自选管理添加后，再回到此处查看逐只资金流异动。
                 </div>
               ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2 mb-3">
+                    <span className="text-label text-sf-ink-3">资金方向</span>
+                    {WATCH_FLOWS.map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        aria-pressed={flow === f}
+                        onClick={() => {
+                          setFlow(f)
+                          onSearchChange?.(serializeWatchSearch(f, onlyAlert))
+                        }}
+                        className={`rounded-tile border px-3 py-1 text-label ${
+                          flow === f
+                            ? 'border-sf-accent text-sf-ink'
+                            : 'border-sf-line text-sf-ink-3 hover:border-sf-accent'
+                        }`}
+                      >
+                        {FLOW_LABELS[f]}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      aria-pressed={onlyAlert}
+                      onClick={() => {
+                        const next = !onlyAlert
+                        setOnlyAlert(next)
+                        onSearchChange?.(serializeWatchSearch(flow, next))
+                      }}
+                      className={`ml-2 rounded-tile border px-3 py-1 text-label ${
+                        onlyAlert
+                          ? 'border-sf-accent text-sf-ink'
+                          : 'border-sf-line text-sf-ink-3 hover:border-sf-accent'
+                      }`}
+                    >
+                      只看预警（强/弱）
+                    </button>
+                    <span className="ml-auto text-label text-sf-ink-3">
+                      筛选后 {fundRows.length} / 共 {watchlist.length} 只
+                    </span>
+                  </div>
+                  {flow !== 'all' && missingFund > 0 && (
+                    <p className="mb-2 text-label text-sf-ink-3">
+                      另有 {missingFund} 只未取到主力资金流，不参与方向筛选（未当成 0）。
+                    </p>
+                  )}
+                  {fundRows.length === 0 ? (
+                    <div className="text-xs text-sf-ink-3">
+                      当前筛选下没有自选股，换档位或取消筛选看看。
+                    </div>
+                  ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-body border-collapse">
                     <thead>
@@ -360,7 +468,7 @@ export function Watch() {
                       </tr>
                     </thead>
                     <tbody>
-                      {watchlist.map((w) => {
+                      {fundRows.map((w) => {
                         const f = w.fund ?? {}
                         const code = w.code ?? '—'
                         return (
@@ -393,6 +501,8 @@ export function Watch() {
                     </tbody>
                   </table>
                 </div>
+                  )}
+                </>
               )}
               <div className="mt-2 text-[11px] opacity-70">
                 金额单位：亿元（后端已折算）；「—」= 该字段缺失（来源不可用 / 非交易时段），不补 0；红涨绿跌。

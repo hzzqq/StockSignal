@@ -1,8 +1,18 @@
 import { Suspense } from 'react'
 import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { appRoute } from './base'
-import { resolveCodeSearch, resolveSentimentSearch, resolveStrengthSearch } from '@/lib/deeplink'
-import type { CodeRouteSearch, SentimentRouteSearch, StrengthRouteSearch } from '@/lib/deeplink'
+import {
+  resolveCodeSearch,
+  resolveSentimentSearch,
+  resolveStrengthSearch,
+  resolveWatchSearch,
+} from '@/lib/deeplink'
+import type {
+  CodeRouteSearch,
+  SentimentRouteSearch,
+  StrengthRouteSearch,
+  WatchRouteSearch,
+} from '@/lib/deeplink'
 import { RouteLoading } from './lazy'
 import {
   LazyAlerts,
@@ -260,11 +270,26 @@ const sectorRotationRoute = createRoute({
   component: LazySectorRotation,
 })
 
+// 14 智能盯盘：T-1337 加 ?flow=&alert=（v1 存在 session_state 的筛选项，关页即丢）。
 const watchRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/watch',
-  component: LazyWatch,
+  validateSearch: (raw: Record<string, unknown>): WatchRouteSearch => resolveWatchSearch(raw),
+  component: WatchRouteView,
 })
+
+function WatchRouteView() {
+  const search = watchRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyWatch
+        search={search}
+        onSearchChange={(next) => void navigate({ to: '/watch', search: next, replace: true })}
+      />
+    </Suspense>
+  )
+}
 
 const quoteBoardRoute = createRoute({
   getParentRoute: () => appRoute,

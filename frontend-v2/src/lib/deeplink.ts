@@ -257,3 +257,31 @@ export function serializeBacktestSearch(p: {
 }): BacktestRouteSearch {
   return resolveBacktestSearch(p)
 }
+
+// ═══════════════════ T-1337 · 14 智能盯盘（?flow=&alert=）═══════════════════
+// v1 14 页把「资金方向筛选」「只看预警」放在 session_state，关掉页面就丢；
+// v2 迁过来时这两项控件本身也没做（页面只有全量表格），所以本轮先补筛选再接深链。
+// 名称筛选是临时找票手段、且自选股本来就只有几十只，不进 URL。
+
+export const WATCH_FLOWS = ['all', 'in', 'out'] as const
+export type WatchFlow = (typeof WATCH_FLOWS)[number]
+
+export type WatchRouteSearch = { flow?: Exclude<WatchFlow, 'all'>; alert?: boolean }
+
+/** ?flow=in|out&alert=1 → 归一；flow=all / 非法档位 / alert 非真值一律不写键。 */
+export function resolveWatchSearch(raw: Record<string, unknown>): WatchRouteSearch {
+  const out: WatchRouteSearch = {}
+  if (
+    typeof raw.flow === 'string' &&
+    (WATCH_FLOWS as readonly string[]).includes(raw.flow) &&
+    raw.flow !== 'all'
+  ) {
+    out.flow = raw.flow as Exclude<WatchFlow, 'all'>
+  }
+  if (raw.alert === true || raw.alert === 'true' || raw.alert === '1') out.alert = true
+  return out
+}
+
+export function serializeWatchSearch(flow?: string, onlyAlert?: boolean): WatchRouteSearch {
+  return resolveWatchSearch({ flow, alert: onlyAlert })
+}

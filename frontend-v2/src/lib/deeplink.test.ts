@@ -14,6 +14,8 @@ import {
   serializeStrengthSearch,
   resolveBacktestSearch,
   serializeBacktestSearch,
+  resolveWatchSearch,
+  serializeWatchSearch,
 } from './deeplink'
 
 describe('resolveCompareSearch 多股对比深链归一', () => {
@@ -182,5 +184,25 @@ describe('30 策略回测（T-1336）', () => {
     })
     expect(resolveBacktestSearch(s)).toEqual(s)
     expect(serializeBacktestSearch({ ticker: 'abc', strategy: 'x' })).toEqual({})
+  })
+})
+
+describe('14 智能盯盘筛选（T-1337）', () => {
+  it('只认 in/out，all 与非法档位不写键；alert 只认真值写法', () => {
+    expect(resolveWatchSearch({ flow: 'in' })).toEqual({ flow: 'in' })
+    expect(resolveWatchSearch({ flow: 'out', alert: '1' })).toEqual({ flow: 'out', alert: true })
+    expect(resolveWatchSearch({ flow: 'out', alert: true })).toEqual({ flow: 'out', alert: true })
+    expect(resolveWatchSearch({ flow: 'all' })).toEqual({})
+    expect(resolveWatchSearch({ flow: 'up' })).toEqual({})
+    expect(resolveWatchSearch({ alert: '0' })).toEqual({})
+    expect(resolveWatchSearch({ alert: 'false' })).toEqual({})
+    expect(resolveWatchSearch({})).toEqual({})
+  })
+
+  it('序列化与解析对偶；取消筛选回到空 search（地址栏不留空壳）', () => {
+    const s = serializeWatchSearch('out', true)
+    expect(s).toEqual({ flow: 'out', alert: true })
+    expect(resolveWatchSearch(s)).toEqual(s)
+    expect(serializeWatchSearch('all', false)).toEqual({})
   })
 })
