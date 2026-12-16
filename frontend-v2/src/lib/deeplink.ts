@@ -144,19 +144,40 @@ export function serializeEarningsSearch(
 // ═══════════════════ T-1334 · 50 市场情绪（?days=...）═══════════════════
 // v1 50 页用 session_state 记回溯天数；v2 只有组件内 useState，刷新即回默认。
 // 只接受页面下拉里真实存在的档位，其它值不写键（避免地址栏出现后端不认的天数）。
+//
+// T-1338 · 15 市场驱动力并入本页 tab 后，tab 选择存在 sessionStorage（换人打开链接、
+// 换个浏览器都看不到同一视图）→ 加 ?tab=drivers。默认 tab 是情绪温度计，不写键。
 
 export const SENTIMENT_DAYS = [90, 180, 250, 500, 750, 1200] as const
-export type SentimentRouteSearch = { days?: number }
 
-export function resolveSentimentSearch(raw: Record<string, unknown>): SentimentRouteSearch {
-  const v = typeof raw.days === 'string' ? Number(raw.days) : raw.days
-  return typeof v === 'number' && (SENTIMENT_DAYS as readonly number[]).includes(v)
-    ? { days: v }
-    : {}
+export const SENTIMENT_TABS = ['sentiment', 'drivers'] as const
+export type SentimentTab = (typeof SENTIMENT_TABS)[number]
+
+export type SentimentRouteSearch = {
+  days?: number
+  /** 只有 'drivers' 会被写进 URL：默认的「情绪温度计」不占地址栏。 */
+  tab?: Exclude<SentimentTab, 'sentiment'>
 }
 
-export function serializeSentimentSearch(days?: number): SentimentRouteSearch {
-  return resolveSentimentSearch({ days })
+export function resolveSentimentSearch(raw: Record<string, unknown>): SentimentRouteSearch {
+  const out: SentimentRouteSearch = {}
+  const v = typeof raw.days === 'string' ? Number(raw.days) : raw.days
+  if (typeof v === 'number' && (SENTIMENT_DAYS as readonly number[]).includes(v)) out.days = v
+  if (
+    typeof raw.tab === 'string' &&
+    (SENTIMENT_TABS as readonly string[]).includes(raw.tab) &&
+    raw.tab !== 'sentiment'
+  ) {
+    out.tab = raw.tab as Exclude<SentimentTab, 'sentiment'>
+  }
+  return out
+}
+
+export function serializeSentimentSearch(
+  days?: number,
+  tab?: string,
+): SentimentRouteSearch {
+  return resolveSentimentSearch({ days, tab })
 }
 
 // ═══════════════════ 通用单只标的（?code=...）═══════════════════

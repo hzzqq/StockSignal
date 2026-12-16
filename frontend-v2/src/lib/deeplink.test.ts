@@ -114,6 +114,22 @@ describe('50 市场情绪回溯天数（T-1334）', () => {
   })
 })
 
+describe('15 市场驱动力 tab 深链（T-1338）', () => {
+  it('只认 drivers；默认 sentiment 与非法值不写键', () => {
+    expect(resolveSentimentSearch({ tab: 'drivers' })).toEqual({ tab: 'drivers' })
+    expect(resolveSentimentSearch({ tab: 'sentiment' })).toEqual({})
+    expect(resolveSentimentSearch({ tab: 'magic' })).toEqual({})
+    expect(resolveSentimentSearch({})).toEqual({})
+  })
+
+  it('与 days 共存：切 tab 不丢回溯天数，且与解析对偶', () => {
+    const s = serializeSentimentSearch(250, 'drivers')
+    expect(s).toEqual({ days: 250, tab: 'drivers' })
+    expect(resolveSentimentSearch(s)).toEqual(s)
+    expect(serializeSentimentSearch(250, 'sentiment')).toEqual({ days: 250 })
+  })
+})
+
 describe('通用单只代码深链（T-1334）', () => {
   it('合法 6 位写键，非法/缺省不写（不产生空壳）', () => {
     expect(resolveCodeSearch({ code: '600519' })).toEqual({ code: '600519' })

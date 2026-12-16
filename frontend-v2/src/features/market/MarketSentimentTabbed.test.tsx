@@ -8,6 +8,11 @@ vi.mock('@/api/read', () => ({
   getMarketSentiment: vi.fn(),
   getMarketDriversHistory: vi.fn(),
 }))
+// 驱动力 tab 会渲染 ECharts：jsdom 里真实加载 echarts 会在 teardown 后 resolve 出
+// unhandled rejection（Cannot read properties of undefined (reading 'config')）。
+vi.mock('@/shared/charts/EChart', () => ({
+  EChart: () => null,
+}))
 import { getMarketDriversHistory, getMarketSentiment } from '@/api/read'
 const mocked = vi.mocked(getMarketSentiment)
 const mockedDrivers = vi.mocked(getMarketDriversHistory)
@@ -86,5 +91,43 @@ describe('MarketSentimentTabbed · 双 tab 合并（2026-11-22 侧栏减臃肿�
     mocked.mockResolvedValue(okData)
     renderWithClient(<MarketSentimentTabbed />)
     expect(screen.getByRole('tab', { name: '市场驱动力' }).getAttribute('aria-selected')).toBe('true')
+  })
+})
+
+/**
+ * T-1338：15 市场驱动力并入本页 tab 后，选中态只存 sessionStorage（换机器/发链接都丢）。
+ * 这里把 tab 也写进 URL：?tab=drivers 打开即落在驱动力，切回默认 tab 时地址栏不留键。
+ */
+describe('MarketSentimentTabbed · tab 深链（T-1338）', () => {
+  it('?tab=drivers 打开即落在市场驱动力，不依赖会话记忆', async () => {
+    renderWithClient(<MarketSentimentTabbed search={{ tab: 'drivers' }} />)
+    expect(screen.getByRole('tab', { name: '市场驱动力' }).getAttribute('aria-selected')).toBe('true')
+    expect(sessionStorage.getItem('ss_market_tab')).toBeNull()
+    // 驱动力视图确实渲染了（不是只改了个高亮）
+    expect(await screen.findByText(/市场驱动力 · 180 天原始面板/)).toBeTruthy()
+  })
+
+  it('切 tab 回写 URL；切回默认 tab 时写空 search（地址栏回到干净）', async () => {
+    mocked.mockResolvedValue(okData)
+    const onChange = vi.fn()
+    renderWithClient(<MarketSentimentTabbed onSearchChange={onChange} />)
+    fireEvent.click(screen.getByRole('tab', { name: '市场驱动力' }))
+    expect(onChange).toHaveBeenLastCalledWith({ tab: 'drivers' })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(sessionStorage.getItem('ss_market_tab')).toBe('drivers')
+
+    fireEvent.click(screen.getByRole('tab', { name: '情绪温度计' }))
+    expect(onChange).toHaveBeenLastCalledWith({})
+    expect(onChange).toHaveBeenCalledTimes(2)
+  })
+
+  it('带 ?days=250 切到驱动力：回溯天数不丢，切回来还在', () => {
+    mocked.mockResolvedValue(okData)
+    const onChange = vi.fn()
+    renderWithClient(
+      <MarketSentimentTabbed search={{ days: 250 }} onSearchChange={onChange} />,
+    )
+    fireEvent.click(screen.getByRole('tab', { name: '市场驱动力' }))
+    expect(onChange).toHaveBeenCalledWith({ days: 250, tab: 'drivers' })
   })
 })
