@@ -73,6 +73,10 @@ GEN = os.path.join(ROOT, "scripts", "gen_portfolio_page.py")
 BREADTH_GEN = os.path.join(ROOT, "scripts", "gen_breadth_history_fig.py")
 BREADTH_FIG = os.path.join(ROOT, "docs", "assets", "fig_breadth_history.png")
 
+# 内联截图以 base64 嵌进 <img>，那串字符不是可见文本：数字型断言必须先剔除，
+# 否则图片一重生成就可能随机撞出 "4094" 之类子串，造成守卫假红（2026-12-16 实测）。
+_BASE64_RE = re.compile(r"data:image/[a-z+]+;base64,[A-Za-z0-9+/=]+")
+
 
 def _src(rel: str) -> str:
     with open(os.path.join(ROOT, rel), encoding="utf-8", errors="replace") as f:
@@ -251,8 +255,13 @@ def test_render_injects_derived_breadth_and_backtest_labels():
     assert "4,785" in html, "广度交易日数未注入"
     assert "4,092" in html, "可评分交易日数未注入"
     assert "@BREADTH_SPAN@" not in html and "@BT_DAYS@" not in html
-    # 旧硬编码不得复活
-    assert "4094" not in html and "15 年" not in html
+    # 内联截图以 base64 嵌在 <img src="data:image/...;base64,...">，其随机子串会撞上
+    # 数字（实测 thesis 截图重生成后恰好含 "4094"，守卫假红）→ 只在可见文本里查旧硬编码。
+    # 反例自测：剔除 base64 后，可见文本里的 4094 仍必须被保留，守卫不得被静音。
+    stripped = _BASE64_RE.sub("", '<img src="data:image/png;base64,QUJD4094"><p>4094 交易日</p>')
+    assert "4094" in stripped, "剔除 base64 时误删了可见文本，守卫会失效"
+    visible = _BASE64_RE.sub("", html)
+    assert "4094" not in visible and "15 年" not in visible
 
 
 # ── D. 端点计数必须排除 backend/tests ──────────────────────────────
