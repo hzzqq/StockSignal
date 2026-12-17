@@ -34,6 +34,9 @@ export interface EarningsFinancialModalProps {
   code: string | null
   /** 行内股票简称（日历行带来）；缺失时回落 fundamentals.name，再缺失回落 code。 */
   name?: string
+  /** 受控的三表 tab（T-1340 深链用）；不传则内部自管，既有调用方无需改动。 */
+  report?: ReportKey
+  onReportChange?: (report: ReportKey) => void
 }
 
 const REPORT_TABS = [
@@ -72,8 +75,21 @@ function HeadStat({ label, field, value }: { label: string; field?: string; valu
   )
 }
 
-export function EarningsFinancialModal({ open, onClose, code, name }: EarningsFinancialModalProps) {
-  const [report, setReport] = useState<ReportKey>('income')
+export function EarningsFinancialModal({
+  open,
+  onClose,
+  code,
+  name,
+  report: reportProp,
+  onReportChange,
+}: EarningsFinancialModalProps) {
+  const [reportInner, setReportInner] = useState<ReportKey>('income')
+  // 受控优先：深链带 ?report=balance 时由页面传入，用户切 tab 再回写 URL。
+  const report = reportProp ?? reportInner
+  const pickReport = (k: ReportKey) => {
+    setReportInner(k)
+    onReportChange?.(k)
+  }
   const [trendMetric, setTrendMetric] = useState<IncomeTrendMetric>('营业总收入')
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const fund = useFundamentals(code ?? '')
@@ -173,7 +189,7 @@ export function EarningsFinancialModal({ open, onClose, code, name }: EarningsFi
                 role="radio"
                 aria-checked={report === t.key}
                 data-testid={`fin-tab-${t.key}`}
-                onClick={() => setReport(t.key)}
+                onClick={() => pickReport(t.key)}
                 className={`rounded-full border px-3 py-1 text-label transition-colors ${
                   report === t.key
                     ? 'border-sf-accent text-sf-accent'

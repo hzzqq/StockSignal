@@ -10,7 +10,11 @@ import { downloadCsv, rowsToCsv } from '@/lib/csv'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
 import { Button } from '@/shared/ui/Button'
-import { serializeEarningsSearch, type EarningsRouteSearch } from '@/lib/deeplink'
+import {
+  serializeEarningsSearch,
+  type EarningsReport,
+  type EarningsRouteSearch,
+} from '@/lib/deeplink'
 
 const MARKETS = ['沪深京', '沪市', '深市'] as const
 // T-1328：年报窗口按当前日期推导（此前写死 ['2026年报','2025年报',...]，跨年后默认就是旧一年度）
@@ -83,11 +87,38 @@ export function EarningsCalendar({
   // 否则下拉会显示空白、用户以为参数丢了。
   const periodOptions =
     period !== '' && !PERIODS.includes(period) ? [period, ...PERIODS] : PERIODS
-  const [selectedCode, setSelectedCode] = useState<string | null>(null)
+  const [selectedCode, setSelectedCode] = useState<string | null>(search?.code ?? null)
   const [selectedName, setSelectedName] = useState<string | undefined>(undefined)
+  // T-1340：弹窗三表 tab 也进 URL（分享「我在看这只票的资产负债表」）。
+  const [reportTab, setReportTab] = useState<EarningsReport>(search?.report ?? 'income')
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const q = useEarningsCalendar(market, period)
   const rows = q.data?.rows ?? []
+
+  /**
+   * 统一回写：市场 / 报告期 / 弹窗个股 / 三表 tab 作为一个整体序列化，
+   * 任一项变化都不会把其余项从地址栏挤掉（T-1340）。
+   */
+  const syncSearch = (next: {
+    market?: string
+    period?: string
+    /** null = 关闭弹窗（清掉 code 与 report）。 */
+    code?: string | null
+    report?: EarningsReport
+  } = {}) => {
+    const m = next.market ?? market
+    const p = next.period ?? period
+    const c = next.code === undefined ? selectedCode : next.code
+    const r = next.report ?? reportTab
+    onSearchChange?.(serializeEarningsSearch(m, p, c ?? undefined, c ? r : undefined))
+  }
+
+  /** 打开个股财报弹窗；URL 带上 code，分享出去即「我在看这只票的财报」。 */
+  const openDetail = (code: string, name: string) => {
+    setSelectedCode(code)
+    setSelectedName(name !== '—' ? name : undefined)
+    syncSearch({ code })
+  }
 
   // 「最近披露日」：披露时间列的最小有效值（披露时间天然按日期序可比）；全缺如实「—」。
   const disclosures = rows.map((r) => pickDisclosure(r)).filter((d) => d !== '—')
@@ -110,7 +141,7 @@ export function EarningsCalendar({
             onChange={(e) => {
               const next = e.target.value
               setMarket(next)
-              onSearchChange?.(serializeEarningsSearch(next, period))
+              syncSearch({ market: next })
             }}
           >
             {MARKETS.map((m) => (
@@ -125,7 +156,7 @@ export function EarningsCalendar({
             onChange={(e) => {
               const next = e.target.value
               setPeriod(next)
-              onSearchChange?.(serializeEarningsSearch(market, next))
+              syncSearch({ period: next })
             }}
           >
             {periodOptions.map((p) => (
@@ -180,10 +211,7 @@ export function EarningsCalendar({
                       title={clickable ? '点击查看财报详情' : undefined}
                       onClick={
                         clickable
-                          ? () => {
-                              setSelectedCode(String(code))
-                              setSelectedName(String(name) !== '—' ? String(name) : undefined)
-                            }
+                          ? () => openDetail(String(code), String(name))
                           : undefined
                       }
                     >
@@ -195,8 +223,7 @@ export function EarningsCalendar({
                             aria-label={`查看 ${String(name)} 财报详情`}
                             onClick={(e) => {
                               e.stopPropagation()
-                              setSelectedCode(String(code))
-                              setSelectedName(String(name) !== '—' ? String(name) : undefined)
+                              openDetail(String(code), String(name))
                             }}
                           >
                             {String(code)}
@@ -248,9 +275,19 @@ export function EarningsCalendar({
       {/* 行点击财报弹窗：open=false 或 code=null 时不挂载查询、不发请求 */}
       <EarningsFinancialModal
         open={selectedCode !== null}
-        onClose={() => setSelectedCode(null)}
+        onClose={() => {
+          setSelectedCode(null)
+          setSelectedName(undefined)
+          // 关闭即从地址栏撤掉 code/report：URL 只表达「此刻能看到什么」。
+          syncSearch({ code: null })
+        }}
         code={selectedCode}
         name={selectedName}
+        report={reportTab}
+        onReportChange={(r) => {
+          setReportTab(r)
+          syncSearch({ report: r })
+        }}
       />
     </div>
   )

@@ -96,6 +96,32 @@ describe('财报日历深链（resolveEarningsSearch / serializeEarningsSearch�
     expect(s).toEqual({ market: '深市', period: '2024年报' })
     expect(resolveEarningsSearch(s)).toEqual(s)
   })
+
+  it('弹窗个股 6 位才写键；三表 tab 只认 balance/cash（默认 income 不写）', () => {
+    expect(resolveEarningsSearch({ code: '600519', report: 'balance' })).toEqual({
+      code: '600519',
+      report: 'balance',
+    })
+    expect(resolveEarningsSearch({ code: '60051' })).toEqual({})
+    expect(resolveEarningsSearch({ code: 'abcdef' })).toEqual({})
+    expect(resolveEarningsSearch({ report: 'income' })).toEqual({})
+    expect(resolveEarningsSearch({ report: 'magic' })).toEqual({})
+  })
+
+  it('report 没有归属个股时不写键（地址栏不留孤立 tab），四项可共存', () => {
+    expect(serializeEarningsSearch('沪市', '2022年报', undefined, 'balance')).toEqual({
+      market: '沪市',
+      period: '2022年报',
+    })
+    const full = serializeEarningsSearch('沪市', '2022年报', '600519', 'cash')
+    expect(full).toEqual({
+      market: '沪市',
+      period: '2022年报',
+      code: '600519',
+      report: 'cash',
+    })
+    expect(resolveEarningsSearch(full)).toEqual(full)
+  })
 })
 
 describe('50 市场情绪回溯天数（T-1334）', () => {

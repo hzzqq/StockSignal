@@ -119,26 +119,51 @@ export function serializeCompareSearch(
 export const EARNINGS_MARKETS = ['沪深京', '沪市', '深市', '北交所'] as const
 export type EarningsMarket = (typeof EARNINGS_MARKETS)[number]
 
-export type EarningsRouteSearch = { market?: EarningsMarket; period?: string }
+// T-1340：页面级 ?market=&period= 在 T-1333 已接；这里补弹窗层——
+// 行点击打开的「个股财报详情」与三表 tab 原本只活在本机状态，分享不出去。
+export const EARNINGS_REPORTS = ['income', 'balance', 'cash'] as const
+export type EarningsReport = (typeof EARNINGS_REPORTS)[number]
+
+export type EarningsRouteSearch = {
+  market?: EarningsMarket
+  period?: string
+  /** 弹窗正在看的个股（6 位）；缺省=没开弹窗。 */
+  code?: string
+  /** 三表 tab；默认 income 不写键，且无 code 时不写（否则地址栏漂着一个孤立的 report）。 */
+  report?: Exclude<EarningsReport, 'income'>
+}
 
 const PERIOD_RE = /^\d{4}年报$/
 
-/** ?market=沪市&period=2025年报 → 归一；非法值不写键（由页面回落默认）。 */
+/** ?market=沪市&period=2025年报&code=600519&report=balance → 归一；非法值不写键。 */
 export function resolveEarningsSearch(raw: Record<string, unknown>): EarningsRouteSearch {
   const out: EarningsRouteSearch = {}
   if (typeof raw.market === 'string' && (EARNINGS_MARKETS as readonly string[]).includes(raw.market)) {
     out.market = raw.market as EarningsMarket
   }
   if (typeof raw.period === 'string' && PERIOD_RE.test(raw.period)) out.period = raw.period
+  const code = pickCode(raw.code)
+  if (code !== undefined) out.code = code
+  if (
+    typeof raw.report === 'string' &&
+    (EARNINGS_REPORTS as readonly string[]).includes(raw.report) &&
+    raw.report !== 'income'
+  ) {
+    out.report = raw.report as Exclude<EarningsReport, 'income'>
+  }
   return out
 }
 
-/** 组件状态 → /earnings-calendar 的 search；非法值不写键。 */
+/** 组件状态 → /earnings-calendar 的 search；非法值不写键，report 缺归属个股时也不写。 */
 export function serializeEarningsSearch(
   market?: string,
   period?: string,
+  code?: string,
+  report?: string,
 ): EarningsRouteSearch {
-  return resolveEarningsSearch({ market, period })
+  const out = resolveEarningsSearch({ market, period, code, report })
+  if (out.code === undefined) delete out.report
+  return out
 }
 
 // ═══════════════════ T-1334 · 50 市场情绪（?days=...）═══════════════════

@@ -130,6 +130,55 @@ describe('EarningsCalendar 四态 + 诚实降级', () => {
 })
 
 /**
+ * T-1340：页面级 ?market=&period= 在 T-1333 已接，这里补弹窗层——
+ * 行点击打开的个股财报详情与三表 tab 原本只活在本机状态，分享不出去。
+ */
+describe('财报日历 · 弹窗深链（T-1340）', () => {
+  it('?code=600519 打开即渲染该股财报弹窗', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<EarningsCalendar search={{ code: '600519' }} />)
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.getAttribute('aria-label')).toMatch(/600519/)
+  })
+
+  it('点代码打开弹窗回写 code；关闭时把 code 从地址栏撤掉', async () => {
+    mocked.mockResolvedValue(okData)
+    const onChange = vi.fn()
+    renderWithClient(<EarningsCalendar onSearchChange={onChange} />)
+    fireEvent.click(await screen.findByRole('button', { name: '展开 ▾' }))
+    fireEvent.click(await screen.findByLabelText('查看 浦发银行 财报详情'))
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ code: '600000', market: '沪深京' }),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: '关闭财报弹窗' }))
+    const closed = onChange.mock.calls.at(-1)?.[0] as Record<string, unknown>
+    expect(closed.code).toBeUndefined()
+    expect(closed.market).toBe('沪深京')
+  })
+
+  it('?report=balance 入边落在资产负债表；切回利润表时 report 键消失', async () => {
+    mocked.mockResolvedValue(okData)
+    const onChange = vi.fn()
+    renderWithClient(
+      <EarningsCalendar
+        search={{ market: '沪市', period: '2022年报', code: '600519', report: 'balance' }}
+        onSearchChange={onChange}
+      />,
+    )
+    const balance = await screen.findByTestId('fin-tab-balance')
+    expect(balance.getAttribute('aria-checked')).toBe('true')
+
+    fireEvent.click(screen.getByTestId('fin-tab-income'))
+    expect(onChange).toHaveBeenLastCalledWith({
+      market: '沪市',
+      period: '2022年报',
+      code: '600519',
+    })
+  })
+})
+
+/**
  * T-1333 · 深链：?market=&period= 打开即还原；改选后回写 URL（v1 靠 session_state，会话丢了就没了）。
  */
 describe('16 财报日历 · 深链（T-1333）', () => {

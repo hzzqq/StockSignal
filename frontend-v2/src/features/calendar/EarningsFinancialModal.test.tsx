@@ -90,4 +90,27 @@ describe('EarningsFinancialModal · 利润表趋势内嵌', () => {
     await screen.findByText('暂无财报数据', {}, FIND)
     expect(screen.queryByRole('button', { name: '导出财报三表 CSV' })).toBeNull()
   })
+
+  it('受控 report：外部传 balance 即落资产负债表，切 tab 只回调不自作主张（T-1340）', async () => {
+    const onReportChange = vi.fn()
+    render(
+      <Providers>
+        <EarningsFinancialModal
+          open
+          onClose={() => {}}
+          code="600519"
+          name="贵州茅台"
+          report="balance"
+          onReportChange={onReportChange}
+        />
+      </Providers>,
+    )
+    await screen.findByTestId('fin-tab-balance', {}, FIND)
+    expect(screen.getByTestId('fin-tab-balance').getAttribute('aria-checked')).toBe('true')
+
+    fireEvent.click(screen.getByTestId('fin-tab-cash'))
+    expect(onReportChange).toHaveBeenCalledWith('cash')
+    // 受控：父级未改 prop，内部不得擅自切换
+    expect(screen.getByTestId('fin-tab-balance').getAttribute('aria-checked')).toBe('true')
+  })
 })
