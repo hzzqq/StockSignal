@@ -90,3 +90,36 @@ describe('MarketCube · 页面', () => {
     expect(screen.getByText(/不构成任何投资建议/)).toBeTruthy()
   })
 })
+
+/**
+ * T-1341：五个 tab 原本只活在本机 useState，把「有色」发给别人落地永远是「全球」。
+ * 这里把 tab 写进 URL：?tab= 入边还原，切 tab 回写，回默认 global 时清空。
+ */
+describe('MarketCube · tab 深链（T-1341）', () => {
+  it('?tab=metals 打开即按有色取数并选中该档', () => {
+    mocked.mockReturnValue(asState({ data }))
+    render(<MarketCube search={{ tab: 'metals' }} />)
+    expect(mocked).toHaveBeenCalledWith('metals')
+    expect(screen.getByRole('button', { name: '⛏ 有色' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: '🌍 全球' }).getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('切 tab 回写 URL；切回默认全球时写空 search（地址栏不留键）', () => {
+    mocked.mockReturnValue(asState({ data }))
+    const onChange = vi.fn()
+    render(<MarketCube onSearchChange={onChange} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '🤖 AI' }))
+    expect(onChange).toHaveBeenLastCalledWith({ tab: 'ai' })
+
+    fireEvent.click(screen.getByRole('button', { name: '🌍 全球' }))
+    expect(onChange).toHaveBeenLastCalledWith({})
+  })
+
+  it('设置 tab 也能分享（?tab=settings 入边即落在设置说明）', () => {
+    mocked.mockReturnValue(asState({ data }))
+    render(<MarketCube search={{ tab: 'settings' }} />)
+    expect(screen.getByText(/数据来源：东财外盘商品实时/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: '⚙️ 设置' }).getAttribute('aria-pressed')).toBe('true')
+  })
+})

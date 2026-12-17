@@ -3,6 +3,7 @@ import type { MarketCube, MarketCubeCard, MarketCubeTab } from '@/api/schemas/re
 import { useMarketCube } from '@/lib/queries'
 import { Card } from '@/shared/ui/Card'
 import { QueryState } from '@/shared/ui/States'
+import { serializeMarketCubeSearch, type MarketCubeRouteSearch } from '@/lib/deeplink'
 
 /**
  * 17 市场魔方（v1 → v2 迁移，2026-12-06）。
@@ -29,8 +30,16 @@ function cardColor(c: MarketCubeCard): string | undefined {
   return undefined
 }
 
-export function MarketCube() {
-  const [tab, setTab] = useState<Tab>('global')
+export function MarketCube({
+  search,
+  onSearchChange,
+}: {
+  /** 来自 validateSearch 的 ?tab=（T-1341）。 */
+  search?: MarketCubeRouteSearch
+  /** 切 tab 后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: MarketCubeRouteSearch) => void
+} = {}) {
+  const [tab, setTab] = useState<Tab>(search?.tab ?? 'global')
   const queryTab: MarketCubeTab = tab === 'settings' ? 'global' : tab
   const q = useMarketCube(queryTab)
 
@@ -52,7 +61,11 @@ export function MarketCube() {
           <button
             key={t.key}
             type="button"
-            onClick={() => setTab(t.key)}
+            aria-pressed={tab === t.key}
+            onClick={() => {
+              setTab(t.key)
+              onSearchChange?.(serializeMarketCubeSearch(t.key))
+            }}
             className={`rounded-tile border px-3 py-1 text-label ${
               tab === t.key
                 ? 'border-sf-accent text-sf-ink'

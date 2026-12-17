@@ -331,3 +331,26 @@ export function resolveWatchSearch(raw: Record<string, unknown>): WatchRouteSear
 export function serializeWatchSearch(flow?: string, onlyAlert?: boolean): WatchRouteSearch {
   return resolveWatchSearch({ flow, alert: onlyAlert })
 }
+
+// ═══════════════════ T-1341 · 17 市场魔方（?tab=）═══════════════════
+// 五个 tab（全球/日韩/有色/AI/设置）原本只活在本机 useState：把「有色」发给别人，
+// 对方落地永远是「全球」。默认 global 不写键，保持地址栏干净。
+// 白名单须与 @/api/schemas/read 的 MARKET_CUBE_TABS 一致（deeplink 测试逐值核对，
+// 防止后端新增 tab 后深链静默失效）。
+
+export const MARKET_CUBE_TABS = ['global', 'korea', 'metals', 'ai', 'settings'] as const
+export type MarketCubeTabKey = (typeof MARKET_CUBE_TABS)[number]
+
+export type MarketCubeRouteSearch = { tab?: Exclude<MarketCubeTabKey, 'global'> }
+
+export function resolveMarketCubeSearch(raw: Record<string, unknown>): MarketCubeRouteSearch {
+  return typeof raw.tab === 'string' &&
+    (MARKET_CUBE_TABS as readonly string[]).includes(raw.tab) &&
+    raw.tab !== 'global'
+    ? { tab: raw.tab as Exclude<MarketCubeTabKey, 'global'> }
+    : {}
+}
+
+export function serializeMarketCubeSearch(tab?: string): MarketCubeRouteSearch {
+  return resolveMarketCubeSearch({ tab })
+}

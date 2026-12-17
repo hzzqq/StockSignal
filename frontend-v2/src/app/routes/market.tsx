@@ -3,12 +3,14 @@ import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { appRoute } from './base'
 import {
   resolveCodeSearch,
+  resolveMarketCubeSearch,
   resolveSentimentSearch,
   resolveStrengthSearch,
   resolveWatchSearch,
 } from '@/lib/deeplink'
 import type {
   CodeRouteSearch,
+  MarketCubeRouteSearch,
   SentimentRouteSearch,
   StrengthRouteSearch,
   WatchRouteSearch,
@@ -394,11 +396,29 @@ function MarketStrengthRouteView() {
 }
 
 // 17 市场魔方（v1 → v2 迁移，2026-12-06）：全球/日韩/有色/AI 四 tab。
+// T-1341：?tab= 入边 + 切 tab 回写，五个 tab（含设置）都可分享。
 const marketCubeRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/market-cube',
-  component: LazyMarketCube,
+  validateSearch: (raw: Record<string, unknown>): MarketCubeRouteSearch =>
+    resolveMarketCubeSearch(raw),
+  component: MarketCubeRouteView,
 })
+
+function MarketCubeRouteView() {
+  const search = marketCubeRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyMarketCube
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/market-cube', search: next, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 // 87 语音事件（v1 → v2 迁移，2026-12-06）：上传 → ASR → 规则标注 → 存档。
 const voiceEventsRoute = createRoute({

@@ -16,7 +16,10 @@ import {
   serializeBacktestSearch,
   resolveWatchSearch,
   serializeWatchSearch,
+  resolveMarketCubeSearch,
+  serializeMarketCubeSearch,
 } from './deeplink'
+import { MARKET_CUBE_TABS } from '@/api/schemas/read'
 
 describe('resolveCompareSearch 多股对比深链归一', () => {
   it('codes 逗号字符串 → 6 位数组，period 合法保留', () => {
@@ -246,5 +249,30 @@ describe('14 智能盯盘筛选（T-1337）', () => {
     expect(s).toEqual({ flow: 'out', alert: true })
     expect(resolveWatchSearch(s)).toEqual(s)
     expect(serializeWatchSearch('all', false)).toEqual({})
+  })
+})
+
+describe('17 市场魔方 tab 深链（T-1341）', () => {
+  it('只认五个真实 tab；global（默认）与非法值不写键', () => {
+    expect(resolveMarketCubeSearch({ tab: 'metals' })).toEqual({ tab: 'metals' })
+    expect(resolveMarketCubeSearch({ tab: 'settings' })).toEqual({ tab: 'settings' })
+    expect(resolveMarketCubeSearch({ tab: 'global' })).toEqual({})
+    expect(resolveMarketCubeSearch({ tab: 'magic' })).toEqual({})
+    expect(resolveMarketCubeSearch({})).toEqual({})
+  })
+
+  it('白名单与后端 schema 的四 tab 完全对齐（后端加 tab 时这里会红，防深链静默失效）', () => {
+    for (const t of MARKET_CUBE_TABS) {
+      expect(resolveMarketCubeSearch({ tab: t }), `${t} 应可写键`).toEqual(
+        t === 'global' ? {} : { tab: t },
+      )
+    }
+  })
+
+  it('序列化与解析对偶（切到 AI → URL → 再打开仍是 AI）', () => {
+    const s = serializeMarketCubeSearch('ai')
+    expect(s).toEqual({ tab: 'ai' })
+    expect(resolveMarketCubeSearch(s)).toEqual(s)
+    expect(serializeMarketCubeSearch('global')).toEqual({})
   })
 })
