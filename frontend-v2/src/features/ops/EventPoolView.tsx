@@ -1,5 +1,9 @@
 import type { EChartsOption } from 'echarts'
 import { useState } from 'react'
+import {
+  serializeAnnouncementsSearch,
+  type AnnouncementsRouteSearch,
+} from '@/lib/deeplink'
 import { useQuery } from '@tanstack/react-query'
 import type { EventPool, EventLongList, EventCompare, Announcements } from '@/api/schemas/read'
 import { getAnnouncements } from '@/api/read'
@@ -180,10 +184,17 @@ function isHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url.trim())
 }
 
-/** 60 页公告速览：东方财富公告大全（日期 + 报告类型），失败诚实降级、空结果不报错。 */
-function AnnouncementsSection() {
-  const [date, setDate] = useState('')
-  const [symbol, setSymbol] = useState('重大事项')
+/** 60 页公告速览：东方财富公告大全（日期 + 报告类型），失败诚实降级、空结果不报错。
+ *  T-1345：日期与报告类型进 URL（?ann_date=&ann_type=），分享即同一天/同一类型。 */
+function AnnouncementsSection({
+  search,
+  onSearchChange,
+}: {
+  search?: AnnouncementsRouteSearch
+  onSearchChange?: (s: AnnouncementsRouteSearch) => void
+} = {}) {
+  const [date, setDate] = useState(search?.ann_date ?? '')
+  const [symbol, setSymbol] = useState<string>(search?.ann_type ?? '重大事项')
   const q = useQuery({
     queryKey: ['read', 'announcements', date, symbol],
     queryFn: () => getAnnouncements({ date: date || undefined, type: symbol, limit: 50 }),
@@ -205,11 +216,23 @@ function AnnouncementsSection() {
           <input
             type="date"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value
+              setDate(next)
+              onSearchChange?.(serializeAnnouncementsSearch(next, symbol))
+            }}
             className="rounded-tile border border-sf-line bg-sf-surface px-2 py-1.5 text-body text-sf-ink"
           />
         </label>
-        <Select label="报告类型" value={symbol} onChange={(e) => setSymbol(e.target.value)}>
+        <Select
+          label="报告类型"
+          value={symbol}
+          onChange={(e) => {
+            const next = e.target.value
+            setSymbol(next)
+            onSearchChange?.(serializeAnnouncementsSearch(date, next))
+          }}
+        >
           {types.map((t) => (
             <option key={t} value={t}>{t}</option>
           ))}
@@ -303,7 +326,15 @@ function AnnouncementsSection() {
   )
 }
 
-export function EventPoolView() {
+export function EventPoolView({
+  search,
+  onSearchChange,
+}: {
+  /** 来自 validateSearch 的 ?ann_date=&ann_type=（T-1345，作用于公告速览）。 */
+  search?: AnnouncementsRouteSearch
+  /** 改日期/类型后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: AnnouncementsRouteSearch) => void
+} = {}) {
   const pool = useEventPool()
   const longList = useEventLongList(20)
   return (
@@ -321,7 +352,7 @@ export function EventPoolView() {
 
       <EventCompareSection />
 
-      <AnnouncementsSection />
+      <AnnouncementsSection search={search} onSearchChange={onSearchChange} />
 
       <QueryState
         isLoading={pool.isLoading}

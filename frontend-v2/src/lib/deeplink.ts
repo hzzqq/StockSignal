@@ -432,3 +432,49 @@ export function resolveLimitUpSearch(raw: Record<string, unknown>): LimitUpRoute
 export function serializeLimitUpSearch(date?: string): LimitUpRouteSearch {
   return resolveLimitUpSearch({ date })
 }
+
+// ═══════════════════ T-1345 · 20 事件因子池（?ann_date=&ann_type=）═══════════════════
+// 页面内「公告速览」的日期与报告类型只在本机 useState：分享「12-01 的财务报告」给别人，
+// 对方落地是「服务器当天 + 重大事项」。参数带 ann_ 前缀，避免与其它页的 date/type 混淆。
+// 诚实红线：ann_date 必须是真实存在的 YYYY-MM-DD；ann_type 只认后端支持的 7 个真实类型
+// （本地兜底的「全部」后端不认，不写进 URL）；默认「重大事项」不写键。
+
+export const ANNOUNCEMENT_TYPES = [
+  '重大事项',
+  '财务报告',
+  '融资公告',
+  '风险提示',
+  '资产重组',
+  '信息变更',
+  '持股变动',
+] as const
+export type AnnouncementType = (typeof ANNOUNCEMENT_TYPES)[number]
+
+export type AnnouncementsRouteSearch = {
+  ann_date?: string
+  ann_type?: AnnouncementType
+}
+
+export function resolveAnnouncementsSearch(
+  raw: Record<string, unknown>,
+): AnnouncementsRouteSearch {
+  const out: AnnouncementsRouteSearch = {}
+  const d = pickDate(raw.ann_date)
+  if (d !== undefined) out.ann_date = d
+  if (
+    typeof raw.ann_type === 'string' &&
+    (ANNOUNCEMENT_TYPES as readonly string[]).includes(raw.ann_type) &&
+    raw.ann_type !== '重大事项'
+  ) {
+    out.ann_type = raw.ann_type as AnnouncementType
+  }
+  return out
+}
+
+/** 组件状态 → search；非法日期/类型不写键，默认类型不写（地址栏保持干净）。 */
+export function serializeAnnouncementsSearch(
+  date?: string,
+  type?: string,
+): AnnouncementsRouteSearch {
+  return resolveAnnouncementsSearch({ ann_date: date, ann_type: type })
+}

@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { appRoute } from './base'
 import {
+  resolveAnnouncementsSearch,
   resolveBreadthLabSearch,
   resolveCodeSearch,
   resolveLimitUpSearch,
@@ -11,6 +12,7 @@ import {
   resolveWatchSearch,
 } from '@/lib/deeplink'
 import type {
+  AnnouncementsRouteSearch,
   BreadthLabRouteSearch,
   CodeRouteSearch,
   LimitUpRouteSearch,
@@ -184,11 +186,27 @@ const ladderRoute = createRoute({
   component: LazyLadderResonance,
 })
 
+// 20 事件因子池：T-1345 公告速览的 ?ann_date=&ann_type= 入边与回写。
 const eventsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/events',
-  component: LazyEventPoolView,
+  validateSearch: (raw: Record<string, unknown>): AnnouncementsRouteSearch =>
+    resolveAnnouncementsSearch(raw),
+  component: EventsRouteView,
 })
+
+function EventsRouteView() {
+  const search = eventsRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyEventPoolView
+        search={search}
+        onSearchChange={(next) => void navigate({ to: '/events', search: next, replace: true })}
+      />
+    </Suspense>
+  )
+}
 
 // 23 个股事件追踪（T-1334）：?code= 入边 + 选股回写，分享即某只票的事件时间轴。
 const stockEventsRoute = createRoute({

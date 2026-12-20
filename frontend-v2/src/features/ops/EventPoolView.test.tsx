@@ -237,3 +237,53 @@ describe('EventPoolView · 60 公告速览', () => {
     })
   })
 })
+
+/**
+ * T-1345：公告速览的日期与报告类型原本只在本机 useState——
+ * 分享「12-01 的财务报告」给别人，对方落地是「服务器当天 + 重大事项」。
+ */
+describe('EventPoolView · 公告速览深链（T-1345）', () => {
+  it('?ann_date=&ann_type= 打开即按该日/该类型查询，控件同步', async () => {
+    mockedAnnc.mockResolvedValue(anncOk)
+    renderWithClient(
+      <EventPoolView search={{ ann_date: '2026-12-01', ann_type: '财务报告' }} />,
+    )
+    await screen.findByText('📰 公告速览（东方财富公告大全）')
+    expect(mockedAnnc.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ date: '2026-12-01', type: '财务报告', limit: 50 }),
+    )
+    expect(screen.getByLabelText(/公告日期/).getAttribute('value')).toBe('2026-12-01')
+    expect((screen.getByLabelText('报告类型') as HTMLSelectElement).value).toBe('财务报告')
+  })
+
+  it('改日期/改类型都回写 URL，且只写变化的那个键', async () => {
+    mockedAnnc.mockResolvedValue(anncOk)
+    const onChange = vi.fn()
+    renderWithClient(<EventPoolView onSearchChange={onChange} />)
+    await screen.findByText('📰 公告速览（东方财富公告大全）')
+
+    fireEvent.change(screen.getByLabelText(/公告日期/), { target: { value: '2026-12-01' } })
+    expect(onChange).toHaveBeenLastCalledWith({ ann_date: '2026-12-01' })
+
+    fireEvent.change(screen.getByLabelText('报告类型'), { target: { value: '风险提示' } })
+    // 日期已在组件状态里，一并序列化；类型是真实类型 → 写键
+    expect(onChange).toHaveBeenLastCalledWith({
+      ann_date: '2026-12-01',
+      ann_type: '风险提示',
+    })
+
+    // 切回默认类型（重大事项）→ 类型键消失，日期保留
+    fireEvent.change(screen.getByLabelText('报告类型'), { target: { value: '重大事项' } })
+    expect(onChange).toHaveBeenLastCalledWith({ ann_date: '2026-12-01' })
+  })
+
+  it('无参数时默认「服务器当天 + 重大事项」，不写 URL', async () => {
+    mockedAnnc.mockResolvedValue(anncOk)
+    renderWithClient(<EventPoolView />)
+    await screen.findByText('📰 公告速览（东方财富公告大全）')
+    expect(mockedAnnc.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ date: undefined, type: '重大事项', limit: 50 }),
+    )
+    expect((screen.getByLabelText(/公告日期/) as HTMLInputElement).value).toBe('')
+  })
+})

@@ -22,6 +22,8 @@ import {
   serializeBreadthLabSearch,
   resolveLimitUpSearch,
   serializeLimitUpSearch,
+  resolveAnnouncementsSearch,
+  serializeAnnouncementsSearch,
 } from './deeplink'
 import { MARKET_CUBE_TABS } from '@/api/schemas/read'
 
@@ -326,5 +328,28 @@ describe('70 涨停复盘日期深链（T-1344）', () => {
     expect(resolveLimitUpSearch(s)).toEqual(s)
     expect(serializeLimitUpSearch(undefined)).toEqual({})
     expect(serializeLimitUpSearch('20260230')).toEqual({})
+  })
+})
+
+describe('20 事件因子池公告速览深链（T-1345）', () => {
+  it('日期须真实存在；类型只认 7 个后端类型（「全部」与默认「重大事项」不写键）', () => {
+    expect(
+      resolveAnnouncementsSearch({ ann_date: '2026-12-01', ann_type: '财务报告' }),
+    ).toEqual({ ann_date: '2026-12-01', ann_type: '财务报告' })
+    expect(resolveAnnouncementsSearch({ ann_date: '2026-02-31' })).toEqual({})
+    expect(resolveAnnouncementsSearch({ ann_type: '全部' })).toEqual({})
+    expect(resolveAnnouncementsSearch({ ann_type: '重大事项' })).toEqual({})
+    expect(resolveAnnouncementsSearch({ ann_type: '随便' })).toEqual({})
+    expect(resolveAnnouncementsSearch({})).toEqual({})
+  })
+
+  it('序列化与解析对偶；非法字段逐个丢弃，默认类型不写', () => {
+    const s = serializeAnnouncementsSearch('2026-12-01', '风险提示')
+    expect(s).toEqual({ ann_date: '2026-12-01', ann_type: '风险提示' })
+    expect(resolveAnnouncementsSearch(s)).toEqual(s)
+    expect(serializeAnnouncementsSearch('', '重大事项')).toEqual({})
+    expect(serializeAnnouncementsSearch('2026-02-30', '财务报告')).toEqual({
+      ann_type: '财务报告',
+    })
   })
 })
