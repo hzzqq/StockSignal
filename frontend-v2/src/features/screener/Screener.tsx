@@ -6,6 +6,8 @@ import type { NlScreen, NlSpec } from '@/api/schemas/read'
 import { V1_PAGES } from '@/features/catalog/v1Pages.generated'
 import { mappingOf, type V2Status } from '@/features/catalog/v2Mapping'
 import { v1PageUrl } from '@/lib/preferences'
+import type { ScreenerRouteSearch } from '@/lib/deeplink'
+import { serializeScreenerSearch } from '@/lib/deeplink'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
@@ -119,14 +121,26 @@ function SpecView({ data }: { data: NlScreen }) {
   )
 }
 
-export function Screener() {
-  const [input, setInput] = useState('')
-  const [submitted, setSubmitted] = useState('')
+export interface ScreenerProps {
+  /** 来自 validateSearch 的 {q?}；全 optional，纯组件测试可直接传字面量。 */
+  search?: ScreenerRouteSearch
+  /** 提交条件时回写 URL（T-1347，由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: ScreenerRouteSearch) => void
+}
+
+export function Screener({ search, onSearchChange }: ScreenerProps = {}) {
+  // 深链 ?q= 同时作为输入框与「已提交」初值：打开链接即按该条件解析并回显，
+  // 不用先手动粘一遍。草稿不写 URL，故两者初值同源但后续各自演进。
+  const initial = search?.q ?? ''
+  const [input, setInput] = useState(initial)
+  const [submitted, setSubmitted] = useState(initial)
   const q = useNlScreen(submitted)
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
-    setSubmitted(input.trim())
+    const next = input.trim()
+    setSubmitted(next)
+    onSearchChange?.(serializeScreenerSearch(next))
   }
 
   return (

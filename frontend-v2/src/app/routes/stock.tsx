@@ -5,9 +5,10 @@ import {
   resolveResearchSearch,
   resolveCompareSearch,
   resolveEarningsSearch,
+  resolveScreenerSearch,
   type EarningsRouteSearch,
 } from '@/lib/deeplink'
-import type { ResearchRouteSearch, CompareRouteSearch } from '@/lib/deeplink'
+import type { ResearchRouteSearch, CompareRouteSearch, ScreenerRouteSearch } from '@/lib/deeplink'
 import {
   LazyCompareView,
   LazyEarningsCalendar,
@@ -115,11 +116,30 @@ function CompareRouteView() {
 
 // 选股框架（/stock/screener）：v2 真实选股入口聚合 + 自然语言选股语义解析层
 // + v1 31/33/81 三类选股意图的如实落地状态（不做假入口、不编造候选池）。
+// T-1347：?q= 只表达**已提交**的自然语言条件（点「解析」才写），打开链接即解析并回显。
 const screenerRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/stock/screener',
-  component: LazyScreener,
+  validateSearch: (raw: Record<string, unknown>): ScreenerRouteSearch =>
+    resolveScreenerSearch(raw),
+  component: ScreenerRouteView,
 })
+
+/** 薄 wrapper：提交条件后 `replace` 回写 URL，分享链接即那次解析的输入。 */
+function ScreenerRouteView() {
+  const search = screenerRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyScreener
+        search={search}
+        onSearchChange={(s) =>
+          void navigate({ to: '/stock/screener', search: s, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 // 77 财报猎手（v2 native，旧 77 财报猎手页）：?code= 入边（与 fundamentals 同款写法）。
 const financialHunterRoute = createRoute({

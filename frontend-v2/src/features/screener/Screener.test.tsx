@@ -110,4 +110,37 @@ describe('Screener · 选股框架（诚实落地）', () => {
     expect(screen.queryAllByText('在 v1 打开 ↗')).toHaveLength(0)
     expect(screen.getByText(/不提供假入口/)).toBeTruthy()
   })
+
+  it('?q= 入边：打开链接即按该条件解析并回显（不用手动粘一遍）', async () => {
+    mocked.mockResolvedValue(parsed)
+    renderWithClient(<Screener search={{ q: parsed.query }} />)
+    const box = screen.getByRole('textbox', { name: '自然语言选股条件' }) as HTMLInputElement
+    expect(box.value).toBe(parsed.query)
+    expect(mocked).toHaveBeenCalledWith(parsed.query)
+    expect(await screen.findByText(/筛选条件（2）/)).toBeTruthy()
+    expect(screen.queryByText(/尚未提交查询/)).toBeNull()
+  })
+
+  it('改草稿不导航，点「解析」才回写已提交条件', () => {
+    mocked.mockResolvedValue(parsed)
+    const onSearchChange = vi.fn()
+    renderWithClient(<Screener onSearchChange={onSearchChange} />)
+    fireEvent.change(screen.getByRole('textbox', { name: '自然语言选股条件' }), {
+      target: { value: '  创业板 剔除ST  ' },
+    })
+    expect(onSearchChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '解析' }))
+    expect(onSearchChange).toHaveBeenCalledTimes(1)
+    expect(onSearchChange).toHaveBeenCalledWith({ q: '创业板 剔除ST' })
+  })
+
+  it('空白条件提交 → 回写空 search（地址栏不留空壳）', () => {
+    const onSearchChange = vi.fn()
+    renderWithClient(<Screener onSearchChange={onSearchChange} />)
+    fireEvent.change(screen.getByRole('textbox', { name: '自然语言选股条件' }), {
+      target: { value: '   ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '解析' }))
+    expect(onSearchChange).toHaveBeenCalledWith({})
+  })
 })

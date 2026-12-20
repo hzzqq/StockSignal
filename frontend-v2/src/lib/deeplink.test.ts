@@ -24,6 +24,9 @@ import {
   serializeLimitUpSearch,
   resolveAnnouncementsSearch,
   serializeAnnouncementsSearch,
+  resolveScreenerSearch,
+  serializeScreenerSearch,
+  SCREENER_QUERY_MAX,
 } from './deeplink'
 import { MARKET_CUBE_TABS } from '@/api/schemas/read'
 
@@ -351,5 +354,29 @@ describe('20 事件因子池公告速览深链（T-1345）', () => {
     expect(serializeAnnouncementsSearch('2026-02-30', '财务报告')).toEqual({
       ann_type: '财务报告',
     })
+  })
+})
+
+describe('27 选股框架自然语言条件深链（T-1347）', () => {
+  it('空串 / 纯空白 / 非字符串 / 超长条件都不写键（地址栏不留空壳）', () => {
+    expect(resolveScreenerSearch({ q: '创业板 市盈率<30' })).toEqual({ q: '创业板 市盈率<30' })
+    expect(resolveScreenerSearch({ q: '  ' })).toEqual({})
+    expect(resolveScreenerSearch({ q: '' })).toEqual({})
+    expect(resolveScreenerSearch({ q: 123 })).toEqual({})
+    expect(resolveScreenerSearch({})).toEqual({})
+    // 超长（贴大段文本）不进 URL：防止地址栏失控与分享链路截断
+    const tooLong = '创'.repeat(SCREENER_QUERY_MAX + 1)
+    expect(resolveScreenerSearch({ q: tooLong })).toEqual({})
+    expect(resolveScreenerSearch({ q: '创'.repeat(SCREENER_QUERY_MAX) })).toEqual({
+      q: '创'.repeat(SCREENER_QUERY_MAX),
+    })
+  })
+
+  it('序列化与解析对偶；前后空白归一后再写键', () => {
+    const s = serializeScreenerSearch('  创业板 剔除ST 前10  ')
+    expect(s).toEqual({ q: '创业板 剔除ST 前10' })
+    expect(resolveScreenerSearch(s)).toEqual(s)
+    expect(serializeScreenerSearch('   ')).toEqual({})
+    expect(serializeScreenerSearch(undefined)).toEqual({})
   })
 })

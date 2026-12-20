@@ -478,3 +478,27 @@ export function serializeAnnouncementsSearch(
 ): AnnouncementsRouteSearch {
   return resolveAnnouncementsSearch({ ann_date: date, ann_type: type })
 }
+
+// ═══════════════════ T-1347 · 27 选股框架（?q= 已提交的自然语言条件）═══════════════════
+// 本页唯一可分享的状态是自然语言选股条件（选项栏是导航卡，不是页面状态）。
+// 与 30 回测同范式：URL 只表达**已提交**（点了「解析」）的那句条件，不表达输入草稿——
+// 否则每敲一个字就导航一次，打开链接时地址栏与画面也对不上。
+// 诚实红线：后端 nl_screen 只做语义解析、不返回候选标的，所以 URL 里只放这句原话，
+// 解析结论每次按后端真实返回重算，绝不存在 URL 里冒充已解析结果。
+// 上限 200 字符：贴大段文本进输入框时不写进 URL，避免地址栏失控与分享链路截断。
+
+export const SCREENER_QUERY_MAX = 200
+
+export type ScreenerRouteSearch = { q?: string }
+
+/** ?q= → 归一：trim 后为空 / 超长 / 非字符串一律不写键。 */
+export function resolveScreenerSearch(raw: Record<string, unknown>): ScreenerRouteSearch {
+  if (typeof raw.q !== 'string') return {}
+  const q = raw.q.trim()
+  if (q === '' || q.length > SCREENER_QUERY_MAX) return {}
+  return { q }
+}
+
+export function serializeScreenerSearch(q?: string): ScreenerRouteSearch {
+  return resolveScreenerSearch({ q })
+}
