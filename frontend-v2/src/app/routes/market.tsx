@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { appRoute } from './base'
 import {
+  resolveBreadthLabSearch,
   resolveCodeSearch,
   resolveMarketCubeSearch,
   resolveSentimentSearch,
@@ -9,6 +10,7 @@ import {
   resolveWatchSearch,
 } from '@/lib/deeplink'
 import type {
+  BreadthLabRouteSearch,
   CodeRouteSearch,
   MarketCubeRouteSearch,
   SentimentRouteSearch,
@@ -300,11 +302,29 @@ const quoteBoardRoute = createRoute({
 })
 
 // 65 投机情绪周期时钟（v2 native /sentiment-clock）：离线可靠广度统计真页面。
+// T-1342：?tab=（5 个视图）+ ?window=（情绪时钟区间）入边与回写，视图可直接分享。
 const sentimentClockRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/sentiment-clock',
-  component: LazySentimentClock,
+  validateSearch: (raw: Record<string, unknown>): BreadthLabRouteSearch =>
+    resolveBreadthLabSearch(raw),
+  component: SentimentClockRouteView,
 })
+
+function SentimentClockRouteView() {
+  const search = sentimentClockRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazySentimentClock
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/sentiment-clock', search: next, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 // 67 历史相似日聚类（v2 native /similar-days）：离线可靠广度统计真页面。
 const similarDaysRoute = createRoute({

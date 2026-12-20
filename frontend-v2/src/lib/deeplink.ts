@@ -354,3 +354,49 @@ export function resolveMarketCubeSearch(raw: Record<string, unknown>): MarketCub
 export function serializeMarketCubeSearch(tab?: string): MarketCubeRouteSearch {
   return resolveMarketCubeSearch({ tab })
 }
+
+// ═══════════════════ T-1342 · 65 广度情绪实验室（?tab=&window=）═══════════════════
+// /sentiment-clock 实为 5 tab 聚合页（情绪时钟 / 温度持续期 / 历史相似日 / 拐点扫描 / 动量共振），
+// tab 只存 sessionStorage；情绪时钟的时间窗口又直接决定后端取数区间（非法值后端 400）。
+// 两处都只活在本机 → 把「拐点扫描」或「近 750 日时钟」发给别人，落地永远回到默认视图。
+// 规则：默认 tab=clock 不写键；window 只在 clock 下写（其它视图不读它，避免 ?tab=similar&window=750 废键）。
+
+export const BREADTH_LAB_TABS = ['clock', 'duration', 'similar', 'inflection', 'momentum'] as const
+export type BreadthLabTab = (typeof BREADTH_LAB_TABS)[number]
+
+export const SENTIMENT_CLOCK_WINDOWS = [60, 120, 250, 750, 2000] as const
+export type SentimentClockWindow = (typeof SENTIMENT_CLOCK_WINDOWS)[number]
+
+export type BreadthLabRouteSearch = {
+  tab?: Exclude<BreadthLabTab, 'clock'>
+  window?: SentimentClockWindow
+}
+
+export function resolveBreadthLabSearch(raw: Record<string, unknown>): BreadthLabRouteSearch {
+  const out: BreadthLabRouteSearch = {}
+  if (
+    typeof raw.tab === 'string' &&
+    (BREADTH_LAB_TABS as readonly string[]).includes(raw.tab) &&
+    raw.tab !== 'clock'
+  ) {
+    out.tab = raw.tab as Exclude<BreadthLabTab, 'clock'>
+  }
+  const w = typeof raw.window === 'string' ? Number(raw.window) : raw.window
+  if (typeof w === 'number' && (SENTIMENT_CLOCK_WINDOWS as readonly number[]).includes(w)) {
+    out.window = w as SentimentClockWindow
+  }
+  return out
+}
+
+/** 容器状态 → search；window 只在 clock（即不写 tab）时保留，避免与其它视图配出废键。 */
+export function serializeBreadthLabSearch(
+  tab?: string,
+  windowSize?: number,
+): BreadthLabRouteSearch {
+  const out = resolveBreadthLabSearch({
+    tab: tab === 'clock' ? undefined : tab,
+    window: windowSize,
+  })
+  if (out.tab !== undefined) delete out.window
+  return out
+}

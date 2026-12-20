@@ -18,6 +18,8 @@ import {
   serializeWatchSearch,
   resolveMarketCubeSearch,
   serializeMarketCubeSearch,
+  resolveBreadthLabSearch,
+  serializeBreadthLabSearch,
 } from './deeplink'
 import { MARKET_CUBE_TABS } from '@/api/schemas/read'
 
@@ -274,5 +276,33 @@ describe('17 市场魔方 tab 深链（T-1341）', () => {
     expect(s).toEqual({ tab: 'ai' })
     expect(resolveMarketCubeSearch(s)).toEqual(s)
     expect(serializeMarketCubeSearch('global')).toEqual({})
+  })
+})
+
+describe('65 广度情绪实验室 tab + 窗口深链（T-1342）', () => {
+  it('tab 只认四个非默认视图；clock（默认）与非法值不写键', () => {
+    expect(resolveBreadthLabSearch({ tab: 'similar' })).toEqual({ tab: 'similar' })
+    expect(resolveBreadthLabSearch({ tab: 'inflection' })).toEqual({ tab: 'inflection' })
+    expect(resolveBreadthLabSearch({ tab: 'clock' })).toEqual({})
+    expect(resolveBreadthLabSearch({ tab: 'magic' })).toEqual({})
+    expect(resolveBreadthLabSearch({})).toEqual({})
+  })
+
+  it('窗口只认后端支持的五个档位，其它值不写键（后端对非法窗口直接 400）', () => {
+    expect(resolveBreadthLabSearch({ window: '750' })).toEqual({ window: 750 })
+    expect(resolveBreadthLabSearch({ window: 250 })).toEqual({ window: 250 })
+    expect(resolveBreadthLabSearch({ window: '365' })).toEqual({})
+    expect(resolveBreadthLabSearch({ window: 'abc' })).toEqual({})
+  })
+
+  it('序列化：默认 clock 不写 tab；window 只跟 clock 走，切到别的视图不留废键', () => {
+    expect(serializeBreadthLabSearch('clock', 750)).toEqual({ window: 750 })
+    expect(serializeBreadthLabSearch('similar', 750)).toEqual({ tab: 'similar' })
+    expect(serializeBreadthLabSearch('clock', 999)).toEqual({})
+    for (const t of ['duration', 'similar', 'inflection', 'momentum']) {
+      const s = serializeBreadthLabSearch(t)
+      expect(s).toEqual({ tab: t })
+      expect(resolveBreadthLabSearch(s)).toEqual(s)
+    }
   })
 })

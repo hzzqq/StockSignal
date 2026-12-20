@@ -9,9 +9,14 @@ import { EChart } from '@/shared/charts/EChart'
 import { CHART } from '@/shared/charts/palette'
 import { AnalyticsHeader, DataBoundary, SectionState, show, showNum, showPct } from './shared'
 import { Select } from '@/shared/ui/Field'
+import {
+  SENTIMENT_CLOCK_WINDOWS as WINDOWS,
+  type BreadthLabRouteSearch,
+  type SentimentClockWindow,
+} from '@/lib/deeplink'
 
-/** 与 v1 65 页侧栏及后端 _ANALYTICS_WINDOWS 一致；非法值后端直接 400，不静默兜底。 */
-const WINDOWS = [60, 120, 250, 750, 2000] as const
+/** 与 v1 65 页侧栏及后端 _ANALYTICS_WINDOWS 一致；非法值后端直接 400，不静默兜底。
+ *  档位单一真理源已提到 @/lib/deeplink（深链白名单与下拉必须同源，防两处漂移）。 */
 const LINE_COLORS = [CHART.accent, CHART.warn, '#a855f7', CHART.ok, '#eab308']
 
 /** 各序列按自身 min–max 归一化以便叠加；缺失送 null（ECharts 不画），绝不补 0。 */
@@ -31,8 +36,16 @@ function normalize(vals: (number | null)[]): (number | null)[] {
  * 数据源：GET /api/v2/read/breadth-analytics 的 phase 段（speculative_clock 纯模块）。
  * 与 v1 对齐：时间窗口可切、当前相位五档、5 维归一化时序、离线数据边界。
  */
-export function SentimentClock() {
-  const [window, setWindow] = useState<number>(250)
+export function SentimentClock({
+  search,
+  onSearchChange,
+}: {
+  /** 来自 validateSearch 的 ?window=（T-1342，由 BreadthLabTabbed 透传）。 */
+  search?: BreadthLabRouteSearch
+  /** 改窗口后交给容器回写 URL（纯组件测试可不传）。 */
+  onSearchChange?: (s: BreadthLabRouteSearch) => void
+} = {}) {
+  const [window, setWindow] = useState<SentimentClockWindow>(search?.window ?? 250)
   const q = useBreadthAnalytics(window)
   const d = q.data
   const phase = d?.sections.phase
@@ -86,7 +99,12 @@ export function SentimentClock() {
         <Select
           label="时间窗口"
           value={window}
-          onChange={(e) => setWindow(Number(e.target.value))}
+          onChange={(e) => {
+            // 只认下拉里真实存在的档位（后端对非法窗口直接 400）。
+            const next = WINDOWS.find((w) => String(w) === e.target.value) ?? 250
+            setWindow(next)
+            onSearchChange?.({ window: next })
+          }}
         >
           {WINDOWS.map((w) => (
             <option key={w} value={w}>

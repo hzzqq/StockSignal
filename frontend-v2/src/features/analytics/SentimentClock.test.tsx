@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { BreadthAnalytics } from '@/api/schemas/read'
 import { breadthAnalytics } from '@/mocks/fixtures'
@@ -119,5 +119,38 @@ describe('SentimentClock 四态 + 诚实降级', () => {
     // 5 个时间窗口可选项
     expect(screen.getByText('近 60 日')).toBeTruthy()
     expect(screen.getByText('近 2000 日')).toBeTruthy()
+  })
+})
+
+/**
+ * T-1342：窗口直接决定后端取数区间（非法值后端 400），原本只活在本机 useState——
+ * 把「近 750 日」的相位图发给别人，对方落地永远是默认 250 日。
+ */
+describe('SentimentClock · 窗口深链（T-1342）', () => {
+  it('?window=750 打开即按 750 取数，下拉同步选中', async () => {
+    mocked.mockResolvedValue(base)
+    renderView(<SentimentClock search={{ window: 750 }} />)
+    await screen.findByText('时间窗口', {}, FIND)
+    expect(mocked.mock.calls[0][0]).toBe(750)
+    expect((screen.getByLabelText('时间窗口') as HTMLSelectElement).value).toBe('750')
+  })
+
+  it('改窗口回写 URL；带参打开时改档不会退回默认', async () => {
+    mocked.mockResolvedValue(base)
+    const onChange = vi.fn()
+    renderView(<SentimentClock search={{ window: 750 }} onSearchChange={onChange} />)
+    await screen.findByText('时间窗口', {}, FIND)
+
+    fireEvent.change(screen.getByLabelText('时间窗口'), { target: { value: '2000' } })
+    expect(onChange).toHaveBeenLastCalledWith({ window: 2000 })
+    expect(mocked).toHaveBeenLastCalledWith(2000)
+  })
+
+  it('不带 search 时默认 250 日（与后端默认窗口一致）', async () => {
+    mocked.mockResolvedValue(base)
+    renderView(<SentimentClock />)
+    await screen.findByText('时间窗口', {}, FIND)
+    expect(mocked.mock.calls[0][0]).toBe(250)
+    expect((screen.getByLabelText('时间窗口') as HTMLSelectElement).value).toBe('250')
   })
 })
