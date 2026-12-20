@@ -4,6 +4,7 @@ import { appRoute } from './base'
 import {
   resolveBreadthLabSearch,
   resolveCodeSearch,
+  resolveLimitUpSearch,
   resolveMarketCubeSearch,
   resolveSentimentSearch,
   resolveStrengthSearch,
@@ -12,6 +13,7 @@ import {
 import type {
   BreadthLabRouteSearch,
   CodeRouteSearch,
+  LimitUpRouteSearch,
   MarketCubeRouteSearch,
   SentimentRouteSearch,
   StrengthRouteSearch,
@@ -359,11 +361,29 @@ const momentumResonanceRoute = createRoute({
 })
 
 // 70 涨停复盘 × 龙头识别（v2 native /limit-up-review）：实时涨停池（东财，10 分钟缓存）。
+// T-1344：?date= 入边 + 点查询回写，某日复盘可分享。
 const limitUpReviewRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/limit-up-review',
-  component: LazyLimitUpReview,
+  validateSearch: (raw: Record<string, unknown>): LimitUpRouteSearch =>
+    resolveLimitUpSearch(raw),
+  component: LimitUpReviewRouteView,
 })
+
+function LimitUpReviewRouteView() {
+  const search = limitUpReviewRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyLimitUpReview
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/limit-up-review', search: next, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 // 50 市场情绪·广度与情绪温度计（v2 native /market-sentiment）：实时市场驱动力（21 指标）。
 // T-1334：?days= 入边 + 改档回写，回溯窗口可分享（v1 是 session_state，刷新就丢）。

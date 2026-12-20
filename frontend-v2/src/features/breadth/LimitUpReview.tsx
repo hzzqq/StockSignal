@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { serializeLimitUpSearch, type LimitUpRouteSearch } from '@/lib/deeplink'
 import { useLimitUpReview } from '@/lib/queries'
 import type { LeaderRow, LimitUpPool } from '@/api/schemas/read'
 import { Card } from '@/shared/ui/Card'
@@ -111,9 +112,18 @@ const UNAVAILABLE_LABELS: Record<string, string> = {
 /** 70 涨停复盘 × 龙头识别（v2 native /limit-up-review）：实时涨停池（东财，10 分钟缓存）。
  *  诚实红线：联网不可用时 pool.available=false + reason，前端显诚实降级，不展示陈旧/编造数据；
  *  缺值（如某行 seal 为 null）显「—」，不补零。date 可选（YYYYMMDD），缺省自动选最近有数据交易日。 */
-export function LimitUpReview() {
-  const [draft, setDraft] = useState('')
-  const [date, setDate] = useState<string | undefined>(undefined)
+export function LimitUpReview({
+  search,
+  onSearchChange,
+}: {
+  /** 来自 validateSearch 的 ?date=（T-1344）；缺省=最近交易日。 */
+  search?: LimitUpRouteSearch
+  /** 点查询/重置后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: LimitUpRouteSearch) => void
+} = {}) {
+  // 输入框草稿与已查询日期分开：URL 只跟「已查询」的那次走。
+  const [draft, setDraft] = useState(search?.date ?? '')
+  const [date, setDate] = useState<string | undefined>(search?.date)
   const q = useLimitUpReview(date)
   const data = q.data
   const poolUnavailable = (data?.pool.unavailable_fields ?? []).map(
@@ -124,10 +134,14 @@ export function LimitUpReview() {
     const v = draft.trim()
     if (v === '') {
       setDate(undefined)
+      onSearchChange?.({})
       return
     }
     if (!DATE_RE.test(v)) return // 畸形不提交，避免把脏参数喂给后端
+    const next = serializeLimitUpSearch(v)
+    if (next.date === undefined) return // 日历上不存在（如 20260231）同样不提交
     setDate(v)
+    onSearchChange?.(next)
   }
 
   return (
@@ -164,6 +178,7 @@ export function LimitUpReview() {
             onClick={() => {
               setDraft('')
               setDate(undefined)
+              onSearchChange?.({})
             }}
           >
             重置

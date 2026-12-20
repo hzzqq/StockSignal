@@ -57,6 +57,7 @@ const STATIC_OK = new Set([
   'FinancialHunterRouteView', 'EarningsCalendarRouteView',
   'StockEventsRouteView', 'MarketSentimentRouteView', 'MarketStrengthRouteView',
   'BacktestRouteView', 'WatchRouteView', 'MarketCubeRouteView', 'SentimentClockRouteView',
+  'LimitUpReviewRouteView',
 ])
 
 describe('路由文件保持路由级懒加载', () => {

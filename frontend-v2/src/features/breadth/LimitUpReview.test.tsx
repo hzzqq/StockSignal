@@ -109,3 +109,41 @@ describe('LimitUpReview 三态 + 诚实降级', () => {
     expect(screen.getByText(/东财涨停池数据源不可达/)).toBeTruthy()
   })
 })
+
+/**
+ * T-1344：复盘日期决定取哪个交易日，原本只在本机 useState——
+ * 把「11-06 的复盘」发给别人，对方落地是「最近交易日」。
+ * URL 只跟「已查询」的日期走，输入草稿不写。
+ */
+describe('LimitUpReview · 日期深链（T-1344）', () => {
+  it('?date=20261106 打开即按该日查询，输入框同步', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<LimitUpReview search={{ date: '20261106' }} />)
+    await screen.findByText('涨停复盘 × 龙头识别')
+    expect(mocked.mock.calls[0][0]).toBe('20261106')
+    expect((screen.getByLabelText(/交易日/) as HTMLInputElement).value).toBe('20261106')
+  })
+
+  it('输入日期点查询后回写 URL；重置把日期键清掉', async () => {
+    mocked.mockResolvedValue(okData)
+    const onChange = vi.fn()
+    renderWithClient(<LimitUpReview onSearchChange={onChange} />)
+    fireEvent.change(screen.getByLabelText(/交易日/), { target: { value: '20261105' } })
+    fireEvent.click(screen.getByText('查询'))
+    expect(onChange).toHaveBeenLastCalledWith({ date: '20261105' })
+
+    fireEvent.click(screen.getByText('重置'))
+    expect(onChange).toHaveBeenLastCalledWith({})
+  })
+
+  it('日历上不存在的日期不提交、不回写（不把脏参数喂给后端）', () => {
+    mocked.mockResolvedValue(okData)
+    const onChange = vi.fn()
+    renderWithClient(<LimitUpReview onSearchChange={onChange} />)
+    fireEvent.change(screen.getByLabelText(/交易日/), { target: { value: '20260231' } })
+    fireEvent.click(screen.getByText('查询'))
+    expect(onChange).not.toHaveBeenCalled()
+    // 只有初始的 undefined 一次查询；未按脏日期重新取数
+    expect(mocked).toHaveBeenCalledTimes(1)
+  })
+})

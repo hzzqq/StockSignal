@@ -20,6 +20,8 @@ import {
   serializeMarketCubeSearch,
   resolveBreadthLabSearch,
   serializeBreadthLabSearch,
+  resolveLimitUpSearch,
+  serializeLimitUpSearch,
 } from './deeplink'
 import { MARKET_CUBE_TABS } from '@/api/schemas/read'
 
@@ -304,5 +306,25 @@ describe('65 广度情绪实验室 tab + 窗口深链（T-1342）', () => {
       expect(s).toEqual({ tab: t })
       expect(resolveBreadthLabSearch(s)).toEqual(s)
     }
+  })
+})
+
+describe('70 涨停复盘日期深链（T-1344）', () => {
+  it('只认真实存在的 YYYYMMDD，其它格式与不存在的日期都不写键', () => {
+    expect(resolveLimitUpSearch({ date: '20261106' })).toEqual({ date: '20261106' })
+    expect(resolveLimitUpSearch({ date: '20260231' })).toEqual({})
+    expect(resolveLimitUpSearch({ date: '20261345' })).toEqual({})
+    expect(resolveLimitUpSearch({ date: '2026-11-06' })).toEqual({})
+    expect(resolveLimitUpSearch({ date: '2026110' })).toEqual({})
+    expect(resolveLimitUpSearch({ date: 20261106 })).toEqual({})
+    expect(resolveLimitUpSearch({})).toEqual({})
+  })
+
+  it('序列化与解析对偶；清空回到空 search（地址栏干净）', () => {
+    const s = serializeLimitUpSearch('20241231')
+    expect(s).toEqual({ date: '20241231' })
+    expect(resolveLimitUpSearch(s)).toEqual(s)
+    expect(serializeLimitUpSearch(undefined)).toEqual({})
+    expect(serializeLimitUpSearch('20260230')).toEqual({})
   })
 })

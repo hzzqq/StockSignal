@@ -400,3 +400,35 @@ export function serializeBreadthLabSearch(
   if (out.tab !== undefined) delete out.window
   return out
 }
+
+// ═══════════════════ T-1344 · 70 涨停复盘（?date=YYYYMMDD）═══════════════════
+// 复盘日期决定取哪一个交易日的涨停池，原本只在本机 useState：把「11-06 的复盘」
+// 发给别人，对方落地是「最近交易日」。URL 只表达**已查询**的日期（输入草稿不写）；
+// 非 8 位或日历上不存在的日期（如 20260231）一律不写键。
+
+export type LimitUpRouteSearch = { date?: string }
+
+const YMD_RE = /^(\d{4})(\d{2})(\d{2})$/
+
+/** 只认真实存在的 YYYYMMDD，不做时区换算。 */
+function pickYmd(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const m = YMD_RE.exec(raw)
+  if (!m) return undefined
+  const y = Number(m[1])
+  const mo = Number(m[2])
+  const d = Number(m[3])
+  const dt = new Date(Date.UTC(y, mo - 1, d))
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d
+    ? raw
+    : undefined
+}
+
+export function resolveLimitUpSearch(raw: Record<string, unknown>): LimitUpRouteSearch {
+  const d = pickYmd(raw.date)
+  return d === undefined ? {} : { date: d }
+}
+
+export function serializeLimitUpSearch(date?: string): LimitUpRouteSearch {
+  return resolveLimitUpSearch({ date })
+}
