@@ -14,11 +14,19 @@ import pytest
 
 from modules import linear_trends as lt
 
-_DATE0 = dt.datetime(2026, 11, 2)
+def _recent_dates(n: int = 3) -> list[str]:
+    """最近 n 个工作日（含今天）。
+
+    缺陷修复（2026-12-20）：夹具原先写死 "2026-10-30"，而 get_etf_series 按
+    `今天 - days*1.6 天` 作为取数起点裁剪——日期一旦越过该起点，返回空 DF，
+    两条用例凭空变红（实测 2026-12-17 仍在窗口内通过、12-20 起稳定失败）。
+    改为相对今天生成，夹具不再随时间失效。
+    """
+    return [d.strftime("%Y-%m-%d") for d in pd.bdate_range(end=dt.date.today(), periods=n)]
 
 
 def _ths_df(symbol: str, n: int = 5) -> pd.DataFrame:
-    dates = pd.bdate_range(end="2026-10-30", periods=n)
+    dates = pd.bdate_range(end=dt.date.today(), periods=n)
     return pd.DataFrame({
         "日期": [d.strftime("%Y-%m-%d") for d in dates],
         "开盘价": [1.0] * n,
@@ -30,7 +38,7 @@ def _ths_df(symbol: str, n: int = 5) -> pd.DataFrame:
 
 
 def _sina_etf_df(code: str, n: int = 5) -> pd.DataFrame:
-    dates = pd.bdate_range(end="2026-10-30", periods=n)
+    dates = pd.bdate_range(end=dt.date.today(), periods=n)
     return pd.DataFrame({
         "date": [d.strftime("%Y-%m-%d") for d in dates],
         "open": [1.0] * n,
@@ -61,7 +69,7 @@ class TestIndustryBoardFallback:
 
     def test_em_success_no_fallback_record(self):
         em_df = pd.DataFrame({
-            "日期": ["2026-10-30", "2026-10-29", "2026-10-28"],
+            "日期": _recent_dates(3),
             "收盘": [1.0, 2.0, 3.0],
         })
         with patch("akshare.stock_board_industry_name_em", return_value=pd.DataFrame({"板块名称": ["半导体", "银行"]})), \
@@ -99,7 +107,7 @@ class TestEtfFallback:
 
     def test_em_success_no_fallback(self):
         em_df = pd.DataFrame({
-            "日期": ["2026-10-30", "2026-10-29", "2026-10-28"],
+            "日期": _recent_dates(3),
             "收盘": [4.0, 5.0, 6.0],
         })
         with patch("akshare.fund_etf_hist_em", return_value=em_df), \
