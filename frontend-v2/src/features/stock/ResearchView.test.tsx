@@ -24,8 +24,20 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-router')>()
   return {
     ...actual,
-    Link: ({ children, className }: { children?: ReactNode; className?: string }) => (
-      <a className={className}>{children}</a>
+    Link: ({
+      children,
+      className,
+      to,
+      search,
+    }: {
+      children?: ReactNode
+      className?: string
+      to?: string
+      search?: unknown
+    }) => (
+      <a className={className} data-to={to} data-search={JSON.stringify(search ?? null)}>
+        {children}
+      </a>
     ),
   }
 })
@@ -431,5 +443,24 @@ describe('个股研究 · 深链回写（T-1333）', () => {
     await screen.findByRole('radiogroup', { name: '研究视图' }, FIND)
     fireEvent.click(screen.getByRole('radio', { name: /快速选取/ }))
     expect(onSearchChange).toHaveBeenCalledWith({ view: 'quick', code: '600519' })
+  })
+})
+
+/**
+ * 跨页入口（T-1346）：站内原先只有侧栏能进 /stock-events，
+ * `?code=` 深链即便能分享也没有任何页面能走到——补一个带当前代码的入口。
+ */
+describe('ResearchView · 跨页深链入口', () => {
+  it('顶部同时提供事件追踪与基本面两个入口，且都带当前代码', async () => {
+    renderView()
+    await screen.findByRole('radiogroup', { name: '研究视图' }, FIND)
+
+    const events = screen.getByText('看事件追踪（600519）→')
+    expect(events.getAttribute('data-to')).toBe('/stock-events')
+    expect(events.getAttribute('data-search')).toBe(JSON.stringify({ code: '600519' }))
+
+    const fundamentals = screen.getByText('← 返回基本面分析（600519）')
+    expect(fundamentals.getAttribute('data-to')).toBe('/stock/fundamentals')
+    expect(fundamentals.getAttribute('data-search')).toBe(JSON.stringify({ code: '600519' }))
   })
 })

@@ -90,13 +90,23 @@ export function ResearchView({ search, onSearchChange }: ResearchViewProps) {
         <SectionTitle as="h1">个股研究</SectionTitle>
         <AutoRefreshBar />
         <span className="text-label text-sf-ink-3">数据源 stock-kline</span>
-        <Link
-          to="/stock/fundamentals"
-          search={{ code: linkCode }}
-          className="ml-auto text-label text-sf-accent hover:text-sf-ink underline underline-offset-4"
-        >
-          {`← 返回基本面分析（${linkCode}）`}
-        </Link>
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          {/* 跨页入口带当前有效代码：站内原先只有侧栏能进事件追踪，深链没法被走到。 */}
+          <Link
+            to="/stock-events"
+            search={{ code: linkCode }}
+            className="text-label text-sf-accent hover:text-sf-ink underline underline-offset-4"
+          >
+            {`看事件追踪（${linkCode}）→`}
+          </Link>
+          <Link
+            to="/stock/fundamentals"
+            search={{ code: linkCode }}
+            className="text-label text-sf-accent hover:text-sf-ink underline underline-offset-4"
+          >
+            {`← 返回基本面分析（${linkCode}）`}
+          </Link>
+        </div>
       </div>
 
       {/* 股票名称+简介信息卡：页面顶部，代码输入区上方；code 变更即随当前有效代码刷新。 */}
