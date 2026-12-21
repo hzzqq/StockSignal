@@ -34,6 +34,10 @@ import {
   SMART_SCREENER_DEFAULT_STRATEGIES,
   SMART_SCREENER_LIMIT_DEFAULT,
   SMART_SCREENER_TOP_N_DEFAULT,
+  resolveFactorSearch,
+  serializeFactorSearch,
+  FACTOR_DEFAULT_CODES,
+  FACTOR_KEYS,
 } from './deeplink'
 import { MARKET_CUBE_TABS } from '@/api/schemas/read'
 
@@ -489,5 +493,73 @@ describe('28 智能选股运行配置深链（T-1348）', () => {
       adv: 'trend.adx_min:28',
     })
     expect(resolveSmartScreenerSearch(s)).toEqual(s)
+  })
+})
+
+describe('29 因子分析参数深链（T-1349）', () => {
+  it('默认参数不写任何键（地址栏干净）', () => {
+    expect(resolveFactorSearch({})).toEqual({})
+    expect(
+      serializeFactorSearch({
+        codes: [...FACTOR_DEFAULT_CODES],
+        factor: 'momentum',
+        days: 250,
+        n_layers: 5,
+        forward: 1,
+      }),
+    ).toEqual({})
+  })
+
+  it('代码列表逐个校验 6 位、去重保序、截到后端 50 只上限', () => {
+    expect(resolveFactorSearch({ codes: '600519, 300750 ,abc,60051' })).toEqual({
+      codes: '600519,300750',
+    })
+    // 去重后恰好等于后端缺省三只 → 不写键
+    expect(resolveFactorSearch({ codes: '600519,600519,000001,300750' })).toEqual({})
+    const many = Array.from({ length: 60 }, (_, i) => String(600000 + i))
+    expect(resolveFactorSearch({ codes: many.join(',') }).codes?.split(',')).toHaveLength(50)
+  })
+
+  it('因子只认四个真实档位；momentum（默认）与非法值不写键', () => {
+    for (const k of FACTOR_KEYS) {
+      expect(resolveFactorSearch({ factor: k }), k).toEqual(k === 'momentum' ? {} : { factor: k })
+    }
+    expect(resolveFactorSearch({ factor: 'alpha101' })).toEqual({})
+    expect(resolveFactorSearch({ factor: 123 })).toEqual({})
+  })
+
+  it('回看天数/分层数/持有期裁到后端同界，默认值不写', () => {
+    expect(resolveFactorSearch({ days: 500 })).toEqual({ days: 500 })
+    expect(resolveFactorSearch({ days: 5 })).toEqual({ days: 20 })
+    expect(resolveFactorSearch({ days: 5000 })).toEqual({ days: 1000 })
+    expect(resolveFactorSearch({ days: 250 })).toEqual({})
+    expect(resolveFactorSearch({ layers: 3 })).toEqual({ layers: 3 })
+    expect(resolveFactorSearch({ layers: 1 })).toEqual({ layers: 2 })
+    expect(resolveFactorSearch({ layers: 99 })).toEqual({ layers: 10 })
+    expect(resolveFactorSearch({ layers: 5 })).toEqual({})
+    expect(resolveFactorSearch({ forward: 5 })).toEqual({ forward: 5 })
+    expect(resolveFactorSearch({ forward: 99 })).toEqual({ forward: 20 })
+    // 0 裁到下限 1，恰好等于默认值 → 不写键（不是漏裁）
+    expect(resolveFactorSearch({ forward: 0 })).toEqual({})
+    expect(resolveFactorSearch({ forward: 1 })).toEqual({})
+    expect(resolveFactorSearch({ days: 'abc' })).toEqual({})
+  })
+
+  it('序列化与解析对偶（分享出去再打开，那组参数一个不丢）', () => {
+    const s = serializeFactorSearch({
+      codes: ['300750', '600519', '000001'],
+      factor: 'reversal',
+      days: 500,
+      n_layers: 3,
+      forward: 5,
+    })
+    expect(s).toEqual({
+      codes: '300750,600519,000001',
+      factor: 'reversal',
+      days: 500,
+      layers: 3,
+      forward: 5,
+    })
+    expect(resolveFactorSearch(s)).toEqual(s)
   })
 })

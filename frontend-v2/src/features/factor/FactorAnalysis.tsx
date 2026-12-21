@@ -11,6 +11,16 @@ import { EChart } from '@/shared/charts/EChart'
 import { CHART } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
+import {
+  FACTOR_DEFAULT_CODES,
+  FACTOR_DEFAULT_DAYS,
+  FACTOR_DEFAULT_FORWARD,
+  FACTOR_DEFAULT_LAYERS,
+  FACTOR_LABELS,
+  serializeFactorSearch,
+  type FactorKey,
+  type FactorRouteSearch,
+} from '@/lib/deeplink'
 
 /**
  * 71 页「因子分析」V2 化落地（对应 IA-MIGRATION.md W4 后续簇）。
@@ -25,27 +35,35 @@ import { Select } from '@/shared/ui/Field'
  *  - NaN/Inf 后端已清洗为 null，页面显示「—」；
  *  - 因子分析是统计规律（IC/IR），非买卖指令，页脚必须原样带出后端 note。
  */
-const FACTORS: Record<string, string> = {
-  momentum: '20 日动量',
-  reversal: '5 日反转',
-  volatility: '20 日波动率',
-  turnover: '20 日平均换手',
-}
+const FACTORS = FACTOR_LABELS
 
 function fmt(v: unknown, p = 4): string {
   return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(p) : '—'
 }
 
-export function FactorAnalysis() {
+export interface FactorAnalysisProps {
+  /** 来自 validateSearch 的 {codes?,factor?,days?,layers?,forward?}（T-1349）；全 optional。 */
+  search?: FactorRouteSearch
+  /** 点「运行分析」后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: FactorRouteSearch) => void
+}
+
+/** 深链 → 表单初值（resolve 阶段已丢非法值、裁过界，这里只补默认）。 */
+function initialParams(search?: FactorRouteSearch): FactorAnalysisParams {
+  return {
+    codes: search?.codes ? search.codes.split(',') : [...FACTOR_DEFAULT_CODES],
+    days: search?.days ?? FACTOR_DEFAULT_DAYS,
+    factor: search?.factor ?? 'momentum',
+    n_layers: search?.layers ?? FACTOR_DEFAULT_LAYERS,
+    forward: search?.forward ?? FACTOR_DEFAULT_FORWARD,
+  }
+}
+
+export function FactorAnalysis({ search, onSearchChange }: FactorAnalysisProps = {}) {
   // 表单态（未应用）与已应用参数态分离：点「运行分析」才触发 query。
-  const [form, setForm] = useState<FactorAnalysisParams>({
-    codes: ['600519', '000001', '300750'],
-    days: 250,
-    factor: 'momentum',
-    n_layers: 5,
-    forward: 1,
-  })
-  const [params, setParams] = useState<FactorAnalysisParams>(form)
+  // 深链参数同时作为 form 与 params 初值——打开分享链接即按那组参数出结果（GET 只读、成本低）。
+  const [form, setForm] = useState<FactorAnalysisParams>(() => initialParams(search))
+  const [params, setParams] = useState<FactorAnalysisParams>(() => initialParams(search))
 
   const q = useFactorAnalysis(params)
   const data = q.data
@@ -129,7 +147,11 @@ export function FactorAnalysis() {
         </div>
         <button
           type="button"
-          onClick={() => setParams(form)}
+          onClick={() => {
+            setParams(form)
+            // 只把「已运行」的参数写进地址栏（草稿改动不触发导航，与 30 回测同口径）。
+            onSearchChange?.(serializeFactorSearch(form))
+          }}
           className="mt-3 rounded-tile bg-[var(--color-btn-bg)] px-4 py-1.5 text-sm font-medium text-[var(--color-btn-ink)] hover:opacity-90"
         >
           运行分析
@@ -270,7 +292,7 @@ function FactorBody({ data }: { data: FactorAnalysisData }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-label text-sf-ink-3">
-          因子 {FACTORS[data.factor] ?? data.factor} · 回看 {data.days} 日 · 分层{' '}
+          因子 {FACTORS[data.factor as FactorKey] ?? data.factor} · 回看 {data.days} 日 · 分层{' '}
           {data.n_layers_used != null && data.n_layers_used !== data.n_layers
             ? `${data.n_layers_used}（请求 ${data.n_layers}）`
             : data.n_layers}{' '}

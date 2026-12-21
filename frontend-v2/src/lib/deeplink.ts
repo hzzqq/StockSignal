@@ -674,3 +674,88 @@ export function serializeSmartScreenerSearch(cfg: {
     adv: formatSmartScreenerAdv(cfg.adv, st),
   })
 }
+
+// ═══════════════════ T-1349 · 29 因子分析（分析参数可分享）═══════════════════
+// 71 页因子分析的结论完全由「标的一篮子 + 哪个因子 + 回看天数 + 分层数 + 持有期」决定，
+// 五个参数原先只在本机 useState：把「茅台/平安/宁德 × 5 日反转 × 250 日 × 5 层」发给别人，
+// 对方落地是页面默认组合（20 日动量）。
+// 与 30 回测同范式（GET 只读计算、成本低）：URL 只表达**点过「运行分析」**的那组参数，
+// 并作为首屏参数直接出结果；表单草稿不写 URL。
+// 边界与后端 read_routes.factor_analysis 同界：codes 逐个 6 位且 ≤50 只（后端超 50 直接 400）、
+// days 20..1000、n_layers 2..10、forward 1..20；默认值（默认三只 / 250 / momentum / 5 / 1）不写键。
+
+export const FACTOR_KEYS = ['momentum', 'reversal', 'volatility', 'turnover'] as const
+export type FactorKey = (typeof FACTOR_KEYS)[number]
+
+/** 因子中文名（下拉选项与结果标题共用这一处，防两处漂移）。 */
+export const FACTOR_LABELS: Record<FactorKey, string> = {
+  momentum: '20 日动量',
+  reversal: '5 日反转',
+  volatility: '20 日波动率',
+  turnover: '20 日平均换手',
+}
+
+/** 后端在 codes 缺省时用的演示三只（URL 与表单共用的默认值）。 */
+export const FACTOR_DEFAULT_CODES = ['600519', '000001', '300750'] as const
+export const FACTOR_DEFAULT_DAYS = 250
+export const FACTOR_DEFAULT_LAYERS = 5
+export const FACTOR_DEFAULT_FORWARD = 1
+export const FACTOR_MAX_CODES = 50
+
+export type FactorRouteSearch = {
+  codes?: string
+  factor?: Exclude<FactorKey, 'momentum'>
+  days?: number
+  layers?: number
+  forward?: number
+}
+
+/** 逗号分隔的 6 位代码：丢非法、去重保序、截到后端上限 50 只。 */
+function pickFactorCodes(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : []
+  const out: string[] = []
+  for (const item of list) {
+    if (typeof item !== 'string') continue
+    const code = item.trim()
+    if (!CODE_RE.test(code) || out.includes(code)) continue
+    out.push(code)
+    if (out.length >= FACTOR_MAX_CODES) break
+  }
+  return out
+}
+
+export function resolveFactorSearch(raw: Record<string, unknown>): FactorRouteSearch {
+  const out: FactorRouteSearch = {}
+  const codes = pickFactorCodes(raw.codes)
+  // 与后端缺省的三只完全相同就不写键（地址栏只留真正偏离默认的部分）。
+  if (codes.length > 0 && codes.join(',') !== FACTOR_DEFAULT_CODES.join(',')) {
+    out.codes = codes.join(',')
+  }
+  if (raw.factor === 'reversal' || raw.factor === 'volatility' || raw.factor === 'turnover') {
+    out.factor = raw.factor
+  }
+  const days = pickInt(raw.days, 20, 1000)
+  if (days !== undefined && days !== FACTOR_DEFAULT_DAYS) out.days = days
+  const layers = pickInt(raw.layers, 2, 10)
+  if (layers !== undefined && layers !== FACTOR_DEFAULT_LAYERS) out.layers = layers
+  const forward = pickInt(raw.forward, 1, 20)
+  if (forward !== undefined && forward !== FACTOR_DEFAULT_FORWARD) out.forward = forward
+  return out
+}
+
+/** 已运行的参数 → search（字段名与 FactorAnalysisParams 对齐，避免调用点再映射一层）。 */
+export function serializeFactorSearch(p: {
+  codes?: readonly string[]
+  factor?: string
+  days?: number
+  n_layers?: number
+  forward?: number
+}): FactorRouteSearch {
+  return resolveFactorSearch({
+    codes: p.codes,
+    factor: p.factor,
+    days: p.days,
+    layers: p.n_layers,
+    forward: p.forward,
+  })
+}

@@ -1,8 +1,8 @@
 import { Suspense } from 'react'
 import { createRoute, useNavigate } from '@tanstack/react-router'
 import { appRoute } from './base'
-import { resolveBacktestSearch } from '@/lib/deeplink'
-import type { BacktestRouteSearch } from '@/lib/deeplink'
+import { resolveBacktestSearch, resolveFactorSearch } from '@/lib/deeplink'
+import type { BacktestRouteSearch, FactorRouteSearch } from '@/lib/deeplink'
 import {
   LazyBacktest,
   LazyCatalogView,
@@ -73,11 +73,28 @@ const guideRoute = createRoute({
   component: LazyGuideView,
 })
 
+// 71 因子分析：?codes=&factor=&days=&layers=&forward= 入边（T-1349）。
+// 与 30 回测同范式：URL 只表达点过「运行分析」的那组参数，并作为首屏参数直接出结果。
 const factorRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/factor',
-  component: LazyFactorAnalysis,
+  validateSearch: (raw: Record<string, unknown>): FactorRouteSearch => resolveFactorSearch(raw),
+  component: FactorAnalysisRouteView,
 })
+
+/** 薄 wrapper：点「运行分析」后 `replace` 回写参数，复制地址即那次分析。 */
+function FactorAnalysisRouteView() {
+  const search = factorRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyFactorAnalysis
+        search={search}
+        onSearchChange={(next) => void navigate({ to: '/factor', search: next, replace: true })}
+      />
+    </Suspense>
+  )
+}
 
 // 30 策略回测（v1 → v2 迁移）：单标的回测 + 每日选股批量回测。
 // T-1336：?ticker=&start=&end=&strategy= 入边 + 点「运行回测」回写，跑出某次结果可分享。

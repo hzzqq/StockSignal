@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { FactorAnalysis } from './FactorAnalysis'
@@ -160,5 +160,46 @@ describe('FactorAnalysis 三态 + 字段渲染', () => {
     expect(screen.getByTestId('factor-ls-empty').textContent).toMatch(/无法构造多空/)
     // 外壳标题仍在，不能整块消失
     expect(screen.getByText('多空组合累计净值')).toBeTruthy()
+  })
+})
+
+describe('FactorAnalysis · 参数深链（T-1349）', () => {
+  it('深链参数同时作为表单与首屏查询（打开链接即按那组参数出结果）', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(
+      <FactorAnalysis
+        search={{ codes: '600519,300750,000001', factor: 'reversal', days: 500, layers: 3, forward: 5 }}
+      />,
+    )
+    expect(await screen.findByText('样本期数 n')).toBeTruthy()
+    expect(mocked).toHaveBeenCalledWith({
+      codes: ['600519', '300750', '000001'],
+      days: 500,
+      factor: 'reversal',
+      n_layers: 3,
+      forward: 5,
+    })
+    expect(screen.getByDisplayValue('600519,300750,000001')).toBeTruthy()
+    expect(screen.getByDisplayValue('500')).toBeTruthy()
+    expect(screen.getByDisplayValue('3')).toBeTruthy()
+    expect(screen.getByDisplayValue('5')).toBeTruthy()
+  })
+
+  it('默认配置点运行分析：回写空 search（地址栏干净）', () => {
+    mocked.mockResolvedValue(okData)
+    const onSearchChange = vi.fn()
+    renderWithClient(<FactorAnalysis onSearchChange={onSearchChange} />)
+    fireEvent.click(screen.getByRole('button', { name: '运行分析' }))
+    expect(onSearchChange).toHaveBeenCalledWith({})
+  })
+
+  it('改参数不导航；点运行分析才回写那组参数', () => {
+    mocked.mockResolvedValue(okData)
+    const onSearchChange = vi.fn()
+    renderWithClient(<FactorAnalysis onSearchChange={onSearchChange} />)
+    fireEvent.change(screen.getByDisplayValue('250'), { target: { value: '500' } })
+    expect(onSearchChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '运行分析' }))
+    expect(onSearchChange).toHaveBeenCalledWith({ days: 500 })
   })
 })
