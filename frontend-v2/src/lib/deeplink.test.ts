@@ -27,6 +27,13 @@ import {
   resolveScreenerSearch,
   serializeScreenerSearch,
   SCREENER_QUERY_MAX,
+  resolveSmartScreenerSearch,
+  serializeSmartScreenerSearch,
+  parseSmartScreenerAdv,
+  SMART_SCREENER_ADV_DEFAULTS,
+  SMART_SCREENER_DEFAULT_STRATEGIES,
+  SMART_SCREENER_LIMIT_DEFAULT,
+  SMART_SCREENER_TOP_N_DEFAULT,
 } from './deeplink'
 import { MARKET_CUBE_TABS } from '@/api/schemas/read'
 
@@ -378,5 +385,109 @@ describe('27 选股框架自然语言条件深链（T-1347）', () => {
     expect(resolveScreenerSearch(s)).toEqual(s)
     expect(serializeScreenerSearch('   ')).toEqual({})
     expect(serializeScreenerSearch(undefined)).toEqual({})
+  })
+})
+
+describe('28 智能选股运行配置深链（T-1348）', () => {
+  it('默认配置不写任何键（地址栏干净）', () => {
+    expect(resolveSmartScreenerSearch({})).toEqual({})
+    expect(
+      serializeSmartScreenerSearch({
+        source: 'watchlist',
+        strategies: [...SMART_SCREENER_DEFAULT_STRATEGIES],
+        mode: 'and',
+        topN: SMART_SCREENER_TOP_N_DEFAULT,
+        adv: { ...SMART_SCREENER_ADV_DEFAULTS },
+      }),
+    ).toEqual({})
+  })
+
+  it('策略集合只认真实 key、去未知、按白名单规范顺序；与默认集合相同则不写', () => {
+    expect(resolveSmartScreenerSearch({ st: 'trend,roe' })).toEqual({ st: 'roe,trend' })
+    expect(resolveSmartScreenerSearch({ st: 'trend,foo,,roe' })).toEqual({ st: 'roe,trend' })
+    expect(resolveSmartScreenerSearch({ st: 'trend,macd,roe,low_position' })).toEqual({})
+    expect(resolveSmartScreenerSearch({ st: 'foo' })).toEqual({})
+    expect(resolveSmartScreenerSearch({ st: 123 })).toEqual({})
+  })
+
+  it('来源池互斥：sector 只在指定板块时保留，limit 只在全市场时保留并裁到后端同界', () => {
+    expect(resolveSmartScreenerSearch({ src: 'sector', sector: ' 银行 ' })).toEqual({
+      src: 'sector',
+      sector: '银行',
+    })
+    expect(resolveSmartScreenerSearch({ sector: '银行' })).toEqual({})
+    expect(resolveSmartScreenerSearch({ src: 'market', limit: '500' })).toEqual({
+      src: 'market',
+      limit: 500,
+    })
+    expect(resolveSmartScreenerSearch({ src: 'market', limit: SMART_SCREENER_LIMIT_DEFAULT })).toEqual({
+      src: 'market',
+    })
+    expect(resolveSmartScreenerSearch({ src: 'market', limit: 9999 })).toEqual({
+      src: 'market',
+      limit: 1500,
+    })
+    expect(resolveSmartScreenerSearch({ src: 'market', limit: 1 })).toEqual({
+      src: 'market',
+      limit: 20,
+    })
+    expect(resolveSmartScreenerSearch({ src: 'market', limit: 'abc' })).toEqual({ src: 'market' })
+    expect(resolveSmartScreenerSearch({ src: 'sector', sector: '银'.repeat(51) })).toEqual({
+      src: 'sector',
+    })
+  })
+
+  it('取前 N 与组合方式：默认不写，越界裁到 0..500', () => {
+    expect(resolveSmartScreenerSearch({ top: 30 })).toEqual({ top: 30 })
+    expect(resolveSmartScreenerSearch({ top: 0 })).toEqual({ top: 0 })
+    expect(resolveSmartScreenerSearch({ top: SMART_SCREENER_TOP_N_DEFAULT })).toEqual({})
+    expect(resolveSmartScreenerSearch({ top: 900 })).toEqual({ top: 500 })
+    expect(resolveSmartScreenerSearch({ mode: 'or' })).toEqual({ mode: 'or' })
+    expect(resolveSmartScreenerSearch({ mode: 'score' })).toEqual({ mode: 'score' })
+    expect(resolveSmartScreenerSearch({ mode: 'and' })).toEqual({})
+    expect(resolveSmartScreenerSearch({ mode: 'xor' })).toEqual({})
+  })
+
+  it('阈值只写偏离默认值，且所属策略必须已选（未选策略的阈值是废键）', () => {
+    expect(
+      parseSmartScreenerAdv('valuation.max_pe:18,unknown.key:9,trend.adx_min:abc'),
+    ).toEqual({ 'valuation.max_pe': 18 })
+    // valuation 不在默认集合里 → 丢弃，不发废键
+    expect(
+      serializeSmartScreenerSearch({
+        strategies: ['trend'],
+        adv: { 'valuation.max_pe': 18 },
+      }),
+    ).toEqual({ st: 'trend' })
+    // 选了 valuation 且偏离默认 → 写键；adx 仍是默认值 → 不写
+    expect(
+      serializeSmartScreenerSearch({
+        strategies: ['trend', 'valuation'],
+        adv: { 'valuation.max_pe': 18, 'trend.adx_min': 20 },
+      }),
+    ).toEqual({ st: 'valuation,trend', adv: 'valuation.max_pe:18' })
+    expect(resolveSmartScreenerSearch({ adv: 'trend.adx_min:28' })).toEqual({
+      adv: 'trend.adx_min:28',
+    })
+  })
+
+  it('序列化与解析对偶（分享出去再打开，配置不丢不改）', () => {
+    const s = serializeSmartScreenerSearch({
+      source: 'market',
+      limit: 500,
+      strategies: ['trend', 'volume_surge'],
+      mode: 'or',
+      topN: 30,
+      adv: { 'trend.adx_min': 28 },
+    })
+    expect(s).toEqual({
+      src: 'market',
+      limit: 500,
+      st: 'volume_surge,trend',
+      mode: 'or',
+      top: 30,
+      adv: 'trend.adx_min:28',
+    })
+    expect(resolveSmartScreenerSearch(s)).toEqual(s)
   })
 })

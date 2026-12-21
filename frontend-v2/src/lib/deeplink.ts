@@ -502,3 +502,175 @@ export function resolveScreenerSearch(raw: Record<string, unknown>): ScreenerRou
 export function serializeScreenerSearch(q?: string): ScreenerRouteSearch {
   return resolveScreenerSearch({ q })
 }
+
+// ═══════════════════ T-1348 · 28 智能选股（运行配置可分享）═══════════════════
+// 本页没有「视图状态」：页面上的一切状态就是那次选股的**运行配置**（来源池 / 策略集合 /
+// 组合方式 / 取前 N / 高级阈值），现在全活在本机 useState，把「我的自选 + 趋势∩低位前 30」
+// 发给别人，对方落地是默认配置。与 30 回测同范式：URL 只表达**点过「开始选股」**的配置。
+// 不同点：本页**不自动复跑**——全市场 + 基本面策略一次能跑几分钟，打开分享链接就扫全市场
+// 会把用户机器和后端一起拖住，所以深链只回填表单，等用户自己点按钮。
+// 不进 URL 的两类：workers（并发线程数）属本机性能旋钮、不改变命中集合；
+// 板块列表/结果数据（每次按后端真实返回重算，URL 里不放冒充结果的字段）。
+// 边界与后端 read_routes.screener_run 的 _int_in 同界（top_n 0..500 / limit 20..1500 /
+// sector 1~50 字符）：URL 存的是**实际生效值**，不是手输的越界值。
+
+export const SMART_SCREENER_STRATEGIES = [
+  'roe',
+  'macd',
+  'dividend',
+  'valuation',
+  'growth',
+  'low_position',
+  'volume_surge',
+  'trend',
+  'pattern',
+  'bollinger',
+  'shareholder_concentration',
+  'cashflow_quality',
+] as const
+export type SmartScreenerStrategy = (typeof SMART_SCREENER_STRATEGIES)[number]
+
+/** 页面默认勾选的策略（表单初值与「adv 是否生效」共用这一处，防两处漂移）。 */
+export const SMART_SCREENER_DEFAULT_STRATEGIES: readonly SmartScreenerStrategy[] = [
+  'trend',
+  'low_position',
+  'macd',
+  'roe',
+]
+
+export const SMART_SCREENER_SOURCES = ['watchlist', 'sector', 'market'] as const
+export type SmartScreenerSource = (typeof SMART_SCREENER_SOURCES)[number]
+
+export const SMART_SCREENER_MODES = ['and', 'or', 'score'] as const
+export type SmartScreenerMode = (typeof SMART_SCREENER_MODES)[number]
+
+/** 高级阈值默认值（与页面表单同源）：只有偏离默认值才写进 URL。 */
+export const SMART_SCREENER_ADV_DEFAULTS: Record<string, number> = {
+  'roe.roe_threshold': 15,
+  'dividend.min_dv_ratio': 3,
+  'valuation.max_pe': 25,
+  'valuation.max_pb': 3,
+  'growth.min_revenue_growth': 20,
+  'growth.min_profit_growth': 20,
+  'low_position.low_position_pct': 20,
+  'volume_surge.volume_surge_ratio': 1.5,
+  'trend.adx_min': 20,
+}
+export const SMART_SCREENER_TOP_N_DEFAULT = 50
+export const SMART_SCREENER_LIMIT_DEFAULT = 250
+
+export type SmartScreenerRouteSearch = {
+  src?: Exclude<SmartScreenerSource, 'watchlist'>
+  sector?: string
+  limit?: number
+  /** 规范顺序逗号分隔（顺序不随勾选顺序漂移）；空集不写。 */
+  st?: string
+  mode?: Exclude<SmartScreenerMode, 'and'>
+  top?: number
+  /** "策略键:值" 逗号分隔，只含偏离默认值的阈值。 */
+  adv?: string
+}
+
+/** 整数裁剪到后端同界；非数值不写键。 */
+function pickInt(raw: unknown, lo: number, hi: number): number | undefined {
+  const n = typeof raw === 'string' ? Number(raw) : raw
+  if (typeof n !== 'number' || !Number.isFinite(n)) return undefined
+  return Math.min(hi, Math.max(lo, Math.trunc(n)))
+}
+
+/** 策略集合归一：丢未知键、去重、按白名单规范顺序输出。 */
+function pickStrategies(raw: unknown): SmartScreenerStrategy[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : []
+  const kept = new Set<string>()
+  for (const item of list) {
+    if (typeof item !== 'string') continue
+    const key = item.trim()
+    if ((SMART_SCREENER_STRATEGIES as readonly string[]).includes(key)) kept.add(key)
+  }
+  return SMART_SCREENER_STRATEGIES.filter((k) => kept.has(k))
+}
+
+/** "k:v,k:v" → 只保留已知阈值键 + 有限数值；其余静默丢弃（不猜、不补默认）。 */
+export function parseSmartScreenerAdv(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (typeof raw !== 'string') return out
+  for (const part of raw.split(',')) {
+    const i = part.indexOf(':')
+    if (i <= 0) continue
+    const key = part.slice(0, i).trim()
+    if (!(key in SMART_SCREENER_ADV_DEFAULTS)) continue
+    const v = Number(part.slice(i + 1))
+    if (!Number.isFinite(v)) continue
+    out[key] = v
+  }
+  return out
+}
+
+/**
+ * 阈值 → "k:v,k:v"：只写偏离默认值的，且所属策略必须在已选集合里
+ * （未选策略的阈值后端直接忽略，写进 URL 就是废键）。
+ */
+export function formatSmartScreenerAdv(
+  adv: Record<string, number> | undefined,
+  strategies: readonly string[],
+): string | undefined {
+  if (!adv) return undefined
+  const parts: string[] = []
+  for (const [key, def] of Object.entries(SMART_SCREENER_ADV_DEFAULTS)) {
+    if (!strategies.includes(key.slice(0, key.indexOf('.')))) continue
+    const v = adv[key]
+    if (typeof v !== 'number' || !Number.isFinite(v) || v === def) continue
+    parts.push(`${key}:${v}`)
+  }
+  return parts.length > 0 ? parts.join(',') : undefined
+}
+
+export function resolveSmartScreenerSearch(
+  raw: Record<string, unknown>,
+): SmartScreenerRouteSearch {
+  const out: SmartScreenerRouteSearch = {}
+  if (raw.src === 'sector' || raw.src === 'market') out.src = raw.src
+  const st = pickStrategies(raw.st)
+  // 与默认集合完全相同（含顺序无关）就不写键：地址栏只留真正偏离默认的部分。
+  const defaultSt = pickStrategies(SMART_SCREENER_DEFAULT_STRATEGIES)
+  if (st.length > 0 && st.join(',') !== defaultSt.join(',')) out.st = st.join(',')
+  if (raw.mode === 'or' || raw.mode === 'score') out.mode = raw.mode
+  if (out.src === 'sector') {
+    const sector = typeof raw.sector === 'string' ? raw.sector.trim() : ''
+    if (sector.length > 0 && sector.length <= 50) out.sector = sector
+  }
+  if (out.src === 'market') {
+    const limit = pickInt(raw.limit, 20, 1500)
+    if (limit !== undefined && limit !== SMART_SCREENER_LIMIT_DEFAULT) out.limit = limit
+  }
+  const top = pickInt(raw.top, 0, 500)
+  if (top !== undefined && top !== SMART_SCREENER_TOP_N_DEFAULT) out.top = top
+  const adv = formatSmartScreenerAdv(
+    parseSmartScreenerAdv(raw.adv),
+    st.length > 0 ? st : SMART_SCREENER_DEFAULT_STRATEGIES,
+  )
+  if (adv !== undefined) out.adv = adv
+  return out
+}
+
+/** 已运行的配置 → search；默认值/越界/空集一律不写键，地址栏只留真正偏离默认的部分。 */
+export function serializeSmartScreenerSearch(cfg: {
+  source?: string
+  sector?: string
+  limit?: number
+  strategies?: readonly string[]
+  mode?: string
+  topN?: number
+  adv?: Record<string, number>
+}): SmartScreenerRouteSearch {
+  const st = pickStrategies(cfg.strategies)
+  return resolveSmartScreenerSearch({
+    src: cfg.source,
+    sector: cfg.sector,
+    limit: cfg.limit,
+    st: st.join(','),
+    mode: cfg.mode,
+    top: cfg.topN,
+    adv: formatSmartScreenerAdv(cfg.adv, st),
+  })
+}

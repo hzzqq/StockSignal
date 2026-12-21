@@ -4,6 +4,19 @@ import {
   useRunSmartScreener,
   useSectorList,
 } from '@/lib/queries/smartScreener'
+import {
+  SMART_SCREENER_ADV_DEFAULTS,
+  SMART_SCREENER_DEFAULT_STRATEGIES,
+  SMART_SCREENER_LIMIT_DEFAULT,
+  SMART_SCREENER_STRATEGIES,
+  SMART_SCREENER_TOP_N_DEFAULT,
+  parseSmartScreenerAdv,
+  serializeSmartScreenerSearch,
+  type SmartScreenerMode,
+  type SmartScreenerRouteSearch,
+  type SmartScreenerSource,
+  type SmartScreenerStrategy,
+} from '@/lib/deeplink'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 
@@ -16,23 +29,29 @@ import { Stat } from '@/shared/ui/Stat'
  * 结果渲染前由后端统一过二道闸；高危标的进 gated.kicked，不进入结果。
  */
 
-const STRATEGIES: Array<{ key: string; label: string; desc: string; tech: boolean }> = [
-  { key: 'roe', label: 'ROE盈利能力', desc: '净资产收益率≥阈值且 ROA 健康、毛利率高、负债率低', tech: false },
-  { key: 'macd', label: 'MACD底背离', desc: '周线下跌 + MACD 底背离 + 放量反转', tech: true },
-  { key: 'dividend', label: '高股息', desc: '高股息率 + 连续分红 + ROE 支撑', tech: false },
-  { key: 'valuation', label: '低估值', desc: '低 PE/PB/PEG + 行业折价 + 高 ROE', tech: false },
-  { key: 'growth', label: '费雪成长股', desc: '营收/利润高增 + 高毛利 + 连续环比增长', tech: false },
-  { key: 'low_position', label: '长期低位', desc: '价格历史低位 + RSI 超卖', tech: true },
-  { key: 'volume_surge', label: '近期放量', desc: '异常放量 + RSI 不高 + 底部反弹', tech: true },
-  { key: 'trend', label: '趋势分析', desc: '均线多头 + 线性趋势强 + ADX 高', tech: true },
-  { key: 'pattern', label: 'K线形态', desc: '金叉/吞没/早晨之星/双底/头肩底等', tech: true },
-  { key: 'bollinger', label: '布林带下轨', desc: '触及布林带下轨 + RSI 超卖', tech: true },
-  { key: 'shareholder_concentration', label: '筹码集中', desc: '股东户数连续减少 + ROE 支撑', tech: false },
-  { key: 'cashflow_quality', label: '现金流质量', desc: '经营现金流持续高于净利润', tech: false },
-]
-const DEFAULT_SELECTED = ['trend', 'low_position', 'macd', 'roe']
+const STRATEGY_META: Record<
+  SmartScreenerStrategy,
+  { label: string; desc: string; tech: boolean }
+> = {
+  roe: { label: 'ROE盈利能力', desc: '净资产收益率≥阈值且 ROA 健康、毛利率高、负债率低', tech: false },
+  macd: { label: 'MACD底背离', desc: '周线下跌 + MACD 底背离 + 放量反转', tech: true },
+  dividend: { label: '高股息', desc: '高股息率 + 连续分红 + ROE 支撑', tech: false },
+  valuation: { label: '低估值', desc: '低 PE/PB/PEG + 行业折价 + 高 ROE', tech: false },
+  growth: { label: '费雪成长股', desc: '营收/利润高增 + 高毛利 + 连续环比增长', tech: false },
+  low_position: { label: '长期低位', desc: '价格历史低位 + RSI 超卖', tech: true },
+  volume_surge: { label: '近期放量', desc: '异常放量 + RSI 不高 + 底部反弹', tech: true },
+  trend: { label: '趋势分析', desc: '均线多头 + 线性趋势强 + ADX 高', tech: true },
+  pattern: { label: 'K线形态', desc: '金叉/吞没/早晨之星/双底/头肩底等', tech: true },
+  bollinger: { label: '布林带下轨', desc: '触及布林带下轨 + RSI 超卖', tech: true },
+  shareholder_concentration: { label: '筹码集中', desc: '股东户数连续减少 + ROE 支撑', tech: false },
+  cashflow_quality: { label: '现金流质量', desc: '经营现金流持续高于净利润', tech: false },
+}
 
-type Source = 'watchlist' | 'sector' | 'market'
+/** 顺序与白名单同源（deeplink 的 SMART_SCREENER_STRATEGIES）：
+ *  后端新增策略而这里没补 → tsc 直接红，深链白名单不会静默漏掉一个策略。 */
+const STRATEGIES = SMART_SCREENER_STRATEGIES.map((key) => ({ key, ...STRATEGY_META[key] }))
+
+type Source = SmartScreenerSource
 
 function cell(v: unknown): string {
   if (v === null || v === undefined) return '—'
@@ -42,25 +61,38 @@ function cell(v: unknown): string {
   return String(v)
 }
 
-export function SmartScreener() {
-  const [source, setSource] = useState<Source>('watchlist')
-  const [sector, setSector] = useState('')
-  const [limit, setLimit] = useState(250)
-  const [selected, setSelected] = useState<string[]>(DEFAULT_SELECTED)
-  const [mode, setMode] = useState<'and' | 'or' | 'score'>('and')
-  const [topN, setTopN] = useState(50)
+export interface SmartScreenerProps {
+  /** 来自 validateSearch 的运行配置（T-1348）；全 optional，纯组件测试可直接传字面量。 */
+  search?: SmartScreenerRouteSearch
+  /** 点「开始选股」后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: SmartScreenerRouteSearch) => void
+}
+
+/** 深链 → 表单初值。resolve 阶段已丢掉非法值，这里只补默认。
+ *  策略顺序按白名单重排，保证同一集合在 URL 里只有一种写法。 */
+function initialSelected(search?: SmartScreenerRouteSearch): string[] {
+  if (!search?.st) return [...SMART_SCREENER_DEFAULT_STRATEGIES]
+  const kept = new Set(search.st.split(','))
+  const out = SMART_SCREENER_STRATEGIES.filter((k) => kept.has(k))
+  return out.length > 0 ? [...out] : [...SMART_SCREENER_DEFAULT_STRATEGIES]
+}
+
+export function SmartScreener({ search, onSearchChange }: SmartScreenerProps = {}) {
+  // 深链只回填表单、**不自动复跑**：全市场 + 基本面策略一次可跑几分钟，
+  // 打开分享链接就扫全市场会把用户机器和后端一起拖住，由用户自己点按钮。
+  const [source, setSource] = useState<Source>(search?.src ?? 'watchlist')
+  const [sector, setSector] = useState(search?.sector ?? '')
+  const [limit, setLimit] = useState(search?.limit ?? SMART_SCREENER_LIMIT_DEFAULT)
+  const [selected, setSelected] = useState<string[]>(() => initialSelected(search))
+  const [mode, setMode] = useState<SmartScreenerMode>(search?.mode ?? 'and')
+  const [topN, setTopN] = useState(search?.top ?? SMART_SCREENER_TOP_N_DEFAULT)
   const [workers, setWorkers] = useState(4)
-  const [adv, setAdv] = useState<Record<string, number>>({
-    'roe.roe_threshold': 15,
-    'dividend.min_dv_ratio': 3,
-    'valuation.max_pe': 25,
-    'valuation.max_pb': 3,
-    'growth.min_revenue_growth': 20,
-    'growth.min_profit_growth': 20,
-    'low_position.low_position_pct': 20,
-    'volume_surge.volume_surge_ratio': 1.5,
-    'trend.adx_min': 20,
-  })
+  // 阈值也是「那次运行」的一部分：深链给的偏离默认值要如实回填，否则同一链接跑出不同结果。
+  const [adv, setAdv] = useState<Record<string, number>>(() => ({
+    ...SMART_SCREENER_ADV_DEFAULTS,
+    ...parseSmartScreenerAdv(search?.adv),
+  }))
+  const fromLink = search !== undefined && Object.keys(search).length > 0
 
   const sectors = useSectorList(source === 'sector')
   const run = useRunSmartScreener()
@@ -91,6 +123,10 @@ export function SmartScreener() {
       params,
     }
     run.mutate(body)
+    // 只把「已运行」的配置写进地址栏（草稿改动不触发导航，与 30 回测同口径）。
+    onSearchChange?.(
+      serializeSmartScreenerSearch({ source, sector, limit, strategies: selected, mode, topN, adv }),
+    )
   }
 
   const disabled =
@@ -107,6 +143,13 @@ export function SmartScreener() {
       <p className="text-label text-sf-ink-3">
         结果仅供参考，非投资建议。技术面策略可全市场扫描；含基本面策略时建议用自选/板块小池。
       </p>
+
+      {fromLink && (
+        <div className="rounded-tile bg-sf-surface-2 px-3 py-2 text-label text-sf-ink-3">
+          已从分享链接恢复上次运行的配置（来源池 / 策略 / 组合方式 / 取前 N / 阈值）。
+          本页不自动复跑：全市场 + 基本面策略一次可能跑几分钟，确认配置后点「开始选股」。
+        </div>
+      )}
 
       <Card title="股票池来源">
         <div className="flex flex-wrap items-center gap-3 text-label text-sf-ink-2">

@@ -85,3 +85,60 @@ describe('SmartScreener · 页面', () => {
     expect(screen.getByText(/趋势分析 命中 0 只/)).toBeTruthy()
   })
 })
+
+describe('SmartScreener · 运行配置深链（T-1348）', () => {
+  it('深链回填全部配置，且不自动复跑（全市场扫描留给用户点按钮）', () => {
+    const { mutate } = install()
+    render(
+      <SmartScreener
+        search={{
+          src: 'market',
+          limit: 500,
+          st: 'trend,volume_surge',
+          mode: 'or',
+          top: 30,
+          adv: 'trend.adx_min:28',
+        }}
+      />,
+    )
+    expect((screen.getByLabelText('全市场前 N 只') as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByDisplayValue('500')).toBeTruthy()
+    expect(screen.getByDisplayValue('30')).toBeTruthy()
+    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('or')
+    expect((screen.getByRole('checkbox', { name: /趋势分析/ }) as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByRole('checkbox', { name: /近期放量/ }) as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByRole('checkbox', { name: /ROE盈利能力/ }) as HTMLInputElement).checked).toBe(false)
+    // 阈值也被回填（否则同一链接会跑出不同结果）
+    expect(screen.getByDisplayValue('28')).toBeTruthy()
+    expect(screen.getByText(/已从分享链接恢复上次运行的配置/)).toBeTruthy()
+    expect(mutate).not.toHaveBeenCalled()
+  })
+
+  it('默认配置点开始选股：回写空 search（地址栏干净），payload 与旧行为一致', () => {
+    const { mutate } = install()
+    const onSearchChange = vi.fn()
+    render(<SmartScreener onSearchChange={onSearchChange} />)
+    fireEvent.click(screen.getByRole('button', { name: '开始选股' }))
+    expect(onSearchChange).toHaveBeenCalledWith({})
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({
+      source: 'watchlist',
+      strategies: ['trend', 'low_position', 'macd', 'roe'],
+      mode: 'and',
+      top_n: 50,
+    }))
+    // 无深链参数时不显示「从分享链接恢复」提示
+    expect(screen.queryByText(/已从分享链接恢复/)).toBeNull()
+  })
+
+  it('改草稿不导航；点开始选股才回写偏离默认的配置', () => {
+    const { mutate } = install()
+    const onSearchChange = vi.fn()
+    render(<SmartScreener onSearchChange={onSearchChange} />)
+    fireEvent.click(screen.getByLabelText('全市场前 N 只'))
+    fireEvent.change(screen.getByDisplayValue('250'), { target: { value: '900' } })
+    expect(onSearchChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '开始选股' }))
+    expect(onSearchChange).toHaveBeenCalledWith({ src: 'market', limit: 900 })
+    expect((mutate.mock.calls[0][0] as Record<string, unknown>).limit).toBe(900)
+  })
+})

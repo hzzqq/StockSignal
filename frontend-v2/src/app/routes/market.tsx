@@ -10,6 +10,7 @@ import {
   resolveSentimentSearch,
   resolveStrengthSearch,
   resolveWatchSearch,
+  resolveSmartScreenerSearch,
 } from '@/lib/deeplink'
 import type {
   AnnouncementsRouteSearch,
@@ -18,6 +19,7 @@ import type {
   LimitUpRouteSearch,
   MarketCubeRouteSearch,
   SentimentRouteSearch,
+  SmartScreenerRouteSearch,
   StrengthRouteSearch,
   WatchRouteSearch,
 } from '@/lib/deeplink'
@@ -86,11 +88,30 @@ const decisionQaRoute = createRoute({
 })
 
 // 32 智能选股（v1 → v2 迁移，2026-12-06）：12 策略组合 + 二道闸。
+// T-1348：运行配置可分享（来源池/策略集合/组合方式/前 N/阈值），URL 只表达已运行的那次。
 const smartScreenerRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/smart-screener',
-  component: LazySmartScreener,
+  validateSearch: (raw: Record<string, unknown>): SmartScreenerRouteSearch =>
+    resolveSmartScreenerSearch(raw),
+  component: SmartScreenerRouteView,
 })
+
+/** 薄 wrapper：点「开始选股」后 `replace` 回写配置；深链只回填表单，不自动复跑。 */
+function SmartScreenerRouteView() {
+  const search = smartScreenerRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazySmartScreener
+        search={search}
+        onSearchChange={(s) =>
+          void navigate({ to: '/smart-screener', search: s, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 // 43 实盘交易 / 44 智能条件单（2026-12-06 老板明确授权接入真实下单）。
 const realTradingRoute = createRoute({
