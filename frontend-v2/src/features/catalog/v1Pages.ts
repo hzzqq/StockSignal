@@ -1,6 +1,9 @@
-// 自动生成，勿手改。来源：scripts/gen_v1_pages.py 实时扫描 pages/*.py。
-// 漂移守卫：tests/test_v1_pages_catalog.py（TS 文件名集合必须等于磁盘）。
-// 诚实口径：这里只登记真实存在的 v1 页面文件，不表示 v2 已实现等价功能；
+// v1 退役冻结基线（手维护）：74 页清单随 v1 退役归档，仅作历史溯源。
+// 此清单不再由 scripts/gen_v1_pages.py 实扫磁盘生成（生成器已随退役 C1 批次删除）；
+// v1 页面（pages/）删除后此清单不再随磁盘变化，页数与分组固定为退役时点快照。
+// 守卫：tests/test_no_new_streamlit_pages.py 仍以本清单为单一真理源，
+// 禁止在 pages/ 出现清单之外的新 Streamlit 页（技术栈红线不松）。
+// 诚实口径：这里只登记退役时冻结的 v1 页面清单，不表示 v2 已实现等价功能；
 // 逐页的 v2 落地状态见同目录 v2Mapping.ts。
 export interface V1Page {
   file: string

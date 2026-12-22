@@ -72,6 +72,11 @@ PUBLIC_DOCS = [
 GEN = os.path.join(ROOT, "scripts", "gen_portfolio_page.py")
 BREADTH_GEN = os.path.join(ROOT, "scripts", "gen_breadth_history_fig.py")
 BREADTH_FIG = os.path.join(ROOT, "docs", "assets", "fig_breadth_history.png")
+# v1 退役冻结基线（C1 守卫收口）：页面数不再实扫磁盘 pages/，改从退役冻结清单解析。
+# 依据 docs/frontend-v2/V1-RETIREMENT-EXECUTION-PLAN.md §2.3/§7——D1 删除 pages/ 后
+# 公开数字（页面 74）不得漂移；清单外新增 Streamlit 页仍由 test_no_new_streamlit_pages 红线拦截。
+V1_PAGES_TS = os.path.join(ROOT, "frontend-v2", "src", "features", "catalog", "v1Pages.ts")
+_PAGE_IN_TS_RE = re.compile(r"['\"](\d+_[^'\"]+\.py)['\"]")
 
 # 内联截图以 base64 嵌进 <img>，那串字符不是可见文本：数字型断言必须先剔除，
 # 否则图片一重生成就可能随机撞出 "4094" 之类子串，造成守卫假红（2026-12-16 实测）。
@@ -108,8 +113,14 @@ _PAGE_PATTERNS = (
 
 
 def _actual_pages() -> int:
-    return len([p for p in os.listdir(os.path.join(ROOT, "pages"))
-                if p.endswith(".py") and not p.startswith("_")])
+    """页面数取退役冻结基线（v1Pages.ts，手维护清单），不再实扫磁盘 pages/。
+
+    D1 删除 pages/ 后此函数值保持 74 不变；若冻结清单被异常改小（<70），守卫即红。
+    """
+    with open(V1_PAGES_TS, encoding="utf-8") as f:
+        total = len(set(_PAGE_IN_TS_RE.findall(f.read())))
+    assert total >= 70, f"退役冻结清单解析异常，仅 {total} 页（v1Pages.ts 改格式？）"
+    return total
 
 
 def _page_claims(text: str) -> set[int]:

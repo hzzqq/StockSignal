@@ -29,8 +29,22 @@ DESIGN = ROOT / "frontend-v2" / "DESIGN.md"
 RETIRE = ROOT / "docs" / "frontend-v2" / "V1-RETIREMENT-PLAN.md"
 PARITY = ROOT / "docs" / "frontend-v2" / "V1-V2-PARITY.md"
 STATUS = ROOT / "docs" / "frontend-v2" / "V2-STATUS-PLAN.md"
+# v1 退役冻结基线（C1 守卫收口）：页数不再硬编码，改从冻结清单解析。
+# 依据 docs/frontend-v2/V1-RETIREMENT-EXECUTION-PLAN.md §2.3；D1 删除 pages/ 后
+# 四档之和仍须等于冻结清单页数（74），公开数字不得漂移。
+V1_PAGES_TS = ROOT / "frontend-v2" / "src" / "features" / "catalog" / "v1Pages.ts"
 
 _TEST_SUFFIXES = (".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")
+# 冻结清单里的文件名：`'20_个股研究.py',` 或 `"20_个股研究.py",`
+_PAGE_IN_TS = re.compile(r"['\"](\d+_[^'\"]+\.py)['\"]")
+
+
+def _frozen_v1_pages_total() -> int:
+    """v1 页面总数取自退役冻结基线 v1Pages.ts（手维护清单，不再实扫磁盘）。"""
+    assert V1_PAGES_TS.is_file(), f"退役冻结清单缺失：{V1_PAGES_TS}"
+    total = len(set(_PAGE_IN_TS.findall(V1_PAGES_TS.read_text(encoding="utf-8"))))
+    assert total >= 70, f"冻结清单解析异常，仅 {total} 页（v1Pages.ts 改格式？）"
+    return total
 
 
 def _read(p: Path) -> str:
@@ -51,7 +65,10 @@ def test_metrics_json_shape_and_green():
     data = _metrics()
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", data["generated_at"]), data["generated_at"]
     status = data["status"]
-    assert sum(status.values()) == 74, f"四档之和必须等于 v1 页面总数 74，实际 {status}"
+    frozen_total = _frozen_v1_pages_total()
+    assert sum(status.values()) == frozen_total, (
+        f"四档之和必须等于退役冻结清单页数 {frozen_total}，实际 {status}"
+    )
     tests = data["tests"]
     assert tests["files"] >= 100 and tests["passed"] >= 1000
     assert tests["failed"] == 0, f"METRICS 记录 failed={tests['failed']}，当前测试不是全绿"

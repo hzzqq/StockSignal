@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { CatalogView } from './CatalogView'
-import { V1_PAGES } from './v1Pages.generated'
+import { V1_PAGES } from './v1Pages'
 import { mappingOf } from './v2Mapping'
 
 // CatalogView 用 Link 做内部跳转，测试不需要真实路由：透传 children 为 <a>。

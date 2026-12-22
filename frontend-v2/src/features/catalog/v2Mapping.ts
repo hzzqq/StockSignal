@@ -1,5 +1,5 @@
 import type { AppPath } from '@/nav/nav'
-import { V1_PAGES, type V1Page } from './v1Pages.generated'
+import { V1_PAGES, type V1Page } from './v1Pages'
 
 /**
  * v1 功能页 → v2 落地状态（单一真理源，供功能全景页与守卫共用）。

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { V1_PAGES, type V1Page } from './v1Pages.generated'
+import { V1_PAGES, type V1Page } from './v1Pages'
 import {
   mappingOf,
   statusCounts,
@@ -27,7 +27,7 @@ const PINNED_BLOCK = SRC.slice(
   SRC.indexOf('export function mappingOf'),
 )
 
-/** 取磁盘上真实存在的 v1 页对象（顺带断言清单未丢页）。 */
+/** 从退役冻结清单（v1Pages.ts）取 v1 页对象（清单不再实扫磁盘）。 */
 function mustPage(file: string): V1Page {
   const p = V1_PAGES.find((x) => x.file === file)
   if (!p) throw new Error(`v1 清单缺少页：${file}`)

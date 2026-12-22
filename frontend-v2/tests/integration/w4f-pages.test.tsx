@@ -11,7 +11,7 @@ import { Providers } from '@/app/providers'
 import { GuideView } from '@/features/guide/GuideView'
 import { LeadLagMatrixView } from '@/features/matrix/LeadLagMatrixView'
 import { NAV, UTILITY_PATHS } from '@/nav/nav'
-import { V1_PAGES } from '@/features/catalog/v1Pages.generated'
+import { V1_PAGES } from '@/features/catalog/v1Pages'
 import { mappingOf, statusCounts } from '@/features/catalog/v2Mapping'
 import type { BreadthHistoryPoint } from '@/api/schemas/read'
 

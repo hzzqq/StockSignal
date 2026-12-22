@@ -1,3 +1,9 @@
+# -*- coding: utf-8 -*-
+# [DEPRECATED 2026-12-22 v1 退役 C1 守卫收口] 本脚本服务旧 Streamlit 前端（pages/ 74 页），
+# 随 v1 退役停用：不再维护、不再于 CI/门禁运行。
+# 依据 docs/frontend-v2/V1-RETIREMENT-EXECUTION-PLAN.md §2.3「v1 审计/截图脚本停用或删」；
+# D1 删除 pages/ 后本脚本失去服务对象，将在 D1 批次一并清理。
+
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """页面渲染性能基线（P2-8）：把冒烟测试的逐页耗时汇总成 P50 / P95 基线。

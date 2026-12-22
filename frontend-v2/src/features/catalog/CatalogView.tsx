@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { V1_PAGES, V1_PAGE_GROUPS, V1_PAGES_TOTAL, type V1Page } from './v1Pages.generated'
+import { V1_PAGES, V1_PAGE_GROUPS, V1_PAGES_TOTAL, type V1Page } from './v1Pages'
 import { mappingOf, statusCounts, type V2Status } from './v2Mapping'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
@@ -14,7 +14,8 @@ import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
  *   🔗 关联数据 → v2 无等价页面，只能查看真实只读端点的数据（不等同功能）；
  *   ⏳ 无等价实现 → v2 未做等价页面；v1 已退役，这些功能**暂无入口**
  *      （不编造空壳页，也不承诺「即将上线」）。
- * 清单来自 scripts/gen_v1_pages.py 实时扫描磁盘，不由前端手抄，数量也不写死。
+ * 清单为 v1 退役冻结基线（手维护，见 v1Pages.ts）：随 v1 退役归档为历史溯源，
+ * 不再实扫磁盘、不随 pages/ 变化（D1 删除 pages/ 后数字保持不变）。
  * B6：v1 直达链接与 v1Base 直链基建已随 v1 退役删除。
  */
 
@@ -82,15 +83,15 @@ export function CatalogView() {
       <SectionTitle as="h1">功能全景（v2 落地状态）</SectionTitle>
 
       <p className="text-label text-sf-ink-3">
-        本页登记 v1 全部 {V1_PAGES_TOTAL} 个功能页，清单由 <code className="font-mono">scripts/gen_v1_pages.py</code> 扫描
-        <code className="font-mono"> pages/*.py </code>生成（非手写），并有漂移守卫逐项核对。
+        本页登记 v1 全部 {V1_PAGES_TOTAL} 个功能页，清单为<code className="font-mono">退役冻结基线</code>
+        （v1 退役时点归档，不再随磁盘变化）。
         <strong>列出 ≠ 已实现</strong>{`：`}
         <LeadText>「关联数据」只是查看真实只读端点，不等同于该功能</LeadText>
         {`；「未迁移」「v2 不做等价实现」均无 v2 等价页面 —— v1 已退役，这些功能暂无入口（不编造空壳页，也不承诺「即将上线」）。`}
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <Stat label="v1 功能页总数" value={V1_PAGES_TOTAL} sub="磁盘实扫登记" />
+        <Stat label="v1 功能页总数" value={V1_PAGES_TOTAL} sub="退役冻结基线 · 不随磁盘变化" />
         <Stat label="v2 已实现" value={counts.native} sub="可直达等价页面" />
         <Stat label="关联只读数据" value={counts.data} sub="非等价功能" />
         <Stat label="v2 不做等价实现" value={counts['v1-pinned']} sub="随 v1 退役，暂无入口" />

@@ -38,6 +38,30 @@ OUT = os.path.join(ROOT, "docs", "index.html")
 PY = sys.executable
 
 
+# ─────────────────── v1 退役冻结基线（C1 守卫收口，2026-12） ───────────────────
+# pages/ 将随 D1 删除 Gate 整体移除；此后「功能页面数 / pages 源码行数」改由
+# 退役冻结基线承载，不再实扫磁盘（依据 docs/frontend-v2/V1-RETIREMENT-EXECUTION-PLAN.md
+# §2.3/§7）。页面数解析自 frontend-v2/src/features/catalog/v1Pages.ts（手维护冻结清单）；
+# 行数为退役时点冻结快照——公开口径「页面 74 · 源码 118,048 行」保持不变。
+V1_PAGES_TS = os.path.join(ROOT, "frontend-v2", "src", "features", "catalog", "v1Pages.ts")
+_PAGE_IN_TS = re.compile(r"['\"](\d+_[^'\"]+\.py)['\"]")
+
+
+def _frozen_v1_pages() -> int:
+    """v1 页面总数取自退役冻结清单 v1Pages.ts（不实扫磁盘 pages/）。"""
+    with open(V1_PAGES_TS, encoding="utf-8") as f:
+        n = len(set(_PAGE_IN_TS.findall(f.read())))
+    if n < 70:
+        raise SystemExit(f"[portfolio] 冻结清单解析异常，仅 {n} 页（v1Pages.ts 改格式？）")
+    return n
+
+
+FROZEN_V1_PAGES = _frozen_v1_pages()
+# v1 退役时点 pages/*.py 总行数冻结值（退役前实测 74 页共 25,297 行）
+FROZEN_V1_PAGES_LOC = 25297
+_PAGES_ROOT = os.path.join(ROOT, "pages") + os.sep
+
+
 # ─────────────────────────── 真实指标采集 ───────────────────────────
 def _lines(paths: list[str]) -> int:
     total = 0
@@ -265,7 +289,9 @@ def _guard_test_files() -> int:
 
 
 def collect(fast: bool = False) -> dict:
-    src_paths = _walk("modules") + _walk("pages") + _walk("backend")
+    # v1 退役（C1）：pages/ 改由退役冻结基线承载（FROZEN_V1_PAGES / FROZEN_V1_PAGES_LOC），
+    # 不再 _walk("pages")——D1 删除 pages/ 后公开数字不漂移。
+    src_paths = _walk("modules") + _walk("backend")
     src_paths = [p for p in src_paths if os.sep + "tests" + os.sep not in p]
     test_paths = _all_test_paths()
 
@@ -278,12 +304,14 @@ def collect(fast: bool = False) -> dict:
     hist = _git("log", "--reverse", "--format=%ad", "--date=short").splitlines()
 
     stats = {
-        "pages": _glob_count("pages"),
+        "pages": FROZEN_V1_PAGES,  # 退役冻结清单口径（不再实扫 pages/）
         "modules": _glob_count("modules"),
         "routes": _count_routes(),
         "v2_routes": _count_v2_routes(),
-        "py_files": len(_walk(".")),
-        "src_loc": _lines(src_paths) + _lines([os.path.join(ROOT, "app.py")]),
+        "py_files": len([p for p in _walk(".") if not os.path.normpath(p).startswith(_PAGES_ROOT)])
+                    + FROZEN_V1_PAGES,  # pages/ 计入退役冻结清单数，D1 删除后不变
+        "src_loc": _lines(src_paths) + FROZEN_V1_PAGES_LOC
+                   + _lines([os.path.join(ROOT, "app.py")]),
         "test_loc": _lines(test_paths),
         "test_files": len([p for p in test_paths if os.path.basename(p).startswith("test")]),
         "tests": tests,

@@ -58,6 +58,20 @@ SRC_ROOT_FILES = ("app.py",)  # 根目录入口文件（Streamlit 主入口）
 # 测试范围（三处，缺一不可：modules/tests 曾被漏数导致少报 ~35 用例）
 TEST_DIRS = ("tests", "backend/tests", "modules/tests")
 
+# v1 退役冻结基线（C1 守卫收口）：「功能页面」不再实扫磁盘 pages/，改从退役冻结
+# 清单解析（依据 docs/frontend-v2/V1-RETIREMENT-EXECUTION-PLAN.md §2.3/§7）；
+# D1 删除 pages/ 后公开口径「功能页面 74」不得漂移。
+V1_PAGES_TS = os.path.join(ROOT, "frontend-v2", "src", "features", "catalog", "v1Pages.ts")
+_PAGE_IN_TS = re.compile(r"['\"](\d+_[^'\"]+\.py)['\"]")
+
+
+def _frozen_v1_pages() -> int:
+    with open(V1_PAGES_TS, encoding="utf-8") as f:
+        n = len(set(_PAGE_IN_TS.findall(f.read())))
+    if n < 70:
+        raise SystemExit(f"[quality_metrics] 冻结清单解析异常，仅 {n} 页（v1Pages.ts 改格式？）")
+    return n
+
 MARK_BLOCK_BEGIN = "<!-- AUTO:METRICS:BEGIN -->"
 MARK_BLOCK_END = "<!-- AUTO:METRICS:END -->"
 
@@ -187,7 +201,7 @@ def collect(fast: bool = False) -> dict:
         "src_loc": _count_lines(src_py),
         "test_files": len(test_files),
         "test_loc": _count_lines(test_py),
-        "pages": len([p for p in _iter_files("pages", ".py")]),
+        "pages": _frozen_v1_pages(),  # 退役冻结清单口径（不再实扫 pages/）
         "modules": len([p for p in _iter_files("modules", ".py")]),
         "test_defs_static": _ast_test_defs(test_py),
         "tests_collected": collected,
@@ -210,7 +224,7 @@ def render_table(s: dict) -> str:
         ("Python 文件（全仓）", _fmt(s["py_files_total"]), "排除目录见口径表；含 tests/scripts/thesis 等"),
         ("业务源码文件", _fmt(s["src_files"]), "modules+pages+backend(非 tests)+backend_fastapi+mcp_server+app.py"),
         ("业务源码行数", _fmt(s["src_loc"]), "同上范围，按行计数"),
-        ("功能页面", _fmt(s["pages"]), "pages/*.py 文件数（Streamlit 多页）"),
+        ("功能页面", _fmt(s["pages"]), "v1 退役冻结清单 v1Pages.ts 页数（不再实扫磁盘）"),
         ("业务模块", _fmt(s["modules"]), "modules/*.py 文件数"),
         ("REST 端点", _fmt(s["rest_routes_total"]),
          f"Flask 装饰器 {s['flask_routes']} + FastAPI {s['fastapi_routes']}（均排除 tests）"),
