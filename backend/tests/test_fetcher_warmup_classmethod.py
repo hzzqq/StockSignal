@@ -51,16 +51,19 @@ def restore_warmup_state():
     saved = (
         StockFetcher._stocks_loaded,
         StockFetcher._warmup_failures,
+        StockFetcher._warmup_cooldown_until,
         StockFetcher._stock_df,
         dict(StockFetcher._name_to_code),
         dict(StockFetcher._code_to_name),
     )
     StockFetcher._stocks_loaded = False
     StockFetcher._warmup_failures = 0
+    StockFetcher._warmup_cooldown_until = 0.0
     yield StockFetcher
     (
         StockFetcher._stocks_loaded,
         StockFetcher._warmup_failures,
+        StockFetcher._warmup_cooldown_until,
         StockFetcher._stock_df,
         StockFetcher._name_to_code,
         StockFetcher._code_to_name,
@@ -95,7 +98,9 @@ def test_get_all_codes_not_empty_after_instance_warmup(monkeypatch, tmp_path, re
 
 def test_warmup_failure_does_not_permanently_mark_loaded(monkeypatch, tmp_path, restore_warmup_state):
     """预热失败：首次失败不置 _stocks_loaded=True（允许下次重试）；
-    连续失败达 _MAX_WARMUP_FAILURES 上限才停止重试。"""
+    T-1285 冷却窗口内的新实例直接跳过（不重试网络、不累计失败）；
+    冷却过期后继续重试，连续失败（跨冷却窗口）累计达 _MAX_WARMUP_FAILURES
+    上限才停止重试。"""
     sf = restore_warmup_state
     monkeypatch.setattr("modules.fetcher_base.load_config", lambda *a, **k: {"database": {"path": str(tmp_path / "t.db")}})
     monkeypatch.setattr("modules.fetcher_base._resolve_cache_db_path", lambda p: p)
@@ -105,12 +110,35 @@ def test_warmup_failure_does_not_permanently_mark_loaded(monkeypatch, tmp_path, 
 
     monkeypatch.setattr(sf, "_ensure_stock_db", _boom)
 
+    # 可控单调时钟：冷却期内 _warmup_stock_db 直接 return，因此「连续失败达上限」
+    # 只能在冷却窗口之间发生——用假时钟模拟真实时间流逝（历史缺陷：旧测试假设
+    # 连续三次调用即刻触发上限，与 T-1285 冷却互斥，导致确定性假红）。
+    import modules.fetcher_base as fb
+
+    clock = {"now": 1000.0}
+    real_time = fb.time
+
+    class _FakeTime:
+        @staticmethod
+        def monotonic():
+            return clock["now"]
+
+        def __getattr__(self, name):
+            return getattr(real_time, name)
+
+    monkeypatch.setattr(fb, "time", _FakeTime())
+
     from modules.fetcher import StockFetcher as SF
 
     inst = object.__new__(SF)
     for i in range(1, SF._MAX_WARMUP_FAILURES):
         inst._warmup_stock_db()
         assert SF._stocks_loaded is False, f"第 {i} 次失败后不应永久标记成功（应允许下次重试）"
+        assert SF._warmup_failures == i, f"第 {i} 次失败应计数（实测 {SF._warmup_failures}）"
+        # 冷却窗口内再调用：直接跳过，不计数不打网络
+        inst._warmup_stock_db()
+        assert SF._warmup_failures == i, "冷却窗口内的新实例应直接跳过（T-1285），不累计失败"
+        clock["now"] += SF._WARMUP_COOLDOWN_SECONDS + 1.0  # 冷却过期后再试
 
     inst._warmup_stock_db()
     assert SF._stocks_loaded is True, "连续失败达上限后应停止重试（避免每次实例化都打网络）"
