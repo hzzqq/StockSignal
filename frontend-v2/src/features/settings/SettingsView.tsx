@@ -2,13 +2,12 @@ import { useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { clearAuth } from '@/app/guards'
 import { mocksEnabled } from '@/api/diagnostics'
-import { getDensity, getV1Base, setDensity, setV1Base, type Density } from '@/lib/preferences'
+import { getDensity, setDensity, type Density } from '@/lib/preferences'
 import { V1_PAGES_TOTAL } from '@/features/catalog/v1Pages.generated'
 import { ThemeToggle } from '@/shared/ui/ThemeToggle'
 import { Card } from '@/shared/ui/Card'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Button } from '@/shared/ui/Button'
-import { useToast } from '@/shared/ui/Toast'
 
 /**
  * 设置（/settings）：侧边栏底部固定入口，全部为**真实生效**的本地设置。
@@ -32,9 +31,7 @@ interface HealthResult {
 
 export function SettingsView() {
   const navigate = useNavigate()
-  const { push } = useToast()
   const [density, setDensityState] = useState<Density>(getDensity)
-  const [v1Base, setV1BaseState] = useState(getV1Base)
   const [health, setHealth] = useState<HealthResult | null>(null)
   const [testing, setTesting] = useState(false)
   const mocked = mocksEnabled()
@@ -42,12 +39,6 @@ export function SettingsView() {
   function changeDensity(value: Density) {
     setDensity(value)
     setDensityState(getDensity())
-  }
-
-  function saveV1Base() {
-    setV1Base(v1Base)
-    setV1BaseState(getV1Base())
-    push(`已保存：${v1Base}`, 'ok')
   }
 
   async function testBackend() {
@@ -160,22 +151,6 @@ export function SettingsView() {
                 HTTP {health.httpStatus ?? '—'} · {health.latencyMs} ms · {health.detail}
               </span>
             ) : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="flex flex-wrap items-center gap-3">
-              <span className="text-body text-sf-ink-2 w-24 shrink-0">v1 服务地址</span>
-              <input
-                type="url"
-                aria-label="v1 服务地址"
-                value={v1Base}
-                onChange={(e) => setV1BaseState(e.target.value)}
-                className="rounded-tile border border-sf-line bg-sf-surface-2 px-3 py-1.5 text-body text-sf-ink"
-              />
-            </label>
-            <Button type="button" onClick={saveV1Base} variant="primary" size="sm">
-              保存
-            </Button>
-            <span className="text-label text-sf-ink-3">用于「仅 v1」功能的直达链接</span>
           </div>
         </div>
       </Card>

@@ -399,7 +399,7 @@ export function Watch({
             <Card title="👁️ 自选股盯盘（逐只主力资金流）">
               {watchlist.length === 0 ? (
                 <div className="text-xs text-sf-ink-3">
-                  当前账号暂无自选股。请在 v1 实时盯盘页或自选管理添加后，再回到此处查看逐只资金流异动。
+                  当前账号暂无自选股。可在页面底部「自选股（可写 · 按登录用户隔离）」面板添加（v2 已支持增删），添加后回到此处查看逐只资金流异动。
                 </div>
               ) : (
                 <>

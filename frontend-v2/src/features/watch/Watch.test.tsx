@@ -182,7 +182,7 @@ describe('Watch 三态 + KPI + 三块内容 + 空态', () => {
       summary: { watch_count: 0, with_fund: 0, strong_count: 0, weak_count: 0, sector_available: true },
     })
     renderWithClient(<Watch />)
-    expect(await screen.findByText(/当前账号暂无自选股。请在/)).toBeTruthy()
+    expect(await screen.findByText(/当前账号暂无自选股。可在页面底部「自选股/)).toBeTruthy()
     // 板块仍在
     expect(screen.getByText('💰 主力净流入 TOP8')).toBeTruthy()
     expect(screen.getAllByText('半导体').length).toBeGreaterThan(0)

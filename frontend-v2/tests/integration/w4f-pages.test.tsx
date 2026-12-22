@@ -76,7 +76,7 @@ describe('W4-F · 新手教程（/guide）', () => {
       expect(screen.getByRole('heading', { name: title })).toBeTruthy()
     }
     expect(screen.getByText(/进度保存在此浏览器/)).toBeTruthy()
-    expect(screen.getByText(/教学视频与 Streamlit 原生快捷键说明未移植/)).toBeTruthy()
+    expect(screen.getByText(/教学视频与 Streamlit 原生快捷键未移植/)).toBeTruthy()
     expect(document.querySelector('video')).toBeNull()
     expect(screen.getByText(/v2 暂无等价页面/)).toBeTruthy()
   })
@@ -97,7 +97,7 @@ describe('W4-F · 新手教程（/guide）', () => {
     mount(<GuideView />)
     const input = screen.getByRole('searchbox', { name: '搜索常见问题' })
     fireEvent.change(input, { target: { value: '教学视频' } })
-    expect(screen.getByText('新手教程和 v1 完全一样吗？')).toBeTruthy()
+    expect(screen.getByText('新手教程移植了哪些能力？')).toBeTruthy()
     expect(screen.queryByText('v2 和 v1 是什么关系？')).toBeNull()
     fireEvent.change(input, { target: { value: '不存在的关键词xyz' } })
     expect(screen.getByText('没有匹配的问题，请换个关键词。')).toBeTruthy()

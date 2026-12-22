@@ -43,14 +43,12 @@ describe('SettingsView · 设置 · 本地偏好真实生效 + 连通性诚实�
     expect(screen.getByText(/（紧凑）/)).toBeTruthy()
   })
 
-  it('v1 服务地址：修改后保存 → 「已保存」回显 + 持久化到 localStorage', () => {
+  it('v1 服务地址设置项已随 v1 退役移除：不再渲染输入框、保存按钮与用途说明', () => {
     mMocked.mockReturnValue(false)
     render(<ToastProvider><SettingsView /></ToastProvider>)
-    const input = screen.getByLabelText('v1 服务地址') as HTMLInputElement
-    fireEvent.change(input, { target: { value: 'http://example.com:8501' } })
-    fireEvent.click(screen.getByText('保存'))
-    expect(screen.getByText('已保存：http://example.com:8501')).toBeTruthy()
-    expect(localStorage.getItem('ss_v1_base')).toBe('http://example.com:8501')
+    expect(screen.queryByLabelText('v1 服务地址')).toBeNull()
+    expect(screen.queryByText(/用于「仅 v1」功能的直达链接/)).toBeNull()
+    expect(screen.queryByText('保存')).toBeNull()
   })
 
   it('数据源当前模式：真实后端（mocksEnabled=false）', () => {

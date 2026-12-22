@@ -56,10 +56,9 @@ describe('Screener · 选股框架（诚实落地）', () => {
     renderWithClient(<Screener />)
     expect(screen.getByRole('heading', { name: '选股框架' })).toBeTruthy()
     for (const label of ['每日荐股', '六维评分', '个股研究', '基本面分析', '个股对比', '因子分析', '星辰 AI 助手']) {
-      // 「每日荐股」等词也会出现在 v1 状态说明里，故用 AllBy 变体校验存在性
       expect(screen.getAllByText(new RegExp(label)).length).toBeGreaterThan(0)
     }
-    // 7 个真实入口 Link（另有 31/33/81 的 v1/v2 直达链接，故用下界）
+    // 7 个真实入口 Link（下界断言，仍防假入口回潮）
     expect(document.querySelectorAll('a').length).toBeGreaterThanOrEqual(7)
     expect(screen.getByText(/列出 ≠ 已实现/)).toBeTruthy()
     expect(screen.getByText(/不编造候选池/)).toBeTruthy()
@@ -101,14 +100,15 @@ describe('Screener · 选股框架（诚实落地）', () => {
     expect(screen.queryByText(/筛选条件（/)).toBeNull()
   })
 
-  it('v1 三页状态来自单一真理源：31/81/33 均已由 v2 承接', () => {
+  it('v1 落地状态 Card 已随 v1 退役移除：不再渲染状态标签与 v1 直达链接', () => {
     renderWithClient(<Screener />)
-    // 2026-12-06：33 ETF 筛选迁入 /etf-screener → 31/33/81 三页均为承接，无 v1 保留项
-    expect(screen.getAllByText('已由 v2 承接')).toHaveLength(3)
+    // v1 退役后「v1 三类选股页」状态 Card（含「在 v1 打开 ↗」直达链接）整体删除，不得回潮
+    expect(screen.queryAllByText('已由 v2 承接')).toHaveLength(0)
     expect(screen.queryAllByText('v1 保留（v2 不做等价实现）')).toHaveLength(0)
-    expect(screen.getAllByText('打开 v2 →')).toHaveLength(3)
+    expect(screen.queryAllByText('打开 v2 →')).toHaveLength(0)
     expect(screen.queryAllByText('在 v1 打开 ↗')).toHaveLength(0)
-    expect(screen.getByText(/不提供假入口/)).toBeTruthy()
+    expect(screen.queryByText(/不提供假入口/)).toBeNull()
+    expect(screen.queryByText(/v1 三类选股页/)).toBeNull()
   })
 
   it('?q= 入边：打开链接即按该条件解析并回显（不用手动粘一遍）', async () => {

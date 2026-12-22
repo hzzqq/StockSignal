@@ -205,11 +205,10 @@ describe('W4-E · 设置页（真实生效）', () => {
     expect(document.documentElement.dataset.density).toBe('comfortable')
   })
 
-  it('v1 地址保存后直达链接立即使用新地址', () => {
+  it('设置页不再渲染 v1 服务地址设置项；preferences 的 v1Base 写读与 v1PageUrl 拼接仍真实生效（CatalogView 直链仍依赖）', () => {
     mount(<SettingsView />)
-    const input = screen.getByRole('textbox', { name: 'v1 服务地址' })
-    fireEvent.change(input, { target: { value: 'http://127.0.0.1:8600/' } })
-    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(screen.queryByLabelText('v1 服务地址')).toBeNull()
+    setV1Base('http://127.0.0.1:8600')
     expect(getV1Base()).toBe('http://127.0.0.1:8600')
     expect(v1PageUrl('/10_行情看板')).toContain('http://127.0.0.1:8600/')
     setV1Base('http://127.0.0.1:8501')

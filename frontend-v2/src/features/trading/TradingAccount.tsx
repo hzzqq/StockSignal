@@ -55,7 +55,7 @@ export function TradingAccount() {
       <AutoRefreshBar />
       <div className="text-xs text-sf-ink-3">
         V2 此处仅只读聚合本地模拟账本（账户 / 持仓 / 订单流水），<span className="text-sf-ink">不提供实时下单</span>；
-        {` 真实券商（QMT / 同花顺）下单能力在 v1 实盘交易页。`}
+        {` 本页为只读概览，不提供任何下单能力。`}
         <LeadText>数据仅供参考，非投资建议</LeadText>
         {`。`}
       </div>
