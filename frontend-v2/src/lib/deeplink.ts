@@ -759,3 +759,89 @@ export function serializeFactorSearch(p: {
     forward: p.forward,
   })
 }
+
+// ═══════════════════ T-1350 · 30 财报猎手（?code=&report=&period=&min_pct=&signals=&scanned=）═══════════════════
+// 77 财报猎手有两块互相独立的可分享状态：
+// ① 上半部逐股深挖：看哪只票（code）+ 看哪张报表（report）。原先只有 ?code= 入边、且完全不回写，
+//    换股票/换报表地址栏都不动——把「茅台的资产负债表」发给别人，对方落地还是利润表。
+// ② 下半部业绩预告扫描：报告期 + 最小变动幅度 + 信号级别 + 「是否已扫过」。
+//    这块原先完全不在 URL 里，扫出来的跨股清单没法分享。
+// 与 30 回测同范式：URL 只表达**已触发**的动作（点「扫描业绩预告」才写 scanned=1），
+// 改了幅度还没点扫描的草稿不写 URL，避免每敲一个数字就导航一次。
+// 边界与后端 backend/api/earnings_routes.py 同界：period 必须是季末 YYYYMMDD（0131 之类不行）、
+// min_pct 越界后端直接 422 而**不是裁剪**（故越界值不写进 URL，免得记录一个从未成功运行的阈值）、
+// signals 取值限后端五档。
+// 空集特例：signals 全不选 ≠ 默认（后端 `if signals:` 才按信号过滤），空集必须写 signals=all
+// 明确表达「不按信号级别过滤」——省略会被读成默认的「利好+偏多」，跑出不同结果。
+
+export const FINANCIAL_REPORTS = ['income', 'balance', 'cash'] as const
+export type FinancialReportKey = (typeof FINANCIAL_REPORTS)[number]
+
+/** 与 @/api/schemas/earningsHunter 的 EARNINGS_SIGNAL_ORDER 逐值对齐（测试钉住）。 */
+export const HUNTER_SIGNALS = ['利好', '偏多', '中性', '偏空', '利空'] as const
+export type HunterSignal = (typeof HUNTER_SIGNALS)[number]
+export const HUNTER_DEFAULT_SIGNALS: readonly HunterSignal[] = ['利好', '偏多']
+/** 空集标记（= 不按信号级别过滤，与默认「利好+偏多」区分）。 */
+export const HUNTER_SIGNALS_ALL = 'all'
+export const HUNTER_MIN_PCT_MIN = -200
+export const HUNTER_MIN_PCT_MAX = 200
+
+const HUNTER_PERIOD_RE = /^\d{4}(0331|0630|0930|1231)$/
+
+export type FinancialHunterRouteSearch = {
+  code?: string
+  report?: Exclude<FinancialReportKey, 'income'>
+  period?: string
+  min_pct?: number
+  /** 逗号分隔的信号级别，或 all（空集）。 */
+  signals?: string
+  scanned?: boolean
+}
+
+/** 信号级别归一：默认「利好+偏多」不写；空集写 all；非法值整体丢弃（回落到默认）。 */
+function pickHunterSignals(raw: unknown): string | undefined {
+  if (raw === HUNTER_SIGNALS_ALL) return HUNTER_SIGNALS_ALL
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : []
+  const kept = new Set<string>()
+  for (const item of list) {
+    if (typeof item !== 'string') continue
+    const s = item.trim()
+    if ((HUNTER_SIGNALS as readonly string[]).includes(s)) kept.add(s)
+  }
+  if (kept.size === 0) return undefined
+  const ordered = HUNTER_SIGNALS.filter((s) => kept.has(s))
+  return ordered.join(',') === HUNTER_DEFAULT_SIGNALS.join(',') ? undefined : ordered.join(',')
+}
+
+export function resolveFinancialHunterSearch(
+  raw: Record<string, unknown>,
+): FinancialHunterRouteSearch {
+  const out: FinancialHunterRouteSearch = {}
+  const code = pickCode(raw.code)
+  if (code !== undefined) out.code = code
+  if (raw.report === 'balance' || raw.report === 'cash') out.report = raw.report
+  if (typeof raw.period === 'string' && HUNTER_PERIOD_RE.test(raw.period)) {
+    out.period = raw.period
+  }
+  const pct = typeof raw.min_pct === 'string' ? Number(raw.min_pct) : raw.min_pct
+  if (
+    typeof pct === 'number' &&
+    Number.isFinite(pct) &&
+    pct >= HUNTER_MIN_PCT_MIN &&
+    pct <= HUNTER_MIN_PCT_MAX &&
+    pct !== 0
+  ) {
+    out.min_pct = pct
+  }
+  const signals = pickHunterSignals(raw.signals)
+  if (signals !== undefined) out.signals = signals
+  if (raw.scanned === true || raw.scanned === '1' || raw.scanned === 'true') out.scanned = true
+  return out
+}
+
+/** 页面状态 → search：与 resolve 同一套归一规则（回写与入边同源，不可能写出读不回的键）。 */
+export function serializeFinancialHunterSearch(
+  cfg: FinancialHunterRouteSearch,
+): FinancialHunterRouteSearch {
+  return resolveFinancialHunterSearch(cfg as Record<string, unknown>)
+}

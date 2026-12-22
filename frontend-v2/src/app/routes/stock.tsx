@@ -6,9 +6,15 @@ import {
   resolveCompareSearch,
   resolveEarningsSearch,
   resolveScreenerSearch,
+  resolveFinancialHunterSearch,
   type EarningsRouteSearch,
 } from '@/lib/deeplink'
-import type { ResearchRouteSearch, CompareRouteSearch, ScreenerRouteSearch } from '@/lib/deeplink'
+import type {
+  ResearchRouteSearch,
+  CompareRouteSearch,
+  ScreenerRouteSearch,
+  FinancialHunterRouteSearch,
+} from '@/lib/deeplink'
 import {
   LazyCompareView,
   LazyEarningsCalendar,
@@ -141,22 +147,28 @@ function ScreenerRouteView() {
   )
 }
 
-// 77 财报猎手（v2 native，旧 77 财报猎手页）：?code= 入边（与 fundamentals 同款写法）。
+// 77 财报猎手（v2 native，旧 77 财报猎手页）：?code=&report=&period=&min_pct=&signals=&scanned=（T-1350）。
+// 上半部逐股深挖（code + 报表）与下半部业绩预告扫描各自回写，两块互不挤掉。
 const financialHunterRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/financial-hunter',
-  validateSearch: (raw: Record<string, unknown>): { code?: string } => {
-    const code = raw.code
-    return typeof code === 'string' && /^\d{6}$/.test(code) ? { code } : {}
-  },
+  validateSearch: (raw: Record<string, unknown>): FinancialHunterRouteSearch =>
+    resolveFinancialHunterSearch(raw),
   component: FinancialHunterRouteView,
 })
 
+/** 薄 wrapper：换票/切报表/点扫描后 `replace` 回写，复制地址即当前视图与那次扫描配置。 */
 function FinancialHunterRouteView() {
   const search = financialHunterRoute.useSearch()
+  const navigate = useNavigate()
   return (
     <Suspense fallback={<RouteLoading />}>
-      <LazyFinancialHunter search={search} />
+      <LazyFinancialHunter
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/financial-hunter', search: next, replace: true })
+        }
+      />
     </Suspense>
   )
 }

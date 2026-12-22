@@ -1,13 +1,19 @@
 import { useState } from 'react'
 import {
   EARNINGS_PERIODS,
-  EARNINGS_PERIOD_LABELS,
   EARNINGS_SIGNAL_ORDER,
+  earningsPeriodLabel,
   type EarningsHunter,
   type EarningsPeriod,
   type EarningsSignal,
 } from '@/api/schemas/earningsHunter'
 import { useEarningsHunter } from '@/lib/queries/earnings'
+import {
+  HUNTER_DEFAULT_SIGNALS,
+  HUNTER_SIGNALS_ALL,
+  serializeFinancialHunterSearch,
+  type FinancialHunterRouteSearch,
+} from '@/lib/deeplink'
 import { Card } from '@/shared/ui/Card'
 import { CollapsibleCard } from '@/shared/ui/CollapsibleCard'
 import { QueryState } from '@/shared/ui/States'
@@ -34,12 +40,29 @@ const LABEL_CLS = 'block text-label text-sf-ink-3'
 const INPUT_CLS =
   'mt-1 rounded-tile border border-sf-line bg-sf-surface px-2.5 py-1.5 text-body text-sf-ink outline-none focus:border-sf-accent'
 
-export function EarningsHunterPanel() {
-  // T-1321：默认期跟随「最近已披露报告期」，不再写死（写死会随时间越来越旧）
-  const [period, setPeriod] = useState<EarningsPeriod>(EARNINGS_PERIODS[0])
-  const [minPct, setMinPct] = useState('0')
-  const [signals, setSignals] = useState<EarningsSignal[]>(['利好', '偏多'])
-  const [enabled, setEnabled] = useState(false)
+export interface EarningsHunterPanelProps {
+  /** 来自 validateSearch 的扫描参数（T-1350）；纯组件测试可不传。 */
+  search?: FinancialHunterRouteSearch
+  /** 点「扫描业绩预告」后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: FinancialHunterRouteSearch) => void
+}
+
+/** 深链 signals → 勾选集合：缺省=默认两档；all=空集（不按信号过滤）；其余按白名单顺序保留。 */
+function initialSignals(raw?: string): EarningsSignal[] {
+  if (raw === undefined) return [...HUNTER_DEFAULT_SIGNALS]
+  if (raw === HUNTER_SIGNALS_ALL) return []
+  const kept = new Set(raw.split(','))
+  return EARNINGS_SIGNAL_ORDER.filter((s) => kept.has(s))
+}
+
+export function EarningsHunterPanel({ search, onSearchChange }: EarningsHunterPanelProps = {}) {
+  // T-1321：默认期跟随「最近已披露报告期」，不再写死（写死会随时间越来越旧）。
+  // 深链带 period 时以 URL 为准：分享的那次扫描就是这一期，不随日期漂移。
+  const [period, setPeriod] = useState<EarningsPeriod>(search?.period ?? EARNINGS_PERIODS[0])
+  const [minPct, setMinPct] = useState(search?.min_pct != null ? String(search.min_pct) : '0')
+  const [signals, setSignals] = useState<EarningsSignal[]>(() => initialSignals(search?.signals))
+  // scanned=1 表示「分享的那次扫描已经跑过」→ 打开即复现同一份结果；否则保持原行为不自动扫。
+  const [enabled, setEnabled] = useState(search?.scanned === true)
 
   const parsedMinPct = Number(minPct)
   const minPctValid = minPct.trim() !== '' && Number.isFinite(parsedMinPct)
@@ -47,6 +70,23 @@ export function EarningsHunterPanel() {
     { period, min_pct: minPctValid ? parsedMinPct : undefined, signals },
     enabled,
   )
+  // 深链期可能已不在「最近 5 期」里（旧链接）：并进下拉，避免下拉空白让人以为参数丢了。
+  const periodOptions = EARNINGS_PERIODS.includes(period)
+    ? EARNINGS_PERIODS
+    : [period, ...EARNINGS_PERIODS]
+
+  /** 记录「这次扫描」：报告期必写（默认期随日期漂移，不写就复现不了原结果），
+   *  幅度/信号只在偏离默认时写；扫描区不覆盖 code/report（从当前 URL 沿用）。 */
+  const recordScan = () =>
+    onSearchChange?.(
+      serializeFinancialHunterSearch({
+        ...search,
+        period,
+        min_pct: minPctValid ? parsedMinPct : undefined,
+        signals: signals.length === 0 ? HUNTER_SIGNALS_ALL : signals.join(','),
+        scanned: true,
+      }),
+    )
 
   return (
     <Card title="业绩预告信号扫描（跨股）">
@@ -61,9 +101,9 @@ export function EarningsHunterPanel() {
               setEnabled(false)
             }}
           >
-            {EARNINGS_PERIODS.map((p) => (
+            {periodOptions.map((p) => (
               <option key={p} value={p}>
-                {EARNINGS_PERIOD_LABELS[p]}（{p}）
+                {earningsPeriodLabel(p)}（{p}）
               </option>
             ))}
           </Select>
@@ -129,6 +169,7 @@ export function EarningsHunterPanel() {
               // 避免在同一同步块 refetch 旧闭包 key（切期后首扫会以旧 period 发冗余请求）。
               setEnabled(true)
             }
+            recordScan()
           }}
           className="rounded-tile border border-sf-line px-3 py-1.5 text-label text-sf-ink-2 hover:text-sf-accent disabled:opacity-50"
         >

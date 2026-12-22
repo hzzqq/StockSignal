@@ -8,6 +8,10 @@ import { QueryState } from '@/shared/ui/States'
 import { fmtNum } from '@/lib/format'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { EarningsHunterPanel } from './EarningsHunterPanel'
+import {
+  serializeFinancialHunterSearch,
+  type FinancialHunterRouteSearch,
+} from '@/lib/deeplink'
 
 /**
  * 77 财报猎手（/financial-hunter，v2 native，旧 77 财报猎手页）。
@@ -30,23 +34,34 @@ const REPORTS: { key: FinancialReport; label: string }[] = [
 ]
 
 export interface FinancialHunterProps {
-  /** 来自 validateSearch 的 ?code=；缺/非法时默认 600519。 */
-  search?: { code?: string }
+  /** 来自 validateSearch 的 ?code=&report=&period=&min_pct=&signals=&scanned=（T-1350）。 */
+  search?: FinancialHunterRouteSearch
+  /** 换股票 / 切报表 / 点扫描后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: FinancialHunterRouteSearch) => void
 }
 
-export function FinancialHunter({ search }: FinancialHunterProps) {
-  const [codeInput, setCodeInput] = useState(
-    search?.code && CODE_RE.test(search.code) ? search.code : DEFAULT_CODE,
-  )
-  const [applied, setApplied] = useState(
-    search?.code && CODE_RE.test(search.code) ? search.code : DEFAULT_CODE,
-  )
-  const [report, setReport] = useState<FinancialReport>('income')
+export function FinancialHunter({ search, onSearchChange }: FinancialHunterProps = {}) {
+  const initialCode =
+    search?.code && CODE_RE.test(search.code) ? search.code : DEFAULT_CODE
+  const [codeInput, setCodeInput] = useState(initialCode)
+  const [applied, setApplied] = useState(initialCode)
+  const [report, setReport] = useState<FinancialReport>(search?.report ?? 'income')
   // 名称回显：搜索命中候选的 name 即时显示；trust 后端 profile 为准（同源个股研究页）。
   // 手动输入/深链无候选时 selectedName=null → 由 profile 名称兜底，仍拿不到就只显代码（不臆造）。
   const [selectedName, setSelectedName] = useState<string | null>(null)
   const q = useFinancialsReport(applied, report)
   const profile = useStockProfile(applied)
+
+  /** 只回写本区状态（code/report）；扫描区的参数从当前 URL 沿用，两块互不挤掉。 */
+  const syncView = (code: string, next: FinancialReport) =>
+    onSearchChange?.(
+      serializeFinancialHunterSearch({
+        ...search,
+        code,
+        // 默认报表（利润表）不写键，地址栏只留偏离默认的部分。
+        report: next === 'income' ? undefined : next,
+      }),
+    )
 
   return (
     <div className="flow">
@@ -65,6 +80,8 @@ export function FinancialHunter({ search }: FinancialHunterProps) {
               setCodeInput(code)
               setApplied(code)
               setSelectedName(item?.name ?? null)
+              // 选中即回写：分享链接打开就是这只票这张表（非法码不会走到这里）。
+              syncView(code, report)
             }}
           />
         </div>
@@ -76,7 +93,10 @@ export function FinancialHunter({ search }: FinancialHunterProps) {
               type="button"
               role="tab"
               aria-selected={report === r.key}
-              onClick={() => setReport(r.key)}
+              onClick={() => {
+                setReport(r.key)
+                syncView(applied, r.key)
+              }}
               className={`text-label px-3 py-1.5 rounded-tile border ${
                 report === r.key
                   ? 'border-sf-accent text-sf-accent'
@@ -103,6 +123,8 @@ export function FinancialHunter({ search }: FinancialHunterProps) {
             code={applied}
             selectedName={selectedName}
             profileName={profile.data?.name ?? null}
+            search={search}
+            onSearchChange={onSearchChange}
           />
         ) : null}
       </QueryState>
@@ -115,11 +137,15 @@ function HunterBody({
   code,
   selectedName,
   profileName,
+  search,
+  onSearchChange,
 }: {
   data: Financials
   code: string
   selectedName: string | null
   profileName: string | null
+  search?: FinancialHunterRouteSearch
+  onSearchChange?: (s: FinancialHunterRouteSearch) => void
 }) {
   // 名称：后端 profile 为准（真实取数），搜索候选名即时补充；都没有就只显代码，不臆造。
   const name = profileName || selectedName || null
@@ -164,7 +190,7 @@ function HunterBody({
         </ul>
       </Card>
 
-      <EarningsHunterPanel />
+      <EarningsHunterPanel search={search} onSearchChange={onSearchChange} />
     </div>
   )
 }

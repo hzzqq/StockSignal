@@ -38,7 +38,13 @@ import {
   serializeFactorSearch,
   FACTOR_DEFAULT_CODES,
   FACTOR_KEYS,
+  resolveFinancialHunterSearch,
+  serializeFinancialHunterSearch,
+  HUNTER_SIGNALS,
+  HUNTER_SIGNALS_ALL,
+  HUNTER_MIN_PCT_MAX,
 } from './deeplink'
+import { EARNINGS_SIGNAL_ORDER } from '@/api/schemas/earningsHunter'
 import { MARKET_CUBE_TABS } from '@/api/schemas/read'
 
 describe('resolveCompareSearch 多股对比深链归一', () => {
@@ -561,5 +567,81 @@ describe('29 因子分析参数深链（T-1349）', () => {
       forward: 5,
     })
     expect(resolveFactorSearch(s)).toEqual(s)
+  })
+})
+
+describe('30 财报猎手深链（T-1350）', () => {
+  it('默认状态不写任何键（地址栏干净）', () => {
+    expect(resolveFinancialHunterSearch({})).toEqual({})
+    expect(serializeFinancialHunterSearch({ scanned: false })).toEqual({})
+  })
+
+  it('代码须 6 位；报表只认资产负债表/现金流量表（默认利润表不写）', () => {
+    expect(resolveFinancialHunterSearch({ code: '000002' })).toEqual({ code: '000002' })
+    expect(resolveFinancialHunterSearch({ code: '60051' })).toEqual({})
+    expect(resolveFinancialHunterSearch({ report: 'balance' })).toEqual({ report: 'balance' })
+    expect(resolveFinancialHunterSearch({ report: 'cash' })).toEqual({ report: 'cash' })
+    expect(resolveFinancialHunterSearch({ report: 'income' })).toEqual({})
+    expect(resolveFinancialHunterSearch({ report: 'equity' })).toEqual({})
+  })
+
+  it('报告期只认季末（后端非季末直接 422）', () => {
+    expect(resolveFinancialHunterSearch({ period: '20260930' })).toEqual({ period: '20260930' })
+    expect(resolveFinancialHunterSearch({ period: '20260331' })).toEqual({ period: '20260331' })
+    expect(resolveFinancialHunterSearch({ period: '20260131' })).toEqual({})
+    expect(resolveFinancialHunterSearch({ period: '2026' })).toEqual({})
+    expect(resolveFinancialHunterSearch({ period: 'abc' })).toEqual({})
+  })
+
+  it('最小幅度：0（默认）不写，越界丢弃而非裁剪（后端越界是 422，不能记录一个从未跑成的阈值）', () => {
+    expect(resolveFinancialHunterSearch({ min_pct: 50 })).toEqual({ min_pct: 50 })
+    expect(resolveFinancialHunterSearch({ min_pct: '-50' })).toEqual({ min_pct: -50 })
+    expect(resolveFinancialHunterSearch({ min_pct: HUNTER_MIN_PCT_MAX })).toEqual({
+      min_pct: HUNTER_MIN_PCT_MAX,
+    })
+    expect(resolveFinancialHunterSearch({ min_pct: 0 })).toEqual({})
+    expect(resolveFinancialHunterSearch({ min_pct: 999 })).toEqual({})
+    expect(resolveFinancialHunterSearch({ min_pct: -999 })).toEqual({})
+    expect(resolveFinancialHunterSearch({ min_pct: 'abc' })).toEqual({})
+  })
+
+  it('信号级别：默认「利好+偏多」不写，空集写 all（后端 if signals 才过滤，省略会被读成默认）', () => {
+    expect(resolveFinancialHunterSearch({ signals: '偏多,利好' })).toEqual({})
+    expect(resolveFinancialHunterSearch({ signals: '利好' })).toEqual({ signals: '利好' })
+    expect(resolveFinancialHunterSearch({ signals: '偏多,利好,利空' })).toEqual({
+      signals: '利好,偏多,利空',
+    })
+    expect(resolveFinancialHunterSearch({ signals: HUNTER_SIGNALS_ALL })).toEqual({
+      signals: HUNTER_SIGNALS_ALL,
+    })
+    expect(resolveFinancialHunterSearch({ signals: '' })).toEqual({})
+    expect(resolveFinancialHunterSearch({ signals: '垃圾级别' })).toEqual({})
+  })
+
+  it('信号白名单与 schema 的五档逐值对齐（后端加档位时这里会红）', () => {
+    expect([...HUNTER_SIGNALS]).toEqual([...EARNINGS_SIGNAL_ORDER])
+  })
+
+  it('scanned 只认真值写法；序列化与解析对偶', () => {
+    expect(resolveFinancialHunterSearch({ scanned: '1' })).toEqual({ scanned: true })
+    expect(resolveFinancialHunterSearch({ scanned: true })).toEqual({ scanned: true })
+    expect(resolveFinancialHunterSearch({ scanned: '0' })).toEqual({})
+    const s = serializeFinancialHunterSearch({
+      code: '000002',
+      report: 'cash',
+      period: '20260331',
+      min_pct: 30,
+      signals: '利好',
+      scanned: true,
+    })
+    expect(s).toEqual({
+      code: '000002',
+      report: 'cash',
+      period: '20260331',
+      min_pct: 30,
+      signals: '利好',
+      scanned: true,
+    })
+    expect(resolveFinancialHunterSearch(s)).toEqual(s)
   })
 })

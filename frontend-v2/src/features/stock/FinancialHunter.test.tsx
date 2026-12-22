@@ -45,7 +45,7 @@ function recordCalls() {
   )
 }
 
-function renderView(search?: { code?: string }) {
+function renderView(search?: { code?: string; report?: 'balance' | 'cash' }) {
   return render(
     <Providers>
       <FinancialHunter search={search} />
@@ -140,5 +140,52 @@ describe('FinancialHunter · 已有 E2E 未覆盖的交互/错误边界', () => 
     await screen.findByText('报表 cash', {}, FIND)
     expect(calls.list.at(-1)?.report).toBe('cash')
     expect(calls.list.at(-1)?.code).toBe('600519')
+  })
+})
+
+describe('FinancialHunter · 深链回写（T-1350）', () => {
+  it('?report=balance 入边：打开即资产负债表（不是默认利润表）', async () => {
+    recordCalls()
+    renderView({ code: '600519', report: 'balance' })
+    await screen.findByText('报表 balance', {}, FIND)
+    expect(
+      screen.getByRole('tab', { name: '资产负债表' }).getAttribute('aria-selected'),
+    ).toBe('true')
+    expect(calls.list.at(-1)?.report).toBe('balance')
+  })
+
+  it('切报表后回写 URL；切回利润表时 report 键消失（默认不占地址栏）', async () => {
+    recordCalls()
+    const onSearchChange = vi.fn()
+    render(
+      <Providers>
+        <FinancialHunter search={{ code: '600519' }} onSearchChange={onSearchChange} />
+      </Providers>,
+    )
+    await screen.findByText('权威数据日：2025-09-30', {}, FIND)
+
+    fireEvent.click(screen.getByRole('tab', { name: '现金流量表' }))
+    expect(onSearchChange).toHaveBeenLastCalledWith({ code: '600519', report: 'cash' })
+    fireEvent.click(screen.getByRole('tab', { name: '利润表' }))
+    expect(onSearchChange).toHaveBeenLastCalledWith({ code: '600519' })
+  })
+
+  it('选股后回写 code（分享链接打开就是那只票）', async () => {
+    recordCalls()
+    const onSearchChange = vi.fn()
+    render(
+      <Providers>
+        <FinancialHunter search={{ code: '600519' }} onSearchChange={onSearchChange} />
+      </Providers>,
+    )
+    await screen.findByText('权威数据日：2025-09-30', {}, FIND)
+
+    fireEvent.change(screen.getByRole('combobox', { name: '搜索股票（代码 / 名称 / 首字母）' }), {
+      target: { value: '000001' },
+    })
+    fireEvent.click(
+      await screen.findByRole('button', { name: /直接按代码 000001 查询/ }, FIND),
+    )
+    expect(onSearchChange).toHaveBeenLastCalledWith({ code: '000001' })
   })
 })
