@@ -58,6 +58,9 @@ def app(tmp_path, monkeypatch):
         JWT_EXPIRES_SECONDS = 3600
 
     application = create_app(_TestConfig)
+    # A2 净值快照：行情注入确定性空值（全部按成本价回退），测试不触碰真实网络。
+    import backend.api.paper_write_routes as _pwr
+    monkeypatch.setattr(_pwr, "_live_prices", lambda codes: {})
     # team-lead 会在 app.py 统一注册；若尚未接 line，这里手动挂上以便独立验收。
     if "paper_write" not in application.blueprints:
         application.register_blueprint(paper_write_bp)
