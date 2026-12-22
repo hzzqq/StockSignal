@@ -112,6 +112,19 @@
 
 > 白名单只表示「v2 UI 尚未接线」，**不表示后端缺失**。后端已由 `tests/test_alert_evaluation.py` 与 `backend/tests/test_alert_routes_evaluate.py` 覆盖（25 例）。B2 接线后必须同步移除白名单条目并在本表标注完成，禁止只改标签。
 
+#### A4 批次新增 · 后端写端点已落地、UI 后置 B1/B3（2026-12-22）
+
+执行方案 [`V1-RETIREMENT-EXECUTION-PLAN.md`](./V1-RETIREMENT-EXECUTION-PLAN.md) 的 A4 批次把 v1 内联触发链路并入后端，触发 UI 按批次顺序后置，故在 `backend-write-coverage.test.ts` 的 `HONEST_PENDING` 中诚实登记：
+
+| 后端写端点 | 后端能力（A4 已落地） | v2 落点（待接线） |
+|---|---|---|
+| `GET/PUT/DELETE /api/v2/read/advisor-notes`、`POST .../backfill`、`GET .../backtest` | `backend/api/advisor_note_routes.py` 复用 `modules/shepherd_note.py`：笔记 CRUD + 从真源 `data/shepherd_history.csv` 后端自构 DataFrame 回填（不接受前端上传，缺失诚实 `available=false`）+ 真机回测 | B1 批次 → `/decision` 写面板（保存/回填/删除/回测） |
+| `GET/POST/DELETE /api/v2/nl-screen/presets` | `backend/api/nl_execute_routes.py` 追加，复用 `modules/nl_screen.py` 三个纯函数：方案保存/读取/清空 | B3 批次 → `NlExecutePanel.tsx` 方案保存/清空 |
+
+> **全局共享诚实标注**：`nl-screen/presets` 是全局 JSON 存档（非账号隔离），三个端点均显式回传 `global: true` 与 `note: "全局共享，非账号隔离"`，绝不谎称按用户隔离；账号级改造单独立项。
+>
+> 白名单只表示「v2 UI 尚未接线」，**不表示后端缺失**。后端由 `backend/tests/test_advisor_note_routes.py`（46 例）与 `backend/tests/test_nl_presets_routes.py`（34 例）覆盖。B1/B3 接线后必须同步移除白名单条目并在本表标注完成。
+
 ---
 
 ## 5. C 类 · 实盘交易（2026-12-06 授权迁入 v2）

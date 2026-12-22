@@ -410,3 +410,110 @@ def nl_screen_execute():
             "elapsed_ms": _elapsed_ms(),
             "note": _NOTE,
         }, message="nl-screen-execute")
+
+
+# ── 选股方案保存/清空端点（A4-T3：复用 modules/nl_screen.py 三个纯函数）────────
+# 诚实红线：方案存档为**全局共享 JSON 文件，非账号隔离**（见 _GLOBAL_NOTE）；
+# 三个端点均显式回传 global/note，绝不谎称按用户隔离；账号级改造单独立项。
+# 不重构 modules/nl_screen.py，不污染真实 data/nl_presets.json；仅在文件末尾追加。
+from ..utils.params import json_body, parse_limit_param  # noqa: E402 - 末尾追加，既有端点不动
+from modules import nl_screen  # noqa: E402 - 供测试 patch nl_execute_routes.nl_screen.*
+
+_GLOBAL_NOTE = "全局共享，非账号隔离"
+_PRESETS_LIMIT_MIN = 1
+_PRESETS_LIMIT_MAX = 100
+_PRESETS_LIMIT_DEFAULT = 20
+
+
+@bp.get("/nl-screen/presets")
+@jwt_required
+def nl_screen_presets_list():
+    """GET /api/v2/nl-screen/presets?limit=20 —— 读取已保存选股方案（全局共享）。
+
+    limit 须为 1~100 整数（缺省 20），非法/越界 → 422 validation_error；无 token → 401。
+    文件缺失/损坏由 load_query_presets 降级为 []，此处 count 如实为 0，绝不补数。
+    """
+    # 单一真理源：统一走 parse_limit_param（lo 恒为 1，防 LIMIT -1 绕过上限）；
+    # 契约要求非法/越界 422（而非静默钳制），故比对原始串与解析值：被钳制即视为非法。
+    limit = parse_limit_param("limit", default=_PRESETS_LIMIT_DEFAULT, hi=_PRESETS_LIMIT_MAX)
+    raw = request.args.get("limit")
+    if raw is not None and str(raw).strip() != str(limit):
+        return fail(message=f"limit 须为 {_PRESETS_LIMIT_MIN}~{_PRESETS_LIMIT_MAX} 的整数",
+                    code="validation_error", http_status=422)
+
+    try:
+        presets = nl_screen.load_query_presets(limit=limit)
+    except Exception as e:  # noqa: BLE001 - 读取失败如实降级为空，不伪造方案
+        logger.warning("[nl-presets] 读取选股方案失败，诚实返回空列表: %s", e)
+        presets = []
+    if not isinstance(presets, list):
+        logger.warning("[nl-presets] load_query_presets 返回非 list（%s），诚实降级为空",
+                       type(presets).__name__)
+        presets = []
+
+    return ok(data={
+        "presets": presets,
+        "count": len(presets),
+        "global": True,
+        "note": _GLOBAL_NOTE,
+    }, message="nl-screen-presets-list")
+
+
+@bp.post("/nl-screen/presets")
+@jwt_required
+def nl_screen_presets_save():
+    """POST /api/v2/nl-screen/presets —— 保存一条选股方案（全局共享）。
+
+    body: {"query": str 必填，1~_MAX_QUERY_LEN 字}；校验失败 → 422；无 token → 401。
+    save_query_preset 返回 False 时如实回传 saved=False 并在 envelope message 说明，
+    绝不伪造成功。
+    """
+    body = json_body()
+    query = body.get("query")
+    if not isinstance(query, str) or not query.strip():
+        return fail(message=f"query 必填（1~{_MAX_QUERY_LEN} 字口语选股条件）",
+                    code="validation_error", http_status=422)
+    q = query.strip()
+    if len(q) > _MAX_QUERY_LEN:
+        return fail(message=f"query 过长（上限 {_MAX_QUERY_LEN} 字）",
+                    code="validation_error", http_status=422)
+
+    try:
+        saved = bool(nl_screen.save_query_preset(q))
+    except Exception as e:  # noqa: BLE001 - 保存失败如实 False，不伪造成功
+        logger.warning("[nl-presets] 保存选股方案失败（返回 False）: %s", e)
+        saved = False
+
+    return ok(data={
+        "saved": saved,
+        "query": q,
+        "global": True,
+        "note": _GLOBAL_NOTE,
+    }, message=("nl-screen-presets-save" if saved
+                else "保存失败：选股方案未能落盘（全局共享，非账号隔离）"))
+
+
+@bp.delete("/nl-screen/presets")
+@jwt_required
+def nl_screen_presets_clear():
+    """DELETE /api/v2/nl-screen/presets —— 清空全部选股方案（全局共享）。
+
+    cleared 如实透传 clear_query_presets 语义：真实清除条数 / 文件缺失 0 / 失败 -1；
+    -1 时在 envelope message 说明，不伪造成功；无 token → 401。
+    """
+    try:
+        cleared = nl_screen.clear_query_presets()
+    except Exception as e:  # noqa: BLE001 - 清空失败如实 -1，不伪造成功
+        logger.warning("[nl-presets] 清空选股方案失败（返回 -1）: %s", e)
+        cleared = -1
+    if not isinstance(cleared, int) or isinstance(cleared, bool):
+        logger.warning("[nl-presets] clear_query_presets 返回非 int（%s），诚实降级为 -1",
+                       type(cleared).__name__)
+        cleared = -1
+
+    return ok(data={
+        "cleared": cleared,
+        "global": True,
+        "note": _GLOBAL_NOTE,
+    }, message=("nl-screen-presets-clear" if cleared >= 0
+                else "清空失败：选股方案存档清除失败（全局共享，非账号隔离）"))

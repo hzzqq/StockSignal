@@ -107,6 +107,7 @@ def create_app(config_object: type = Config) -> Flask:
     from .api.export_routes import bp as export_bp
     from .api.nl_execute_routes import bp as nl_execute_bp
     from .api.client_log_routes import bp as client_log_bp
+    from .api.advisor_note_routes import bp as advisor_note_bp
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(admin_bp)
@@ -131,6 +132,7 @@ def create_app(config_object: type = Config) -> Flask:
     app.register_blueprint(nl_execute_bp)
     # 前端异常上报（匿名可写、白名单字段、进程内限流；详见 api/client_log_routes.py）
     app.register_blueprint(client_log_bp)
+    app.register_blueprint(advisor_note_bp)
 
     # ---- 市场指标异动定时调度器（守护线程，测试/禁用环境自动跳过）----
     try:

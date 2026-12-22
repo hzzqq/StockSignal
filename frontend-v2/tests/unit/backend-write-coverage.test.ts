@@ -71,6 +71,9 @@ const HONEST_PENDING: Record<string, string> = {
   // A1 批次（2026-12-22）已在后端落地两个评估端点，v2 触发按钮按执行方案归 B2 批次接线。
   '/price-alerts/evaluate': 'B2 批次：v2 Alerts 页个股预警触发按钮（后端 A1 已落地，UI 后置）',
   '/alert-rules/evaluate': 'B2 批次：v2 Alerts 页市场规则触发/推送按钮（后端 A1 已落地，UI 后置）',
+  // A4 批次（2026-12-22）后端写端点已落地，v2 触发 UI 按执行方案归 B1/B3 批次接线。
+  '/v2/read/advisor-notes': 'B1 批次：v2 /decision 投研笔记保存/回填/删除/回测面板（后端 A4-T1 已落地，UI 后置）',
+  '/v2/nl-screen/presets': 'B3 批次：v2 NlExecutePanel 方案保存/清空（后端 A4-T3 已落地，UI 后置；全局共享非账号隔离）',
 }
 
 /** v2 已接（或本批接入）的端点，必须真实出现在 src/api/ 源码里。 */
