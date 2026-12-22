@@ -7,6 +7,8 @@ import {
   AlertConfigSchema,
   MarketAlertConfigGetSchema,
   ScanResultSchema,
+  PriceAlertEvalResultSchema,
+  AlertRuleEvaluateResultSchema,
   type PriceAlert,
   type PriceAlertList,
   type MarketAlertList,
@@ -14,6 +16,8 @@ import {
   type MarketAlertConfigGet,
   type ScanResult,
   type CreatePriceAlertInput,
+  type PriceAlertEvalResult,
+  type AlertRuleEvaluateResult,
 } from './schemas/alertWrite'
 
 /**
@@ -25,7 +29,7 @@ import {
  *   无响应体的端点（DELETE / read / read-all）显式传 schema=null 表示「不解析」，
  *   不是静默成功。
  *
- * 红线：本文件只碰 /api/price-alerts 与 /api/market-alerts；
+ * 红线：本文件只碰 /api/price-alerts、/api/market-alerts 与 /api/alert-rules；
  * 条件单与真实券商下单链路属 C 类实盘红线，v2 明确不接入。
  */
 
@@ -88,4 +92,24 @@ export function scanMarketAlerts(): Promise<ScanResult> {
 /** POST /api/market-alerts/config —— 管理员更新策略（@admin_required），返回 { config }。 */
 export function updateMarketAlertConfig(config: Record<string, unknown>): Promise<AlertConfig> {
   return apiMutate<AlertConfig>('/market-alerts/config', 'POST', config, AlertConfigSchema)
+}
+
+/**
+ * POST /api/price-alerts/evaluate —— 立即评估预警并回写触发状态。
+ * alertIds 缺省 = 当前用户全部启用中预警；结果三值（true/false/null），
+ * null=待验证由调用方如实展示，绝不洗成 false。
+ */
+export function evaluatePriceAlerts(alertIds?: number[]): Promise<PriceAlertEvalResult> {
+  const body = alertIds && alertIds.length > 0 ? { alert_ids: alertIds } : undefined
+  return apiMutate<PriceAlertEvalResult>('/price-alerts/evaluate', 'POST', body, PriceAlertEvalResultSchema)
+}
+
+/** POST /api/alert-rules/evaluate —— 评估全部市场告警规则并写告警日志；push=true 时同时推送。 */
+export function evaluateAlertRules(push = false): Promise<AlertRuleEvaluateResult> {
+  return apiMutate<AlertRuleEvaluateResult>(
+    '/alert-rules/evaluate',
+    'POST',
+    push ? { push: true } : undefined,
+    AlertRuleEvaluateResultSchema,
+  )
 }

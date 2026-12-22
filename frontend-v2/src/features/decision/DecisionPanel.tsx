@@ -1,5 +1,6 @@
 import { useDailySnapshot } from '@/lib/queries'
 import { SnapshotView } from './SnapshotView'
+import { AdvisorNotesPanel } from './AdvisorNotesPanel'
 import { QueryState } from '@/shared/ui/States'
 import { SectionTitle } from '@/shared/ui/EmphasisText'
 import { AutoRefreshBar } from '@/shared/ui/AutoRefresh'
@@ -21,6 +22,7 @@ export function DecisionPanel() {
       >
         {q.data && <SnapshotView snapshot={q.data} />}
       </QueryState>
+      <AdvisorNotesPanel />
     </div>
   )
 }

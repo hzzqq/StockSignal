@@ -68,12 +68,10 @@ const HONEST_PENDING: Record<string, string> = {
   '/admin/config': 'B 类：站点配置 CRUD 需后端权限模型对齐，下一批',
   '/recommendations/generate': 'B 类：荐股生成任务触发，v2 仅有只读结果展示',
   '/research-runs/run': 'B 类：异步研报任务触发，v2 仅有只读运行记录',
-  // A1 批次（2026-12-22）已在后端落地两个评估端点，v2 触发按钮按执行方案归 B2 批次接线。
-  '/price-alerts/evaluate': 'B2 批次：v2 Alerts 页个股预警触发按钮（后端 A1 已落地，UI 后置）',
-  '/alert-rules/evaluate': 'B2 批次：v2 Alerts 页市场规则触发/推送按钮（后端 A1 已落地，UI 后置）',
-  // A4 批次（2026-12-22）后端写端点已落地，v2 触发 UI 按执行方案归 B1/B3 批次接线。
-  '/v2/read/advisor-notes': 'B1 批次：v2 /decision 投研笔记保存/回填/删除/回测面板（后端 A4-T1 已落地，UI 后置）',
-  '/v2/nl-screen/presets': 'B3 批次：v2 NlExecutePanel 方案保存/清空（后端 A4-T3 已落地，UI 后置；全局共享非账号隔离）',
+  // A1 批次两个评估端点与 A4 批次两组触发端点已于 B1/B2/B3 批次（2026-12-22）在 v2 UI 真实接线：
+  // /price-alerts/evaluate + /alert-rules/evaluate（B2，src/api/alertWrite.ts）、
+  // /v2/read/advisor-notes 五端点（B1，src/api/advisorNotes.ts）、
+  // /v2/nl-screen/presets 三端点（B3，src/api/nlExecute.ts），白名单条目同步移除，PARITY 文档已标注。
 }
 
 /** v2 已接（或本批接入）的端点，必须真实出现在 src/api/ 源码里。 */

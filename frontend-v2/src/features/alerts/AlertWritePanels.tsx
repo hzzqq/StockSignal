@@ -1,10 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/shared/ui/Button'
 import { QueryState } from '@/shared/ui/States'
 import { Card } from '@/shared/ui/Card'
 import { Select, Textarea } from '@/shared/ui/Field'
 import { StockSearchInput } from '@/shared/ui/StockSearchInput'
 import { getCurrentUser } from '@/lib/auth'
+import {
+  evaluatePriceAlerts,
+  evaluateAlertRules,
+} from '@/api/alertWrite'
 import {
   ALERT_TYPES,
   ALERT_TYPE_LABELS,
@@ -14,6 +19,8 @@ import {
   type AlertType,
   type PriceAlert,
   type MarketSeverity,
+  type PriceAlertEvalResult,
+  type AlertRuleEvaluateResult,
 } from '@/api/schemas/alertWrite'
 import {
   usePriceAlerts,
@@ -31,10 +38,13 @@ import {
 /**
  * 可写预警面板（v1→v2 能力对齐批次）。
  *
- * 两块：
- *  1) 我的价格预警：四类 alert_type 选择 + 按类型必填输入 + 选股 + 列表/切换/删除；
+ * 三块：
+ *  1) 我的价格预警：四类 alert_type 选择 + 按类型必填输入 + 选股 + 列表/切换/删除
+ *     + 「立即评估」触发（POST /price-alerts/evaluate，三值结果如实展示）；
  *  2) 市场指标异动提醒：severity 文字标签 + 分色（颜色非唯一信息）、未读数、
- *     单条/全部已读；管理员才显示「立即扫描」与配置查看/更新。
+ *     单条/全部已读；管理员才显示「立即扫描」与配置查看/更新；
+ *  3) 市场告警规则：手动「立即评估」（POST /alert-rules/evaluate，可选推送），
+ *     触发条数 / 告警日志写入 / 推送结果与缺失指标明细如实展示。
  *
  * 诚实红线：
  *  - 四态（loading/error/empty/data）由 QueryState 统一分发；
@@ -90,11 +100,55 @@ const inputCls =
   'mt-1 w-full rounded-tile border border-sf-line bg-sf-surface px-2.5 py-1.5 text-body text-sf-ink outline-none focus:border-sf-accent'
 const labelCls = 'block text-label text-sf-ink-3'
 
+/**
+ * 个股预警评估结果（POST /price-alerts/evaluate）。
+ * 诚实三态：triggered true=触发 / false=未触发 / null=待验证（行情不可用、
+ * 未配置参数），null 必须原样展示为「待验证」，绝不洗成未触发。
+ */
+function PriceEvalResult({ items }: { items: PriceAlertEvalResult }) {
+  const triggered = items.filter((i) => i.triggered === true).length
+  const pending = items.filter((i) => i.triggered === null).length
+  return (
+    <div className="space-y-1 text-label text-sf-ink-2">
+      <p>
+        {items.length === 0
+          ? '评估完成：当前无启用中的预警（评估 0 条）'
+          : `评估 ${items.length} 条：触发 ${triggered}，未触发 ${items.length - triggered - pending}${
+              pending > 0 ? `，待验证 ${pending}` : ''
+            }`}
+      </p>
+      {items.length > 0 && (
+        <ul className="space-y-0.5">
+          {items.map((i) => (
+            <li key={i.id}>
+              {i.stock_code}
+              {i.stock_name ? ` ${i.stock_name}` : ''}：
+              {i.triggered === true ? '触发' : i.triggered === false ? '未触发' : '待验证'}
+              {i.detail ? `（${i.detail}）` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function PriceAlertPanel() {
+  const qc = useQueryClient()
   const listQ = usePriceAlerts()
   const createM = useCreatePriceAlert()
   const toggleM = useTogglePriceAlert()
   const deleteM = useDeletePriceAlert()
+  // B2：evaluate 触发端点接线。统一 mutation 工厂 useWriteMutation 位于
+  // src/lib/queries/alerts.ts（不在本批次写集内），故此处直接 useMutation、
+  // mutationFn 走 alertWrite.evaluatePriceAlerts（内部仍是统一写层 apiMutate）。
+  const evalM = useMutation({
+    mutationFn: () => evaluatePriceAlerts(),
+    // 触发状态由后端回写，成功后失效列表缓存（服务端才是真理源）
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['alert-write', 'price-alerts'] })
+    },
+  })
 
   const [alertType, setAlertType] = useState<AlertType>('price')
   const [stockCode, setStockCode] = useState('')
@@ -241,6 +295,26 @@ function PriceAlertPanel() {
         {formError && <ErrorText message={formError} />}
         {priceError && <ErrorText message={priceError} />}
       </form>
+
+      <div className="space-y-2 rounded-tile border border-sf-line p-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={evalM.isPending}
+            onClick={() => {
+              evalM.reset()
+              evalM.mutate()
+            }}
+          >
+            {evalM.isPending ? '评估中…' : '立即评估启用中的预警'}
+          </Button>
+          <span className="text-label text-sf-ink-3">按当前行情逐条评估并回写触发状态</span>
+        </div>
+        {evalM.error && <ErrorText message={evalM.error.message} />}
+        {evalM.isSuccess && evalM.data && <PriceEvalResult items={evalM.data} />}
+      </div>
 
       <QueryState
         isLoading={listQ.isLoading}
@@ -467,6 +541,98 @@ function MarketAlertPanel() {
   )
 }
 
+/**
+ * 市场告警规则评估结果（POST /alert-rules/evaluate）。
+ * 诚实红线：快照指标缺失的规则按三值语义「无法确认为真」，unknown 明细必须
+ * 原样透出（缺失指标名），绝不按未触发/误报处理；log_written=null（无触发）
+ * 与推送失败 reason 都如实展示，不谎报发送。
+ */
+function RuleEvalResult({ data }: { data: AlertRuleEvaluateResult }) {
+  const metrics = Object.keys(data.snapshot)
+  return (
+    <div className="space-y-1 text-label text-sf-ink-2">
+      <p>共评估 {data.results.length} 条规则：触发 {data.triggered_count}，其余未确认为真</p>
+      <p>
+        快照指标：
+        {metrics.length > 0
+          ? metrics.join('、')
+          : '（空——指标全部缺失，按「无法确认为真」处理，不误报）'}
+      </p>
+      <p>
+        告警日志：
+        {data.log_written === true
+          ? '触发规则已写入 data/alerts.log'
+          : data.log_written === false
+            ? '触发规则写入日志失败'
+            : '无触发规则，未写日志'}
+      </p>
+      {data.push && (
+        <p>
+          推送：{data.push.sent ? `已通过「${data.push.channel}」发送` : `未发送：${data.push.reason}`}
+        </p>
+      )}
+      {data.results.length > 0 && (
+        <ul className="space-y-0.5">
+          {data.results.map((r) => {
+            const unknownMetrics = r.detail.unknown
+              .map((c) => (typeof c.metric === 'string' ? c.metric : '未知字段'))
+              .join('、')
+            return (
+              <li key={r.id}>
+                {r.name || r.id}（{r.logic}）：{r.triggered ? '触发' : '未触发'}
+                {unknownMetrics ? `；缺失指标：${unknownMetrics}` : ''}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function MarketRuleEvalPanel() {
+  const qc = useQueryClient()
+  const [push, setPush] = useState(false)
+  // mutationFn 走 alertWrite.evaluateAlertRules（统一写层 apiMutate），理由同上。
+  const evalM = useMutation({
+    mutationFn: () => evaluateAlertRules(push),
+    // 触发规则会追加写 data/alerts.log，成功后失效只读层日志缓存
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['read', 'alert-log'] })
+    },
+  })
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={evalM.isPending}
+          onClick={() => {
+            evalM.reset()
+            evalM.mutate()
+          }}
+        >
+          {evalM.isPending ? '评估中…' : '立即评估市场规则'}
+        </Button>
+        <label className="flex items-center gap-1 text-label text-sf-ink-3">
+          <input
+            type="checkbox"
+            checked={push}
+            disabled={evalM.isPending}
+            onChange={(e) => setPush(e.target.checked)}
+          />
+          同时推送触发规则（需推送通道凭证）
+        </label>
+      </div>
+      {evalM.error && <ErrorText message={evalM.error.message} />}
+      {evalM.isSuccess && evalM.data && <RuleEvalResult data={evalM.data} />}
+    </div>
+  )
+}
+
 export function AlertWritePanels() {
   return (
     <div className="space-y-4">
@@ -475,6 +641,9 @@ export function AlertWritePanels() {
       </Card>
       <Card title="市场指标异动提醒">
         <MarketAlertPanel />
+      </Card>
+      <Card title="市场告警规则（可写 · 手动评估 / 推送）">
+        <MarketRuleEvalPanel />
       </Card>
     </div>
   )

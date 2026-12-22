@@ -101,29 +101,29 @@
 
 > 31 / 42 已在 C 批真承接；77 / 81 / 95 已在 D 批真承接——**B 类延后项全部清零**，v2 对 v1 的能力对标至此闭环（C 类实盘交易已于 2026-12-06 授权迁入）。
 
-#### A1 批次新增 · 后端已落地、UI 后置 B2（2026-12-22）
+#### A1 批次新增 · 后端 + UI 已落地（2026-12-22）
 
-执行方案 [`V1-RETIREMENT-EXECUTION-PLAN.md`](./V1-RETIREMENT-EXECUTION-PLAN.md) 的 A1 批次把 v1 两套告警评估并入后端；触发按钮按批次顺序归 B2 接线，故在 `backend-write-coverage.test.ts` 的 `HONEST_PENDING` 中诚实登记：
+执行方案 [`V1-RETIREMENT-EXECUTION-PLAN.md`](./V1-RETIREMENT-EXECUTION-PLAN.md) 的 A1 批次把 v1 两套告警评估并入后端；触发按钮已在 B2 批次（2026-12-22）接线完成（`src/api/alertWrite.ts` 的 `evaluatePriceAlerts` / `evaluateAlertRules`），`HONEST_PENDING` 白名单条目已同步移除：
 
-| 后端写端点 | 后端能力（A1 已落地） | v2 落点（B2 待接线） |
+| 后端写端点 | 后端能力（A1 已落地） | v2 落点（B2 已接线） |
 |---|---|---|
-| `POST /api/price-alerts/evaluate` | `modules/alert_evaluation.py`：个股预警三态评估（`triggered ∈ {true, false, null}`，null 诚实表示待验证），TTL 缓存 + 有界并发，DB 只回写确定值 | `/alerts` → 个股预警「立即检测」按钮 |
-| `POST /api/alert-rules/evaluate` | `modules/alert_rules.py`：市场规则快照 + AND/OR 三值判定，日志落库与推送回执透传真实 `{sent, channel, reason}` | `/alerts` → 市场规则「触发 / 推送」按钮 |
+| `POST /api/price-alerts/evaluate` | `modules/alert_evaluation.py`：个股预警三态评估（`triggered ∈ {true, false, null}`，null 诚实表示待验证），TTL 缓存 + 有界并发，DB 只回写确定值 | `/alerts` → AlertWritePanels 个股预警「立即评估」按钮（三态 triggered 如实展示，0 条如实报空） |
+| `POST /api/alert-rules/evaluate` | `modules/alert_rules.py`：市场规则快照 + AND/OR 三值判定，日志落库与推送回执透传真实 `{sent, channel, reason}` | `/alerts` → AlertWritePanels 市场规则卡「立即评估/可选推送」（触发条数 + 日志写入三态 + 推送失败真实 reason + 缺失指标明细） |
 
-> 白名单只表示「v2 UI 尚未接线」，**不表示后端缺失**。后端已由 `tests/test_alert_evaluation.py` 与 `backend/tests/test_alert_routes_evaluate.py` 覆盖（25 例）。B2 接线后必须同步移除白名单条目并在本表标注完成，禁止只改标签。
+> 后端已由 `tests/test_alert_evaluation.py` 与 `backend/tests/test_alert_routes_evaluate.py` 覆盖（25 例）；前端由 `src/features/alerts/AlertWritePanels.test.tsx` 覆盖（B2 新增 6 例：三值展示、0 条诚实空态、失败不谎报成功、推送回执透传）。
 
-#### A4 批次新增 · 后端写端点已落地、UI 后置 B1/B3（2026-12-22）
+#### A4 批次新增 · 后端写端点 + UI 已落地（2026-12-22）
 
-执行方案 [`V1-RETIREMENT-EXECUTION-PLAN.md`](./V1-RETIREMENT-EXECUTION-PLAN.md) 的 A4 批次把 v1 内联触发链路并入后端，触发 UI 按批次顺序后置，故在 `backend-write-coverage.test.ts` 的 `HONEST_PENDING` 中诚实登记：
+执行方案 [`V1-RETIREMENT-EXECUTION-PLAN.md`](./V1-RETIREMENT-EXECUTION-PLAN.md) 的 A4 批次把 v1 内联触发链路并入后端；触发 UI 已在 B1/B3 批次（2026-12-22）接线完成（`src/api/advisorNotes.ts` 五封装 + `src/api/nlExecute.ts` presets 三封装），`HONEST_PENDING` 白名单条目已同步移除：
 
-| 后端写端点 | 后端能力（A4 已落地） | v2 落点（待接线） |
+| 后端写端点 | 后端能力（A4 已落地） | v2 落点（B1/B3 已接线） |
 |---|---|---|
-| `GET/PUT/DELETE /api/v2/read/advisor-notes`、`POST .../backfill`、`GET .../backtest` | `backend/api/advisor_note_routes.py` 复用 `modules/shepherd_note.py`：笔记 CRUD + 从真源 `data/shepherd_history.csv` 后端自构 DataFrame 回填（不接受前端上传，缺失诚实 `available=false`）+ 真机回测 | B1 批次 → `/decision` 写面板（保存/回填/删除/回测） |
-| `GET/POST/DELETE /api/v2/nl-screen/presets` | `backend/api/nl_execute_routes.py` 追加，复用 `modules/nl_screen.py` 三个纯函数：方案保存/读取/清空 | B3 批次 → `NlExecutePanel.tsx` 方案保存/清空 |
+| `GET/PUT/DELETE /api/v2/read/advisor-notes`、`POST .../backfill`、`GET .../backtest` | `backend/api/advisor_note_routes.py` 复用 `modules/shepherd_note.py`：笔记 CRUD + 从真源 `data/shepherd_history.csv` 后端自构 DataFrame 回填（不接受前端上传，缺失诚实 `available=false`）+ 真机回测 | B1 已落地 → `/decision` AdvisorNotesPanel（保存/按行删除/手动回填/回测查看；saved=False、available=False、幂等 deleted=False 全部如实展示） |
+| `GET/POST/DELETE /api/v2/nl-screen/presets` | `backend/api/nl_execute_routes.py` 追加，复用 `modules/nl_screen.py` 三个纯函数：方案保存/读取/清空 | B3 已落地 → `NlExecutePanel.tsx` 保存/列表回填/清空（两步确认；`global: true` 全局共享标注贯穿 UI，saved=false 与 cleared=-1 诚实失败不洗成成功） |
 
 > **全局共享诚实标注**：`nl-screen/presets` 是全局 JSON 存档（非账号隔离），三个端点均显式回传 `global: true` 与 `note: "全局共享，非账号隔离"`，绝不谎称按用户隔离；账号级改造单独立项。
 >
-> 白名单只表示「v2 UI 尚未接线」，**不表示后端缺失**。后端由 `backend/tests/test_advisor_note_routes.py`（46 例）与 `backend/tests/test_nl_presets_routes.py`（34 例）覆盖。B1/B3 接线后必须同步移除白名单条目并在本表标注完成。
+> 后端由 `backend/tests/test_advisor_note_routes.py`（46 例）与 `backend/tests/test_nl_presets_routes.py`（34 例）覆盖；前端由 `AdvisorNotesPanel.test.tsx`（14 例）与 `NlExecutePanel.test.tsx`（B3 新增 10 例）覆盖。B1/B3 已接线，白名单条目已移除并在本表标注完成。
 
 ---
 

@@ -66,3 +66,55 @@ export interface NlExecuteInput {
   scope?: 'local_api' | 'akspot' | 'all'
   custom_codes?: string
 }
+
+// ───────── 选股方案保存/清空（B3 批次，对接 A4-T3 presets 端点）─────────
+// 后端契约见 backend/api/nl_execute_routes.py（nl_screen_presets_list/save/clear）
+// 与 backend/tests/test_nl_presets_routes.py。
+
+/** 单条方案：后端 modules/nl_screen.save_query_preset 只存 query + ts（spec 永远来自真实解析，不存旧结构）。 */
+export const NlPresetSchema = z.object({
+  query: z.string(),
+  ts: z.string().optional(),
+})
+
+export type NlPreset = z.infer<typeof NlPresetSchema>
+
+/**
+ * GET /api/v2/nl-screen/presets?limit=N 响应 data。
+ * 诚实红线：global 恒为 true、note=「全局共享，非账号隔离」——方案存档为全局共享
+ * JSON 文件，绝不谎称按用户隔离；文件缺失/损坏后端降级为空列表，count 如实为 0。
+ */
+export const NlPresetsListSchema = z.object({
+  presets: z.array(NlPresetSchema).default([]),
+  count: z.number().int().nonnegative(),
+  global: z.literal(true),
+  note: z.string(),
+})
+
+export type NlPresetsList = z.infer<typeof NlPresetsListSchema>
+
+/**
+ * POST /api/v2/nl-screen/presets 响应 data。
+ * saved=false 表示落盘失败（后端 200 + envelope message 说明），UI 必须如实呈现失败，
+ * 绝不把 200 洗成成功。
+ */
+export const NlPresetSaveResultSchema = z.object({
+  saved: z.boolean(),
+  query: z.string(),
+  global: z.literal(true),
+  note: z.string(),
+})
+
+export type NlPresetSaveResult = z.infer<typeof NlPresetSaveResultSchema>
+
+/**
+ * DELETE /api/v2/nl-screen/presets 响应 data。
+ * cleared 语义：真实清除条数 / 文件缺失 0 / 失败 -1（-1 时 UI 必须如实报失败）。
+ */
+export const NlPresetClearResultSchema = z.object({
+  cleared: z.number().int(),
+  global: z.literal(true),
+  note: z.string(),
+})
+
+export type NlPresetClearResult = z.infer<typeof NlPresetClearResultSchema>

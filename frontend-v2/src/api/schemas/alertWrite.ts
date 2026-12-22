@@ -144,3 +144,72 @@ export const ScanResultSchema = z.object({
   inserted: z.number().int(),
 })
 export type ScanResult = z.infer<typeof ScanResultSchema>
+
+// ── B2：evaluate 触发端点契约（backend/api/alert_routes.py :140 / :256 逐字段核实）──
+
+/** POST /api/price-alerts/evaluate 入参：alert_ids 缺省 = 当前用户全部启用中（active）预警。 */
+export const EvaluatePriceAlertsInputSchema = z.object({
+  alert_ids: z.array(z.number().int()).optional(),
+})
+export type EvaluatePriceAlertsInput = z.infer<typeof EvaluatePriceAlertsInputSchema>
+
+/**
+ * 单条个股预警评估结果。triggered 三值诚实语义：
+ *  true/false 回写 DB；null = 待验证（行情不可用 / 未配置参数），后端**不回写 DB**、
+ *  响应中以 null 透出——前端必须原样展示「待验证」，绝不把 null 洗成 false/失败。
+ */
+export const PriceAlertEvalItemSchema = z.object({
+  id: z.number().int(),
+  stock_code: z.string(),
+  stock_name: z.string(),
+  alert_type: AlertTypeSchema,
+  triggered: z.boolean().nullable(),
+  detail: z.string(),
+})
+export type PriceAlertEvalItem = z.infer<typeof PriceAlertEvalItemSchema>
+/** POST /api/price-alerts/evaluate → data: PriceAlertEvalItem[] */
+export const PriceAlertEvalResultSchema = z.array(PriceAlertEvalItemSchema)
+export type PriceAlertEvalResult = z.infer<typeof PriceAlertEvalResultSchema>
+
+/** 规则条件（后端透传 dict，前端只读 metric/op/value 展示，不补全不兜底）。 */
+const RuleConditionSchema = z.record(z.string(), z.unknown())
+
+/**
+ * POST /api/alert-rules/evaluate 单条规则结果（modules/alert_rules::evaluate_rule）。
+ * name 后端按 r.get('name') 语义读取（允许缺省，展示回退 id）；detail.unknown
+ * 是缺失指标的条件清单——缺失即「无法确认为真」，必须如实透出，不按 false 报告。
+ */
+export const AlertRuleEvalItemSchema = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  logic: z.string(),
+  triggered: z.boolean(),
+  detail: z.object({
+    logic: z.string(),
+    results: z.array(z.tuple([RuleConditionSchema, z.boolean().nullable()])),
+    unknown: z.array(RuleConditionSchema),
+  }),
+})
+export type AlertRuleEvalItem = z.infer<typeof AlertRuleEvalItemSchema>
+
+/** push_text 返回（modules/push_channel）：失败必须带真实 reason。 */
+export const PushResultSchema = z.object({
+  sent: z.boolean(),
+  channel: z.string(),
+  reason: z.string(),
+})
+export type PushResult = z.infer<typeof PushResultSchema>
+
+/**
+ * POST /api/alert-rules/evaluate → data。
+ * log_written：true/false = 有触发规则时写 data/alerts.log 的结果；null = 无触发规则未写日志。
+ * push：仅 body {"push": true} 时非 null。
+ */
+export const AlertRuleEvaluateResultSchema = z.object({
+  snapshot: z.record(z.string(), z.unknown()),
+  results: z.array(AlertRuleEvalItemSchema),
+  triggered_count: z.number().int(),
+  log_written: z.boolean().nullable(),
+  push: PushResultSchema.nullable(),
+})
+export type AlertRuleEvaluateResult = z.infer<typeof AlertRuleEvaluateResultSchema>
