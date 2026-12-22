@@ -137,3 +137,37 @@ def write_alert_log(lines: list, path: str | None = None) -> bool:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[alert] 写日志失败: {e}")
         return False
+
+
+def build_market_snapshot() -> dict:
+    """构建告警规则评估用的市场快照（能力自 pages/74_告警引擎.py _build_snapshot 迁入）。
+
+    指标取自本地情绪历史（shepherd）、最新情绪快照与市场状态机；
+    取不到的指标**不进 dict**——评估侧按「指标缺失=未知」三值语义处理
+    （见 evaluate_condition），绝不补 0 / 绝不伪造。构建失败降级为空 dict。
+    """
+    snap: dict = {}
+    try:
+        from modules.shepherd import get_shepherd_indicators, load_latest_snapshot
+        df, _meta = get_shepherd_indicators(days=5)
+        if df is not None and not df.empty:
+            row = df.iloc[-1]
+            for k in ("zt_fail_ratio", "limit_up", "limit_down", "median_chg"):
+                v = row.get(k)
+                if v is not None and v == v:
+                    snap[k] = float(v)
+        s = load_latest_snapshot() or {}
+        if isinstance(s.get("temperature"), (int, float)):
+            snap["temperature"] = float(s["temperature"])
+        if s.get("cycle"):
+            snap["cycle"] = s["cycle"]
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[alert] 快照构建失败: {e}")
+    try:
+        from modules import market_regime as mr
+        rep = mr.regime_report(k=8)
+        if rep and rep.get("available"):
+            snap["state"] = rep["latest"].get("state")
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[alert] 状态机不可用: {e}")
+    return snap
