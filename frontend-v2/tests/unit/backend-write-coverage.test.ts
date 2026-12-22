@@ -68,6 +68,9 @@ const HONEST_PENDING: Record<string, string> = {
   '/admin/config': 'B 类：站点配置 CRUD 需后端权限模型对齐，下一批',
   '/recommendations/generate': 'B 类：荐股生成任务触发，v2 仅有只读结果展示',
   '/research-runs/run': 'B 类：异步研报任务触发，v2 仅有只读运行记录',
+  // A1 批次（2026-12-22）已在后端落地两个评估端点，v2 触发按钮按执行方案归 B2 批次接线。
+  '/price-alerts/evaluate': 'B2 批次：v2 Alerts 页个股预警触发按钮（后端 A1 已落地，UI 后置）',
+  '/alert-rules/evaluate': 'B2 批次：v2 Alerts 页市场规则触发/推送按钮（后端 A1 已落地，UI 后置）',
 }
 
 /** v2 已接（或本批接入）的端点，必须真实出现在 src/api/ 源码里。 */

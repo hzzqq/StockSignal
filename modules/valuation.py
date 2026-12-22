@@ -28,6 +28,7 @@ __all__ = [
     "MIN_SAMPLES", "ZONE_ORDER", "ZONE_COLOR",
     "band_stats", "pe_pb_band", "industry_relative", "dupont", "peer_matrix",
     "fetch_valuation_series", "fetch_pe_pb_series", "fetch_dupont_inputs",
+    "industry_pe_sample", "industry_pe_median", "collect_valuation",
 ]
 
 logger = logging.getLogger(__name__)
@@ -353,3 +354,141 @@ def fetch_dupont_inputs(code: str, start_year: str | None = None):
     if None in (roe, nm, at, em):
         return None
     return {"roe": roe, "net_margin": nm, "asset_turnover": at, "equity_multiplier": em}
+
+
+# ─────────────────── v1 估值能力抽取（E4 / E5 只读端点） ───────────────────
+def _resolve_fetcher(fetcher):
+    """使用注入的 fetcher；未注入时惰性构造 StockFetcher（不依赖 streamlit 页面层）。"""
+    if fetcher is not None:
+        return fetcher
+    from modules.fetcher import StockFetcher
+    return StockFetcher()
+
+
+def industry_pe_sample(industry: str, fetcher=None) -> list:
+    """同行业估值样本快照（迁自 v1 ``pages/22_基本面分析.py::_industry_pe_sample``）。
+
+    返回 ``[{"code", "name", "pe", "pb", "roe"}, ...]``，只保留 PE > 0 的有效样本；
+    行业成分或估值取不到返回 ``[]``（**绝不补 0 / 造假样本**）。
+    ``fetcher`` 需提供 ``get_sector_stocks(industry)`` 与 ``get_fundamentals(code)``；
+    未注入时惰性使用 ``modules.fetcher.StockFetcher``。
+    """
+    if not industry or industry == "—":
+        return []
+    f = _resolve_fetcher(fetcher)
+    try:
+        cons = f.get_sector_stocks(industry)
+    except Exception as e:  # noqa: BLE001
+        logger.info("[valuation] 行业成分取数失败(%s): %s", industry, e)
+        return []
+    if cons is None or getattr(cons, "empty", True):
+        return []
+    try:
+        _codes = [str(c) for c in cons["code"].tolist()][:20]
+        _names = [str(n) for n in cons["name"].tolist()] if "name" in cons.columns else []
+        names = dict(zip(_codes, _names))  # noqa: B905
+    except Exception as e:  # noqa: BLE001
+        logger.info("[valuation] 行业成分列解析失败(%s): %s", industry, e)
+        return []
+
+    def _one(c: str):
+        try:
+            info = f.get_fundamentals(c)
+        except Exception as e:  # noqa: BLE001
+            logger.info("[valuation] 个股基本面取数失败(%s): %s", c, e)
+            return None
+        if not isinstance(info, dict):
+            return None
+        return {"code": c, "name": info.get("name") or names.get(c) or c,
+                "pe": _num(info.get("pe_ttm")),
+                "pb": _num(info.get("pb")),
+                "roe": _num(info.get("roe"))}
+
+    from modules.fetch_parallel import fetch_many
+    raw = fetch_many([(c, lambda code=c: _one(code)) for c in _codes],
+                     max_workers=10, timeout=60)
+    return [v for c in _codes
+            for v in (raw.get(c),)
+            if isinstance(v, dict) and v.get("pe") is not None and v["pe"] > 0]
+
+
+def industry_pe_median(industry: str, fetcher=None, min_samples: int = _MIN_PEERS) -> dict:
+    """同行业 PE(TTM) 中位数（迁自 v1 ``_industry_pe_median``，E4）。
+
+    返回 ``{"industry", "n", "median", "status", "reason"}``；有效样本不足
+    ``min_samples``（默认 3）时 ``median=None``、``status="unavailable"`` 并给出原因，
+    绝不补 0、绝不凭空造样本。
+    """
+    sample = industry_pe_sample(industry, fetcher=fetcher)
+    pes = sorted(v["pe"] for v in sample
+                 if isinstance(v.get("pe"), (int, float)) and v["pe"] > 0)
+    n = len(pes)
+    if n < min_samples:
+        return {"industry": industry or "—", "n": n, "median": None,
+                "status": "unavailable",
+                "reason": f"同行业 PE 有效样本不足（{n} < {min_samples}）"}
+    median = _median_of(pes)
+    return {"industry": industry or "—", "n": n, "median": median,
+            "status": "ok", "reason": ""}
+
+
+def collect_valuation(code: str, fetcher=None, *, industry: str | None = None,
+                      pe_ttm=None, series=None) -> dict:
+    """装配「估值分位深钻」数据（迁自 v1 ``_collect_valuation``，E5）。
+
+    返回 dict 键名逐字对齐 v1：``code`` / ``industry`` / ``band`` / ``ind`` /
+    ``peers`` / ``dupont`` / ``cur_pb``。每块独立 best-effort，取不到即标
+    ``status="unavailable"``，缺数一律 ``None``；``industry`` 与 ``pe_ttm``
+    未显式传入时尝试从注入 fetcher 的 ``get_fundamentals(code)`` 补全。
+    ``series`` 可注入 ``fetch_pe_pb_series`` 同结构结果以便零网络测试。
+    """
+    f = _resolve_fetcher(fetcher)
+    if industry is None or pe_ttm is None:
+        try:
+            info = f.get_fundamentals(code)
+        except Exception as e:  # noqa: BLE001
+            logger.info("[valuation] 个股基本面取数失败(%s): %s", code, e)
+            info = None
+        if isinstance(info, dict):
+            if industry is None:
+                industry = info.get("industry")
+            if pe_ttm is None:
+                pe_ttm = _num(info.get("pe_ttm"))
+
+    out = {"code": code, "industry": industry or "—"}
+    if series is None:
+        try:
+            series = fetch_pe_pb_series(code)
+        except Exception as e:  # noqa: BLE001
+            logger.info("[valuation] PE/PB 历史序列取数失败(%s): %s", code, e)
+            series = None
+    cur_pb = series["pb"][-1] if (series and series.get("pb")) else None
+    if series:
+        band = pe_pb_band(series.get("pe"), series.get("pb"), pe_ttm, cur_pb)
+        band["span"] = series.get("span") or ""
+        out["band"] = band
+    else:
+        out["band"] = None
+
+    sample = industry_pe_sample(industry, fetcher=f) if (industry and industry != "—") else []
+    out["ind"] = (industry_relative(pe_ttm, [v.get("pe") for v in sample]) if sample
+                  else {"status": "unavailable", "reason": "行业样本不可用"})
+    if sample:
+        peers = [dict(v, market_cap=None) for v in sample]
+        if not any(p.get("code") == code for p in peers):
+            peers.insert(0, {"code": code, "name": "本股", "pe": pe_ttm,
+                             "pb": cur_pb, "roe": None})
+        out["peers"] = peer_matrix(peers)
+    else:
+        out["peers"] = {"status": "unavailable", "reason": "行业样本不可用"}
+
+    try:
+        _di = fetch_dupont_inputs(code)
+    except Exception as e:  # noqa: BLE001
+        logger.info("[valuation] 杜邦因子取数失败(%s): %s", code, e)
+        _di = None
+    out["dupont"] = (dupont(**_di) if _di
+                     else {"status": "unavailable", "missing": ["财务指标"],
+                           "reason": "杜邦因子取数失败（财务指标接口未返回）"})
+    out["cur_pb"] = cur_pb
+    return out

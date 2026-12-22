@@ -1,23 +1,23 @@
 {
   "meta": {
-    "generated_at": "2026-12-22 14:49",
-    "git_head": "2df578c8"
+    "generated_at": "2026-12-22 15:01",
+    "git_head": "4d93e298"
   },
   "stats": {
-    "py_files_total": 1067,
-    "py_files_tests": 618,
-    "src_files": 373,
-    "src_loc": 118619,
-    "test_files": 613,
-    "test_loc": 97441,
+    "py_files_total": 1074,
+    "py_files_tests": 623,
+    "src_files": 375,
+    "src_loc": 119792,
+    "test_files": 618,
+    "test_loc": 98735,
     "pages": 74,
-    "modules": 219,
-    "test_defs_static": 5671,
+    "modules": 221,
+    "test_defs_static": 5736,
     "tests_collected": null,
-    "guard_files": 122,
-    "flask_routes": 209,
+    "guard_files": 126,
+    "flask_routes": 212,
     "fastapi_routes": 9,
-    "rest_routes_total": 218,
+    "rest_routes_total": 221,
     "exclude_dirs": [
       ".git",
       ".mypy_cache",

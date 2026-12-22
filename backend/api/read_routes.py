@@ -4051,6 +4051,29 @@ def _sp_core_business(code):
     return cached_ttl(SP_CORE_TTL, f"sp_core_business_{code}", _fetch, skip_empty=True)
 
 
+def _sp_concept(code):
+    """个股概念兜底（A3-E7）：v1 pages/10._get_stock_concept 抽到 modules.stock_concept。
+
+    仅取 concept 字段（industry 仍由 fundamentals 提供，避免两套口径打架）；
+    取不到（异常 / 两路皆空）→ None，绝不编概念。1h TTL 与 core_business 同款，
+    skip_empty=True 防瞬时失败锁死缓存。
+    """
+    from modules.cache_utils import cached_ttl
+
+    def _fetch():
+        try:
+            from modules.stock_concept import get_stock_concept
+
+            info = get_stock_concept(code)
+            value = info.get("concept") if isinstance(info, dict) else None
+            return value if isinstance(value, str) and value.strip() else None
+        except Exception:  # ui_audit_exempt: 已知静默降级 — 取不到概念按 None 处理，不伪造  # noqa: BLE001
+            return None
+
+    from modules.cache_utils import SP_CORE_TTL
+    return cached_ttl(SP_CORE_TTL, f"sp_concept_{code}", _fetch, skip_empty=True)
+
+
 def _sp_fund_date(fund):
     """get_fundamentals 自带数据日 -> 'YYYY-MM-DD' | None；无该字段则 None，禁 now() 兜底。"""
     if not isinstance(fund, dict):
@@ -4070,9 +4093,11 @@ def _sp_fund_date(fund):
 def stock_profile():
     """GET /api/v2/read/stock-profile?code=600519 —— 个股名称/简介信息卡。
 
-    data 字段全集逐字约定：code/name/industry/board/core_business/price/market_cap/date/note。
-    四路取数（本地池名称 / fundamentals / 板块派生 / 同花顺主营业务）独立并发，
-    逐字段独立降级；core_business 同花顺取不到 -> None，绝不编造。
+    data 字段全集逐字约定：code/name/industry/board/core_business/price/market_cap/
+    date/note/concept。
+    五路取数（本地池名称 / fundamentals / 板块派生 / 同花顺主营业务 / 概念兜底）
+    独立并发，逐字段独立降级；core_business 同花顺取不到 -> None，concept 两路兜底
+    取不到 -> None，绝不编造。
     date 取 fundamentals 自带数据日，取不到 null，禁 now()。
     """
     code = request.args.get("code", "")
@@ -4086,6 +4111,7 @@ def stock_profile():
             ("fund", lambda: _sp_fundamentals(code)),
             ("board", lambda: _sp_board(code)),
             ("core", lambda: _sp_core_business(code)),
+            ("concept", lambda: _sp_concept(code)),
         ])
     except Exception:  # noqa: BLE001 - 并发行本身异常：四源全体降级（诚实返回 null）
         res = {}
@@ -4101,6 +4127,7 @@ def stock_profile():
         "market_cap": _w4b_num(fund.get("market_cap")),
         "date": _sp_fund_date(fund),
         "note": _SP_NOTE,
+        "concept": _w4b_str(res.get("concept")),
     }
     return ok(data=_sanitize(data), message="stock-profile")
 
@@ -6025,14 +6052,22 @@ def dragon_tiger():
     此前缺省用今天，周末/节假日/盘前必空数据，页面永远「暂不可用」——现在
     周末打开默认显示上一交易日的龙虎榜）。用户显式传 date 则按用户值查（查不到
     照旧诚实降级，绝不悄悄换日期冒充）。
-    GET /api/v2/read/dragon-tiger?date=YYYYMMDD
-    返回 date/data_date_available/count/net_col/net_sum_yi/buy_top/sell_top(各 [code,name,net_yi])/detail/unavailable。
+    GET /api/v2/read/dragon-tiger?date=YYYYMMDD[&fallback=1]
+    返回 date/data_date_available/count/net_col/net_sum_yi/buy_top/sell_top(各 [code,name,net_yi])/
+    detail(每条含 heat 派生热度)/source/unavailable。
+    A3-E6：fallback=1 显式开启东财主源→新浪备源双源兜底（7 日回看）并逐条标真实 source；
+    缺省维持原单源取数语义。source=None 表示来源未知，绝不冒充主源。
     """
     date = (request.args.get("date") or "").strip() or None
+    # A3-E6：?fallback=1 显式开启东财→新浪双源兜底（7 日回看）；缺省维持原单源路径，
+    # 避免改变既有调用方的取数语义。两条路径都给明细加 heat（v1 热股榜公式）。
+    fallback = (request.args.get("fallback") or "").strip().lower() in ("1", "true", "yes")
     df = None
     data_date = None
+    source = None
     try:
         from modules import lhb
+        fetch_fn = lhb.fetch_lhb_dual_source if fallback else lhb.fetch_lhb
         if date is None:
             # 缺省自动回退：按 [今天(若为交易日), 上一交易日] 顺序探测，
             # 取第一个有明细的日期（周末/节假日/盘中未披露不再永远空页）。
@@ -6045,17 +6080,26 @@ def dragon_tiger():
                 candidates.append(today.strftime("%Y%m%d"))
             candidates.append(prev_trading_day(today).strftime("%Y%m%d"))
             for cand in candidates:
-                df = lhb.fetch_lhb(cand)
+                df = fetch_fn(cand)
                 if df is not None and len(df) > 0:
                     date = cand
                     break
             if df is None or len(df) == 0:
                 date = date or candidates[-1]
         else:
-            df = lhb.fetch_lhb(date)
+            df = fetch_fn(date)
         if df is not None:
             # 数据日：从明细自带的日期列解析（真实数据日），解析不出 → None（不冒充）
             data_date = lhb.data_date(df)
+            if "source" in getattr(df, "columns", ()) and len(df):
+                raw = df["source"].iloc[0]
+                source = str(raw) if raw is not None and str(raw) not in ("", "nan", "None") else None
+            if "heat" not in getattr(df, "columns", ()):
+                try:
+                    df = df.copy()
+                    df["heat"] = lhb.compute_heat(df).values
+                except Exception as exc:  # noqa: BLE001 - 热度派生失败不毁主明细
+                    logging.getLogger(__name__).warning("[dragon-tiger] heat 计算失败: %s", exc)
     except Exception as exc:  # noqa: BLE001 - 取数异常：诚实降级，不 500
         logging.getLogger(__name__).warning(
             "[dragon-tiger] 取数失败: %s", exc, exc_info=True)
@@ -6073,6 +6117,7 @@ def dragon_tiger():
             "sell_top": None,
             "detail": None,
             "unavailable": ["lhb_fetch_failed"],
+            "source": None,
         }
         return ok(data=_sanitize(data), message="dragon-tiger")
 
@@ -6089,6 +6134,7 @@ def dragon_tiger():
             "sell_top": None,
             "detail": _lhb_records(df, cap=200),
             "unavailable": ["net_col_missing"],
+            "source": source,
         }
         return ok(data=_sanitize(data), message="dragon-tiger")
 
@@ -6102,6 +6148,7 @@ def dragon_tiger():
         "sell_top": _lhb_normalize(summary["sell_top"]),
         "detail": _lhb_records(df, cap=200),
         "unavailable": [],
+        "source": source,
     }
     return ok(data=_sanitize(data), message="dragon-tiger")
 
@@ -6971,6 +7018,10 @@ _DIAG_REQUIRED_QUERY = {
     "/api/v2/read/policy-transmission": {"policy_id": "0123456789abcdef0123456789abcdef"},
     # 51 页晨报相关新闻：缺 keyword 即 400（invalid_param）；不登记会被诊断探测假报故障。
     "/api/v2/read/news": {"keyword": "茅台"},
+    # A3 批次 E3/E4/E5：三个新增只读端点缺参即 400，登记以免诊断探测假报故障。
+    "/api/v2/read/health-scan": {"codes": "600519"},
+    "/api/v2/read/industry-pe": {"industry": "白酒"},
+    "/api/v2/read/valuation-drill": {"code": "600519"},
 }
 
 
@@ -8156,3 +8207,97 @@ def thesis_evidence():
         "note": "三算法为对照实验证据而非生产信号；modest/负向结果如实记录，不包装为碾压式领先。缺失数据 null 不补 0。",
     }
     return ok(data=_sanitize(data), message="thesis-evidence")
+
+
+# ───────── A3 批次：E3 健康评分 / E4 同行业 PE / E5 估值分位深钻 ─────────
+@bp.get("/health-scan")
+@jwt_required
+def health_scan():
+    """GET /api/v2/read/health-scan?codes=600519,000001 —— 四维健康评分批量扫描。
+
+    E3 迁移自 v1 pages/34_体检扫描.py（技术30/资金25/财务25/估值20 + HIGH/WATCH/
+    ATTENTION 分类），算法实现在 modules.health_score.py（无 streamlit 依赖）。
+    缺数维度 None + unavailable_dims 标注，绝不补 0/50；codes 白名单 6 位数字，
+    最多 50 只（防滥用）。取数失败按条目诚实降级，不把失败伪装成完整评分。
+    """
+    raw = (request.args.get("codes") or "").strip()
+    codes = [c.strip() for c in raw.split(",") if c.strip()]
+    if not codes or len(codes) > 50 or any(not re.fullmatch(r"\d{6}", c) for c in codes):
+        return fail(message="codes 非法（逗号分隔 6 位代码，最多 50 只）",
+                    code="invalid_param", http_status=400)
+    try:
+        from modules.health_score import run_health_scan
+
+        from ..api.market_routes import get_fetcher
+
+        items = run_health_scan(codes, fetcher=get_fetcher())
+    except Exception as exc:  # noqa: BLE001 - 取数异常诚实降级，不 500 不伪造评分
+        logging.getLogger(__name__).warning("[health-scan] 扫描失败: %s", exc)
+        items = [{
+            "code": code, "name": None, "patterns": [], "main_net": None,
+            "dims": {"技术面": None, "资金面": None, "财务健康": None, "估值": None},
+            "composite": None, "pe": None, "roe": None, "rev_yoy": None,
+            "priority": None, "names": [], "unavailable_dims": ["取数失败"],
+            "complete": False, "error": f"扫描失败：{exc}",
+        } for code in codes]
+    data = {
+        "items": items,
+        "count": len(items),
+        "note": "四维健康评分（技术30/资金25/财务25/估值20），缺数维度 null 不补 0；v1 pages/34 同款口径。",
+    }
+    return ok(data=_sanitize(data), message="health-scan")
+
+
+@bp.get("/industry-pe")
+@jwt_required
+def industry_pe():
+    """GET /api/v2/read/industry-pe?industry=白酒 —— 同行业 PE 中位数。
+
+    E4 迁移自 v1 pages/22_基本面分析.py:143/:187，实现在 modules/valuation.py。
+    样本不足（默认 <3）→ median=null + status=unavailable + reason，绝不补 0 或造样本。
+    """
+    industry = (request.args.get("industry") or "").strip()
+    if not industry or len(industry) > 40:
+        return fail(message="industry 非法（1~40 字符）",
+                    code="invalid_param", http_status=400)
+    try:
+        from modules.valuation import industry_pe_median
+
+        from ..api.market_routes import get_fetcher
+
+        data = industry_pe_median(industry, fetcher=get_fetcher())
+    except Exception as exc:  # noqa: BLE001 - 取数异常诚实降级为 unavailable，不伪造中位数
+        logging.getLogger(__name__).warning("[industry-pe] 取数失败: %s", exc)
+        data = {"industry": industry, "n": 0, "median": None,
+                "status": "unavailable", "reason": f"同行业 PE 取数失败：{exc}"}
+    return ok(data=_sanitize(data), message="industry-pe")
+
+
+@bp.get("/valuation-drill")
+@jwt_required
+def valuation_drill():
+    """GET /api/v2/read/valuation-drill?code=600519 —— 估值分位深钻装配。
+
+    E5 迁移自 v1 pages/22_基本面分析.py:221/:230，装配层在 modules/valuation.py
+    （复用既有纯函数 band_stats / industry_relative / peer_matrix / dupont）。
+    返回 code/industry/band/ind/peers/dupont/cur_pb；每块自带 status/reason，
+    缺数不补 0、日期取自真实序列不用 now() 兜底。
+    """
+    code = (request.args.get("code") or "").strip()
+    if not re.fullmatch(r"\d{6}", code):
+        return fail(message="code 非法（须为 6 位数字股票代码）",
+                    code="invalid_param", http_status=400)
+    try:
+        from modules.valuation import collect_valuation
+
+        from ..api.market_routes import get_fetcher
+
+        data = collect_valuation(code, fetcher=get_fetcher())
+    except Exception as exc:  # noqa: BLE001 - 装配异常诚实降级，不 500 不伪造估值
+        logging.getLogger(__name__).warning("[valuation-drill] 装配失败: %s", exc)
+        data = {"code": code, "industry": None, "band": None,
+                "ind": {"status": "unavailable", "reason": f"估值装配失败：{exc}"},
+                "peers": {"status": "unavailable", "reason": f"估值装配失败：{exc}"},
+                "dupont": {"status": "unavailable", "reason": f"估值装配失败：{exc}"},
+                "cur_pb": None}
+    return ok(data=_sanitize(data), message="valuation-drill")

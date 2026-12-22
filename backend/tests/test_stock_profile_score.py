@@ -76,7 +76,7 @@ def _auth(tok):
 
 _SP_FIELDS = {
     "code", "name", "industry", "board", "core_business",
-    "price", "market_cap", "date", "note",
+    "price", "market_cap", "date", "note", "concept",
 }
 _TS_FIELDS = {"code", "technical", "periods", "date", "note"}
 _TECH_FIELDS = {"trend", "momentum", "volume", "patterns", "overall"}
@@ -131,6 +131,7 @@ def _patch_profile_sources(monkeypatch, fund=None, core="茅台酒及系列酒�
     )
     monkeypatch.setattr(rr, "_sp_board", lambda code: "沪市主板")
     monkeypatch.setattr(rr, "_sp_core_business", lambda code: core)
+    monkeypatch.setattr(rr, "_sp_concept", lambda code: "白酒")
 
 
 # ───────────── 鉴权 / 参数校验 ─────────────
@@ -174,6 +175,7 @@ def test_stock_profile_ok_envelope_and_exact_fields(client, token, monkeypatch):
     assert d["industry"] == "白酒"
     assert d["board"] == "沪市主板"
     assert d["core_business"] == "茅台酒及系列酒的生产与销售"
+    assert d["concept"] == "白酒", "A3-E7 概念兜底须透传（v1 pages/10._get_stock_concept）"
     assert d["price"] == 1688.0 and d["market_cap"] == 21000.0
     assert d["date"] == "2026-11-07"
     assert d["note"] == rr._SP_NOTE

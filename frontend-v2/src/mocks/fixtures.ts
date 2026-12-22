@@ -1399,6 +1399,10 @@ export const diagnosticsEndpoints = [
   { path: '/api/v2/read/event-factor', needs_params: true, probe_path: null, required_query: ['code'], sample_query: 'code=600519' },
   // event-long-list 的 limit 缺省 20，缺参请求照样 200，属可直接探测端点。
   { path: '/api/v2/read/event-long-list', needs_params: false, probe_path: '/api/v2/read/event-long-list', required_query: [], sample_query: null },
+  // A3 批次 E3/E4/E5：缺参即 400，与后端 _DIAG_REQUIRED_QUERY 登记字面一致。
+  { path: '/api/v2/read/health-scan', needs_params: true, probe_path: null, required_query: ['codes'], sample_query: 'codes=600519' },
+  { path: '/api/v2/read/industry-pe', needs_params: true, probe_path: null, required_query: ['industry'], sample_query: 'industry=白酒' },
+  { path: '/api/v2/read/valuation-drill', needs_params: true, probe_path: null, required_query: ['code'], sample_query: 'code=600519' },
 ]
 
 export const diagnostics = {
