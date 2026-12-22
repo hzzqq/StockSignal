@@ -5,8 +5,8 @@
  * 页面纯组件不依赖 RouterProvider 也能被 <Providers> 独立渲染。
  *
  * 真值依据：
- *  - 旧 24 页分段值「⚡ 快速选取 / 🔬 深度分析」(pages/24_个股研究.py:37-40)；
- *  - 旧 22 页只带 pick_stock、不带 hub_gyj_view 的跳转 (pages/22_基本面分析.py:864-866) → view=quick；
+ *  - v1 旧页分段值「⚡ 快速选取 / 🔬 深度分析」(pages/24_个股研究.py:37-40) 已随 v1 退役；
+ *    现在 view 只接受 'quick' / 'deep' 两个显式值。
  *  - IA-MIGRATION.md §3.2 把「只带 pick_stock」一律映射 deep 属规划态错误，已更正。
  *
  * 诚实红线：view 缺/非法 → 明确常量 'quick'；code 非 6 位 → 不写 code 键，
@@ -39,14 +39,8 @@ export function resolveResearchSearch(raw: Record<string, unknown>): ResearchSea
   return withCode(view, pickCode(raw.code))
 }
 
-/** /legacy?hub_gyj_view=...&pick_stock=... → 归一。
- *  旧链接真值是中文：'⚡ 快速选取'→quick、'🔬 深度分析'→deep（含 emoji）。
- *  只传 pick_stock 不带 hub_gyj_view → view=quick（旧 22:864-866 真值）。 */
-export function resolveLegacySearch(raw: Record<string, unknown>): ResearchSearch {
-  const v = raw.hub_gyj_view
-  const view: ResearchView = v === '🔬 深度分析' || v === 'deep' ? 'deep' : 'quick'
-  return withCode(view, pickCode(raw.pick_stock))
-}
+// resolveLegacySearch（/legacy?hub_gyj_view=...&pick_stock=... → 归一）已随 v1 退役
+// 与 /legacy 兼容层一并删除（B6）：旧 v1 URL 不再有映射入口。
 
 // ═══════════════════ W4-C · 多股对比深链（/stock/compare）══════════════════
 // 与上面同范式：纯函数、路由 validateSearch 与单测共用；codes 逗号字符串在组件内解析，

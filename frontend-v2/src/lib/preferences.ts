@@ -6,9 +6,7 @@
  */
 
 const KEY_DENSITY = 'ss_density'
-const KEY_V1_BASE = 'ss_v1_base'
 const KEY_ZEN = 'ss_zen'
-const DEFAULT_V1_BASE = 'http://127.0.0.1:8501'
 
 export type Density = 'comfortable' | 'compact'
 
@@ -48,21 +46,8 @@ export function setZen(value: boolean): void {
   applyPreferences()
 }
 
-/** v1 Streamlit 服务地址；用于「仅 v1」功能的直达链接，可由设置页修改。 */
-export function getV1Base(): string {
-  const raw = safeGet(KEY_V1_BASE)
-  return raw && /^https?:\/\//.test(raw) ? raw.replace(/\/+$/, '') : DEFAULT_V1_BASE
-}
-
-export function setV1Base(value: string): void {
-  const v = value.trim().replace(/\/+$/, '')
-  if (/^https?:\/\//.test(v)) safeSet(KEY_V1_BASE, v)
-}
-
-/** 拼出 v1 多页 URL（中文页名需编码）。 */
-export function v1PageUrl(v1Path: string): string {
-  return getV1Base() + v1Path.split('/').map(encodeURIComponent).join('/')
-}
+// v1Base 块（KEY_V1_BASE / DEFAULT_V1_BASE / getV1Base / setV1Base / v1PageUrl）已随
+// v1 退役（B6）删除：v1 直达链接不再存在，v1 服务地址偏好失去用途。
 
 /** 启动时把已存偏好应用到文档根节点。 */
 export function applyPreferences(): void {

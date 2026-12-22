@@ -1,5 +1,5 @@
 import { createRouter } from '@tanstack/react-router'
-import { appRoute, legacyRoute, loginRoute, rootRoute } from './routes/base'
+import { appRoute, loginRoute, rootRoute } from './routes/base'
 import { marketRoutes } from './routes/market'
 import { stockRoutes } from './routes/stock'
 import { opsRoutes } from './routes/ops'
@@ -9,7 +9,7 @@ import { RouteError, RoutePending } from './RouteFallbacks'
  * 路由装配（P2-6：2026-12-04 按域拆出）。
  *
  * 路由定义已拆到 `routes/`：
- *   - base.tsx    根布局 / 登录 / legacy 兼容层 / 鉴权外壳
+ *   - base.tsx    根布局 / 登录 / 鉴权外壳（/legacy 兼容层已随 v1 退役删除）
  *   - lazy.tsx    全部 lazyRouteComponent 声明与懒加载占位
  *   - market.ts   行情、广度·情绪、板块资金、组合交易
  *   - stock.tsx   个股分析、选股、事件与政策研究
@@ -20,7 +20,6 @@ import { RouteError, RoutePending } from './RouteFallbacks'
  */
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  legacyRoute,
   appRoute.addChildren([
     ...marketRoutes,
     ...stockRoutes,
@@ -34,16 +33,16 @@ const routeTree = rootRoute.addChildren([
  * 缺陷：TanStack Router 1.170.46 默认 parseSearch = parseSearchWith(JSON.parse)
  * (@tanstack/router-core/dist/esm/searchParams.js:5)，内部先 qss.decode (:22)，
  * 再对数字开头的值调 JSON.parse（:3 的 jsonStart 含 \d、:26-29）。于是 6 位纯数字
- * 股票代码 '600519' 被解析成 number 600519；而 legacyRoute.validateSearch 的
- * `typeof raw.pick_stock === 'string'` 与 deeplink.ts pickCode 的 `typeof === 'string'`
- * 都会拒收 number，导致 /legacy redirect 后的 URL 丢失合法 code。
+ * 股票代码 '600519' 被解析成 number 600519；而 deeplink.ts pickCode 的
+ * `typeof === 'string'` 校验会拒收 number，令深链后的 URL 丢失合法 code。
  * （'000001' 因前导零令 JSON.parse 抛错而保持字符串，恰好绕过该缺陷；
  *   直达 /stock/research?code=600519 因浏览器地址栏不被 rewrite 而看似正常。）
  *
  * 股票代码是字符串契约：这里用 URLSearchParams 把 query 值一律当字符串，
  * 并让 stringify 不给纯数字串加 JSON 引号（默认 stringifySearchWith
  * (JSON.stringify, JSON.parse) 会把 '600519' 写成 '"600519"'，令 URL 出现 %22
- * 而破坏 `code=600519` 字面量）。同时保住中文 hub_gyj_view 的解码。
+ * 而破坏 `code=600519` 字面量）。（W4-B 时代的 /legacy 兼容层依赖中文 hub_gyj_view
+ * 解码；该层已随 v1 退役删除，字符串化口径继续服务其余深链 query。）
  * 序列化配置也导出给运行时集成测试复用，避免测试与生产配置漂移。
  */
 function parseSearchAsStrings(searchStr: string): Record<string, string> {

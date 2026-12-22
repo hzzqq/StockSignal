@@ -3,7 +3,6 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { clearAuth } from '@/app/guards'
 import { mocksEnabled } from '@/api/diagnostics'
 import { getDensity, setDensity, type Density } from '@/lib/preferences'
-import { V1_PAGES_TOTAL } from '@/features/catalog/v1Pages.generated'
 import { ThemeToggle } from '@/shared/ui/ThemeToggle'
 import { Card } from '@/shared/ui/Card'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
@@ -169,7 +168,6 @@ export function SettingsView() {
       <Card title="关于与语义">
         <div className="flow text-body text-sf-ink-2">
           <p className="m-0">构建模式：<code className="font-mono">{String(import.meta.env.MODE)}</code></p>
-          <p className="m-0">v1 功能页登记数：<strong className="text-sf-ink">{V1_PAGES_TOTAL}</strong>（磁盘实扫，见功能全景）</p>
           <p className="m-0">
             价格配色：交易屏{' '}
             <span style={{ color: 'var(--ss-up-ink)' }}>涨=红</span> /{' '}
@@ -185,7 +183,7 @@ export function SettingsView() {
 
       <Card title="快捷入口">
         <div className="flex flex-wrap gap-4 text-body">
-          <Link to="/catalog" className="text-sf-accent hover:underline">v1 功能全景</Link>
+          <Link to="/catalog" className="text-sf-accent hover:underline">功能全景</Link>
           <Link to="/data" className="text-sf-accent hover:underline">只读端点数据浏览器</Link>
           <Link to="/diagnostics" className="text-sf-accent hover:underline">数据源与接口检测</Link>
           <Link to="/" className="text-sf-accent hover:underline">返回首页</Link>

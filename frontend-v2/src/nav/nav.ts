@@ -175,7 +175,7 @@ export const NAV: NavGroup[] = [
       { to: '/ops', label: '数据与运维状态', icon: '⚙' },
       { to: '/diagnostics', label: '数据源与接口检测', icon: '⛭' },
       { to: '/export', label: '数据导出', icon: '📤' },
-      { to: '/catalog', label: 'v1 功能全景', icon: '▣' },
+      { to: '/catalog', label: '功能全景', icon: '▣' },
       { to: '/matrix', label: '维度领先滞后矩阵', icon: '⊹' },
       { to: '/webapps', label: '网页作品集', icon: '▦' },
       { to: '/dashboard-custom', label: '自定义看板', icon: '🧩' },
@@ -193,7 +193,7 @@ export const NAV: NavGroup[] = [
  * 历史：这里曾有 20 条「底部固定入口」——它们既不进 NAV，又在 AppShell 里
  * 手抄一份 `to="..."` 平铺，造成左侧 40+ 链接无分类、真源分裂。
  * 现已全部按语义并入 NAV 七个分组，AppShell 只从 NAV 派生，不再硬编码。
- * 仅保留 /data：它由「v1 功能全景」深链进入，不做侧栏入口，但登录后
+ * 仅保留 /data：它由功能全景深链进入，不做侧栏入口，但登录后
  * 从该页回流时仍必须是合法目标（否则会被静默甩回首页）。
  * /login 不在其中 —— 它是未鉴权入口，不能作为登录后的回流目标。
  */

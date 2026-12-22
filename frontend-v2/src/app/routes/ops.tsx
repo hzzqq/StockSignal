@@ -47,7 +47,7 @@ const diagnosticsRoute = createRoute({
   component: LazyDiagnosticsView,
 })
 
-// W4-E · 设置 / v1 功能全景 / 只读端点数据浏览器（侧边栏底部固定入口）
+// W4-E · 设置 / 功能全景 / 只读端点数据浏览器（侧边栏底部固定入口）
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings',

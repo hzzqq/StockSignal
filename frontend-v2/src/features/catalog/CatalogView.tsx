@@ -2,26 +2,27 @@ import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { V1_PAGES, V1_PAGE_GROUPS, V1_PAGES_TOTAL, type V1Page } from './v1Pages.generated'
 import { mappingOf, statusCounts, type V2Status } from './v2Mapping'
-import { v1PageUrl } from '@/lib/preferences'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 
 /**
- * v1 功能全景（/catalog）：把 v1 的**全部**功能页纳入 v2 的可发现入口。
+ * 功能全景（v2 落地状态，/catalog）：把 v1 的**全部**功能页登记在册，如实标注 v2 落地状态。
  *
  * 诚实红线（重要）：列出全部 v1 页 ≠ v2 已实现全部功能。三档状态如实标注：
  *   ✅ 已实现 → 直达等价 v2 路由；
  *   🔗 关联数据 → v2 无等价页面，只能查看真实只读端点的数据（不等同功能）；
- *   ⏳ 仅 v1 → v2 尚未迁移，明确说明并给出 v1 直达链接。
+ *   ⏳ 无等价实现 → v2 未做等价页面；v1 已退役，这些功能**暂无入口**
+ *      （不编造空壳页，也不承诺「即将上线」）。
  * 清单来自 scripts/gen_v1_pages.py 实时扫描磁盘，不由前端手抄，数量也不写死。
+ * B6：v1 直达链接与 v1Base 直链基建已随 v1 退役删除。
  */
 
 const STATUS_META: Record<V2Status, { label: string; cls: string; hint: string }> = {
   native: { label: '已实现', cls: 'text-sf-ok', hint: 'v2 有等价页面' },
   data: { label: '关联数据', cls: 'text-sf-accent', hint: '仅查看关联只读数据，非等价功能' },
-  'v1-only': { label: '待迁移', cls: 'text-sf-ink-3', hint: 'v2 尚未迁移，计划迁移' },
-  'v1-pinned': { label: 'v1 保留', cls: 'text-sf-ink-2', hint: 'v2 不做等价实现，永久留 v1' },
+  'v1-only': { label: '未迁移', cls: 'text-sf-ink-3', hint: 'v2 无等价实现；v1 已退役，暂无入口' },
+  'v1-pinned': { label: 'v2 不做等价实现', cls: 'text-sf-ink-2', hint: '随 v1 退役，暂无入口' },
 }
 
 type Filter = 'all' | V2Status
@@ -37,8 +38,8 @@ function PageRow({ page }: { page: V1Page }) {
       <span className="w-full text-label text-sf-ink-3 sm:w-auto sm:flex-1">
         {m.status === 'native' ? m.note ?? '直达 v2 等价页面'
           : m.status === 'data' ? `关联：${m.dataLabel ?? '只读端点'}`
-            : m.status === 'v1-pinned' ? (m.note ?? 'v2 不做等价实现，永久留 v1')
-              : 'v2 尚未迁移，需从 v1 打开'}
+            : m.status === 'v1-pinned' ? (m.note ?? 'v2 不做等价实现，随 v1 退役')
+              : 'v2 无等价实现；v1 已退役，暂无入口'}
       </span>
       <span className="shrink-0">
         {m.status === 'native' && m.to ? (
@@ -48,14 +49,8 @@ function PageRow({ page }: { page: V1Page }) {
             查看数据 →
           </Link>
         ) : (
-          <a
-            href={v1PageUrl(page.v1Url)}
-            target="_blank"
-            rel="noreferrer"
-            className="text-label text-sf-accent hover:underline"
-          >
-            在 v1 打开 ↗
-          </a>
+          // v1 已退役：不再提供 v1 直达链接，如实标注暂无入口（不冒充「即将上线」）
+          <span className="text-label text-sf-ink-3" title="v1 已退役，该功能暂无入口">暂无入口</span>
         )}
       </span>
     </li>
@@ -84,25 +79,22 @@ export function CatalogView() {
 
   return (
     <div className="flow">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SectionTitle as="h1">v1 功能全景</SectionTitle>
-        <Link to="/settings" className="text-body text-sf-accent hover:underline">设置 v1 地址 →</Link>
-      </div>
+      <SectionTitle as="h1">功能全景（v2 落地状态）</SectionTitle>
 
       <p className="text-label text-sf-ink-3">
-        本页列出 v1 全部 {V1_PAGES_TOTAL} 个功能页，清单由 <code className="font-mono">scripts/gen_v1_pages.py</code> 扫描
+        本页登记 v1 全部 {V1_PAGES_TOTAL} 个功能页，清单由 <code className="font-mono">scripts/gen_v1_pages.py</code> 扫描
         <code className="font-mono"> pages/*.py </code>生成（非手写），并有漂移守卫逐项核对。
-        <strong>列出 ≠ 已实现</strong>{`：关联数据」只是查看真实只读端点，不等同于该功能；`}
-        <LeadText>「待迁移」表示 v2 尚未迁移</LeadText>
-        {`；「v1 保留」表示 v2 明确不做等价实现（如实盘交易等真实下单能力）。`}
+        <strong>列出 ≠ 已实现</strong>{`：`}
+        <LeadText>「关联数据」只是查看真实只读端点，不等同于该功能</LeadText>
+        {`；「未迁移」「v2 不做等价实现」均无 v2 等价页面 —— v1 已退役，这些功能暂无入口（不编造空壳页，也不承诺「即将上线」）。`}
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <Stat label="v1 功能页总数" value={V1_PAGES_TOTAL} sub="磁盘实扫" />
+        <Stat label="v1 功能页总数" value={V1_PAGES_TOTAL} sub="磁盘实扫登记" />
         <Stat label="v2 已实现" value={counts.native} sub="可直达等价页面" />
         <Stat label="关联只读数据" value={counts.data} sub="非等价功能" />
-        <Stat label="v1 保留" value={counts['v1-pinned']} sub="永久不迁 v2" />
-        <Stat label="待迁移" value={counts['v1-only']} sub="如实标注，不造空壳页" />
+        <Stat label="v2 不做等价实现" value={counts['v1-pinned']} sub="随 v1 退役，暂无入口" />
+        <Stat label="未迁移" value={counts['v1-only']} sub="暂无入口，如实标注" />
       </div>
 
       <Card title="筛选">
@@ -147,10 +139,6 @@ export function CatalogView() {
           </ul>
         </Card>
       ))}
-
-      <p className="text-label text-sf-ink-3">
-        v1 直达链接的地址可在「设置」里修改（默认 http://127.0.0.1:8501，需 v1 服务正在运行）。
-      </p>
     </div>
   )
 }

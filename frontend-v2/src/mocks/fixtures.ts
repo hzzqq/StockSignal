@@ -1254,10 +1254,10 @@ export const researchDeepFull = {
   low_52w: 1330.0,
   drawdown_52w: -17.65,
   deep_analysis_available: false,
-  note: W4B_NOTE + '；轻量同步技术面（价格/涨跌幅/高低/成交额/量比/PE/市值/均线/振幅/52 周区间）已返回；56 键异步深度分析暂未接入，可走 /legacy',
+  note: W4B_NOTE + '；轻量同步技术面（价格/涨跌幅/高低/成交额/量比/PE/市值/均线/振幅/52 周区间）已返回；56 键异步深度分析暂未接入，暂无替代入口（/legacy 兼容层已随 v1 退役删除）',
 }
 
-// 豁免态：明确未接入（前端显示「56 键深度分析 V2 暂未接入，可走 /legacy 查看旧版」）。
+// 豁免态：明确未接入（前端显示「56 键深度分析暂未接入，暂无替代入口」）。
 export const researchDeepExempt = {
   code: '000003',
   name: '海康威视',

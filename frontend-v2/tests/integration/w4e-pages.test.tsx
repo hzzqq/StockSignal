@@ -15,7 +15,7 @@ import { DataSourceView } from '@/features/catalog/DataSourceView'
 import { SettingsView } from '@/features/settings/SettingsView'
 import { V1_PAGES, V1_PAGES_TOTAL } from '@/features/catalog/v1Pages.generated'
 import { mappingOf, statusCounts } from '@/features/catalog/v2Mapping'
-import { getDensity, getV1Base, setV1Base, v1PageUrl, applyPreferences } from '@/lib/preferences'
+import { getDensity, applyPreferences } from '@/lib/preferences'
 import { NAV, UTILITY_PATHS } from '@/nav/nav'
 
 /**
@@ -135,7 +135,7 @@ describe('W4-E · v1 功能全景清单（真实性）', () => {
 describe('W4-E · 功能全景页交互', () => {
   it('如实展示三档统计与「列出 ≠ 已实现」声明', () => {
     mount(<CatalogView />)
-    expect(screen.getByRole('heading', { name: 'v1 功能全景' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '功能全景（v2 落地状态）' })).toBeTruthy()
     expect(screen.getAllByText(String(V1_PAGES_TOTAL)).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/列出 ≠ 已实现/)).toBeTruthy()
     expect(screen.getAllByText(String(statusCounts().native)).length).toBeGreaterThanOrEqual(1)
@@ -150,7 +150,7 @@ describe('W4-E · 功能全景页交互', () => {
     expect(screen.queryByText('行情看板')).toBeNull()
 
     fireEvent.change(input, { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: '待迁移' }))
+    fireEvent.click(screen.getByRole('button', { name: '未迁移' }))
     const label = screen.getByText(/当前显示 \d+ 项/).textContent ?? ''
     const shown = Number(label.match(/\d+/)?.[0] ?? 0)
     expect(shown).toBe(statusCounts()['v1-only'])
@@ -173,8 +173,8 @@ describe('W4-E · 功能全景页交互', () => {
     // 2026-12-06：32/99 已迁入 native，v1-only 归零
     expect(targets).toEqual([])
     mount(<CatalogView />)
-    // 「待迁移」同时出现在 Stat 标签与状态筛选按钮，须用 getAllByText 避免多节点歧义
-    expect(screen.getAllByText('待迁移').length).toBeGreaterThan(0)
+    // 「未迁移」同时出现在 Stat 标签与状态筛选按钮，须用 getAllByText 避免多节点歧义
+    expect(screen.getAllByText('未迁移').length).toBeGreaterThan(0)
     // 63 已是 native，不能再渲染 v1 直达链接冒充待迁移（无待迁移项时链接数为 0）
     const staleLink = screen
       .queryAllByRole('link')
@@ -205,13 +205,14 @@ describe('W4-E · 设置页（真实生效）', () => {
     expect(document.documentElement.dataset.density).toBe('comfortable')
   })
 
-  it('设置页不再渲染 v1 服务地址设置项；preferences 的 v1Base 写读与 v1PageUrl 拼接仍真实生效（CatalogView 直链仍依赖）', () => {
+  it('B6：v1 服务地址设置项与 preferences v1Base 直链基建已随 v1 退役彻底移除', () => {
     mount(<SettingsView />)
     expect(screen.queryByLabelText('v1 服务地址')).toBeNull()
-    setV1Base('http://127.0.0.1:8600')
-    expect(getV1Base()).toBe('http://127.0.0.1:8600')
-    expect(v1PageUrl('/10_行情看板')).toContain('http://127.0.0.1:8600/')
-    setV1Base('http://127.0.0.1:8501')
+    expect(screen.queryByText(/v1 功能页登记数/)).toBeNull()
+    expect(screen.queryByRole('link', { name: '设置 v1 地址 →' })).toBeNull()
+    // v1Base 块（KEY_V1_BASE / getV1Base / setV1Base / v1PageUrl）已从 preferences.ts 删除，
+    // TS 编译期即无导出，无法再做运行时写读断言 —— 残留引用由 tsc --noEmit 与
+    // CatalogView 的负断言测试兜底（不再渲染 v1 直达链接）。
   })
 
   it('侧栏由 NAV 单一真理源派生，设置 / 功能全景已归入语义分组，6 组 / 图标唯一', () => {

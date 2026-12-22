@@ -91,11 +91,10 @@ describe('SettingsView · 设置 · 本地偏好真实生效 + 连通性诚实�
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/login', search: { from: '/' } })
   })
 
-  it('关于区块：v1 登记数（74，磁盘实扫）+ 构建模式如实渲染', () => {
+  it('关于区块：构建模式如实渲染（B6：v1 功能页登记数展示已随 v1 退役删除）', () => {
     mMocked.mockReturnValue(false)
     render(<ToastProvider><SettingsView /></ToastProvider>)
-    expect(screen.getByText(/v1 功能页登记数/)).toBeTruthy()
-    expect(screen.getByText('74')).toBeTruthy()
+    expect(screen.queryByText(/v1 功能页登记数/)).toBeNull()
     expect(screen.getByText(/构建模式/)).toBeTruthy()
     expect(screen.getByText(String(import.meta.env.MODE))).toBeTruthy()
   })

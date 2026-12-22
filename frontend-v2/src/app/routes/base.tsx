@@ -1,8 +1,7 @@
-import { createRootRoute, createRoute, Outlet, redirect } from '@tanstack/react-router'
+import { createRootRoute, createRoute, Outlet } from '@tanstack/react-router'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { requireAuth } from '../guards'
 import { AppShell } from '../AppShell'
-import { resolveLegacySearch } from '@/lib/deeplink'
 
 /**
  * 根布局与鉴权外壳（P2-6：从 router.tsx 拆出，供各域路由模块共用）。
@@ -10,7 +9,7 @@ import { resolveLegacySearch } from '@/lib/deeplink'
  * 的循环引用。
  */
 
-// 根布局：仅渲染子路由出口（登录页、/legacy 兼容层与鉴权外壳并列挂在根下）
+// 根布局：仅渲染子路由出口（登录页与鉴权外壳并列挂在根下）
 export const rootRoute = createRootRoute({
   component: () => <Outlet />,
 })
@@ -24,22 +23,8 @@ export const loginRoute = createRoute({
   component: LoginPage,
 })
 
-// W4-B · /legacy 旧链接兼容层：与 loginRoute 并列挂在 rootRoute（不能放 appRoute 下，
-// 否则 requireAuth 会先把未登录用户跳去 /login，且 loginRoute 的 validateSearch 只留 from 会吞掉 query）。
-// ⚠️ 这是客户端 history.replace，非 HTTP 302；纯 SPA + Vite dev proxy 产生不了 3xx。
-export const legacyRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/legacy',
-  validateSearch: (raw: Record<string, unknown>): Record<string, unknown> => ({
-    hub_gyj_view: typeof raw.hub_gyj_view === 'string' ? raw.hub_gyj_view : undefined,
-    pick_stock: typeof raw.pick_stock === 'string' ? raw.pick_stock : undefined,
-  }),
-  beforeLoad: ({ search }) => {
-    const resolved = resolveLegacySearch(search)
-    throw redirect({ to: '/stock/research', search: resolved, replace: true })
-  },
-  component: () => null,
-})
+// W4-B 的 /legacy 旧链接兼容层已于 v1 退役批次（B6）删除：
+// 旧 v1 URL 的 hub_gyj_view / pick_stock query 不再有映射入口，/legacy 不再是合法路由。
 
 // 鉴权外壳：所有子路由统一走 requireAuth，未登录跳 /login 并保留来源
 export const appRoute = createRoute({
