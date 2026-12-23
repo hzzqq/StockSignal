@@ -21,24 +21,6 @@ def _src(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8")
 
 
-# ── ① 星辰AI 咨询：poll_task / submit_task_with_error 必须有函数内导入 ──────
-def test_widgets_ai_imports_background_tasks_in_function():
-    src = _src("modules/_widgets_ai.py")
-    assert "from modules.background_tasks import poll_task" in src, \
-        "poll_task 未导入 → _poll_ai_consult_task 轮询必抛 NameError（被 try 吞掉，AI 咨询永远无结果）"
-    assert "from modules.background_tasks import submit_task_with_error" in src, \
-        "submit_task_with_error 未导入 → AI 咨询提交必抛 NameError"
-
-    # 二者必须是函数内延迟导入（模块级导入会与 background_tasks 形成循环）
-    tree = ast.parse(src)
-    nested = set()
-    for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
-        for node in ast.walk(fn):
-            if isinstance(node, ast.ImportFrom) and node.module == "modules.background_tasks":
-                for a in node.names:
-                    nested.add(a.name)
-    assert {"poll_task", "submit_task_with_error"} <= nested, \
-        f"background_tasks 的导入应在函数内（避免循环导入），实际函数内导入={sorted(nested)}"
 
 
 # ── ② 广度特征 as_of：mr 必须有定义 ─────────────────────────────────────
@@ -56,18 +38,6 @@ def test_calibration_uses_track_data_dir():
     assert not re.search(r"Path\(DATA_DIR\)", src), "残留裸 DATA_DIR 引用"
 
 
-# ── ④ 组合收益：异常分支引用的变量必须是函数参数 ─────────────────────────
-def test_portfolio_views_exception_log_uses_ticker():
-    src = _src("modules/portfolio_views.py")
-    assert "组合收益净值计算 ticker={ticker}" in src, \
-        "_fetch_position_series 的参数名是 ticker，异常分支引用 code 会抛 NameError 掩盖真实异常"
-
-
-# ── ⑤ 指数迷你卡：配色常量必须在函数作用域内可解析 ───────────────────────
-def test_widgets_index_mini_cards_imports_colors():
-    src = _src("modules/widgets.py")
-    assert "from modules.visualizer import DOWN_COLOR, UP_COLOR" in src, \
-        "render_index_mini_cards 使用 UP_COLOR/DOWN_COLOR 但只在另一函数内导入 → 作用域取不到"
 
 
 # ── ⑥ 行情看板：本地回退必须真实实现 ───────────────────────────────────

@@ -254,7 +254,7 @@ def load_user_scores() -> tuple:
 
 def load_watchlist_stocks() -> tuple:
     """自选池（等权模式标的池，score=None）。"""
-    from modules.session import get_watchlist
+    from modules.api_client import get_watchlist  # D2-后段：get_watchlist 真源已迁 api_client
     try:
         wl = get_watchlist()
     except Exception as e:  # noqa: BLE001

@@ -18,7 +18,7 @@ import logging
 
 import pandas as pd
 
-from modules.cache_utils import cached_ttl
+from modules.cache_utils import THEME_CONCEPTS_TTL, cached_ttl
 
 logger = logging.getLogger(__name__)
 
@@ -224,7 +224,7 @@ def _concepts_cached() -> pd.DataFrame:
     cached_ttl（语义等价），解除顶层 streamlit 依赖。空结果照原 st.cache_data
     行为一并缓存（不加 skip_empty），三源全空时 120s 内不重复打网络。
     """
-    return cached_ttl(120, "theme_heat:concepts", _concepts_uncached)
+    return cached_ttl(THEME_CONCEPTS_TTL, "theme_heat:concepts", _concepts_uncached)
 
 
 def _concepts_uncached() -> pd.DataFrame:

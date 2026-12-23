@@ -13,7 +13,6 @@ import jwt
 import pytest
 
 import modules.session as S
-import modules.session_user as SU  # D2-前段：纯助手真源（session 顶层 re-export 已删）
 
 
 @pytest.fixture
@@ -25,53 +24,6 @@ def fake_st(monkeypatch):
 
 
 # ── ISO 解析统一入口 ──────────────────────────────────────
-def test_parse_iso_basic():
-    dt = SU._parse_iso("2026-07-25T10:00:00")
-    assert isinstance(dt, _dt.datetime)
-    assert dt.tzinfo is None  # 时区已丢弃，便于与 datetime.now() 比较
-
-
-def test_parse_iso_with_z():
-    dt = SU._parse_iso("2026-07-25T10:00:00Z")
-    assert dt == _dt.datetime(2026, 7, 25, 10, 0, 0)
-
-
-def test_parse_iso_with_offset():
-    # +08:00 / +00:00 被剥离，结果按朴素时间解释
-    dt = SU._parse_iso("2026-07-25T10:00:00+08:00")
-    assert dt == _dt.datetime(2026, 7, 25, 10, 0, 0)
-
-
-def test_parse_iso_invalid():
-    assert SU._parse_iso("") is None
-    assert SU._parse_iso(None) is None
-    assert SU._parse_iso("not-a-time") is None
-
-
-def test_rel_time_recent():
-    # 必须用与 _rel_time 相同的时间基准（CST）：CI 主机是 UTC，
-    # 用 datetime.now() 会造成 8 小时偏差（2026-12-04 CI 实测）。
-    from modules.time_utils import now_cst
-
-    recent = (now_cst() - _dt.timedelta(minutes=2)).isoformat()
-    assert SU._rel_time(recent) == "2分钟前"
-
-
-def test_rel_time_empty():
-    assert SU._rel_time("") == ""
-    assert SU._rel_time(None) == ""
-
-
-def test_rel_time_invalid_returns_truncated():
-    out = SU._rel_time("garbage-value")
-    assert isinstance(out, str)
-
-
-def test_parse_ts_delegates():
-    assert SU._parse_ts("2026-07-25T10:00:00") == _dt.datetime(2026, 7, 25, 10, 0, 0)
-    assert SU._parse_ts("") is None
-
-
 # ── 新能力 mask_token（安全脱敏）────────────────────────
 def test_mask_token_none():
     assert S.mask_token(None) == ""

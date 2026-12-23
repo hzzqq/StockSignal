@@ -45,14 +45,3 @@ def test_board_name_matches_legacy():
     assert board_name("430047") == "北交所"
     assert board_name("900901") == "A股"   # B股在旧实现落到 A股 兜底
     assert board_name("999999") == "A股"
-
-
-def test_delegation_consistency():
-    """委托后 search_ui / analysis_engine 的封装函数与统一实现一致。"""
-    from modules.search_ui import _derive_tag, _guess_market
-    from modules.analysis_engine import _board
-    for c in ["600519", "000858", "300750", "688981", "830799", "900901", "abc"]:
-        assert _derive_tag(c) == short_tag(c)
-        assert _board(c) == board_name(c)
-    for c in ["600519", "000858", "300750", "899999"]:
-        assert _guess_market(c) == guess_exchange(c)

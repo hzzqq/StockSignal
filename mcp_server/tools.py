@@ -59,6 +59,26 @@ def _jsonable(obj: Any) -> Any:
 # 仅缓存只读行情/技术面结果；条件单/持仓等含实时账户状态的工具不缓存。
 import time as _time
 
+
+def _current_trading_session(now=None):
+    """交易时段标签（原 modules.page_widgets.current_trading_session，D2 退役迁移）：
+    weekend / pre_open / morning / lunch / afternoon / after_close。
+    """
+    from modules.time_utils import now_cst
+    now = now or now_cst()
+    if now.weekday() >= 5:
+        return "weekend"
+    hm = now.hour * 60 + now.minute
+    if hm < 570:      # 09:30
+        return "pre_open"
+    if hm <= 690:     # 11:30
+        return "morning"
+    if hm < 780:      # 13:00
+        return "lunch"
+    if hm <= 900:     # 15:00
+        return "afternoon"
+    return "after_close"
+
 _TOOL_CACHE: Dict[str, Any] = {}  # noqa: UP006
 _TOOL_CACHE_TTL = 30  # 秒（行情类短缓存，适配盘中变化）
 # 分档 TTL（T-122，2026-09-17）：sentiment 数据按交易日粒度变化（盘中涨停/炸板池
@@ -627,14 +647,13 @@ def get_realtime_quote(code: str) -> Dict[str, Any]:  # noqa: UP006
         获取失败返回 {error}
     """
     from modules.fetcher import StockFetcher  # noqa: I001
-    from modules import page_widgets
 
     real_code = _resolve_code(code)
     fetcher = StockFetcher()
     q = fetcher.get_realtime_quote(real_code, as_index=False)  # T-1306 MCP 查的是个股现价
     # 市场时段（基于北京时间）：供 AI / 前端正确语境化「当前价」——
     # 收盘后/周末查到的其实是上一交易日收盘快照，避免被误报为实时价。
-    session = page_widgets.current_trading_session()
+    session = _current_trading_session()
     _SESSION_HINT = {
         "morning": "盘中（上午）",
         "afternoon": "盘中（下午）",

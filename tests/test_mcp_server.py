@@ -261,7 +261,7 @@ def test_get_realtime_quote_market_status(monkeypatch):
     )
     # 固定时段为「已收盘」，验证透出字段（不依赖测试运行时刻）
     monkeypatch.setattr(
-        "modules.page_widgets.current_trading_session", lambda now=None: "after_close"
+        "mcp_server.tools._current_trading_session", lambda now=None: "after_close"
     )
     r = mcp_tools.get_realtime_quote("600519")
     assert r["market_status"] == "after_close"
@@ -274,7 +274,7 @@ def test_get_realtime_quote_failure_market_status(monkeypatch):
         "modules.fetcher.StockFetcher.get_realtime_quote", lambda self, t, as_index=None: None
     )
     monkeypatch.setattr(
-        "modules.page_widgets.current_trading_session", lambda now=None: "weekend"
+        "mcp_server.tools._current_trading_session", lambda now=None: "weekend"
     )
     r = mcp_tools.get_realtime_quote("600519")
     assert "error" in r

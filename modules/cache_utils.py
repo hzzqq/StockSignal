@@ -75,3 +75,6 @@ PUBLIC_TOP_SECTORS_TTL = 1800
 W4B_FINANCIAL_TTL = 3 * 3600
 SP_CORE_TTL = 3600
 FUNDFLOW_ENDPOINT_TTL = 600
+# D2-后段：api_client 自选股 / theme_heat 概念资金流缓存（原 st.cache_data ttl 硬拷贝，语义不变）
+API_CLIENT_WATCHLIST_TTL = 30
+THEME_CONCEPTS_TTL = 120

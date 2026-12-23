@@ -25,7 +25,7 @@ import time
 
 import requests
 
-from modules.cache_utils import cached_ttl
+from modules.cache_utils import API_CLIENT_WATCHLIST_TTL, cached_ttl
 from modules.site_config import API_BASE
 
 # 与 modules/session.py::KEY_TOKEN 对齐的字面量（session 为 ①② 聚合壳，
@@ -52,11 +52,11 @@ def _current_token() -> str | None:
     """
     try:
         import streamlit as st
-    except Exception:  # noqa: BLE001 - 未安装/未运行 streamlit：headless 环境常态
+    except Exception:  # noqa: BLE001, ui_audit_exempt - 未装/未运行 streamlit：headless 常态，显式无凭证降级
         return None
     try:
         return st.session_state.get(_KEY_TOKEN)
-    except Exception:  # noqa: BLE001 - 无 runtime context（脚本内 import streamlit）
+    except Exception:  # noqa: BLE001, ui_audit_exempt - 无 runtime context（脚本内 import streamlit）：显式无凭证降级
         return None
 
 
@@ -264,7 +264,7 @@ def get_watchlist() -> list:
     行为对齐：原实现为 @st.cache_data(ttl=30)（无参 → 全局单键）；
     本版改用项目标准 cached_ttl(ttl=30, key="api_client:watchlist")，语义等价。
     """
-    return cached_ttl(30, "api_client:watchlist", _get_watchlist_uncached)
+    return cached_ttl(API_CLIENT_WATCHLIST_TTL, "api_client:watchlist", _get_watchlist_uncached)
 
 
 def api_save_user_score(code: str, score: int, name: str = "") -> dict:

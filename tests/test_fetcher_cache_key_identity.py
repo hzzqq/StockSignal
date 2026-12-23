@@ -95,7 +95,7 @@ def test_build_cache_key_missing_param_raises():
 
 _GUARDED_FILES = [
     "fetcher_kline.py", "fetcher_realtime.py", "fetcher_search.py",
-    "_market_data_io.py", "stock_research.py",
+    "_market_data_io.py",
 ]
 _RESIDUAL_RE = re.compile(r'cache_key\s*=\s*f"')
 

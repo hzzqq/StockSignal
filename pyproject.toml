@@ -15,7 +15,6 @@ dependencies = [
     "matplotlib>=3.8.0",
     "mplfinance>=0.12.10b0",
     "plotly>=5.20.0",
-    "streamlit==1.58.0",
     "openpyxl>=3.1.0",
     "pyyaml>=6.0",
     "tushare>=1.4.0",
@@ -84,7 +83,7 @@ exclude = ["tests/", "quantagent/", "scripts/", "venv/"]
 
 # 仅检查核心模块，避免第三方库(A股数据/plotly)类型缺失刷屏
 [[tool.mypy.overrides]]
-module = ["akshare.*", "baostock.*", "tushare.*", "plotly.*", "streamlit.*", "jieba.*", "snownlp.*"]
+module = ["akshare.*", "baostock.*", "tushare.*", "plotly.*", "jieba.*", "snownlp.*"]
 ignore_errors = true
 
 # ── P1-6 契约层严格化（2026-11-04）──

@@ -141,9 +141,9 @@ def _daily_keytype_call_sites(fname):
 
 
 def test_call_sites_no_longer_build_legacy_daily_key():
-    """fetcher_kline 与 stock_research 均不得再直接调 _build_cache_key("daily", ...)。"""
+    """fetcher_kline 不得再直接调 _build_cache_key("daily", ...)。"""
     offenders = []
-    for fname in ("fetcher_kline.py", "stock_research.py"):
+    for fname in ("fetcher_kline.py",):
         offenders.extend(_daily_keytype_call_sites(fname))
     assert not offenders, (
         "调用点迁移回潮（应走 _legacy_daily_cache_key 反查 / daily_full 新键）：\n  "
@@ -163,15 +163,6 @@ def test_fetcher_kline_wires_compat_reverse_lookup():
     assert imported, "fetcher_kline 必须从 fetcher_core 导入 _legacy_daily_cache_key"
     assert src.count("_legacy_daily_cache_key(") >= 1, \
         "get_daily 的旧形态区间键必须经兼容反查构造（读/写共用 cache_key 变量）"
-
-
-def test_stock_research_force_refresh_clears_full_keys():
-    """AST：个股研究页「强制刷新」必须齐清新全量行/覆盖行，否则快路径假刷新。"""
-    src = (_ROOT / "modules" / "stock_research.py").read_text(encoding="utf-8")
-    assert '_build_cache_key("daily_full"' in src, \
-        "强刷精确键应改为 daily_full（全量行）"
-    assert "daily_fullcov_{ticker}_%" in src and "daily_full_{ticker}_%" in src, \
-        "强刷前缀批清必须覆盖 daily_full_ / daily_fullcov_ 两类新键"
 
 
 # ── 行为：切片命中（cov 覆盖 → 直返，不回源）────────────────────────────

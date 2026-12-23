@@ -323,14 +323,6 @@ def test_reuse_to_trend_csv_on_driver_df(driver_df):
     assert "date" in csv
 
 
-def test_reuse_correlation_heatmap_on_driver_df(driver_df):
-    fig = lt.plot_correlation_heatmap(driver_df, names_map=None, selected=None,
-                                      date_range=None, title="驱动力相关性")
-    assert isinstance(fig, go.Figure)
-    # 至少有 2 个有效序列，应含 heatmap trace
-    assert len(fig.data) >= 1
-
-
 # ───────────────────────── 6. 市场温度评分（退化输入安全） ─────────────────────────
 def test_market_temp_normal_finite_score():
     """正常输入 → 有限、在 0-100 区间的温度分。"""

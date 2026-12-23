@@ -40,13 +40,3 @@ def test_latest_quote_time_is_max_not_min():
     q = ["2024-01-01 09:31:00", "2024-01-01 09:45:00"]
     assert latest_quote_time(q) == max(q)
     assert latest_quote_time(q) != min(q)
-
-
-def test_page_46_no_longer_uses_min_of_quote_times():
-    """源码守卫：页面不得再出现 min(quote_times) 的"更新于"逻辑。"""
-    # P0-1c 定位修正：46 页实现体=modules/portfolio_views.py::render_watchlist_monitor
-    # （断言本体零改动，同 P0-1a/b 先例）
-    page = os.path.join(os.path.dirname(__file__), "..", "modules", "portfolio_views.py")
-    src = open(page, encoding="utf-8").read()
-    assert "min(quote_times)" not in src, "page 46 仍存在 min(quote_times)（应改 latest_quote_time）"
-    assert "latest_quote_time(quote_times)" in src, "page 46 未接入 latest_quote_time 单一真理源"

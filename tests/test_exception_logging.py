@@ -30,14 +30,14 @@ def test_fetcher_data_source_health_logs_importlib_failure(monkeypatch):
 def test_session_api_request_logs_network_error(monkeypatch):
     """_api_request 在 requests 网络错误兜底时应打 logger.warning。"""
     import requests
-    from modules.session import _api_request
+    from modules.api_client import _api_request
 
     class _DummyExc(requests.exceptions.RequestException):
         pass
 
     warnings = []
     monkeypatch.setattr(
-        "modules.session.logger.warning", lambda msg, *a, **k: warnings.append(msg)
+        "modules.api_client.logger.warning", lambda msg, *a, **k: warnings.append(msg)
     )
     monkeypatch.setattr(
         requests, "get", lambda *a, **k: (_ for _ in ()).throw(_DummyExc("network down"))

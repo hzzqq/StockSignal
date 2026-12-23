@@ -16,7 +16,6 @@ import time as _time
 import pytest
 
 import modules.decision as D
-import modules.decision_view as dv
 
 
 def _patch(monkeypatch, tmp_path, snap, mtime_epoch, now_epoch):
@@ -86,39 +85,3 @@ def test_health_missing_file_is_dead(monkeypatch, tmp_path):
     h = D.assess_decision_loop_health()
     assert h["status"] == "dead"
     assert h["rank"] == 3
-
-
-def test_render_alarm_maps_status_to_box(monkeypatch):
-    calls = []
-
-    def _err(*a, **k):
-        calls.append(("err",) + a)
-
-    def _warn(*a, **k):
-        calls.append(("warn",) + a)
-
-    def _ok(*a, **k):
-        calls.append(("ok",) + a)
-
-    monkeypatch.setattr(dv, "xc_error_box", _err)
-    monkeypatch.setattr(dv, "xc_warn_box", _warn)
-    monkeypatch.setattr(dv, "xc_success_box", _ok)
-
-    monkeypatch.setattr(D, "assess_decision_loop_health", lambda: {"status": "dead", "message": "x"})
-    dv.render_decision_loop_alarm()
-    assert calls[0][0] == "err", calls
-
-    calls.clear()
-    monkeypatch.setattr(D, "assess_decision_loop_health", lambda: {"status": "stale", "message": "y"})
-    dv.render_decision_loop_alarm()
-    assert calls[0][0] == "warn", calls
-
-    calls.clear()
-    monkeypatch.setattr(D, "assess_decision_loop_health", lambda: {"status": "warn", "message": "w"})
-    dv.render_decision_loop_alarm()
-    assert calls[0][0] == "warn", calls
-
-    calls.clear()
-    monkeypatch.setattr(D, "assess_decision_loop_health", lambda: {"status": "ok", "message": "z"})
-    dv.render_decision_loop_alarm()
-    assert calls[0][0] == "ok", calls

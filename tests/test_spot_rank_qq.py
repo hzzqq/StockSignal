@@ -25,11 +25,13 @@ from modules import spot_rank as sr        # noqa: E402
 def _fresh_states():
     ems._reset_state_for_test()
     sr._reset_qq_state_for_test()
-    sr._spot_cached_with_source.clear()   # st.cache_data 跨测试串味防线
+    from modules import cache_utils as _cu
+    _cu.clear_cache()   # cached_ttl 全局清（跨测试串味防线）
     yield
     ems._reset_state_for_test()
     sr._reset_qq_state_for_test()
-    sr._spot_cached_with_source.clear()
+    from modules import cache_utils as _cu
+    _cu.clear_cache()
 
 
 # ── 1. 前缀规则 ──

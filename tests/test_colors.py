@@ -72,15 +72,6 @@ def test_visualizer_imports_from_colors_not_local():
     assert not locals_, f"visualizer.py 不应本地定义配色常量: {locals_}"
 
 
-def test_starfield_theme_imports_from_colors_not_local():
-    from modules.starfield_theme import UP_COLOR, DOWN_COLOR
-    from modules.colors import UP_COLOR as C_UP, DOWN_COLOR as C_DOWN
-    assert UP_COLOR is C_UP and DOWN_COLOR is C_DOWN
-    tree, _ = _load_module_ast("modules/starfield_theme.py")
-    locals_ = _local_assign_values(tree, {"UP_COLOR", "DOWN_COLOR", "HOLD_COLOR"})
-    assert not locals_, f"starfield_theme.py 不应本地定义配色常量: {locals_}"
-
-
 def test_analysis_engine_imports_red_green_amber():
     from modules.analysis_engine import RED, GREEN, AMBER
     from modules.colors import RED as C_R, GREEN as C_G, AMBER as C_A

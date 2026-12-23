@@ -89,7 +89,8 @@ def test_concepts_fallback_to_ths_when_eastmoney_fails(monkeypatch):
     monkeypatch.setattr(ak, "stock_board_concept_name_em", _boom, raising=True)
     monkeypatch.setattr(ak, "stock_fund_flow_concept", lambda symbol="即时": ths, raising=True)
 
-    th._concepts_cached.clear()
+    from modules import cache_utils as _cu
+    _cu.clear_cache()
     try:
         got = th.load_concepts()
         assert got is not None and not got.empty
@@ -102,7 +103,8 @@ def test_concepts_fallback_to_ths_when_eastmoney_fails(monkeypatch):
         assert "总市值" not in got.columns
         assert "换手率" not in got.columns
     finally:
-        th._concepts_cached.clear()
+        from modules import cache_utils as _cu
+        _cu.clear_cache()
 
 
 def test_concepts_all_sources_fail_returns_none(monkeypatch):
@@ -120,11 +122,13 @@ def test_concepts_all_sources_fail_returns_none(monkeypatch):
     import requests as _requests
     monkeypatch.setattr(_requests, "get", _boom, raising=True)
 
-    th._concepts_cached.clear()
+    from modules import cache_utils as _cu
+    _cu.clear_cache()
     try:
         assert th.load_concepts() is None
     finally:
-        th._concepts_cached.clear()
+        from modules import cache_utils as _cu
+        _cu.clear_cache()
 
 
 def test_concepts_third_level_sina_fallback(monkeypatch):
@@ -146,7 +150,8 @@ def test_concepts_third_level_sina_fallback(monkeypatch):
     monkeypatch.setattr(ak, "stock_fund_flow_concept", _boom, raising=True)
     monkeypatch.setattr(ak, "stock_sector_spot", lambda indicator="概念": sina, raising=True)
 
-    th._concepts_cached.clear()
+    from modules import cache_utils as _cu
+    _cu.clear_cache()
     try:
         got = th.load_concepts()
         assert got is not None and not got.empty
@@ -159,7 +164,8 @@ def test_concepts_third_level_sina_fallback(monkeypatch):
         assert "换手率" not in got.columns
         assert got["_net_yi"].isna().all()
     finally:
-        th._concepts_cached.clear()
+        from modules import cache_utils as _cu
+        _cu.clear_cache()
 
 
 def test_concepts_eastmoney_direct_fallback_when_akshare_blocked(monkeypatch):
@@ -195,7 +201,8 @@ def test_concepts_eastmoney_direct_fallback_when_akshare_blocked(monkeypatch):
     import requests as _requests
     monkeypatch.setattr(_requests, "get", _fake_get, raising=True)
 
-    th._concepts_cached.clear()
+    from modules import cache_utils as _cu
+    _cu.clear_cache()
     try:
         got = th.load_concepts()
         assert got is not None and not got.empty
@@ -208,5 +215,6 @@ def test_concepts_eastmoney_direct_fallback_when_akshare_blocked(monkeypatch):
         assert got["总市值"].tolist() == [1e12, 5e11]
         assert got["_net_yi"].isna().all()
     finally:
-        th._concepts_cached.clear()
+        from modules import cache_utils as _cu
+        _cu.clear_cache()
 

@@ -135,18 +135,6 @@ def test_shepherd_history_isolated():
         "shepherd 历史未隔离到临时目录（SS_DATA_DIR）"
 
 
-def test_session_avatar_dir_isolated():
-    """session 头像目录须跟随 SS_DATA_DIR，而非硬编码真实 data/avatars。"""
-    assert os.environ.get("SS_DATA_DIR"), "conftest 未启用数据隔离（SS_DATA_DIR 缺失）"
-    import modules.session as sess
-    d = sess._avatar_dir()
-    real = os.path.abspath(os.path.join(
-        os.path.dirname(os.path.dirname(sess.__file__)), "data", "avatars"))
-    assert os.path.abspath(d) != real, "session 头像目录仍指向真实 data/avatars"
-    assert d.startswith(os.environ["SS_DATA_DIR"]), \
-        "session 头像未隔离到临时目录（SS_DATA_DIR）"
-
-
 def test_shepherd_note_dir_isolated():
     """shepherd_note 笔记目录须跟随 SS_DATA_DIR，而非硬编码真实 data/shepherd_notes.json。"""
     assert os.environ.get("SS_DATA_DIR"), "conftest 未启用数据隔离（SS_DATA_DIR 缺失）"

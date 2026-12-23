@@ -163,7 +163,7 @@ class TestLoaders:
         assert "荐股引擎" in meta["reason"]
 
     def test_load_user_scores_ok(self, monkeypatch):
-        from modules import session as ss
+        from modules import api_client as ss
         monkeypatch.setattr(ss, "api_get", lambda *a, **k: (
             200, {"data": [{"stock_code": "600519", "stock_name": "贵州茅台", "score": 90}]}))
         stocks, meta = pa.load_user_scores()
@@ -171,7 +171,7 @@ class TestLoaders:
         assert meta["status"] == "ok"
 
     def test_load_user_scores_failures_honest(self, monkeypatch):
-        from modules import session as ss
+        from modules import api_client as ss
         monkeypatch.setattr(ss, "api_get", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
         stocks, meta = pa.load_user_scores()
         assert stocks == [] and "评分接口" in meta["reason"]
@@ -183,7 +183,7 @@ class TestLoaders:
         assert stocks == [] and "评分" in meta["reason"]
 
     def test_load_watchlist_stocks_ok_and_empty(self, monkeypatch):
-        from modules import session as ss
+        from modules import api_client as ss
         monkeypatch.setattr(ss, "get_watchlist",
                             lambda: [{"code": "A", "name": "甲"}, {"ticker": "B"}])
         stocks, meta = pa.load_watchlist_stocks()
@@ -220,7 +220,7 @@ class TestBuildAllocation:
 
     def test_equal_source_degraded_note(self, tmp_path, monkeypatch):
         _mk_snapshot(tmp_path)
-        from modules import session as ss
+        from modules import api_client as ss
         monkeypatch.setattr(ss, "get_watchlist",
                             lambda: [{"code": "A", "name": "甲"}, {"code": "B", "name": "乙"}])
         r = pa.build_allocation("equal", data_dir=str(tmp_path))

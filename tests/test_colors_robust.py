@@ -42,12 +42,3 @@ def test_hex_to_rgba_invalid_string_safe(bad):
 
 def test_hex_to_rgba_alias_points_to_canonical():
     assert _hex_to_rgba is hex_to_rgba
-
-
-def test_imports_after_refactor_no_crash():
-    # 重构后 widgets / _compare_render 复用 colors._hex_to_rgba，应能正常导入
-    import modules._compare_render  # noqa: F401
-    import modules.widgets  # noqa: F401
-    # 确认两模块确实用的是 colors 版本（无本地重复 def 残留）
-    assert not hasattr(modules._compare_render, "_hex_to_rgba_local")
-    assert not hasattr(modules.widgets, "_hex_to_rgba_local")

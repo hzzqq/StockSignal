@@ -52,9 +52,9 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 
 ### 2.2 `modules/` 里 23 个顶层 import streamlit 的模块——三类处置
 
-- [ ] **① v1 UI 层模块（5，⚠️ 原「真孤儿」定性已推翻，须 D2 解耦后才删）**：`_widgets_ai` `decision_view` `session_api` `session_user` `visualizer_core`
-- [ ] **② v1 UI 层模块（14，⚠️ 原「仅测试引用」定性已推翻，须 D2 解耦后才删）**：`button_colors` `chart_cache` `dark_text_fix` `p1_portfolio_diag` `page_guard` `page_widgets` `prefs_persist` `scroll_nav` `search_ui` `starfield_theme` `ui_kit` `ui_theme` `widgets` `zen_mode`
-- [ ] **③ 被后端运行时引用，保留并先解耦（4+1）**：`page_utils`（read_routes:1894 用 get_fetcher）、`session`（nl_execute_routes:128 用 api_get）、`spot_rank`（read_routes:2727 用 _qq_headers/_qq_prefix）、`theme_heat`（read_routes 用）；`voice_event.py:206` 函数内 import。解耦完成前 `requirements.txt:7 streamlit==1.58.0` 与 ①② 19 模块**都不删**
+- [x] **① v1 UI 层模块（D2-后段已删 4，⚠️ visualizer_core 复核后保留）**：`_widgets_ai` `decision_view` `session_api` `session_user`。**visualizer_core 保留裁定（2026-12-23 复核驳回删除）**：纯函数层、顶层零 st（`_is_dark()` 的 ui_theme import 为函数内 + except 兜底回退），被 visualizer.py 等 5 文件顶层引用 + 活脚本 gen_screenshots（README 截图链 + test_screenshot_no_fabrication 守卫）——非死代码
+- [x] **② v1 UI 层模块（14，D2-后段已删）**：`button_colors` `chart_cache` `dark_text_fix` `p1_portfolio_diag` `page_guard` `page_widgets` `prefs_persist` `scroll_nav` `search_ui` `starfield_theme` `ui_kit` `ui_theme` `widgets` `zen_mode`。**连带处置**：linear_trends 顶层 `cached_fig` 解耦（删 2 个死 plot 函数，消费者仅 stock_research+守卫=死链闭环）；`_compare_render_base` 保留（活链 compare.py→_compare_render→_compare_render_base，ui_theme 引用为函数内惰性）
+- [x] **③ 被后端运行时引用，保留并先解耦（4+1，D2-前段完成，`91bc08d9`）**：`page_utils`（read_routes:1894 用 get_fetcher）、`session`（nl_execute_routes:128 用 api_get）、`spot_rank`（read_routes:2727 用 _qq_headers/_qq_prefix）、`theme_heat`（read_routes 用）；`voice_event.py:206` 函数内 import。解耦完成前 `requirements.txt:7 streamlit==1.58.0` 与 ①② 19 模块**都不删**
 
 > **三遍复核推翻 ①② 定性的铁证（2026-12-23，详见 §9）**：19 个模块全部顶层 `import streamlit`；③ 类保留模块对 ①② 有 **18 处 AST import（其中 7 处顶层）**，`backend/` 3 处 import ③ 类虽在函数内，但端点被请求即触发；另有 10 个保留模块（`linear_trends` / `visualizer*` / `portfolio_views` / `stock_research` 等）对 ①② 有 import。模拟移走 ①② 后 `test_imports_smoke::test_all_modules_importable` 报 **15 个保留模块导入失败**、`test_read_routes.py` 2 个端点失败。**因此 ①② 绝不能随 D1-a 删除，必须排在 D2 解耦之后。**
 
@@ -79,7 +79,7 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 
 ### 2.5 依赖红线
 
-- [ ] `requirements.txt:7 streamlit==1.58.0`：**③类 4 模块解耦完成后才删**；解耦是独立批次（把 get_fetcher/api_get/_qq_headers/_qq_prefix/theme_heat 纯函数迁到无 streamlit 依赖的模块）
+- [x] `requirements.txt:7 streamlit==1.58.0`：**③类 4 模块解耦完成后才删**；解耦是独立批次（把 get_fetcher/api_get/_qq_headers/_qq_prefix/theme_heat 纯函数迁到无 streamlit 依赖的模块）——**D2-后段已删**（requirements.txt + pyproject.toml dependencies + mypy override 三处，conftest.py 兜底桩接管无 streamlit venv 场景）
 
 ## 3. 删除前置 —— 8 项内联能力抽取规格
 
@@ -127,7 +127,7 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 | **D2-后段** | 删 ①② 19 模块 + 去 streamlit 依赖 | `git rm` ①② 19 模块 + `requirements.txt:7` + `pyproject.toml:18` | **必须在 D2-前段之后** |
 
 > **批次落地状态（2026-12-23 五遍复核后按 `git log` 订正）**：A1 `e20e256d` → A2 `5320f0bb` → A3 `f0202c37` → A4 `cd09978c`（原记四批均 `cd09978c` 不实）→ B5 `043b893f` → **B6 `b3deacee`** → **B1/B2/B3 `866e1853`**（原记 B1/B2/B3 在 B6 前，顺序已订正）→ C1 `d6392107` → C2 `f0f402de` → 三遍复核修订 `e2d7bea5` → **五遍复核订正本批（无代码删除）**。
-> 剩余 10 条未勾归属：**D1-a** 6 条（§2.1 删除主体 5 项 + §2.3 121 测试分类改口径 1 项）+ **D2-后段** 2 条（§2.2 ①② 两项，移至解耦之后）+ **D2-前段/后段** 2 条（§2.2 ③ 解耦 + §2.5 去 streamlit 依赖）。§2.3/§2.4 中 B5/C1 前的旧行号为历史位置，以五遍复核实测为准。
+> 剩余未勾归属（2026-12-24 订正）：**D1-a** 6 条已随 `13e82b4c` 落地；**D2-前段** ③ 解耦 `91bc08d9`、**D2-后段** ①② + §2.5 已随本批落地（§14）——本文档勾选已全量收口。§2.3/§2.4 中旧行号为历史位置，以复核实测为准。
 
 提交顺序：A1→A2→A3→A4 → B5 → **B6** → B1/B2/B3 → C1 → C2 → **D1-a（Gate，需显式确认且先清前置阻断）** → **D2-前段（解耦）** → **D2-后段（删 ①② + 去 streamlit）**。
 
@@ -346,4 +346,40 @@ grep -n "streamlit" requirements.txt   # D2 后应无
 - AST 全仓复验：保留模块顶层 streamlit/①② import = **0**（linear_trends/visualizer* 家族对 ①② 的顶层引用属 D2-后段账，当前态不炸）。
 - `tests/test_imports_smoke.py` 全绿；`backend/tests` 全量 **exit 0**（独立库 `E:/tmp/d2_probe_db`，未碰 5050）；session 定向（test_session_helpers/refresh/token + modules/tests）全绿；headless 冒烟（backend 端点模块 + 4+1 模块 + api_client 导入、token=None 显式降级、fetcher 单例同址）通过。
 - 密钥扫描 0 命中；`git diff --check` 干净；公开数字物料零变动（本段零删测试）。
+- 回滚：单提交 `git revert`。
+
+## 14. D2-后段执行记录（2026-12-23/24，删 ①② + 死渲染模块 + 去 streamlit）
+
+### 14.1 复核修正（老板指令「确认死代码不是误判」的直接产物）
+1. **visualizer_core 从 ① 清单移除（保留）**：纯函数层、顶层零 st；`_is_dark()` 对 ui_theme 的引用为函数内惰性 + except 兜底回退（ui_theme 删除后自动降级默认暗色，行为安全）；被 visualizer.py 等 5 文件顶层引用 + 活脚本 gen_screenshots（README 截图链 + test_screenshot_no_fabrication 守卫）——非死代码，删除会断 README 截图生产链。
+2. **`_compare_render_base` 从收尾段清单移除（保留）**：存在活链 `compare.py → _compare_render → _compare_render_base`；其 ui_theme 引用为函数内惰性（L40），导入安全。收尾段原判「纯死」有漏，已驳回。
+
+### 14.2 删除清单（本提交）
+- **modules 23 个**：①② 18 个（`_widgets_ai` `button_colors` `chart_cache` `dark_text_fix` `decision_view` `page_guard` `page_widgets` `prefs_persist` `scroll_nav` `search_ui` `session_api` `session_user` `starfield_theme` `ui_kit` `ui_theme` `widgets` `zen_mode` + `p1_portfolio_diag`）+ 死渲染 5 个（`stock_research` `portfolio_views` `next_day_edge_view` `ladder_view` `top_nav`；backend/scripts 零 import、唯一提及 read_routes 为注释）。
+- **测试文件 61 个整删**（①② 守卫 32 + 死主旨守卫 26 + 死链尾巴 3：`test_session_alert_summary`/`test_cached_fig_shared_builders`/`test_correlation_heatmap_mixed_freq`）+ `test_linear_trends` 14 个死 plot 测试函数 + 10 个文件修剪（drawer/cache_key/clear_cache/fetcher_key/html_escape/latest_quote/no_high_broad/f821/data_isolation/market_drivers）。
+- **解耦**：linear_trends 删 2 个 `@cached_fig` plot 函数（消费者仅 stock_research+守卫=死链闭环）；voice_event 删零消费者 `render_voice_event_block`。
+
+### 14.3 D2-前段遗留缺陷修复（全量回归揪出，如实记录）
+1. **session.py PEP 562 方案存在裸名缺陷**：`__getattr__` 只拦截属性访问，拦不住函数体内裸名 `st`——`init_session_state` 等调用期 NameError，即 ruff F821 的 59 处报告。修复：恢复顶层 `import streamlit as st`（streamlit 库 headless 可导入，conftest 兜底桩覆盖无 venv 场景；monkeypatch 范式不受影响）+ `FONT_DEFAULT = "medium"` 硬拷贝常量（原 ui_theme 值，唯一消费者在本模块）+ 删除 `__getattr__`。
+2. **session `init_session_state` 残留 v1 UI 注入**：尾部 `from .ui_theme import apply_theme` 与 `prefs_persist` localStorage 兜底均已随模块退役 → 删除（偏好恢复仅走 URL query_params 单一路径）。
+3. **D2-前段定向门禁未覆盖的漏网测试**（spot_rank_qq×10、theme_heat×4、session_refresh×2、position_allocator×4、exception_logging×1、uv_fastapi×1、cache_ttl_tiers×1、silent_return_audit×1、public/quality 数字守卫）本批全部收口：改指 api_client 真源、cached_ttl 清缓存改 `cache_utils.clear_cache()`、裸 TTL 具名化（`API_CLIENT_WATCHLIST_TTL=30`/`THEME_CONCEPTS_TTL=120`）、api_client 哨兵 return 补 `ui_audit_exempt` 标注。
+4. **mcp_server/tools.py**：`current_trading_session` 从已删 page_widgets 迁入（复用 `time_utils.now_cst`），test_mcp_server 补丁目标同步改指。
+5. **position_allocator**：`get_watchlist` 函数内 import 改指 api_client（D2-前段漏网第二处）。
+
+### 14.4 依赖摘除
+`requirements.txt` streamlit==1.58.0、`pyproject.toml` dependencies + mypy override `streamlit.*` 三处删除；conftest.py 兜底桩已兼容无 streamlit venv。
+
+### 14.5 公开物料重生成（同提交同步）
+- `quality_metrics.py --write` + `--snapshot docs/quality_metrics_snapshot.json` 同批重写；`gen_portfolio_page.py --fast` 重生成 docs/index.html。
+- 数字漂移同步：README/promo×2/publish-kit×4 `5545→5065`（静态口径 A）、`586→525`（测试文件）。收集口径 B=5,947（README badge 口径历史值即 A 口径，保持一致）。
+- README 目录注释删 ui_theme 提及。
+
+### 14.6 偏差报备
+1. `test_no_high_broad_pass` 防空转阈值 `>=200` 重校为 `>=195`（D1-a 删 pages + 本批删模块后 modules 基线 199），守卫防空转语义不变。
+2. ruff F821 曾加 session.py per-file-ignores，真源修复后撤回（净零残留）。
+3. 阈值/守卫口径重校均带注释钉死原因，无静默放宽。
+
+### 14.7 验收
+- `pytest --collect-only` 0 error；imports_smoke 全绿；backend/tests 全量独立库 exit 0；根 tests + modules/tests 全量 exit 0；数字守卫（public_numbers_consistency / quality_numbers_sync / screenshot_no_fabrication / frontend_v2_docs_metrics）全绿；定向 12 修复文件全绿。
+- 密钥扫描 0 命中；`git diff --check` clean（7 处 EOF 空行修复后）。
 - 回滚：单提交 `git revert`。

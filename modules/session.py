@@ -10,15 +10,22 @@ import time
 import jwt
 from datetime import datetime  # noqa: F401
 
+import streamlit as st  # noqa: I001 - D2-后段订正：恢复顶层导入。PEP 562 __getattr__
+# 只能拦截属性访问，拦不住函数体内的裸名 st（init_session_state 等 67 处在调用期
+# NameError）；streamlit 库本身 headless 可导入（conftest 兜底桩覆盖无 venv 场景），
+# monkeypatch.setattr(session, "st", stub) 测试范式不受影响。
+
 from modules.request_utils import http_get, http_post
 from modules.site_config import API_BASE
 from modules.time_utils import now_cst_naive  # noqa: F401
 
-# D2-前段解耦（docs/frontend-v2/V1-RETIREMENT-EXECUTION-PLAN.md §12.6）：
-# 本模块顶层零 streamlit / 零 ①② 依赖。原 session_api / session_user 的顶层
-# re-export 块已删除——纯网络层（api_get 族）真理源迁至 modules/api_client.py
-# （backend/ 生产消费者已改指）；UI 渲染符号（session_user / ui_kit / page_guard）
-# 属 D2-后段死代码清理范围，v1 渲染路径的旧消费者不再受支持。
+# D2 解耦订正（docs/frontend-v2/V1-RETIREMENT-EXECUTION-PLAN.md §14）：
+# 原 session_api / session_user 的顶层 re-export 块已删除——纯网络层（api_get 族）
+# 真理源迁至 modules/api_client.py（backend/ 生产消费者已改指）；UI 渲染符号
+# （session_user / ui_kit / page_guard）属 D2-后段死代码清理范围，v1 渲染路径的
+# 旧消费者不再受支持。
+
+FONT_DEFAULT = "medium"  # 原 modules.ui_theme 常量（ui_theme 已退役；唯一消费者在本模块，值硬拷贝）
 
 
 # 与子模块共用同名 logger（同一实例）：test_exception_logging 等按名注入继续生效
@@ -116,12 +123,8 @@ def init_session_state() -> None:
         st.session_state.setdefault("theme_mode", _prefs.get("theme_mode", "dark"))
         st.session_state.setdefault("font_size", _prefs.get("font_size", FONT_DEFAULT))
         st.session_state.setdefault("ui_style", _prefs.get("ui_style", "classic"))
-    else:
-        try:
-            from .prefs_persist import restore_prefs_from_local_storage
-            restore_prefs_from_local_storage()
-        except Exception as e:
-            logger.warning(f"[session] restore_prefs error: {e}")
+    # prefs_persist 本地兜底已随 D2 退役（v1 localStorage 注入从未被 Streamlit 支持）；
+    # 偏好恢复现仅走 URL query_params 单一路径。
     _sync_prefs_query_params()
 
     # 记录当前页面作用域（供「个股分析」强制暗色等按页面生效的逻辑使用，
@@ -132,12 +135,6 @@ def init_session_state() -> None:
     # 清理旧版侧边栏/嵌入相关缓存键，避免旧状态影响新导航（闪一下旧侧边栏）
     for _old_key in ("_embed_active", "_sidebar_collapsed", "_old_nav", "_nav_cache"):
         st.session_state.pop(_old_key, None)
-
-    # 注入金融级 UI 主题（仅视觉，不影响任何功能逻辑）
-    # T-194b：风格切换器防重入改时间窗（ui_theme 侧），此处不再清标记——
-    # apply_page_config 比 init_session_state 更早调 apply_theme，帧首清除反而制造二次渲染
-    from .ui_theme import apply_theme
-    apply_theme()
 
 
 
@@ -791,22 +788,7 @@ def require_admin() -> None:
         st.stop()
 
 
-def __getattr__(name: str):
-    """PEP 562 模块级懒加载（D2-前段解耦）。
 
-    顶层零 streamlit / 零 ①② import（headless 可安全导入本模块）；UI 运行时
-    符号在此按需加载并缓存到模块 globals —— 既保持 ``modules.session.st`` 的
-    既有 monkeypatch 测试范式，也让 v1 渲染函数（st.*）无需逐个延迟导入。
-    """
-    if name == "st":
-        import streamlit as _st  # noqa: I001
-        globals()["st"] = _st
-        return _st
-    if name == "FONT_DEFAULT":
-        from modules.ui_theme import FONT_DEFAULT as _v  # noqa: I001
-        globals()["FONT_DEFAULT"] = _v
-        return _v
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 __all__ = [

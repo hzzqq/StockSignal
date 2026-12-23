@@ -124,20 +124,3 @@ def test_drawer_css_and_js_pair():
     for cls in ("ss-drawer-panel", "ss-drawer-head", "ss-drawer-title",
                 "ss-drawer-meta", "ss-drawer-body", "ss-drawer-close"):
         assert cls in css and cls in js, cls
-
-
-# ───────────── 接线不脱落 ─────────────
-
-def test_widgets_extra_js_includes_drawer():
-    """widgets.inject_global_widgets 必须把 drawer_js 并入 extra_js（接线防脱落）。"""
-    from modules import widgets
-    src = inspect.getsource(widgets.inject_global_widgets)
-    assert "drawer_js" in src
-    assert "topnav_extra_js() + drawer_js()" in src
-
-
-def test_topnav_injects_drawer_css():
-    """render_topnav 必须注入 drawer_css（预览按钮样式随顶栏加载）。"""
-    from modules import top_nav
-    src = inspect.getsource(top_nav.render_topnav)
-    assert "drawer_css" in src

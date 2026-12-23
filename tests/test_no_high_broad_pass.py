@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SCAN_DIRS = ["modules", "pages"]
+SCAN_DIRS = ["modules"]  # D1-a 已删 pages/，扫描面收敛为 modules
 
 # 已登记允许的 HIGH 存量（批次 C1 前快照，后续分批清理）
 # 格式：(相对路径, lineno)
@@ -21,46 +21,19 @@ ALLOWLIST = {
     # ── modules/ 精确行号豁免（真正高危，一轮一缺陷分批清理）──
     ("modules/cache_maintenance.py", 91),
     ("modules/source_metrics_persist.py", 77),  # E1 原子写收口加 import 后行号 +1（76→77），代码未变
-    ("modules/stock_research.py", 235),
-    ("modules/stock_research.py", 250),
-    ("modules/stock_research.py", 268),
-    ("modules/stock_research.py", 1153),
-    ("modules/stock_research.py", 1203),
-    ("modules/stock_research.py", 1306),
     ("modules/_feed_io.py", 292),
     ("modules/quantagent/langgraph_orchestrator.py", 76),
     # ── modules/ 整文件豁免（DATA_IO_PATTERNS 误伤 UI helper，良性）──
-    ("modules/portfolio_views.py", 0),
-    ("modules/top_nav.py", 0),
     ("modules/request_utils.py", 0),
     ("modules/session.py", 0),
-    ("modules/widgets.py", 0),
     ("modules/visualizer.py", 0),
     ("modules/shepherd.py", 0),
     ("modules/shepherd_note.py", 0),
     ("modules/shepherd_forecast.py", 0),
     ("modules/shepherd_ladder.py", 0),
-    ("modules/stock_research.py", 0),
     ("modules/stock_risk.py", 0),
     ("modules/_feed_io.py", 0),
     # ── pages/ 整文件豁免（UI fallback 大多含 fetch/get_quote 被 DATA_IO 匹配，实际良性）──
-    ("pages/10_行情看板.py", 0),
-    ("pages/12_板块轮动.py", 0),
-    ("pages/13_市场强弱.py", 0),
-    ("pages/14_智能盯盘.py", 0),
-    ("pages/16_财报日历.py", 0),
-    ("pages/23_事件追踪.py", 0),
-    ("pages/30_策略回测.py", 0),
-    ("pages/34_体检扫描.py", 0),
-    ("pages/36_每日荐股.py", 0),
-    ("pages/42_模拟交易.py", 0),
-    ("pages/43_实盘交易.py", 0),
-    ("pages/44_智能条件单.py", 0),
-    ("pages/47_价格预警.py", 0),
-    ("pages/51_每日晨报.py", 0),
-    ("pages/53_星辰AI.py", 0),
-    ("pages/54_今日决策面板.py", 0),
-    ("pages/55_P1量化信号.py", 0),
 }
 
 DATA_IO_PATTERNS = [
@@ -128,10 +101,10 @@ def find_high_in_file(path: Path):
 
 
 def test_no_new_high_broad_pass():
-    """modules/ pages/ 内不得新增 HIGH 级 broad+pure pass。
+    """modules/ 内不得新增 HIGH 级 broad+pure pass。
 
     HIGH = try 含数据/IO 调用 + bare/broad except + 纯 pass。
-    allowlist 已登记 36 处存量，后续分批清理。新增立即红。
+    allowlist 已登记存量（D2 后段已修剪死模块条目），后续分批清理。新增立即红。
     """
     violations = []
     for d in SCAN_DIRS:
@@ -144,7 +117,7 @@ def test_no_new_high_broad_pass():
                     violations.append(v)
 
     _scan_n = sum(len(list((ROOT / d).rglob("*.py"))) for d in SCAN_DIRS)
-    assert _scan_n >= 200, f"modules/pages 只扫到 {_scan_n} 个 .py，扫描面失效会让守卫空集恒真"
+    assert _scan_n >= 195, f"modules 只扫到 {_scan_n} 个 .py（退役后基线 199），扫描面失效会让守卫空集恒真"
     assert not violations, (
         f"❌ 发现 {len(violations)} 处新 HIGH 级 broad+pure pass（不在 allowlist 内）：\n"
         + "\n".join(f"    {v['file']}:{v['lineno']}" for v in violations)
