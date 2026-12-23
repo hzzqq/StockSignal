@@ -1,4 +1,4 @@
-# StockSignal · v1 → v2 退役评估与共存策略
+# StockSignal · v1 → v2 退役执行与 v2 单前端收敛策略
 
 > 生成日期：2026-11-13
 > 范围：基于 v2 功能对齐现状（`frontend-v2/src/features/catalog/v2Mapping.ts` 单一真理源）、v2 生产构建 smoke（2026-11-13 实测）、§33–§40 组件级测试治理结论，给出 v1 退役 / 共存策略与退役路线图。
@@ -7,8 +7,8 @@
 > **2026-12-06 口径复核**：下文正文里的测试数（672 passed / 98 文件）与四档
 > （65 native + 9 v1-pinned）是 2026-11-13 生成时的历史快照，不再作为当前值。
 > 当前实测以 `docs/frontend-v2/METRICS.md` 为准：四档 **74 native + 0 data + 0 v1-only + 0 v1-pinned = 74**；
-> vitest **1825 passed / 2 skipped（217 文件）**；主包 131.82 kB / gzip 43.82 kB。
-> 2026-12-06 老板明确授权后，43/44 真实交易已迁入 v2；正文的退役结论（v1 保留只读兜底）不变，仅数字与红线口径更新。
+> vitest **1825 passed / 2 skipped（217 文件）**；主包 131.92 kB / gzip 43.80 kB。
+> **2026-12-23 C2 口径更新**：v1 退役已决策，D1 删除 Gate 待老板显式确认后执行；C1 守卫收口已完成（模拟移走 `pages/` 守卫专项 46 例全绿），当前 v1 仍冻结于磁盘作过渡，D1 后由 v2 唯一承担全部功能。正文早期「v1 保留只读兜底」结论已按新决策更新。
 
 ---
 
@@ -16,14 +16,14 @@
 
 | 议题 | 结论 | 证据 |
 |---|---|---|
-| v1 能否整体下线 | ❌ **不能**（保留为独立只读兜底；43/44 真实交易已迁入 v2，但 v1 仍可独立运行） | `v2Mapping.ts` 74 native；`V2-STATUS-PLAN.md` 2026-12-06 授权记录 |
+| v1 能否整体下线 | ✅ **已决策下线**（D1 删除 Gate 待老板显式确认后执行；C1 守卫收口已完成，D1 后 v2 为唯一前端） | `V1-RETIREMENT-EXECUTION-PLAN.md` §7 Gate；C1 模拟删 `pages/` 守卫 46 例全绿 |
 | v2 覆盖 | ✅ **74 native + 0 data + 0 v1-only + 0 v1-pinned = 74** | `statusCounts()` 实时统计，非写死 |
-| v2 生产构建 | ✅ `vite build` EXIT 0；主包 131.82 kB / gzip 43.82 kB；ECharts 681.05 kB 已路由级懒加载（不进首屏） | 2026-12-20 构建实测 |
-| v2 测试 | ✅ `tsc --noEmit` 0 错；`vitest run` **1825 passed / 2 skipped（217 文件）** | 2026-12-21 实测 |
+| v2 生产构建 | ✅ `vite build` EXIT 0；主包 131.92 kB / gzip 43.80 kB；ECharts 681.05 kB 已路由级懒加载（不进首屏） | 2026-12-20 构建实测 |
+| v2 测试 | ✅ `tsc --noEmit` 0 错；`vitest run` **1825 passed / 2 skipped（217 文件）** | 2026-12-23 实测 |
 | 真实交易安全边界 | ✅ v2 已接入真实下单，但默认模拟；实盘需显式开启 + 前端二次确认，后端 `execute_order` 强制风控并写流水 | `RealTrading.tsx` / `CondOrders.tsx`；`backend/api/order_routes.py` |
 | 技术栈红线 | ✅ 禁新增 Streamlit 页；新 UI 一律 v2/React | `MEMORY.md` 技术栈红线 |
 
-**核心判断**：v2 已具备承担日常分析浏览的生产级能力，**但 v1 不能整体退役**——它是 v2 出错时的独立只读兜底；43/44 迁入 v2 后，四档无 pinned/v1-only，但"v2 主用 + v1 冻结兜底并存"的策略不变。
+**核心判断**：v2 已具备承担全部 74 页功能的生产级能力（含经老板授权迁入的 43/44 真实交易），v1 退役方案与守卫前置已闭环（A1~A4 / B5 / B6 / B1~B3 / C1 完成）；D1 删除 Gate 需老板显式确认后执行，D2 完成 ③ 类模块解耦后移除 `requirements.txt` 的 streamlit 依赖，终态为 **v2 单前端运行**。
 
 ---
 
@@ -71,7 +71,7 @@
 
 > 结论：pinned 已归零。`13/33/83/25/87/17` 已于 2026-12-06 迁入 v2（`/market-strength`、`/etf-screener`、`/rules`、`/quantagent`、`/voice-events`、`/market-cube`）；`32/99` 迁入 `/smart-screener`、`/decision-qa`。
 
-> **红线 CI 化（C 批补）**：「禁新增 Streamlit 页」此前只写在文档里、CI 无硬约束。现由 `tests/test_no_new_streamlit_pages.py` 双向真扫磁盘 `pages/*.py` 与冻结清单 `v1Pages.generated.ts`：新增页即红、清单页被删即红、页无 v2 映射即红。mutation 实测（塞入假页 `999_测试新增页.py`）守卫立刻失败并点名该页，证明不是僵尸守卫。新增功能一律走 `frontend-v2/`。
+> **红线 CI 化（C 批补，C1 已改退役态）**：「禁新增 Streamlit 页」此前只写在文档里、CI 无硬约束。现由 `tests/test_no_new_streamlit_pages.py` 真扫磁盘 `pages/*.py` 与冻结清单 `frontend-v2/src/features/catalog/v1Pages.ts`：**新增页即红、删页不再红**（退役进行时允许，依据执行方案 §7 D1 Gate）、页无 v2 映射即红。C1 模拟移走 `pages/` 后守卫专项 46 例全绿，证明 D1 删除后 CI 不红。新增功能一律走 `frontend-v2/`。
 
 ---
 
@@ -91,21 +91,24 @@
 - 组件级测试治理 §33–§40 收官（672 passed / 1 skipped，98 文件，**业务代码零改动、零真缺陷**）。
 - 生产构建 smoke 跑通（950ms，主包 gzip 85 kB）。
 
-### Phase B — 建议（非强制，低成本）
-- **v1 进入"冻结 / 只读兜底"模式**：不再新增任何 v1 页（技术栈红线已禁）；四档已全部 native，v1 仅作为独立只读兜底保留。
+### Phase B — 已推进（2026-12-22 ~ 12-23，退役前置清零）
+- **v2 写链路补齐**：A1~A4 后端触发端点 + B1/B2/B3 v2 UI 接线完成，`HONEST_PENDING` 批次后置白名单清零（`866e1853`）。
+- **v2 死链路清理**：B5 八处死文案、B6 删 `/legacy` 与 v1Base 直链基建（`043b893f` / `b3deacee`）。
+- **守卫退役态**：C1 改守卫为「新增页仍红、删页不红」，生成器链路拆除、公开数字改冻结基线口径；模拟移走 `pages/` 守卫全绿（`d6392107`）。
 - **真实交易**：43/44 已迁入 v2 且默认模拟；后续若调整券商通道或风控阈值，须同时验证后端 `execute_order` 与订单流水，禁止绕过风控。
 
-### Phase C — 未来可选（高成本，待评估）
-- 若 v1 基础设施（Streamlit server / akshare 定时任务）维护成本过高：把 8 个非核心 pinned 中的可替代项（如 `13_市场强弱`）迁移到 v2 只读聚合，其余直接下架。
-- 目标终态：**v2 承担全部 74 页功能，v1 保留为独立只读兜底**（v2 故障时仍可运行）。
+### Phase C — 待执行（需老板显式确认）
+- **D1 删除 Gate**：按 `V1-RETIREMENT-EXECUTION-PLAN.md` §2.1 + §2.2①② + §2.3 剩余项 + 58 测试分类清理一次性 `git rm`，单提交可整体 revert。
+- **D2 streamlit 解耦**：③ 类 `page_utils`/`session`/`spot_rank`/`theme_heat` 4 模块 + `voice_event.py:206` 函数内 import（get_fetcher / api_get / _qq_headers / _qq_prefix / theme_heat 纯函数迁出）完成后移除 `requirements.txt` 的 `streamlit==1.58.0`。
+- 目标终态：**v2 唯一前端承担全部 74 页功能，v1 Streamlit 与依赖彻底移除**。
 
 ---
 
 ## 6. 风险与回滚
 
-- **风险 1：双前端维护成本**。缓解：功能全景页清晰标注 `native / pinned / v1-only`；深链兼容重定向 `/legacy`；v2 新增页优先。
-- **风险 2：用户入口混淆**。缓解：导航仅暴露 v2 入口，pinned 页通过功能全景的 v1 直达链接访问，不进主导航。
-- **回滚**：v2 若出现故障，v1 仍可独立运行（独立 Streamlit server + 独立数据源），无需回滚 v1；反之亦然。双前端互为兜底，是健壮性而非负担。
+- **风险 1：退役期双前端并存成本**。缓解：守卫已改退役态（C1），D1 删除 Gate 可一次性收口；`/legacy` 兼容层与 v1Base 直链已随 B6 清除，v2 新增页一律走 React。
+- **风险 2：用户入口混淆**。缓解：导航仅暴露 v2 入口，功能全景页已改「v2 落地状态」且无 v1 直达链接（B6）。
+- **回滚**：D1 删除提交使用 `git rm` 单提交可整体 `revert` 恢复（不引入额外风险）；D1 执行前 v1 仍完整冻结于磁盘，D2 前 `requirements.txt` 保留 streamlit 依赖。
 
 ---
 
@@ -124,6 +127,6 @@
 
 ## 8. 对外叙事建议（简历 / 答辩，诚实版）
 
-> 主导 A 股事件驱动投资分析平台的前端重构：将单体 Streamlit 应用迁移到 React 19 + Vite 8 + Tailwind 4 + TanStack Router/Query 生产级 SPA；完成 74 个功能页的等价落地（含经授权迁入的真实交易页，默认模拟、实盘显式开启 + 二次确认 + 后端风控），组件级测试 1785 例零缺陷、生产构建 <1s（主包 gzip 43.82 kB）；制定 v1 退役共存策略，以安全边界隔离真实资金能力，双前端互为兜底。
+> 主导 A 股事件驱动投资分析平台的前端重构：将单体 Streamlit 应用迁移到 React 19 + Vite 8 + Tailwind 4 + TanStack Router/Query 生产级 SPA；完成 74 个功能页的等价落地（含经授权迁入的真实交易页，默认模拟、实盘显式开启 + 二次确认 + 后端风控），组件级测试 1825 例零缺陷、生产构建 <1s（主包 gzip 43.80 kB）；完成 v1 退役前置守卫收口（模拟删 `pages/` 守卫全绿），以安全边界隔离真实资金能力。
 
 （叙事严格对应本仓可验证事实，无夸大。）

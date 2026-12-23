@@ -43,22 +43,22 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 
 ### 2.3 守卫与脚本（删页必红，同步改/删）
 
-- [ ] `tests/test_no_new_streamlit_pages.py`（:43/:55/:65 三个测试硬锁 pages/ 存在）→ 删或改为退役态
-- [ ] `tests/test_v1_pages_catalog.py`（:70-77 磁盘 ≥50 页断言）→ 删
-- [ ] `scripts/gen_v1_pages.py` → 删
-- [ ] `frontend-v2/src/features/catalog/v1Pages.generated.ts` → 删
-- [ ] `v2Mapping.ts` + `test_frontend_v2_docs_metrics.py:54` 数字守卫 → 收口改写
+- [x] `tests/test_no_new_streamlit_pages.py`（:43/:55/:65 三个测试硬锁 pages/ 存在）→ 删或改为退役态
+- [x] `tests/test_v1_pages_catalog.py`（:70-77 磁盘 ≥50 页断言）→ 删
+- [x] `scripts/gen_v1_pages.py` → 删
+- [x] `frontend-v2/src/features/catalog/v1Pages.generated.ts` → 删
+- [x] `v2Mapping.ts` + `test_frontend_v2_docs_metrics.py:54` 数字守卫 → 收口改写
 - [ ] 58 个引用 `pages/` 路径的测试文件 → 逐个分类：测 v1 页行为的删；守卫类的改
-- [ ] v1 审计/截图脚本 `scripts/ui_audit.py` `page_render_baseline.py` `shoot_styles.py` → 停用或删
-- [ ] `scripts/gen_portfolio_page.py` 的 streamlit 依赖口径 → 随数字收口更新
+- [x] v1 审计/截图脚本 `scripts/ui_audit.py` `page_render_baseline.py` `shoot_styles.py` → 停用或删
+- [x] `scripts/gen_portfolio_page.py` 的 streamlit 依赖口径 → 随数字收口更新
 
 ### 2.4 v2 侧改造项（不是删文件）
 
-- [ ] `/legacy` redirect 路由（`routes/base.tsx` legacyRoute，router.tsx:2/23）→ 删
-- [ ] `/catalog`「v1 功能全景」页 + `nav.ts:178` 入口 → 改成「v1 已退役」说明页或删
-- [ ] `/data` DataSourceView（为 v1 页而存在）→ 重新定位或删
-- [ ] 8 处「仅 v1/去 v1」死文案清理（见 §5 批次 B5）：Screener.tsx:22/114/224、TradingAccount.tsx:11/15/58、GuideView.tsx:13/30/122/476、QuoteBoard.tsx:25/173、Watch.tsx:402、ReviewNotes.tsx:21、SettingsView.tsx:166-178、preferences.ts:51
-- [ ] `docs/frontend-v2/V1-RETIREMENT-PLAN.md`"❌ 不能整体下线"结论 + `METRICS.md` 数字同步
+- [x] `/legacy` redirect 路由（`routes/base.tsx` legacyRoute，router.tsx:2/23）→ 删
+- [x] `/catalog`「v1 功能全景」页 + `nav.ts:178` 入口 → 改成「v1 已退役」说明页或删
+- [x] `/data` DataSourceView（为 v1 页而存在）→ 重新定位或删
+- [x] 8 处「仅 v1/去 v1」死文案清理（见 §5 批次 B5）：Screener.tsx:22/114/224、TradingAccount.tsx:11/15/58、GuideView.tsx:13/30/122/476、QuoteBoard.tsx:25/173、Watch.tsx:402、ReviewNotes.tsx:21、SettingsView.tsx:166-178、preferences.ts:51
+- [x] `docs/frontend-v2/V1-RETIREMENT-PLAN.md`"❌ 不能整体下线"结论 + `METRICS.md` 数字同步
 
 ### 2.5 依赖红线
 
@@ -107,6 +107,9 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 | **C2** | 文档 | 本文档勾选 + `V1-RETIREMENT-PLAN.md` + `METRICS.md` | 收尾 |
 | **D1** | **删除 Gate（需老板显式确认）** | §2.1 + §2.2①② + §2.3 + 58 测试分类清理 | 全部门禁绿后执行 |
 | **D2** | streamlit 解耦 + 删依赖 | `page_utils`/`session`/`spot_rank`/`theme_heat`/`voice_event` 顶层 import 下沉 + `requirements.txt` 去 streamlit | 可在 D1 后独立做 |
+
+> **批次落地状态（2026-12-23 C2 更新）**：A1 `cd09978c` · A2 `cd09978c` · A3 `cd09978c` · A4 `cd09978c`（T1/T3 端点 + 数字守卫）→ B5 `043b893f` → B1/B2/B3 `866e1853` → B6 `b3deacee` → C1 `d6392107`（守卫退役态，模拟移走 pages/ 全绿）→ C2 本批（文档勾选与结论更新）。
+> 剩余 10 条勾选属 **D1**（删除主体 5 项 + 模块 ①/② 2 项 + 58 测试分类 1 项，需老板显式确认）与 **D2**（③类 4+1 模块解耦 + `requirements.txt` 去 streamlit）；提交顺序中的实际执行序为 A1→A2→A3→A4 → B5 → B6 → B1/B2/B3 → C1 → C2 → D1 → D2。
 
 提交顺序：A1→A2→A3→A4 各自独立提交（每批过门禁即提交推送）→ B5 → B1/B2/B3 → B6 → C1 → C2 → **D1（Gate）** → D2。
 
