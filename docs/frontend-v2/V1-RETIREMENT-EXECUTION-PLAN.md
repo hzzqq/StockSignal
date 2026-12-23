@@ -27,7 +27,7 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 
 ## 2. 退役 Manifest（可勾选）
 
-### 2.1 删除主体（5 项）
+### 2.1 删除主体（5 项 + 5 处联动配置/产物）
 
 - [ ] `pages/` 全部 74 个 `.py`（5.1 MB）
 - [ ] `app.py`（Streamlit 入口，23 KB）
@@ -35,11 +35,20 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 - [ ] `Dockerfile.streamlit`（内含 `COPY .streamlit/`）
 - [ ] `assets/tutorial_walkthrough.html`（96 页教学漫游专属）
 
+**第 2 遍真扫补出的联动项（随 D1-a 同步处理，否则留死配置/失真文案）**：
+- `docker-compose.yml:53` `frontend` 服务 `dockerfile: Dockerfile.streamlit`（`:57` 注释同改；v2 `web` 服务在 `:69-79` 用 `deploy/Dockerfile.web` + `profiles: ["v2"]`，不依赖它）
+- `pyproject.toml:77` `"pages/*" = ["E402"]`（ruff per-file-ignores 死配置）
+- `startup_sim.py:392` `"-m", "streamlit", "run", "app.py"`（启动仿真脚本）
+- `docs/index.html:284` `streamlit run app.py --server.port 8899`（公开首页快速启动行，随 D1-a 重生成时同步）
+- `docs/ui_audit_baseline.json`（48 处 `pages/*.py` 历史审计基线，归档或随删）
+
 ### 2.2 `modules/` 里 23 个顶层 import streamlit 的模块——三类处置
 
-- [ ] **① 真孤儿，直接删（5）**：`_widgets_ai` `decision_view` `session_api` `session_user` `visualizer_core`
-- [ ] **② 仅测试引用，连测试一起删（14）**：`button_colors` `chart_cache` `dark_text_fix` `p1_portfolio_diag` `page_guard` `page_widgets` `prefs_persist` `scroll_nav` `search_ui` `starfield_theme` `ui_kit` `ui_theme` `widgets` `zen_mode`（对应测试约 20 个文件）
-- [ ] **③ 被后端运行时引用，保留并解耦（4+1）**：`page_utils`（read_routes 用 get_fetcher）、`session`（nl_execute_routes 用 api_get）、`spot_rank`（read_routes 用 _qq_headers/_qq_prefix）、`theme_heat`（read_routes 用）；`voice_event.py:206` 函数内 import。解耦完成前 `requirements.txt:7 streamlit==1.58.0` **不删**
+- [ ] **① v1 UI 层模块（5，⚠️ 原「真孤儿」定性已推翻，须 D2 解耦后才删）**：`_widgets_ai` `decision_view` `session_api` `session_user` `visualizer_core`
+- [ ] **② v1 UI 层模块（14，⚠️ 原「仅测试引用」定性已推翻，须 D2 解耦后才删）**：`button_colors` `chart_cache` `dark_text_fix` `p1_portfolio_diag` `page_guard` `page_widgets` `prefs_persist` `scroll_nav` `search_ui` `starfield_theme` `ui_kit` `ui_theme` `widgets` `zen_mode`
+- [ ] **③ 被后端运行时引用，保留并先解耦（4+1）**：`page_utils`（read_routes:1894 用 get_fetcher）、`session`（nl_execute_routes:128 用 api_get）、`spot_rank`（read_routes:2727 用 _qq_headers/_qq_prefix）、`theme_heat`（read_routes 用）；`voice_event.py:206` 函数内 import。解耦完成前 `requirements.txt:7 streamlit==1.58.0` 与 ①② 19 模块**都不删**
+
+> **三遍复核推翻 ①② 定性的铁证（2026-12-23，详见 §9）**：19 个模块全部顶层 `import streamlit`；③ 类保留模块对 ①② 有 **18 处 AST import（其中 7 处顶层）**，`backend/` 3 处 import ③ 类虽在函数内，但端点被请求即触发；另有 10 个保留模块（`linear_trends` / `visualizer*` / `portfolio_views` / `stock_research` 等）对 ①② 有 import。模拟移走 ①② 后 `test_imports_smoke::test_all_modules_importable` 报 **15 个保留模块导入失败**、`test_read_routes.py` 2 个端点失败。**因此 ①② 绝不能随 D1-a 删除，必须排在 D2 解耦之后。**
 
 ### 2.3 守卫与脚本（删页必红，同步改/删）
 
@@ -48,7 +57,7 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 - [x] `scripts/gen_v1_pages.py` → 删
 - [x] `frontend-v2/src/features/catalog/v1Pages.generated.ts` → 删
 - [x] `v2Mapping.ts` + `test_frontend_v2_docs_metrics.py:54` 数字守卫 → 收口改写
-- [ ] 58 个引用 `pages/` 路径的测试文件 → 逐个分类：测 v1 页行为的删；守卫类的改
+- [ ] 57 个引用 `pages/` 路径的 `.py` 测试文件（原记 58，精确口径见 §9）→ **禁止按 `pages/NN` 一刀切删**：第 2 遍逐文件分类为 **49 个 SCAN 源码守卫（需改扫描范围）+ 3 个 MIXED（需人工）+ 5 个 MENTION（仅提及）+ 0 个纯 EXEC 页行为测试**。含 `test_clear_cache_truthful` / `test_metric_delta_color` / `test_exception_logging` / `test_sidebar_nav` / `test_t239_silent_logging` 等核心守卫；D1-a 内须逐文件改口径或保留 `modules/` 扫描面，防空集恒真。
 - [x] v1 审计/截图脚本 `scripts/ui_audit.py` `page_render_baseline.py` `shoot_styles.py` → 停用或删
 - [x] `scripts/gen_portfolio_page.py` 的 streamlit 依赖口径 → 随数字收口更新
 
@@ -105,13 +114,14 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 | **B6** | /catalog /legacy /data 改造 | router/nav/catalog/data 相关 | 与守卫批次 C1 协同 |
 | **C1** | 守卫收口 | §2.3 全部 + v2Mapping 收口 + 数字守卫 | 删除 Gate 前的最后代码批次 |
 | **C2** | 文档 | 本文档勾选 + `V1-RETIREMENT-PLAN.md` + `METRICS.md` | 收尾 |
-| **D1** | **删除 Gate（需老板显式确认）** | §2.1 + §2.2①② + §2.3 + 58 测试分类清理 | 全部门禁绿后执行 |
-| **D2** | streamlit 解耦 + 删依赖 | `page_utils`/`session`/`spot_rank`/`theme_heat`/`voice_event` 顶层 import 下沉 + `requirements.txt` 去 streamlit | 可在 D1 后独立做 |
+| **D1-a** | **安全删除 Gate（需老板显式确认）** | §2.1 五项 + 5 处联动配置 + 57 测试分类改口径 + 重生成公开数字物料 | 实证对 v2 后端零影响；**不含 ①② 19 模块** |
+| **D2-前段** | ③ 类 4+1 模块解耦 | 把 `get_fetcher`/`api_get`/`_qq_headers`/`_qq_prefix`/`theme_heat` 纯函数迁出至无 streamlit 模块；后端 3 处 import 改指新模块 | 解耦后 ①② 才失去运行时引用 |
+| **D2-后段** | 删 ①② 19 模块 + 去 streamlit 依赖 | `git rm` ①② 19 模块 + `requirements.txt:7` + `pyproject.toml:18` | **必须在 D2-前段之后** |
 
-> **批次落地状态（2026-12-23 C2 更新）**：A1 `cd09978c` · A2 `cd09978c` · A3 `cd09978c` · A4 `cd09978c`（T1/T3 端点 + 数字守卫）→ B5 `043b893f` → B1/B2/B3 `866e1853` → B6 `b3deacee` → C1 `d6392107`（守卫退役态，模拟移走 pages/ 全绿）→ C2 本批（文档勾选与结论更新）。
-> 剩余 10 条勾选属 **D1**（删除主体 5 项 + 模块 ①/② 2 项 + 58 测试分类 1 项，需老板显式确认）与 **D2**（③类 4+1 模块解耦 + `requirements.txt` 去 streamlit）；提交顺序中的实际执行序为 A1→A2→A3→A4 → B5 → B6 → B1/B2/B3 → C1 → C2 → D1 → D2。
+> **批次落地状态（2026-12-23 三遍复核后修订）**：A1 `cd09978c` · A2 `cd09978c` · A3 `cd09978c` · A4 `cd09978c` → B5 `043b893f` → B1/B2/B3 `866e1853` → B6 `b3deacee` → C1 `d6392107` → C2 `f0f402de`（文档勾选与结论更新）→ **三遍复核修订本批（D1 拆为 D1-a / D2-前段 / D2-后段，无代码删除）**。
+> 剩余 10 条未勾重新归属：**D1-a** 6 条（§2.1 删除主体 5 项 + §2.3 57 测试分类改口径 1 项）+ **D2-后段** 2 条（§2.2 ①② 两项，移至解耦之后）+ **D2-前段/后段** 2 条（§2.2 ③ 解耦 + §2.5 去 streamlit 依赖）。
 
-提交顺序：A1→A2→A3→A4 各自独立提交（每批过门禁即提交推送）→ B5 → B1/B2/B3 → B6 → C1 → C2 → **D1（Gate）** → D2。
+提交顺序：A1→A2→A3→A4 → B5 → B1/B2/B3 → B6 → C1 → C2 → **D1-a（Gate，需显式确认）** → **D2-前段（解耦）** → **D2-后段（删 ①② + 去 streamlit）**。
 
 ## 6. 验证与门禁（每批次必跑）
 
@@ -122,17 +132,27 @@ DATABASE_URL="sqlite:///E:/tmp/ss_probe/app.db" python -m pytest backend/tests -
 cd frontend-v2 && node node_modules/typescript/bin/tsc --noEmit
 node node_modules/vitest/vitest.mjs run
 node node_modules/vite/bin/vite.js build --outDir E:/tmp/mig-audit-dist
-# 守卫专项
-python -m pytest tests/test_no_new_streamlit_pages.py tests/test_v1_pages_catalog.py tests/test_frontend_v2_docs_metrics.py -q
+# 守卫专项（test_v1_pages_catalog.py 已随 C1 删除）
+python -m pytest tests/test_no_new_streamlit_pages.py tests/test_frontend_v2_docs_metrics.py tests/test_public_numbers_consistency.py tests/test_imports_smoke.py -q
+# D1-a 后必须重生成公开数字物料（py_files / 测试数 / 源码行数随删除变化）
+python scripts/gen_portfolio_page.py
 # 触发孤儿铁证（T1/T2/T3 落地后应出现新端点命中）
 grep -rn "advisor-notes\|alert-rules/evaluate\|nl-screen/presets" backend/api frontend-v2/src
 ```
 
-验收标准：A 批次后 8+4 全部有 modules 实现或端点 + 守卫测试；C1 后删除 pages/ 不再红 CI（模拟验证：临时移走 pages/ 跑守卫须全绿，验完还原）；D1 后 tsc/vitest/build/pytest 四绿。
+验收标准：A 批次后 8+4 全部有 modules 实现或端点 + 守卫测试；C1 后删除 pages/ 不再红 CI；**D1-a 后后端核心测试与 `test_imports_smoke` 全绿、公开数字守卫经重生成后全绿**；**D2-前段解耦后 `test_imports_smoke` 全绿方可进入 D2-后段删 ①②**；最终 tsc/vitest/build/pytest 四绿。
 
-## 7. 删除执行 Gate
+## 7. 删除执行 Gate（三遍复核后修订）
 
-D1 批次一次性执行 §2.1 + §2.2①② + §2.3，操作前：git 状态干净、全门禁绿、按老板破坏性操作红线**再次显式确认**。删除提交使用 `git rm`，单提交可整体回滚（revert 即恢复），不引入额外风险。
+**禁止一次性执行原 D1（§2.1 + §2.2①② + §2.3）**。三遍复核（证据见 §9）确认 ①② 19 模块被 ③ 类保留模块 18 处 import（7 处顶层），先删会让 15 个保留模块导入失败、2 个后端端点失败。执行顺序必须拆为：
+
+| 阶段 | 内容 | 门禁 | 回滚 |
+|---|---|---|---|
+| **D1-a**（需老板显式确认） | §2.1 五项 + 5 处联动配置 + 57 测试分类改口径 + 重生成公开物料 | `test_imports_smoke` 与后端核心 4 文件全绿；公开数字守卫全绿 | `git rm` 单提交可整体 `revert` |
+| **D2-前段** | ③ 类 4+1 纯函数迁出 + 后端 3 处 import 改指 | `test_imports_smoke` 全绿、后端全量绿 | 独立提交可 revert |
+| **D2-后段** | `git rm` ①② 19 模块 + `requirements.txt:7` + `pyproject.toml:18` | 后端全量 + 前端三门禁全绿 | `git rm` 单提交可整体 `revert` |
+
+操作前硬条件：git 状态干净（排除双机并行写集与数据镜像）、全门禁绿、按老板破坏性操作红线**再次显式确认**。每阶段独立提交、独立可 revert，不做跨阶段混合提交。
 
 ## 8. 复算命令
 
@@ -143,3 +163,26 @@ grep -c "^import streamlit" modules/*.py | grep -v ":0" | wc -l   # 23 个 UI �
 grep -rn "save_note\|save_rules\|save_query_preset" backend/api | wc -l   # A4 后 >0
 grep -n "streamlit" requirements.txt   # D2 后应无
 ```
+
+---
+
+## 9. 三遍复核证据（2026-12-23，D1 防误删）
+
+### 第 1 遍 · AST 级 import 依赖闭包
+- ①② 19 模块内部依赖全部指向集合内（自洽），但 19 个模块**全部顶层 `import streamlit`**。
+- ③ 类保留模块对 ①② 共 **18 处 AST import，7 处顶层**：`page_utils.py:2 ui_kit`、`:30 ui_theme`、`session.py:17 ui_kit`、`:19 page_guard`、`:20 ui_theme`、`:23 session_api`、`:44 session_user`；其余 11 处为函数内缩进 import（`page_utils.py:64 zen_mode`、`:111 page_widgets`、`session.py:93/:161/:179/:503/:564/:786/:801/:811`、`voice_event.py:209 ui_kit`）。
+- `backend/` 生产代码对 ①② **零直接 import**，但 3 处函数内 import ③ 类：`read_routes.py:1894 page_utils.get_fetcher`、`read_routes.py:2727 spot_rank._qq_headers/_qq_prefix`、`nl_execute_routes.py:128 session.api_get`（`spot_rank` 对 ①② 零依赖，安全）。
+- 另有 10 个保留模块对 ①② 有 import（共 42 处）：`linear_trends.py:31`（顶层 `chart_cache`）、`visualizer.py`（2 处）/ `visualizer_charts.py` / `visualizer_curves.py` / `visualizer_events.py` / `visualizer_kline.py`（均顶层 `visualizer_core`）、`_compare_render_base.py:40` / `next_day_edge_view.py:75` / `portfolio_views.py`（16 处）/ `stock_research.py`（17 处）。
+
+### 第 2 遍 · 字符串路径 / 配置 / 测试逐文件分类
+- `frontend-v2/` 对 `pages/`、`app.py`、`.streamlit`、`tutorial_walkthrough.html` **零运行时引用**（仅 15 处注释/文档提及）；`backend/` 仅注释与 docstring 提及，零路径依赖；**动态导入 `importlib`/`__import__` 命中 ①② 模块名 = 0 处**。
+- 联动配置见 §2.1 补录；`docs/ui_audit_baseline.json` 含 48 处 `pages/*.py`。
+- 57 个含 `pages/` 的 `.py` 测试文件按「扫描守卫 vs 执行页行为」分类：**49 SCAN 守卫 + 3 MIXED + 5 MENTION + 0 纯 EXEC**。原方案「测 v1 页行为的删」按 `pages/NN` 一刀切会误删 `test_clear_cache_truthful`、`test_metric_delta_color`、`test_exception_logging`、`test_sidebar_nav`、`test_t239_silent_logging` 等核心守卫。
+
+### 第 3 遍 · 模拟删除 + 门禁实跑 + 自动还原（try/finally 100% 还原）
+| 实验 | 临时移走 | 后端核心 4 文件 | 核心守卫 5 文件 | 结论 |
+|---|---|---|---|---|
+| **D1-a 安全子集** | `pages/` + `app.py` + `.streamlit` + `Dockerfile.streamlit` + `assets/tutorial_walkthrough.html` | **EXIT=0** | 1 F：`test_portfolio_generated_html_numbers_match_generator`（删后须重生成公开数字物料） | 对 v2 后端零运行时影响 |
+| **完整 D1（含 ①②）** | 上列 + ①② 19 模块 | **EXIT=1**：`test_factor_analysis_endpoint`、`test_fund_flow_endpoint` ModuleNotFoundError | 2 F：数字守卫 + `test_all_modules_importable` **15 个保留模块导入失败**（`ui_kit`/`chart_cache`/`visualizer_core`） | **确认 ①② 不可先删** |
+
+> 因果归属：两轮模拟中 `frontend-v2` 的 tsc 2 错与 `route-lazy.test.ts` 1 F，经**还原后基线对照**证实来自双机并行 T-1352 QuantAgent 未收口改动（`src/app/routes/market.tsx:514-515`），与 D1 模拟零因果；本批未触碰他人写集。

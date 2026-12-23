@@ -98,8 +98,9 @@
 - **真实交易**：43/44 已迁入 v2 且默认模拟；后续若调整券商通道或风控阈值，须同时验证后端 `execute_order` 与订单流水，禁止绕过风控。
 
 ### Phase C — 待执行（需老板显式确认）
-- **D1 删除 Gate**：按 `V1-RETIREMENT-EXECUTION-PLAN.md` §2.1 + §2.2①② + §2.3 剩余项 + 58 测试分类清理一次性 `git rm`，单提交可整体 revert。
-- **D2 streamlit 解耦**：③ 类 `page_utils`/`session`/`spot_rank`/`theme_heat` 4 模块 + `voice_event.py:206` 函数内 import（get_fetcher / api_get / _qq_headers / _qq_prefix / theme_heat 纯函数迁出）完成后移除 `requirements.txt` 的 `streamlit==1.58.0`。
+- **D1-a 安全删除 Gate（需老板显式确认）**：§2.1 五项 + 5 处联动配置 + 57 测试分类改口径 + 重生成公开数字物料；**不含 ①② 19 模块**（三遍复核实证对 v2 后端零影响）。
+- **D2-前段 解耦**：③ 类 `page_utils`/`session`/`spot_rank`/`theme_heat` 4 模块 + `voice_event.py:206` 函数内 import（get_fetcher / api_get / _qq_headers / _qq_prefix / theme_heat 纯函数迁出），后端 3 处 import 改指新模块。
+- **D2-后段 删 ①② + 去依赖**：解耦后才 `git rm` ①② 19 模块并移除 `requirements.txt:7` / `pyproject.toml:18` 的 `streamlit==1.58.0`（原「①② 真孤儿/仅测试引用」定性已被三遍复核推翻，模拟先删会导致 15 个保留模块导入失败）。
 - 目标终态：**v2 唯一前端承担全部 74 页功能，v1 Streamlit 与依赖彻底移除**。
 
 ---
