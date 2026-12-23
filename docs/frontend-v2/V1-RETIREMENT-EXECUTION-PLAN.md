@@ -43,7 +43,7 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 - `docs/ui_audit_baseline.json`（**45 行含 `pages/`、44 处 `pages/*.py` 字面串**，原记「48 处」不实；归档或随删）
 
 **五遍复核补出的 6 类漏网联动（D1-a 必须同批评审，否则 CI 红 / 启动器失效 / 数字漂移）**：
-1. **启动链**：`start_background.py:115` 拉起 `startup_sim.py --keep`、`:127 fe_url = "http://127.0.0.1:8899"`；`启动StockSignal.bat:43` 调 `start_background.py`。删 `.streamlit/config.toml` 与 `startup_sim.py` v1 启动分支后 8899 健康探测必红，须改指 `start_frontend_v2.bat`。
+1. **启动链**：`start_background.py:115` 拉起 `startup_sim.py --keep`、`:127 fe_url = "http://127.0.0.1:8899"`；`启动StockSignal.bat:43` 调 `start_background.py`。删 `.streamlit/config.toml` 与 `startup_sim.py` v1 启动分支后健康探测必红，须改指 `start_frontend_v2.bat` 且探测目标端口 **8899→5173**（v2 真端口：`frontend-v2/vite.config.ts:16 port: 5173`、`start_frontend_v2.bat:28 V2_PORT=5173`，第 6 遍复核实证）。⚠️ `_stop_services.bat:81/:90/:102` 的 8899 保留禁杀红线**不可动**（守卫 `tests/test_bat_encoding.py:117-120` 硬锁）；`backend/config.py:123-124` CORS 白名单 8899/8501 仅字符串常量且有测试断言（`tests/test_config.py:54`、`backend/tests/test_auth_hardening.py:80`），不依赖被删文件，D1-a 不动。
 2. **生成器与指标真源**：`scripts/gen_portfolio_page.py:45` 注释「源码 118,048 行」、`:62 _PAGES_ROOT`、`:311/:314 src_loc` 统计、`:655` 快速启动模板；`scripts/quality_metrics.py:55 SRC_DIRS`、`:56 SRC_ROOT_FILES`（`app.py`）；`scripts/gen_trace_matrix.py:125`；`scripts/_perf_i10_rerun.py:16`、`scripts/_perf_table_height.py:16`；`scripts/ui_audit.py:134/:287`、`page_render_baseline.py:5`、`shoot_styles.py:38/:205`（已 DEPRECATED，随批清理）。
 3. **CI 硬引用**：`.github/workflows/ci.yml:67` `--ignore=tests/test_pages_smoke.py`、`:81` `SMOKE_BATCH=$i/4 python -m pytest tests/test_pages_smoke.py`；须删 page smoke step 或改退役态跳过。
 4. **非 `pages/` 文本的直接路径硬引用**：`tests/test_config_theme_types.py:19` 与 `tests/test_ui_kit_tokens.py:255` 直接读 `.streamlit/config.toml`，删即 `FileNotFoundError`；`backend/tests/test_health_score.py:23/:327` 用 `os.path.join(PROJECT_ROOT, "pages", "34_体检扫描.py")` 读 v1 页校验 `_DIM_WEIGHTS`（**后端门禁确定 FAIL**）。
@@ -162,7 +162,7 @@ grep -rn "advisor-notes\|alert-rules/evaluate\|nl-screen/presets" backend/api fr
 | D1-a 前置阻断项（必须先清） | 实证 | 处置 |
 |---|---|---|
 | `backend/tests/test_health_score.py:23/:327` | 沙箱全量对照唯一 PASS→FAIL，因果 100% 属 D1-a | 改校验冻结常量或 `modules/health_score.py` 真理源 |
-| 根 `tests/` 121 个引用 v1 页路径的测试 | 58 个仅 `"pages"` 拼接写法此前漏扫；`test_app_home_wiring.py`(7)、`test_component_vocabulary.py`(2) 定向实测 FAIL | 逐文件按 EXEC/SCAN/MIXED/MENTION 分类改口径或删，加非空断言防 silent pass |
+| 根 `tests/` 执行级精确写集 **A 85 必改 + B 3 silent pass = 88 个测试文件**（第 8 遍沙箱全量实测 218 失败单元：206 FAILED + 8 collection ERROR + 4 setup ERROR；基线对照 82/85 确由 D1-a 引起。原「121 个引用 v1 页路径」是**潜在影响口径**——A85 中仅 35 个有字面 v1 路径，另 50 个因扫描空 `pages/` 或 streamlit runner 路径而红，详见 §11） | 清单 `E:/tmp/d1a_probe2_execfail_A.txt`；121 口径外另有 6 个真失败文件，121 口径内 42 个未 FAIL 须防 silent pass | 逐文件改口径或删，加非空断言防 silent pass（B3：`test_no_help_clutter`/`test_no_st_metric_in_pages`/`test_sterror_leak_guard` 的 parametrize/for 空集恒真） |
 | 6 类联动漏网与启动链 / CI | `startup_sim.py:431`、`.github/workflows/ci.yml:67/81`、`test_config_theme_types.py:19`、`test_ui_kit_tokens.py:255`、`gen_portfolio_page.py:655` 等 | 与 D1-a 同批收口 |
 | 公开数字物料 | 不重生成仅 `test_public_numbers_consistency.py:402` 1 F（1067≠1066）；重生成后 46 项数字守卫全绿 | `gen_portfolio_page.py` 与 `quality_metrics.py --write` 纳入同一提交 |
 
@@ -254,3 +254,39 @@ grep -n "streamlit" requirements.txt   # D2 后应无
 1. **D1-a 的删除主体对 v2 运行时零影响**（第 1/2/4 遍互证）；**可干净回滚**（第 5 遍实证）。
 2. **但 D1-a 当前不可直接执行**：后端 1 个核心测试确定 FAIL、根 `tests/` 一批拼接路径测试直接依赖 v1 源码、121 测试分类改口径与 6 类联动漏网尚未完成。
 3. **执行顺序维持 D1-a → D2-前段 → D2-后段**，且 D1-a 必须先清 §7 前置阻断表，再经老板显式确认后单提交落地。
+---
+
+## 11. 新三遍独立复核证据（第 6/7/8 遍 + Lead 第 9 角度，2026-12-23）
+
+> 三遍均为全新角度独立复核，专打前八遍的共同盲区；全程只读主仓、零删除、不碰 5050 活服务与双机写集。HEAD `fb5b4a77`。
+
+### 第 6 遍 · 非 Python 资产 / 端口 / 容器 / 编码
+- **`assets/tutorial_walkthrough.html` 删除自洽**：仅 `pages/96_新手教程.py:42/:310` 消费；全仓 HTML/CSS/JS/TSX/SVG 0 处 iframe/link/fetch 指向它或根 `assets/`；二进制字节搜 0 命中；`deploy/nginx.v2.conf:34 location /assets/` 指 vite dist 哈希产物非根 assets；`data/`（5788 文件）无 v1 专属孤儿数据。
+- **非 Python 硬失效收敛为 2 处**：`docker-compose.yml:50-67`（默认 `up --build` 必失败）与 `.github/workflows/ci.yml:69-82`（page smoke）。`Dockerfile.streamlit` 无 ARG/VOLUME/HEALTHCHECK，compose 注入的 `STOCKSIGNAL_API_BASE` 与 `./data` 卷不依赖该 Dockerfile 定义。
+- **端口口径**：v2 前端真端口 **5173**（`frontend-v2/vite.config.ts:16`、`start_frontend_v2.bat:28`）；`_stop_services.bat:81/:90/:102` 8899 保留禁杀红线由 `tests/test_bat_encoding.py:117-120` 硬锁，**不可随 D1-a 删除或修改**；`.streamlit/config.toml:34 port=8899` 非唯一端口来源（启动器均显式传参）；`backend/config.py:123-124` CORS 白名单 8899/8501 仅字符串常量、有测试断言，D1-a 不动。
+- 非 UTF-8 文本仅 `启动StockSignal.bat`（GBK 1708B，`:43` 间接进入 v1 启动链）；`.gitignore:25 .streamlit/secrets.toml` 为无害残留；`.dockerignore` 无 `.streamlit`/`pages/` 条目。
+- **对前五遍一处误订正的驳回**：第 6 遍曾判「D1-a 后 1 F（数字守卫）在 HEAD 已不成立」，经 Lead 复核驳回——`scripts/gen_portfolio_page.py:311-315` 的 `py_files` 仍实扫磁盘并减去 `pages/`，删除 `app.py` 后 1067→1066，而 `tests/test_public_numbers_consistency.py:402` 断言 `py_claims == {str(stats["py_files"])}`；沙箱 `E:/tmp/d1a_probe2` 该守卫 PASS 是因 apply 脚本已手工把 `docs/index.html` 同步为 1066/117607（等价于已重生成）。**结论不变：D1-a 必须同提交重生成公开数字物料，否则 1 F。**
+
+### 第 7 遍 · 真实工作树 / 双机写集 / git 状态
+- `HEAD == origin/main == fb5b4a77`，FF 干净；4 个未提交改动与 D1-a 写集**路径 0 交集**，diff 新增行 0 处 v1 引用；最近 30 次主干提交触及 v1 路径 **0 条**（`pages/` 最后改动 `a982874d` 2026-12-14），无半途回退。
+- **新增风险 3 项**：① `stash@{0}`（`32b067d0`，2026-11-01，50 文件**含 47 个 `pages/*.py`**）——误 pop/apply 会复活 v1 pages，D1-a 期间禁止任何 stash 操作；② 旁路 worktree `E:/tmp/ss_wt_event_tracker`（HEAD `2f1b0278`，自身 8 M + 2 ??，含未提交 `backend/api/read_routes.py` 改动）——不阻塞但须保持不动；③ 本地分支 `task/batch9-timeline-persist` 与远端分叉（ahead 5 / behind 3）——不影响 main。
+- **前端门禁红（双机 T-1352，因果归属实证）**：`npx tsc --noEmit` 2 错（`market.tsx:514-515` 缺 `resolveQuantAgentSearch`/`QuantAgentRouteSearch` 导入）；全量 vitest `1824 passed / 2 skipped / 1 failed`（`route-lazy.test.ts:75` 断言 `QuantAgentRouteView` 未懒加载）；T-1352 定向 3 文件 68/68 passed。**当前不满足「全门禁绿 + 工作树干净」硬条件。**
+- 软耦合：`.github/workflows/ci.yml:48` `cp backups/shepherd_history_restored.csv data/shepherd_history.csv`——CI.yml 在 D1-a 写集内，数据镜像 CSV 刷新会干扰「工作树干净」判定。
+
+### 第 8 遍 · 根 `tests/` 执行级全量失败清单（沙箱 `E:/tmp/d1a_probe2`）
+- 副本态：HEAD `e2d7bea5` + D1-a 删除落地（pages/ 仅剩 `__pycache__`，app.py/.streamlit/Dockerfile.streamlit/tutorial_walkthrough.html 已删，`docs/index.html` 已含 117,607 行 / 1066 个 py 文件）。`pytest tests -q --tb=line -n 8`，独立 `DATABASE_URL`，耗时 3m12s，EXIT=1，收集 **5331 用例**。
+- **实测：206 FAILED + 8 collection ERROR 文件 + 4 setup ERROR = 218 失败单元 / 85 个唯一测试文件**；结构化清单 `E:/tmp/d1a_probe2_execfail_A.txt`，原始日志 `E:/tmp/d1a_probe2_tests_after.txt`。
+- **因果归属（基线对照 `git show HEAD:<path>`，沙箱保留 D1-a 前完整 blob）**：**82/85 确由 D1-a 引起**（35 个字面引用 v1 路径 + 50 个经 `PAGES.glob`/streamlit runner 空集触发）；2 个副本并行环境伪错（`test_proxy_lazy_import`、`test_read_contract_drift`，`-n 0` 隔离单跑 PASS）；1 个副本数据状态基线即红（`test_shepherd_history_backfill`，本地 CSV 已追加至 4834 行而 backups 为 HEAD 跟踪旧版，与 D1-a 无关）。
+- **B 必改 3 个 silent pass（全绿假象）**：`test_no_help_clutter.py`（parametrize 空集 → 2 SKIP，帮助块违规回归零检出）、`test_no_st_metric_in_pages.py`（1 SKIP，st.metric 封禁形同虚设）、`test_sterror_leak_guard.py`（for 空循环恒真 + mutation 自验用内存字符串仍 PASS，形成「4/4 全绿」假象）。
+- **C 不动 433 个全绿**：含 `test_clear_cache_truthful`/`test_metric_delta_color`/`test_exception_logging`/`test_public_numbers_consistency`/`test_no_new_streamlit_pages` 等核心守卫。
+- **121 口径对账**：根 `tests/` 实际 **521** 个 `test_*.py`；字面引用 v1 路径仅 62 个（含 backend/tests 共 75 个）——121 是「潜在影响」静态口径，**执行级精确写集 = A 85 + B 3 = 88 个测试文件**（D1-a 直接责任 82 + 3 = 85）。121 口径外另有 6 个真失败文件（`test_config_theme_types`/`test_homepage_layout`/`test_proxy_lazy_import`/`test_read_contract_drift`/`test_shepherd_history_backfill`/`test_ui_theme_styles`），121 口径内 42 个未 FAIL 须防 silent pass。
+
+### Lead 第 9 角度补扫（全仓引用精确口径）
+- `frontend-v2/` 15 处 `pages/` 命中全为注释/冻结清单/分页标识符（`chat.ts:96`/`LoginPage.tsx:18`/`v1Pages.ts:3/:5` 等），**零运行时引用**——与第 1 遍静态闭包互证。
+- `tutorial_walkthrough.html` 全仓 6 处引用 = 4 处文档 + 2 处 `pages/96`；`Dockerfile.streamlit` 全仓 6 处 = 2 处 `docker-compose.yml:53/:57` + 4 处文档；`conftest.py:3-9` 真实 streamlit 占位桩依赖 venv 已装 streamlit，属 D2-后段范围，D1-a 不动。
+- `pyproject.toml:87` mypy ignore 的 `streamlit.*` 属 D2-后段（删依赖时同步）。
+
+### 更新总判定（叠加 §10）
+1. **D1-a 删除主体对 v2 运行时零影响、可干净回滚**的结论经第 6/7/8 遍三重独立验证**维持成立**；第 6 遍进一步实证非 Python 资产层删除自洽、无孤儿数据。
+2. **执行级前置阻断精确化**：测试改口径写集从「121（潜在影响）」收敛为「**88（A 85 必改 + B 3 silent pass）**」；新增开工前置——T-1352 收口至门禁全绿、禁 stash、4 个未提交改动归属处置、探测端口 8899→5173。
+3. **执行顺序维持 D1-a → D2-前段 → D2-后段**；D1-a 执行前须清 §7 前置阻断表（按 §11 执行级写集）并经老板显式确认，单提交落地、同提交重生成公开数字物料。
