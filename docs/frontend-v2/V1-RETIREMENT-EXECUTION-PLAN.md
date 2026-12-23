@@ -27,20 +27,28 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 
 ## 2. 退役 Manifest（可勾选）
 
-### 2.1 删除主体（5 项 + 5 处联动配置/产物）
+### 2.1 删除主体（5 项 + 6 类联动，五遍复核后定稿）
 
-- [ ] `pages/` 全部 74 个 `.py`（5.1 MB）
-- [ ] `app.py`（Streamlit 入口，23 KB）
-- [ ] `.streamlit/config.toml`
+- [ ] `pages/` 全部 74 个 `.py`（**1.31 MiB / 1,368,555 B**；含 `__pycache__` 整目录 4.48 MiB，原记「5.1 MB」不实）
+- [ ] `app.py`（Streamlit 入口，23 KB / 441 行）
+- [ ] `.streamlit/config.toml`（`:34 port = 8899`）
 - [ ] `Dockerfile.streamlit`（内含 `COPY .streamlit/`）
 - [ ] `assets/tutorial_walkthrough.html`（96 页教学漫游专属）
 
-**第 2 遍真扫补出的联动项（随 D1-a 同步处理，否则留死配置/失真文案）**：
-- `docker-compose.yml:53` `frontend` 服务 `dockerfile: Dockerfile.streamlit`（`:57` 注释同改；v2 `web` 服务在 `:69-79` 用 `deploy/Dockerfile.web` + `profiles: ["v2"]`，不依赖它）
+**已记 5 处联动（行号已订正）**：
+- `docker-compose.yml:50-67` `frontend` 服务整段（`:53 dockerfile: Dockerfile.streamlit`、`:57` 注释、`STOCKSIGNAL_API_BASE` 与 `./data` 卷；v2 `web` 服务在 `:69-79` 用 `deploy/Dockerfile.web` + `profiles: ["v2"]`，不依赖它）
 - `pyproject.toml:77` `"pages/*" = ["E402"]`（ruff per-file-ignores 死配置）
-- `startup_sim.py:392` `"-m", "streamlit", "run", "app.py"`（启动仿真脚本）
-- `docs/index.html:284` `streamlit run app.py --server.port 8899`（公开首页快速启动行，随 D1-a 重生成时同步）
-- `docs/ui_audit_baseline.json`（48 处 `pages/*.py` 历史审计基线，归档或随删）
+- `startup_sim.py:431` `"-m", "streamlit", "run", "app.py"`（**原记 `:392` 是注释，已订正**）；同文件 `:326 find_spec("streamlit")`、`:388 refresh_streamlit_static_mtime()`、`:354 --fe 8899`
+- `docs/index.html:284` `streamlit run app.py --server.port 8899`（真源模板为 `scripts/gen_portfolio_page.py:655`；只改 HTML 重生成会回潮，须改模板）
+- `docs/ui_audit_baseline.json`（**45 行含 `pages/`、44 处 `pages/*.py` 字面串**，原记「48 处」不实；归档或随删）
+
+**五遍复核补出的 6 类漏网联动（D1-a 必须同批评审，否则 CI 红 / 启动器失效 / 数字漂移）**：
+1. **启动链**：`start_background.py:115` 拉起 `startup_sim.py --keep`、`:127 fe_url = "http://127.0.0.1:8899"`；`启动StockSignal.bat:43` 调 `start_background.py`。删 `.streamlit/config.toml` 与 `startup_sim.py` v1 启动分支后 8899 健康探测必红，须改指 `start_frontend_v2.bat`。
+2. **生成器与指标真源**：`scripts/gen_portfolio_page.py:45` 注释「源码 118,048 行」、`:62 _PAGES_ROOT`、`:311/:314 src_loc` 统计、`:655` 快速启动模板；`scripts/quality_metrics.py:55 SRC_DIRS`、`:56 SRC_ROOT_FILES`（`app.py`）；`scripts/gen_trace_matrix.py:125`；`scripts/_perf_i10_rerun.py:16`、`scripts/_perf_table_height.py:16`；`scripts/ui_audit.py:134/:287`、`page_render_baseline.py:5`、`shoot_styles.py:38/:205`（已 DEPRECATED，随批清理）。
+3. **CI 硬引用**：`.github/workflows/ci.yml:67` `--ignore=tests/test_pages_smoke.py`、`:81` `SMOKE_BATCH=$i/4 python -m pytest tests/test_pages_smoke.py`；须删 page smoke step 或改退役态跳过。
+4. **非 `pages/` 文本的直接路径硬引用**：`tests/test_config_theme_types.py:19` 与 `tests/test_ui_kit_tokens.py:255` 直接读 `.streamlit/config.toml`，删即 `FileNotFoundError`；`backend/tests/test_health_score.py:23/:327` 用 `os.path.join(PROJECT_ROOT, "pages", "34_体检扫描.py")` 读 v1 页校验 `_DIM_WEIGHTS`（**后端门禁确定 FAIL**）。
+5. **README / 历史文档**：`README.md:111/:170/:186-187`、`docs/index.html:279-284`；历史审计与 thesis 留痕建议归档不改。
+6. **v1 UI 模块内跳转**：`modules/` 17 处 v1 跳转语句与 `top_nav.py:56/:132`、`widgets.py:605/612/653/877`，仅 v1 渲染路径触发，属 D2 保留模块清理范围，D1-a 不动。
 
 ### 2.2 `modules/` 里 23 个顶层 import streamlit 的模块——三类处置
 
@@ -57,7 +65,7 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 - [x] `scripts/gen_v1_pages.py` → 删
 - [x] `frontend-v2/src/features/catalog/v1Pages.generated.ts` → 删
 - [x] `v2Mapping.ts` + `test_frontend_v2_docs_metrics.py:54` 数字守卫 → 收口改写
-- [ ] 57 个引用 `pages/` 路径的 `.py` 测试文件（原记 58，精确口径见 §9）→ **禁止按 `pages/NN` 一刀切删**：第 2 遍逐文件分类为 **49 个 SCAN 源码守卫（需改扫描范围）+ 3 个 MIXED（需人工）+ 5 个 MENTION（仅提及）+ 0 个纯 EXEC 页行为测试**。含 `test_clear_cache_truthful` / `test_metric_delta_color` / `test_exception_logging` / `test_sidebar_nav` / `test_t239_silent_logging` 等核心守卫；D1-a 内须逐文件改口径或保留 `modules/` 扫描面，防空集恒真。
+- [ ] **121 个引用 v1 页路径的 `.py` 测试文件（五遍复核 + lead 补扫真口径，原记 58 严重低估）**：`tests/` 115 个（`pages/` 文本 57 ∪ `"pages"` 路径段 106）+ `backend/tests/` 6 个（`pages/` 文本 5 ∪ `"pages"` 路径段 1）+ `modules/tests/` 0 个。**禁止按 `pages/NN` 一刀切删**：第 3 遍对 57 口径逐文件读测试体精分为 **16 SCAN + 17 MIXED + 12 MENTION + 12 EXEC**（3 处真 silent pass：`test_no_help_clutter` / `test_no_st_metric_in_pages` / `test_sterror_leak_guard`）；另有 58 个仅拼接写法（`os.path.join(..., "pages", ...)`、`Path / "pages" / ...`）与 `backend/tests/test_health_score.py:23/:327` 直接读 v1 页源码。`test_clear_cache_truthful` / `test_metric_delta_color` / `test_public_numbers_consistency` / `test_frontend_v2_docs_metrics` / `test_exception_logging` / `test_imports_smoke` / `test_t239_silent_logging` 等核心守卫**绝不可误删**。D1-a 须逐文件分类改口径，改完用 `backend/tests` 全量 + 根 `tests/` 定向验证（详见 §10）。
 - [x] v1 审计/截图脚本 `scripts/ui_audit.py` `page_render_baseline.py` `shoot_styles.py` → 停用或删
 - [x] `scripts/gen_portfolio_page.py` 的 streamlit 依赖口径 → 随数字收口更新
 
@@ -114,14 +122,14 @@ v1 的能力实现几乎全在 `modules/` + `backend/` + `data/`，`pages/*.py` 
 | **B6** | /catalog /legacy /data 改造 | router/nav/catalog/data 相关 | 与守卫批次 C1 协同 |
 | **C1** | 守卫收口 | §2.3 全部 + v2Mapping 收口 + 数字守卫 | 删除 Gate 前的最后代码批次 |
 | **C2** | 文档 | 本文档勾选 + `V1-RETIREMENT-PLAN.md` + `METRICS.md` | 收尾 |
-| **D1-a** | **安全删除 Gate（需老板显式确认）** | §2.1 五项 + 5 处联动配置 + 57 测试分类改口径 + 重生成公开数字物料 | 实证对 v2 后端零影响；**不含 ①② 19 模块** |
+| **D1-a** | **安全删除 Gate（需老板显式确认；当前存在前置阻断，不可直接执行）** | §2.1 五项 + 6 类联动 + **121 测试文件分类改口径** + 同提交重生成公开数字物料 | 对 v2 运行时零影响；但后端 1 测试 + 根测试一批直接依赖 v1 源码，须先修（§7/§10）；**不含 ①② 19 模块** |
 | **D2-前段** | ③ 类 4+1 模块解耦 | 把 `get_fetcher`/`api_get`/`_qq_headers`/`_qq_prefix`/`theme_heat` 纯函数迁出至无 streamlit 模块；后端 3 处 import 改指新模块 | 解耦后 ①② 才失去运行时引用 |
 | **D2-后段** | 删 ①② 19 模块 + 去 streamlit 依赖 | `git rm` ①② 19 模块 + `requirements.txt:7` + `pyproject.toml:18` | **必须在 D2-前段之后** |
 
-> **批次落地状态（2026-12-23 三遍复核后修订）**：A1 `cd09978c` · A2 `cd09978c` · A3 `cd09978c` · A4 `cd09978c` → B5 `043b893f` → B1/B2/B3 `866e1853` → B6 `b3deacee` → C1 `d6392107` → C2 `f0f402de`（文档勾选与结论更新）→ **三遍复核修订本批（D1 拆为 D1-a / D2-前段 / D2-后段，无代码删除）**。
-> 剩余 10 条未勾重新归属：**D1-a** 6 条（§2.1 删除主体 5 项 + §2.3 57 测试分类改口径 1 项）+ **D2-后段** 2 条（§2.2 ①② 两项，移至解耦之后）+ **D2-前段/后段** 2 条（§2.2 ③ 解耦 + §2.5 去 streamlit 依赖）。
+> **批次落地状态（2026-12-23 五遍复核后按 `git log` 订正）**：A1 `e20e256d` → A2 `5320f0bb` → A3 `f0202c37` → A4 `cd09978c`（原记四批均 `cd09978c` 不实）→ B5 `043b893f` → **B6 `b3deacee`** → **B1/B2/B3 `866e1853`**（原记 B1/B2/B3 在 B6 前，顺序已订正）→ C1 `d6392107` → C2 `f0f402de` → 三遍复核修订 `e2d7bea5` → **五遍复核订正本批（无代码删除）**。
+> 剩余 10 条未勾归属：**D1-a** 6 条（§2.1 删除主体 5 项 + §2.3 121 测试分类改口径 1 项）+ **D2-后段** 2 条（§2.2 ①② 两项，移至解耦之后）+ **D2-前段/后段** 2 条（§2.2 ③ 解耦 + §2.5 去 streamlit 依赖）。§2.3/§2.4 中 B5/C1 前的旧行号为历史位置，以五遍复核实测为准。
 
-提交顺序：A1→A2→A3→A4 → B5 → B1/B2/B3 → B6 → C1 → C2 → **D1-a（Gate，需显式确认）** → **D2-前段（解耦）** → **D2-后段（删 ①② + 去 streamlit）**。
+提交顺序：A1→A2→A3→A4 → B5 → **B6** → B1/B2/B3 → C1 → C2 → **D1-a（Gate，需显式确认且先清前置阻断）** → **D2-前段（解耦）** → **D2-后段（删 ①② + 去 streamlit）**。
 
 ## 6. 验证与门禁（每批次必跑）
 
@@ -134,21 +142,35 @@ node node_modules/vitest/vitest.mjs run
 node node_modules/vite/bin/vite.js build --outDir E:/tmp/mig-audit-dist
 # 守卫专项（test_v1_pages_catalog.py 已随 C1 删除）
 python -m pytest tests/test_no_new_streamlit_pages.py tests/test_frontend_v2_docs_metrics.py tests/test_public_numbers_consistency.py tests/test_imports_smoke.py -q
-# D1-a 后必须重生成公开数字物料（py_files / 测试数 / 源码行数随删除变化）
+# D1-a 必须同提交重生成公开数字物料（py_files 1067→1066、src_loc 118048→117607；不重生成则 1 F）
 python scripts/gen_portfolio_page.py
+# D1-a 后须刷新质量数字快照（py_files_total 1075→1000、src_files 376→301、src_loc 120111→94373）
+python scripts/quality_metrics.py --fast --write docs/质量数字口径说明_2026-11-04.md --snapshot docs/quality_metrics_snapshot.json
 # 触发孤儿铁证（T1/T2/T3 落地后应出现新端点命中）
 grep -rn "advisor-notes\|alert-rules/evaluate\|nl-screen/presets" backend/api frontend-v2/src
 ```
 
-验收标准：A 批次后 8+4 全部有 modules 实现或端点 + 守卫测试；C1 后删除 pages/ 不再红 CI；**D1-a 后后端核心测试与 `test_imports_smoke` 全绿、公开数字守卫经重生成后全绿**；**D2-前段解耦后 `test_imports_smoke` 全绿方可进入 D2-后段删 ①②**；最终 tsc/vitest/build/pytest 四绿。
+验收标准：A 批次后 8+4 全部有 modules 实现或端点 + 守卫测试；C1 后删除 pages/ 不再红 CI；**D1-a 后 `pytest backend/tests` 全量（含 `test_health_score.py`）、根 `tests/` 121 文件分类后定向全绿、公开数字守卫经同提交重生成后全绿、前端 tsc/vitest/build 三绿**；**D2-前段解耦后 `test_imports_smoke` 全绿方可进入 D2-后段删 ①②**；最终 tsc/vitest/build/pytest 四绿。
 
-## 7. 删除执行 Gate（三遍复核后修订）
+## 7. 删除执行 Gate（五遍复核后修订）
 
-**禁止一次性执行原 D1（§2.1 + §2.2①② + §2.3）**。三遍复核（证据见 §9）确认 ①② 19 模块被 ③ 类保留模块 18 处 import（7 处顶层），先删会让 15 个保留模块导入失败、2 个后端端点失败。执行顺序必须拆为：
+**禁止一次性执行原 D1（§2.1 + §2.2①② + §2.3）**，也**禁止在当前状态直接执行 D1-a**。
+
+- 三遍复核（§9）确认 ①② 19 模块被 ③ 类保留模块 18 处 import（7 处顶层），先删会让 15 个保留模块导入失败、2 个后端端点失败。
+- 五遍复核（§10）进一步确认 D1-a 存在**前置阻断**：`backend/tests/test_health_score.py:23/:327` 直接读 `pages/34_体检扫描.py`，删即 PASS→FAIL；根 `tests/` 另有一批拼接路径测试直接依赖 v1 源码；121 个测试文件须逐文件改口径，6 类漏网联动须同步处理。
+
+| D1-a 前置阻断项（必须先清） | 实证 | 处置 |
+|---|---|---|
+| `backend/tests/test_health_score.py:23/:327` | 沙箱全量对照唯一 PASS→FAIL，因果 100% 属 D1-a | 改校验冻结常量或 `modules/health_score.py` 真理源 |
+| 根 `tests/` 121 个引用 v1 页路径的测试 | 58 个仅 `"pages"` 拼接写法此前漏扫；`test_app_home_wiring.py`(7)、`test_component_vocabulary.py`(2) 定向实测 FAIL | 逐文件按 EXEC/SCAN/MIXED/MENTION 分类改口径或删，加非空断言防 silent pass |
+| 6 类联动漏网与启动链 / CI | `startup_sim.py:431`、`.github/workflows/ci.yml:67/81`、`test_config_theme_types.py:19`、`test_ui_kit_tokens.py:255`、`gen_portfolio_page.py:655` 等 | 与 D1-a 同批收口 |
+| 公开数字物料 | 不重生成仅 `test_public_numbers_consistency.py:402` 1 F（1067≠1066）；重生成后 46 项数字守卫全绿 | `gen_portfolio_page.py` 与 `quality_metrics.py --write` 纳入同一提交 |
+
+前置阻断清零后，执行顺序仍为：
 
 | 阶段 | 内容 | 门禁 | 回滚 |
 |---|---|---|---|
-| **D1-a**（需老板显式确认） | §2.1 五项 + 5 处联动配置 + 57 测试分类改口径 + 重生成公开物料 | `test_imports_smoke` 与后端核心 4 文件全绿；公开数字守卫全绿 | `git rm` 单提交可整体 `revert` |
+| **D1-a**（需老板显式确认） | §2.1 五项 + 6 类联动 + 121 测试分类改口径 + 同提交重生成公开物料 | `pytest backend/tests` 全量 + 根 `tests/` 定向全绿 + 前端三门禁全绿 + 数字守卫全绿 | `git rm` 单提交可整体 `revert`（§10 演练 83 文件逐字节还原、0 mismatch） |
 | **D2-前段** | ③ 类 4+1 纯函数迁出 + 后端 3 处 import 改指 | `test_imports_smoke` 全绿、后端全量绿 | 独立提交可 revert |
 | **D2-后段** | `git rm` ①② 19 模块 + `requirements.txt:7` + `pyproject.toml:18` | 后端全量 + 前端三门禁全绿 | `git rm` 单提交可整体 `revert` |
 
@@ -176,8 +198,8 @@ grep -n "streamlit" requirements.txt   # D2 后应无
 
 ### 第 2 遍 · 字符串路径 / 配置 / 测试逐文件分类
 - `frontend-v2/` 对 `pages/`、`app.py`、`.streamlit`、`tutorial_walkthrough.html` **零运行时引用**（仅 15 处注释/文档提及）；`backend/` 仅注释与 docstring 提及，零路径依赖；**动态导入 `importlib`/`__import__` 命中 ①② 模块名 = 0 处**。
-- 联动配置见 §2.1 补录；`docs/ui_audit_baseline.json` 含 48 处 `pages/*.py`。
-- 57 个含 `pages/` 的 `.py` 测试文件按「扫描守卫 vs 执行页行为」分类：**49 SCAN 守卫 + 3 MIXED + 5 MENTION + 0 纯 EXEC**。原方案「测 v1 页行为的删」按 `pages/NN` 一刀切会误删 `test_clear_cache_truthful`、`test_metric_delta_color`、`test_exception_logging`、`test_sidebar_nav`、`test_t239_silent_logging` 等核心守卫。
+- 联动配置见 §2.1 补录；`docs/ui_audit_baseline.json` 含 48 处 `pages/*.py`。**订正：实测 45 行含 `pages/`、44 处 `pages/*.py` 字面串。**
+- 57 个含 `pages/` 的 `.py` 测试文件按「扫描守卫 vs 执行页行为」粗分：**49 SCAN 守卫 + 3 MIXED + 5 MENTION + 0 纯 EXEC**。原方案「测 v1 页行为的删」按 `pages/NN` 一刀切会误删 `test_clear_cache_truthful`、`test_metric_delta_color`、`test_exception_logging`、`test_sidebar_nav`、`test_t239_silent_logging` 等核心守卫。**订正：该粗分漏掉拼接路径写法与页专属测试，最终以 §10 的 121 文件真口径与 16/17/12/12 精分为准。**
 
 ### 第 3 遍 · 模拟删除 + 门禁实跑 + 自动还原（try/finally 100% 还原）
 | 实验 | 临时移走 | 后端核心 4 文件 | 核心守卫 5 文件 | 结论 |
@@ -186,3 +208,49 @@ grep -n "streamlit" requirements.txt   # D2 后应无
 | **完整 D1（含 ①②）** | 上列 + ①② 19 模块 | **EXIT=1**：`test_factor_analysis_endpoint`、`test_fund_flow_endpoint` ModuleNotFoundError | 2 F：数字守卫 + `test_all_modules_importable` **15 个保留模块导入失败**（`ui_kit`/`chart_cache`/`visualizer_core`） | **确认 ①② 不可先删** |
 
 > 因果归属：两轮模拟中 `frontend-v2` 的 tsc 2 错与 `route-lazy.test.ts` 1 F，经**还原后基线对照**证实来自双机并行 T-1352 QuantAgent 未收口改动（`src/app/routes/market.tsx:514-515`），与 D1 模拟零因果；本批未触碰他人写集。
+
+---
+
+## 10. 五遍独立复核证据（2026-12-23，最终裁决）
+
+> 五遍均由独立复核员以不同方法并行取证（静态闭包 / 独立副本真实执行 / 57 测试逐文件语义 / 公开数字影子仓复算 / 文档自洽与回滚演练），互不复用结论；主工作区全程零删除，HEAD `e2d7bea5` 与 4 个无关未提交改动未触碰。
+
+### 第 1 遍 · 静态闭包
+- **D1-a 五项对 v2 后端与前端运行时零影响**：`backend/` 50 处命中全为注释/docstring 或分页字段 `pages`；`frontend-v2/src/` 15 处全为注释/冻结清单/分页标识符；`deploy/`、`mcp_server/`、`backend_fastapi/` 零命中；`importlib`/`__import__`/`exec`/`eval`/动态路径命中 `pages`/`app.py` = **0**。
+- 订正 `startup_sim.py:431`（非 `:392`）、`:326 find_spec("streamlit")`；补出 6 类漏网联动（详见 §2.1）。
+
+### 第 2 遍 · 独立副本真实执行 D1-a + 全量门禁对照
+| 门禁 | 基线 HEAD | D1-a 落地后 | 差异 |
+|---|---|---|---|
+| 守卫 4 文件 | 30 passed | 30 passed | 无（同提交重生成公开物料后） |
+| `backend/tests` A(46)/B(45) 全覆盖 | 全绿 RC0 | **1 FAILED**：`test_health_score.py::test_v1_weights_source_unchanged` | **PASS→FAIL ×1，因果 100% 属 D1-a**（`:23` / `:327` 读 `pages/34_体检扫描.py`） |
+| 前端 `tsc --noEmit` / `vitest run` / `vite build` | RC0 | RC0 | 无 |
+- 定向实测根 `tests/` 另有 `test_app_home_wiring.py`(7)、`test_component_vocabulary.py`(2) FAIL，因果均为 D1-a 删除 v1 文件。**判定：D1-a 当前不可直接安全执行，须先清前置阻断（§7）。**
+
+### 第 3 遍 · 57 个 `pages/` 测试逐文件语义分类
+- 精分 **16 SCAN + 17 MIXED + 12 MENTION + 12 EXEC**；严格「空集恒真 silent pass」3 个：`test_no_help_clutter`、`test_no_st_metric_in_pages`、`test_sterror_leak_guard`。
+- `test_no_new_streamlit_pages.py` 的空集恒真为**有意退役态**（frozen ≥70 + v2Mapping 对账兜住）；`test_metric_delta_color` / `test_clear_cache_truthful` / `test_public_numbers_consistency` 等核心守卫**绝对不删**；`test_no_st_metric_in_pages` 禁 metric 与 `test_metric_delta_color::_RELOCATED` 在 modules 合法使用 st.metric 冲突，**禁止盲目改扫 modules/**。
+
+### 第 4 遍 · 公开数字与产物链路（影子仓实证）
+| 指标 | 当前 | 删除后 |
+|---|---|---|
+| 功能页面 / 四档 74 native / V2 路由 75 / 端点 220 / 测试 5770 / 测试文件 619 / 护栏 127 | 不变 | 不变（C1 冻结基线钉死） |
+| `gen` py_files / src_loc | 1067 / 118048 | **1066 / 117607** |
+| `quality_metrics` py_files_total / src_files / src_loc | 1075 / 376 / 120111 | **1000 / 301 / 94373** |
+- 不重生成仅 1 F（`test_public_numbers_consistency.py:402`）；重生成后 **46 passed / 0 failed**。残留联动：`gen_portfolio_page.py:45` 注释「118,048 行」、`:655` 模板、已滞后的 `docs/quality_metrics_snapshot.json`（基线 f0202c37）；8 个 PUBLIC_DOCS 的 5770/619/127 若因 121 测试改口径变化须全量同步。
+
+### 第 5 遍 · 文档自洽 + 单提交回滚演练
+- 演练 `git rm` 五项 + 5 处联动 + `git commit` → 83 files changed（79 删 + 4 改）→ `git revert --no-edit HEAD`：`git status` 空、`git diff HEAD --stat` 空、83 文件 `git hash-object` 与 HEAD **0 mismatch**、核心守卫 5 passed。**D1-a 可干净回滚。**
+- 查实 **16 处文档不实/过期**（§2.1 体积/行号/基线计数、§5 SHA 与批次顺序、退役计划「46 例全绿」不可复现、V1-V2-PARITY 六处过期表述），本批已逐条订正。
+
+### Lead 补扫 · 第六项关键发现（测试真口径）
+- 前五遍沿用的「57 个含 `pages/` 的 `.py` 测试」漏掉所有 `os.path.join(..., "pages", ...)` / `Path / "pages" / ...` 拼接写法。精确并集统计：
+  - `tests/`（525 个 .py）：`pages/` 文本 **57** ∪ `"pages"` 路径段 **106** = **115**（仅拼接写法 58）
+  - `backend/tests/`（93 个 .py）：`pages/` 文本 5 ∪ `"pages"` 路径段 1 = **6**（其中 `test_health_score.py` 即第 2 遍抓到的后端 FAIL）
+  - `modules/tests/`（6 个 .py）：**0**
+  - **合计 121 个 .py 测试文件**引用 v1 页路径，原方案「58 个」低估约 2 倍。
+
+### 总判定
+1. **D1-a 的删除主体对 v2 运行时零影响**（第 1/2/4 遍互证）；**可干净回滚**（第 5 遍实证）。
+2. **但 D1-a 当前不可直接执行**：后端 1 个核心测试确定 FAIL、根 `tests/` 一批拼接路径测试直接依赖 v1 源码、121 测试分类改口径与 6 类联动漏网尚未完成。
+3. **执行顺序维持 D1-a → D2-前段 → D2-后段**，且 D1-a 必须先清 §7 前置阻断表，再经老板显式确认后单提交落地。

@@ -2,7 +2,7 @@
 
 > **「完全做到」≠ 改标签。** 本轮以「v2 逐页、逐端点真实源码」为唯一判据，不采信 `v2Mapping.ts` 里的 `native` 标签，不把只读壳当成等价实现，也不把已完整承接的页面继续钉在 v1。
 >
-> **2026-12-05 更新**：未迁移功能清单见 [`V1-V2-MIGRATION-BACKLOG.md`](./V1-V2-MIGRATION-BACKLOG.md)。`native` 只代表 v2 有路由，不代表功能完整；`51_每日晨报` 的晨报主体已确认未迁移（v2 `/morning` 目前只有日期选择 + 复盘笔记读取）。
+> **2026-12-23 口径订正**：未迁移功能清单见 [`V1-V2-MIGRATION-BACKLOG.md`](./V1-V2-MIGRATION-BACKLOG.md)。`native` 只代表 v2 有路由，不代表功能完整；原 2026-12-05「`51_每日晨报` 晨报主体未迁移」已过期——`v2Mapping.ts` 明示 12-05 B1 已迁移六块主体 + Markdown 导出。
 >
 > 单一真理源：
 > - 页面映射：`frontend-v2/src/features/catalog/v2Mapping.ts`（74 页精确匹配，四档状态）
@@ -46,7 +46,7 @@
 | `63_温度回测.py` | `native → /backtest`（假）→ `v1-only` | **`native` → `/temperature-backtest`** | B 批新增 `modules/temperature_backtest.py` 端点与页面，五档回测真承接，v1-only 归零 |
 | `42_模拟交易.py` | `native`（note 空） | **`native` 真承接（C 批）** | C 批新增 `POST/DELETE /api/v2/paper-trades` 与 `POST /api/v2/paper-trades/reset`，`/paper` → `PaperWritePanels` 本地 JSON 原子写、JWT 用户隔离、删除仅删记录不回滚现金/持仓 |
 | `61_广度分化.py` | 压进 `/breadth` 无 note | **`native` → `/breadth-divergence`** | B 批新增 `modules/breadth_divergence.py` 端点，日历热力 / 分化检测 / 双轴趋势真承接 |
-| `95_数据导出.py` | 未声明缩水 | **`native` + 诚实 note** | v1 六类产物（CSV / Excel 多 Sheet / PDF / ZIP / 研报 HTML / 研报 MD），v2 `/export` 只有原始 JSON Blob |
+| `95_数据导出.py` | 未声明缩水 | **`native` 真承接（D 批）** | v1 六类产物已由 `/export` 承接 ZIP / Excel / PDF / JSON 四档 + 一键研报 HTML/MD（见本文 :100） |
 
 防复发守卫：`src/features/catalog/v2Mapping.test.ts` 锁 53/52 为 native、43/44 为 native 且 note 含安全边界、缩水页 note 非空、native 路径必须是真实 `AppPath`、四档之和 = 74；`backend-write-coverage.test.ts` 正向断言 `/trade/orders` 与 `/cond-orders` 已接线，而默认模拟/实盘确认/后端风控由页面与后端测试共同保证。
 
@@ -161,10 +161,10 @@
   - **纠偏（2026-12-07）**：静态报告已承接。`/predictions` 顶部「投研圆桌 · 静态报告（2026-09-11）」卡
     通过 `GET /api/v2/read/roundtable-report?format=meta|md|html` 读取同一交付物，支持 MD/HTML 双预览与双下载；
     上句「未迁移」为 2026-11-19 时点结论，页面内旧「未迁移」说明已删除。
-- `59_市场温度计.py` 是牧羊人 8 指标 0–100 + 五档 + 极端区信号 + 历史情境类比 + 侧栏基准窗口；`50_市场情绪.py` 才是 12–15 个 `_*_sig` 信号函数。v2 `/market-sentiment` 对应 50，不是 59。（2026-11-19 收口：`v2Mapping.ts` 已为 59 补 note；`/breadth` 只按 v1 五档阈值从快照温度**派生**当前档位标签，8 指标贡献分解 / 极端区信号 / 历史情境类比 / 基准窗口切换仍未迁移，页面如实标注并给出相关 v2 视角链接。）
-- `15_市场驱动力.py`（2026-11-19 由 v1-pinned 升 native）：新页 `/market-drivers` 复用现成端点 `/api/v2/read/market-sentiment` 的 21 指标五维 `dims`；五维归一化叠加、相关性热力、CSV 导出均由端点近 40 点 `spark` **派生**（起点=100 / Pearson / 本地 Blob），页面与映射 note 均显式标注「派生、口径不同」；v1 的上证参考线与全 180 天原始归一化面板端点未提供，未编造。`v2Mapping.test.ts` 新增守卫锁 59/64 note 非空与 15 的 native 派生口径。
-- `22↔24` 深链**已闭合**：`/legacy?pick_stock=...` → `lib/deeplink.ts` → `/stock/research?code=...`；出边回 `/stock/fundamentals?code=...`。缺口是 11/20 子页算法能力，不是深链。
-- `95` 六类产物、`53` 剩余项（模型选择器 / 归档分组 + TTL=300 导出缓存 / popover、重试、清空二次确认、404 自愈落库）均为真实剩余，不宣称完成。
+- `59_市场温度计.py` 是牧羊人 8 指标 0–100 + 五档 + 极端区信号 + 历史情境类比 + 侧栏基准窗口；`50_市场情绪.py` 才是 12–15 个 `_*_sig` 信号函数。v2 `/market-sentiment` 对应 50，不是 59。（2026-12-23 订正：上述 2026-11-19「四块仍未迁移」已过期，现由 `GET /api/v2/read/market-temperature`（hist_days 白名单 60/250/2000）在 `/breadth` 全部承接。）
+- `15_市场驱动力.py`（2026-11-19 由 v1-pinned 升 native；2026-12-23 订正）：上述「由 spark 派生、未提供 180 天原始面板」已过期，`v2Mapping.ts` 明示 12-05 已真迁移 `/read/market-drivers`。
+- `22↔24` 深链**已闭合**（2026-12-23 订正）：B6 已删 `/legacy` 与 `resolveLegacySearch`（`lib/deeplink.ts:40-41`），现直接走 `lib/deeplink.ts` → `/stock/research?code=...`；出边回 `/stock/fundamentals?code=...`。
+- `95` 六类产物已由 `/export` 承接（见本文 :100）；`53` 归档分组 + TTL=300 导出缓存 / 清空二次确认 / 404 自愈已由 B4 补齐（`v2Mapping.ts` note），不再列为真实剩余。
 - `52` 不是「社区抓取遗留」——v1 与 v2 都走同一套后端 `/api/forum` CRUD。
 
 ---
