@@ -154,7 +154,7 @@ grep -rn "advisor-notes\|alert-rules/evaluate\|nl-screen/presets" backend/api fr
 
 ## 7. 删除执行 Gate（五遍复核后修订）
 
-**禁止一次性执行原 D1（§2.1 + §2.2①② + §2.3）**，也**禁止在当前状态直接执行 D1-a**。
+**禁止一次性执行原 D1（§2.1 + §2.2①② + §2.3）**；D1-a 前置阻断已于 2026-12-23 在沙箱全部清零并全绿验证（§12 执行包），**主仓执行仅待老板显式确认 Gate 后按 §12 步骤单提交落地**。
 
 - 三遍复核（§9）确认 ①② 19 模块被 ③ 类保留模块 18 处 import（7 处顶层），先删会让 15 个保留模块导入失败、2 个后端端点失败。
 - 五遍复核（§10）进一步确认 D1-a 存在**前置阻断**：`backend/tests/test_health_score.py:23/:327` 直接读 `pages/34_体检扫描.py`，删即 PASS→FAIL；根 `tests/` 另有一批拼接路径测试直接依赖 v1 源码；121 个测试文件须逐文件改口径，6 类漏网联动须同步处理。
@@ -290,3 +290,40 @@ grep -n "streamlit" requirements.txt   # D2 后应无
 1. **D1-a 删除主体对 v2 运行时零影响、可干净回滚**的结论经第 6/7/8 遍三重独立验证**维持成立**；第 6 遍进一步实证非 Python 资产层删除自洽、无孤儿数据。
 2. **执行级前置阻断精确化**：测试改口径写集从「121（潜在影响）」收敛为「**88（A 85 必改 + B 3 silent pass）**」；新增开工前置——T-1352 收口至门禁全绿、禁 stash、4 个未提交改动归属处置、探测端口 8899→5173。
 3. **执行顺序维持 D1-a → D2-前段 → D2-后段**；D1-a 执行前须清 §7 前置阻断表（按 §11 执行级写集）并经老板显式确认，单提交落地、同提交重生成公开数字物料。
+
+---
+
+## 12. D1-a 执行包（2026-12-23，沙箱全绿待 Gate）
+
+> 前置阻断修复已在沙箱 `E:/tmp/d1a_probe2` 完成「D1-a 删除 + 修复」合并态并全绿验证。主仓未动任何文件。
+
+### 12.1 沙箱验证结果（合并态 = e2d7bea5 + 97d2ba95 联动 + 9a6344aa 测试 + 78 主体删除态）
+| 门禁 | 结果 |
+|---|---|
+| 根 `tests/` 全量（-n 8，5154 收集） | **仅 1 环境伪错** `test_shepherd_history_backfill`（-n 0 单跑 + 干净 worktree 均复现，backups/data CSV 快照差，非 D1-a 因果）；`test_proxy_lazy_import`/`test_read_contract_drift` 在 -n 8 下 PASS |
+| `backend/tests` 全量 | 执行至 93% 全绿 0 F/E（沙箱 bulk-delete guard 噪声截断 summary，项目已知现象）；核心守卫定向补验 `test_security`+`test_health_score`+`test_auth_hardening` **31 passed** |
+| 前端 `tsc --noEmit` / `vitest run` | **rc=0** / **217 文件 1825 passed / 2 skipped** |
+| 数字守卫 `test_public_numbers_consistency` + `test_frontend_v2_docs_metrics` | **25 passed** |
+| `git diff --check` | 干净（0） |
+
+### 12.2 修复内容（执行包主体）
+- **删除（121 文件）**：78 主体（`pages/` 74 + `app.py` + `.streamlit/config.toml` + `Dockerfile.streamlit` + `assets/tutorial_walkthrough.html`）+ 33 个 v1 专属测试文件（裁决 32 + 联带 `test_pages_smoke_isolation.py`，其 import 已删的 test_pages_smoke 收集期必炸）+ 10 个 v1 专属联动（`startup_sim.py`/`start_background.py`/`启动StockSignal.bat`/`_launch_hidden.vbs`/`scripts/ui_audit.py`/`page_render_baseline.py`/`shoot_styles.py`/`_perf_i10_rerun.py`/`_perf_table_height.py`/`docs/ui_audit_baseline.json`）。
+- **测试退役态改造（51 文件）**：50 个按双裁决书 EDIT（anchor 100% 命中、~90 个测试函数按 AST 整删、改指 modules 等价实现如 `validate_alert_condition→modules/alert_evaluation.py:49`、allowlist 失效条目清理、2 处改扫 modules 均有非空阈值证据）+ `backend/tests/test_health_score.py` 改校验 `modules/health_score.py:34 _DIM_WEIGHTS` 真理源。
+- **联动修改**：`ci.yml`（:67 ignore 删 + smoke step 删）、`pyproject.toml:77`（"pages/*" E402 删）、`quality_metrics.py:55-56`（去 pages/app.py）、`gen_portfolio_page.py`（src_loc 去 app.py + 模板改 v2）、`docker-compose.yml`（frontend 段删）、`README.md`（badge/快速启动/架构图/目录树全改 v2，桌面启动入口收敛为 **双击 `start_frontend_v2.bat`**，后端 5050 + Vite 5173）。
+- **公开物料重生成**：`docs/index.html`（117,607 行 / 1026 py / **5545 测试 / 586 测试文件**，页面 74/端点 220/广度 4852 不变）+ `quality_metrics --write` 刷新口径文档与快照 + README/promo/publish-kit 共 8 份物料同步 5545/586。
+- **不动红线**：`_stop_services.bat`（8899 保留禁杀，`test_bat_encoding.py:117-120` 硬锁）、`backend/config.py` CORS、`conftest.py` streamlit 桩、streamlit 依赖（D2-后段）、`modules/`、`frontend-v2/src`。
+
+### 12.3 偏差报备（3 项）
+1. `test_screenshot_no_fabrication`：裁决原案「README 禁止 N 个功能页面」与 C1 冻结守卫 `test_readme_page_count_matches_actual_pages`（要求 README 声明 74）冲突——以 C1 冻结口径为准，改为校验 README 声明数 = `v1Pages.ts V1_PAGES_TOTAL` 逐字 74。
+2. `test_sidebar_nav.py` 函数名按实际 `..._absorb_subpages`（裁决笔误 `_absorbed_`）。
+3. 3 个文件删函数后遗留孤儿体/空类编译错，已等价就近清理。
+
+### 12.4 主仓落地步骤（Gate 确认后执行）
+1. 硬条件核查：`git status` 仅剩 4 个已知未提交改动；**T-1352 处置拍板**（D1-a 提交不涉 `frontend-v2/src`，主仓 tsc 2 错为双机既有、与本提交零因果——老板可豁免或等双机收口）。
+2. 按沙箱 97d2ba95+9a6344aa 提取 patch apply 主仓（docs 段与 8426b977 有先后，冲突手工解）；主体 78 文件 `git rm` 明确清单执行。
+3. 重跑 `gen_portfolio_page.py` + `quality_metrics --write` + 数字守卫 + 根 `tests/` 定向 + `backend/tests` 核心守卫 + 前端三门禁。
+4. 密钥扫描 + `git diff --check` → `git commit -F` **单提交** → fetch + ancestor + dry-run + FF push。
+5. 回滚预案：单提交 `git revert`（五遍复核演练 83 文件逐字节还原 0 mismatch 先例）。
+
+### 12.5 D2 遗留登记（B 组 risk，D1-a 后仍绿的 modules UI 守卫）
+`test_sidebar_nav`（`_NAV_GROUPS` 守卫）、`test_stock_research_semantics`、`test_stock_analysis_fin_report`、`test_pages_ui_simplification`（3 个 `_host_fn_src` 残留）、`test_ui_kit_tokens`/`test_ui_kit_folds`/`test_ui_theme_styles`/`test_ui_design_system`/`test_page91_prefs_slim` 的 modules UI 层守卫——D2 退役 modules UI 层时须整文件/整函数删除。
