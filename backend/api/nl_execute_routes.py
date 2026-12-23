@@ -125,7 +125,7 @@ def _register_real_sources() -> None:
 
     def _local_api_source(custom_codes: str) -> list[dict]:
         """自选股池：api_get 取代码 → StockFetcher 水合（v1 同源）。"""
-        from modules.session import api_get
+        from modules.api_client import api_get  # D2-前段：脱 session ①② 壳
         _, body = api_get("/api/watchlist", timeout=10)
         codes: list[str] = []
         if isinstance(body, dict) and body.get("status") == "ok":

@@ -13,9 +13,8 @@ from __future__ import annotations  # noqa: I001
 import time
 
 import pandas as pd
-import streamlit as st
 
-from modules.cache_utils import TTL_TIERS  # R-14（修复：此前误写进模块 docstring 内未执行，NameError）
+from modules.cache_utils import TTL_TIERS, cached_ttl  # R-14（修复：此前误写进模块 docstring 内未执行，NameError）
 # 东财快照列名候选（字段偶有增删，按候选表匹配而非硬编码）
 COL = {
     "code": ["代码"],
@@ -206,10 +205,13 @@ def _spot_impl():
     raise ConnectionError("东财直连/akshare/腾讯应急三源均不可用")
 
 
-@st.cache_data(ttl=TTL_TIERS["quote"], show_spinner=False)
 def _spot_cached_with_source():
-    """全市场实时快照（缓存 60s，含数据源标注）。失败抛出，由调用方诚实降级。"""
-    return _spot_impl()
+    """全市场实时快照（缓存 60s，含数据源标注）。失败抛出，由调用方诚实降级。
+
+    D2-前段：原 @st.cache_data(ttl=TTL_TIERS["quote"]) 改项目标准 cached_ttl
+    （语义等价：进程内 TTL 缓存，key 全局单键），解除顶层 streamlit 依赖。
+    """
+    return cached_ttl(TTL_TIERS["quote"], "spot_rank:snapshot_with_source", _spot_impl)
 
 
 def load_spot_with_source():

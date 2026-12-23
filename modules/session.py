@@ -8,58 +8,18 @@ import os
 import time
 
 import jwt
-import streamlit as st
 from datetime import datetime  # noqa: F401
 
 from modules.request_utils import http_get, http_post
 from modules.site_config import API_BASE
 from modules.time_utils import now_cst_naive  # noqa: F401
-from modules.ui_kit import xc_info_banner, xc_success_box, xc_warn_box  # noqa: F401
 
-from .page_guard import safe_fragment  # noqa: F401
-from .ui_theme import FONT_DEFAULT
+# D2-前段解耦（docs/frontend-v2/V1-RETIREMENT-EXECUTION-PLAN.md §12.6）：
+# 本模块顶层零 streamlit / 零 ①② 依赖。原 session_api / session_user 的顶层
+# re-export 块已删除——纯网络层（api_get 族）真理源迁至 modules/api_client.py
+# （backend/ 生产消费者已改指）；UI 渲染符号（session_user / ui_kit / page_guard）
+# 属 D2-后段死代码清理范围，v1 渲染路径的旧消费者不再受支持。
 
-# 子模块 re-export：对外 ``from modules.session import ...`` 全部保持可用
-from modules.session_api import (  # noqa: F401
-    _api_request,
-    _safe_json,
-    api_add_junk_stock,
-    api_delete,
-    api_get,
-    api_intraday,
-    api_junk_stocks,
-    api_kline,
-    api_mark_alert_read,
-    api_mark_all_alerts_read,
-    api_market_alerts,
-    api_post,
-    api_put,
-    api_quote,
-    api_remove_junk_stock,
-    api_save_user_score,
-    api_user_score,
-    get_watchlist,
-    save_avatar_to_backend,
-)
-from modules.session_user import (  # noqa: F401
-    _avatar_dir,
-    _cached_alert_summary,
-    _cached_alerts_panel,
-    _confirm_logout_dialog,
-    _parse_alert_summary,
-    _parse_iso,
-    _parse_ts,
-    _refresh_user_from_backend,
-    _rel_time,
-    fragment_market_alerts_panel,
-    get_avatar_data_url,
-    get_avatar_path,
-    render_avatar,
-    render_market_alert_bell,
-    render_user_badge,
-    save_avatar,
-    set_avatar_data_url,
-)
 
 # 与子模块共用同名 logger（同一实例）：test_exception_logging 等按名注入继续生效
 logger = logging.getLogger("modules.session")
@@ -831,6 +791,24 @@ def require_admin() -> None:
         st.stop()
 
 
+def __getattr__(name: str):
+    """PEP 562 模块级懒加载（D2-前段解耦）。
+
+    顶层零 streamlit / 零 ①② import（headless 可安全导入本模块）；UI 运行时
+    符号在此按需加载并缓存到模块 globals —— 既保持 ``modules.session.st`` 的
+    既有 monkeypatch 测试范式，也让 v1 渲染函数（st.*）无需逐个延迟导入。
+    """
+    if name == "st":
+        import streamlit as _st  # noqa: I001
+        globals()["st"] = _st
+        return _st
+    if name == "FONT_DEFAULT":
+        from modules.ui_theme import FONT_DEFAULT as _v  # noqa: I001
+        globals()["FONT_DEFAULT"] = _v
+        return _v
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 __all__ = [
     "logger",
     "KEY_TOKEN",
@@ -871,42 +849,6 @@ __all__ = [
     "require_auth",
     "is_admin",
     "require_admin",
-    "_safe_json",
-    "_api_request",
-    "api_get",
-    "api_post",
-    "api_put",
-    "api_delete",
-    "api_market_alerts",
-    "api_mark_alert_read",
-    "api_mark_all_alerts_read",
-    "api_quote",
-    "api_kline",
-    "api_intraday",
-    "api_junk_stocks",
-    "api_add_junk_stock",
-    "api_remove_junk_stock",
-    "api_user_score",
-    "get_watchlist",
-    "api_save_user_score",
-    "save_avatar_to_backend",
-    "_avatar_dir",
-    "get_avatar_path",
-    "save_avatar",
-    "render_avatar",
-    "get_avatar_data_url",
     "set_avatar_data_url",
-    "_refresh_user_from_backend",
-    "_parse_iso",
-    "_rel_time",
-    "_parse_ts",
-    "render_user_badge",
-    "_confirm_logout_dialog",
-    "_parse_alert_summary",
-    "_cached_alert_summary",
-    "render_market_alert_bell",
-    "_cached_alerts_panel",
-    "fragment_market_alerts_panel",
     "API_BASE",
-    "FONT_DEFAULT",
 ]

@@ -1,5 +1,5 @@
 import logging  # noqa: I001
-from modules.ui_kit import page_hero
+
 logger = logging.getLogger(__name__)
 
 def latest_quote_time(quote_times):
@@ -24,13 +24,11 @@ def latest_quote_time(quote_times):
 """
 import inspect  # noqa: I001
 
-import streamlit as st
-from streamlit.runtime.caching import cache_resource
-
-from modules.ui_theme import apply_page_config, dashboard_sf_css, _theme_is_dark
-from modules.session import require_auth, render_user_badge
 from modules.fetcher import StockFetcher
-from modules.ui_icons import svg_icon  # 统一 SVG 图标，替代 emoji（📝 真人视角：emoji 不专业/不可缩放）
+# D2-前段解耦：本模块顶层零 streamlit / 零 ①② 依赖（session/ui_theme/ui_kit 均为
+# 退役链对象），UI 渲染函数所需符号一律函数内延迟导入；纯函数（get_fetcher /
+# fmt_rel / last_data_date / row_to_indicators / quote_one / hist_cached 等）保持原位
+# 供 backend/ 顶层安全导入（ai_engine / analysis_engine 顶层引用 get_fetcher）。
 
 
 def render_standard_page(title, icon="📊", caption=None, layout="wide", auth=True):
@@ -43,6 +41,11 @@ def render_standard_page(title, icon="📊", caption=None, layout="wide", auth=T
     ``require_admin()``（内部已含 require_auth），传 ``auth=False`` 避免双重
     注入全局组件（重复 key 异常）。
     """
+    # D2-前段：UI 依赖全部延迟导入（v1 渲染路径专用；headless 导入本模块不触发）
+    import streamlit as st  # noqa: I001
+    from modules.ui_theme import apply_page_config, dashboard_sf_css, _theme_is_dark  # noqa: I001,F401
+    from modules.session import require_auth, render_user_badge  # noqa: I001,F401
+    from modules.ui_kit import page_hero  # noqa: I001,F401
     apply_page_config(page_title=title, page_icon=icon, layout=layout)
     try:
         caller_file = inspect.stack()[1].filename
@@ -77,6 +80,7 @@ def _build_status_chips(dark: bool) -> list:
     ★ 单一真理源 = 入参 ``dark``：不再读 session_state，调用方（render_standard_page
     已传入 ``_theme_is_dark()``）是唯一权威，避免「传参改了 chip 却没变」的隐 bug。
     """
+    from modules.ui_icons import svg_icon  # 统一 SVG 图标（D2-前段延迟导入）
     chips = []
     # 主题胶囊（☀️ 浅色 / 🌙 深色）—— 依据 dark 参数直接判定
     # 用太阳/月亮 SVG 图标避免与「白天/交易中」时间状态词混淆（语义明确：app 主题，非北京时间）。
@@ -131,10 +135,16 @@ def _build_status_chips(dark: bool) -> list:
     return chips
 
 
-@cache_resource(show_spinner=False)
+_FETCHER = None
+
+
 def get_fetcher():
-    """模块级 StockFetcher 单例（替代各页面重复的 ``@st.cache_resource`` 包装）。"""
-    return StockFetcher()
+    """进程内 StockFetcher 单例（D2-前段：原 @st.cache_resource 改模块级单例，
+    语义等价——同进程仅实例化一次；headless 可安全导入与调用）。"""
+    global _FETCHER
+    if _FETCHER is None:
+        _FETCHER = StockFetcher()
+    return _FETCHER
 
 
 def fmt_rel(ts):

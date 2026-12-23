@@ -7,7 +7,7 @@ from __future__ import annotations  # noqa: I001
 
 from urllib.parse import urlencode
 
-from .session import api_get, api_post, api_put, api_delete
+from .api_client import api_get, api_post, api_put, api_delete  # D2-前段：脱 session ①② 壳
 
 
 def build_query(**params) -> str:

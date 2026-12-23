@@ -230,7 +230,7 @@ def load_recommend_stocks(data_dir: str = None) -> tuple:
 
 def load_user_scores() -> tuple:
     """用户 StockScore 池（REST GET /api/user-scores，0~100）。"""
-    from modules.session import api_get
+    from modules.api_client import api_get  # D2-前段：脱 session ①② 壳
     try:
         code_, body = api_get("/api/user-scores", timeout=5)
     except Exception as e:  # noqa: BLE001

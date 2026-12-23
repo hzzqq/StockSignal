@@ -327,3 +327,23 @@ grep -n "streamlit" requirements.txt   # D2 后应无
 
 ### 12.5 D2 遗留登记（B 组 risk，D1-a 后仍绿的 modules UI 守卫）
 `test_sidebar_nav`（`_NAV_GROUPS` 守卫）、`test_stock_research_semantics`、`test_stock_analysis_fin_report`、`test_pages_ui_simplification`（3 个 `_host_fn_src` 残留）、`test_ui_kit_tokens`/`test_ui_kit_folds`/`test_ui_theme_styles`/`test_ui_design_system`/`test_page91_prefs_slim` 的 modules UI 层守卫——D2 退役 modules UI 层时须整文件/整函数删除。
+
+## 13. D2-前段执行记录（2026-12-23，解耦收官）
+
+### 13.1 落地内容
+- **新建 `modules/api_client.py`**：session_api.py（① 类）纯网络层真理源迁移（_safe_json/_api_request/api_get/post/put/delete + 全部 api_* 端点封装 + get_watchlist）。headless 适配：401 分支尽力清态不 rerun；认证头从 streamlit session_state 读取、runtime 缺失显式降级为无认证头（绝不臆造凭证）；logger 沿用 `modules.session` 单例名。get_watchlist 的 `@st.cache_data(ttl=30)` 改 `cached_ttl(30, "api_client:watchlist")`（语义等价）。
+- **就地解 st（偏差报备见 13.2）**：`spot_rank.py` `_spot_cached_with_source` 改 `cached_ttl`；`theme_heat.py` `_concepts_cached` 改 `cached_ttl(120)`（空结果照原 st.cache_data 行为一并缓存）；`page_utils.py` `get_fetcher` 的 `@cache_resource` 改进程级模块单例（语义等价，ai_engine/analysis_engine 顶层引用原位安全）。
+- **session.py（③ 保留壳）**：顶层零 streamlit / 零 ①②——session_api/session_user 顶层 re-export 块删除，PEP 562 模块 `__getattr__` 懒加载 `st`/`FONT_DEFAULT`（保持 `monkeypatch.setattr(session, "st", stub)` 测试范式，3 个测试文件兼容）；`__all__` 同步清理。
+- **page_utils.py**：顶层 st/ui_theme/session/ui_kit 延迟化进 UI 函数（v1 渲染死代码，D2-后段清理）。
+- **消费者改指**：`backend/api/nl_execute_routes.py:128` 与 `modules/position_allocator.py:233` api_get → api_client；`modules/admin_api.py:10` → `.api_client`；`modules/widgets.py`/`_widgets_ai.py` 顶层 `_rel_time` → session_user 真源；`tests/test_session_helpers.py` 的 `_parse_iso/_rel_time/_parse_ts` → session_user（该测试随 D2-后段整删）。
+
+### 13.2 偏差报备（相对 §126 原口径）
+1. 「get_fetcher/_qq_headers/_qq_prefix/theme_heat 纯函数迁出」改为**就地解 st**（cached_ttl / 延迟导入 / 模块单例）：函数不搬家、零真理源分裂；backend 3 处 import 中 2 处（spot_rank:2727、theme_heat:6171）原位无需改指，page_utils.get_fetcher 同理。目的（①② 与 streamlit 顶层解耦）完整达成。
+2. session.py 的解耦深度超出 §126 字面（PEP 562 + re-export 删除 + 3 个测试文件改指）：这是「D2-后段删 session_api/session_user 后 imports_smoke 仍绿」的必要前置，实测 imports_smoke 红后回溯修复。
+3. 缓存装饰器替换未做基准对照（st.cache_data 进程内 MemoryCache → cached_ttl 进程内 TTL 锁缓存，语义等价、key 均为全局单键）。
+
+### 13.3 验收（全绿）
+- AST 全仓复验：保留模块顶层 streamlit/①② import = **0**（linear_trends/visualizer* 家族对 ①② 的顶层引用属 D2-后段账，当前态不炸）。
+- `tests/test_imports_smoke.py` 全绿；`backend/tests` 全量 **exit 0**（独立库 `E:/tmp/d2_probe_db`，未碰 5050）；session 定向（test_session_helpers/refresh/token + modules/tests）全绿；headless 冒烟（backend 端点模块 + 4+1 模块 + api_client 导入、token=None 显式降级、fetcher 单例同址）通过。
+- 密钥扫描 0 命中；`git diff --check` 干净；公开数字物料零变动（本段零删测试）。
+- 回滚：单提交 `git revert`。

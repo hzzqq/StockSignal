@@ -27,7 +27,8 @@ from modules.request_utils import http_get, http_post  # noqa: F401
 from modules.time_utils import now_cst_str, now_cst_naive
 import streamlit as st
 import streamlit.components.v1 as components  # noqa: F401
-from modules.session import API_BASE, get_token, safe_switch_page, persist_prefs, is_admin, _rel_time
+from modules.session import API_BASE, get_token, safe_switch_page, persist_prefs, is_admin
+from modules.session_user import _rel_time  # D2-前段：_rel_time 真源（session 顶层 re-export 已删）
 from modules._widgets_base import STAR_AI_LOGO, _INDEX_INFOS
 from modules.colors import _hex_to_rgba
 

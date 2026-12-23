@@ -10,7 +10,8 @@ import time
 import requests  # noqa: F401
 import streamlit as st
 import streamlit.components.v1 as components  # noqa: F401
-from modules.session import API_BASE, get_token, safe_switch_page, persist_prefs, is_admin, _rel_time  # noqa: F401
+from modules.session import API_BASE, get_token, safe_switch_page, persist_prefs, is_admin  # noqa: F401
+from modules.session_user import _rel_time  # noqa: F401  # D2-前段：_rel_time 真源（session 顶层 re-export 已删）
 import json  # noqa: F401
 import logging
 from modules.ui_kit import xc_handle_error

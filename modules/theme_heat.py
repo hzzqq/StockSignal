@@ -17,7 +17,8 @@ from __future__ import annotations
 import logging
 
 import pandas as pd
-import streamlit as st
+
+from modules.cache_utils import cached_ttl
 
 logger = logging.getLogger(__name__)
 
@@ -216,8 +217,17 @@ def _fetch_sina_concept():
     return _mark(d, SOURCE_SINA, "公司家数分位")
 
 
-@st.cache_data(ttl=120, show_spinner=False)
 def _concepts_cached() -> pd.DataFrame:
+    """全量概念快照（TTL 120s 进程内缓存）。
+
+    D2-前段：原 @st.cache_data(ttl=120, show_spinner=False) 改项目标准
+    cached_ttl（语义等价），解除顶层 streamlit 依赖。空结果照原 st.cache_data
+    行为一并缓存（不加 skip_empty），三源全空时 120s 内不重复打网络。
+    """
+    return cached_ttl(120, "theme_heat:concepts", _concepts_uncached)
+
+
+def _concepts_uncached() -> pd.DataFrame:
     fetchers = (
         (_fetch_eastmoney, "东财概念板块快照"),
         (_fetch_ths_fund_flow, "同花顺概念资金流"),
