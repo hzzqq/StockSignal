@@ -1,11 +1,11 @@
 # ============================================================
 # StockSignal — docker-compose
-# 编排：backend (Flask 5050) + frontend (Streamlit 8501) 两服务
+# 编排：backend (Flask 5050)（v1 Streamlit frontend 已随 D1-a 退役移除）
 # 数据卷持久化：backend/data(app.db) 与 data/(cache/组合/事件)
 #
 # 使用：
 #   docker compose -f docker-compose.yml up --build
-#   # 前端 http://localhost:8501   后端 http://localhost:5050
+#   # 后端 http://localhost:5050；前端使用 --profile v2（web，http://localhost:8080）
 #
 # v2（React SPA）额外有静态站点服务 web，默认不启动：
 #   docker compose --profile v2 up --build
@@ -23,7 +23,7 @@ services:
     environment:
       # 生产必须覆盖 STOCKSIGNAL_SECRET（默认是 dev 占位符，backend/config.py）
       STOCKSIGNAL_SECRET: "${STOCKSIGNAL_SECRET:-change-me-in-production}"
-      # CORS：开发态 *；生产收紧为前端来源，如 "http://localhost:8501"
+      # CORS：开发态 *；生产收紧为前端来源，如 "http://localhost:8080"
       CORS_ORIGINS: "${CORS_ORIGINS:-*}"
       # JWT 有效期（秒）
       JWT_EXPIRES_SECONDS: "${JWT_EXPIRES_SECONDS:-3600}"
@@ -47,27 +47,10 @@ services:
       - ./logs/backend:/app/logs
     restart: unless-stopped
 
-  frontend:
-    build:
-      context: .
-      dockerfile: Dockerfile.streamlit
-    container_name: stocksignal-frontend
-    ports:
-      - "8501:8501"
-    # 见 Dockerfile.streamlit 说明。前端经 STOCKSIGNAL_API_BASE 跨容器访问后端，
-    # 该变量已由 modules/session.py 读取（默认 127.0.0.1:5050，此处注入 http://backend:5050）。
-    environment:
-      STOCKSIGNAL_API_BASE: "http://backend:5050"
-    depends_on:
-      - backend
-    volumes:
-      # 持久化前端运行数据（cache.db / portfolio.csv / events.csv / news.db）
-      - ./data:/app/data
-      - ./logs/frontend:/app/logs
-    restart: unless-stopped
+  # D1-a: v1 Streamlit frontend service removed; v2 frontend is web below.
 
   # v2 React SPA：Node 构建产物由 nginx 托管，/api 同源反代 backend。
-  # 默认不启动（profiles），不影响 v1 的 up 行为；需要时 --profile v2 启用。
+  # 默认不启动（profiles）；需要时 --profile v2 启用。
   web:
     build:
       context: .
@@ -81,9 +64,9 @@ services:
     restart: unless-stopped
 
 # ── 说明 ──
-# 1) 两服务同处 compose 默认网络，frontend 用服务名 backend 访问后端。
+# 1) backend 与 v2 web 同处 compose 默认网络，web 用服务名 backend 访问后端。
 # 2) 若前端暂不支持 STOCKSIGNAL_API_BASE，可改为单容器（合并两 Dockerfile
-#    的入口，同容器内 127.0.0.1:5050 直接可用），或临时在 frontend 加
+#    的入口，同容器内 127.0.0.1:5050 直接可用），或临时在 web 加
 #    extra_hosts: - "host.docker.internal:host-gateway" 并指向它（不推荐）。
 # 3) import_stocks 在 backend 入口首次启动时执行，需外网 egress 可达
 #    akshare/baostock；离线环境可预先把 backend/data/app.db 放入挂载卷。

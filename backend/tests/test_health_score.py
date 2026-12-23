@@ -20,7 +20,6 @@ import pytest  # noqa: E402
 from modules import health_score as hs  # noqa: E402
 
 MODULE_PATH = os.path.join(PROJECT_ROOT, "modules", "health_score.py")
-V1_PATH = os.path.join(PROJECT_ROOT, "pages", "34_体检扫描.py")
 
 EXPECTED_KEYS = {
     "code", "name", "patterns", "main_net", "dims", "composite",
@@ -322,10 +321,10 @@ def test_ast_guard_ignores_docstring_and_catches_real_imports():
         assert _forbidden_in(stmt), f"守卫漏检真实 import: {stmt.strip()}"
 
 
-def test_v1_weights_source_unchanged():
-    """确认 v1 源码里的权重与分类阈值仍是本模块迁移的真理源。"""
-    with open(V1_PATH, encoding="utf-8") as f:
-        v1 = f.read()
-    assert '_DIM_WEIGHTS = {"技术面": 0.30, "资金面": 0.25, "财务健康": 0.25, "估值": 0.20}' in v1
-    assert "if composite >= 68 or has_bull:" in v1
-    assert "if composite < 45 or has_bear:" in v1
+def test_dim_weights_and_thresholds_unchanged():
+    """权重与分类阈值的真理源是 modules/health_score.py（v1 pages 已退役）。"""
+    assert hs._DIM_WEIGHTS == {"技术面": 0.30, "资金面": 0.25, "财务健康": 0.25, "估值": 0.20}
+    with open(MODULE_PATH, encoding="utf-8") as f:
+        mod = f.read()
+    assert "if composite >= 68 or has_bull:" in mod
+    assert "if composite < 45 or has_bear:" in mod

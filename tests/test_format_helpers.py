@@ -12,7 +12,7 @@ import math
 
 from modules.format_helpers import to_float, safe_div, format_amount, format_pct, safe_int, safe_float, extract_pct
 
-from pathlib import Path  # noqa: E402
+
 
 
 def test_to_float_valid():
@@ -120,8 +120,3 @@ def test_extract_pct_no_number_returns_default():
     assert math.isinf(extract_pct("涨跌幅 % 未知"))
 
 
-def test_extract_pct_used_in_message_center_import():
-    # 源码级防回退：消息中心排序/上色已改用 extract_pct，不再用脆弱的 split+float
-    src = (Path(__file__).resolve().parents[1] / "pages" / "94_消息中心.py").read_text(encoding="utf-8")
-    assert 'extract_pct(m["title"])' in src
-    assert 'float(m["title"].split' not in src

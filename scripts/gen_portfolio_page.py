@@ -42,7 +42,8 @@ PY = sys.executable
 # pages/ 将随 D1 删除 Gate 整体移除；此后「功能页面数 / pages 源码行数」改由
 # 退役冻结基线承载，不再实扫磁盘（依据 docs/frontend-v2/V1-RETIREMENT-EXECUTION-PLAN.md
 # §2.3/§7）。页面数解析自 frontend-v2/src/features/catalog/v1Pages.ts（手维护冻结清单）；
-# 行数为退役时点冻结快照——公开口径「页面 74 · 源码 118,048 行」保持不变。
+# 行数为退役时点冻结快照——公开口径「页面 74」保持不变；源码行数 = modules/backend
+# 实扫行数 + v1 退役冻结 25,297 行（pages/），不含已随 D1-a 删除的根目录 app.py。
 V1_PAGES_TS = os.path.join(ROOT, "frontend-v2", "src", "features", "catalog", "v1Pages.ts")
 _PAGE_IN_TS = re.compile(r"['\"](\d+_[^'\"]+\.py)['\"]")
 
@@ -310,8 +311,8 @@ def collect(fast: bool = False) -> dict:
         "v2_routes": _count_v2_routes(),
         "py_files": len([p for p in _walk(".") if not os.path.normpath(p).startswith(_PAGES_ROOT)])
                     + FROZEN_V1_PAGES,  # pages/ 计入退役冻结清单数，D1 删除后不变
-        "src_loc": _lines(src_paths) + FROZEN_V1_PAGES_LOC
-                   + _lines([os.path.join(ROOT, "app.py")]),
+        "src_loc": _lines(src_paths) + FROZEN_V1_PAGES_LOC,
+        # D1-a：根目录 app.py（v1 Streamlit 主入口）已退役删除，不再计入源码行数。
         "test_loc": _lines(test_paths),
         "test_files": len([p for p in test_paths if os.path.basename(p).startswith("test")]),
         "tests": tests,
@@ -647,12 +648,12 @@ HTML = """<!DOCTYPE html>
     <h2>🚀 一条命令跑起来</h2>
     <div class="cmd">git clone https://github.com/hzzqq/StockSignal.git
 cd StockSignal
-# Windows：双击 启动StockSignal.bat（自动建环境→初始化数据库→起前后端→开浏览器）
+# Windows：双击 start_frontend_v2.bat（自动初始化数据库→起 Flask 后端 5050→起 Vite 前端 5173→开浏览器）
 # 或手动：
 pip install -r requirements.txt -r backend/requirements.txt
 python -m backend.scripts.init_db
 python -m flask --app backend.app:app run --host 127.0.0.1 --port 5050   # 后端
-streamlit run app.py --server.port 8899                                   # 前端 → http://localhost:8899</div>
+cd frontend-v2 && npm ci && npm run dev                                  # 前端 → http://localhost:5173</div>
     <p class="note">默认体验账号 <code>demo / Demo@123</code>。数据全部走免费源 + 本地缓存，无需任何付费 API Key。</p>
   </div>
 </section>

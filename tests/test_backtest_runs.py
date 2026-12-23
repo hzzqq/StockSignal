@@ -50,14 +50,6 @@ def test_clear_runs(tmp_path):
     assert list_runs(path=p) == []
 
 
-def test_page30_integrates_registry():
-    """页面 30 必须接入注册表（记录 run + 展示历史），防被回退。"""
-    src_path = os.path.join(_PROJECT_ROOT, "pages", "30_策略回测.py")
-    with open(src_path, encoding="utf-8") as f:
-        src = f.read()
-    assert "backtest_runs" in src, "30 页必须引用 backtest_runs 注册表"
-    assert "record_run(" in src, "回测完成后必须记录 run"
-    assert "fragment_run_history" in src, "必须渲染历史回测记录"
 
 
 # ── 成本口径落盘 / 展示（T-1322）──────────────────────────────────
@@ -82,20 +74,7 @@ class TestCostParamsRecorded:
         assert "佣金 0.000%" in cell, "真实 0 费率要保留，不能被当成缺失"
         assert "滑点 —" in cell and "印花税(卖出) —" in cell
 
-    def test_page30_records_three_cost_params(self):
-        src = _read_page()
-        for key in ("\"commission\":", "\"slippage_pct\":", "\"stamp_tax_pct\":"):
-            assert key in src, f"record_run 的 params 缺成本键 {key}（费率变了历史记录无法解释）"
-        assert "slippage_pct=SLIPPAGE_RATE" in src and "stamp_tax_pct=STAMP_TAX_RATE" in src, (
-            "run 调用须显式传三档成本，否则记录值与实际生效值可能漂移"
-        )
-
-    def test_page30_history_shows_cost_column(self):
-        src = _read_page()
-        assert "成本口径" in src, "历史记录表须展示成本口径列"
-        assert "format_cost_cell(p)" in src, "成本列须走统一格式化（缺失如实标注）"
 
 
-def _read_page() -> str:
-    with open(os.path.join(_PROJECT_ROOT, "pages", "30_策略回测.py"), encoding="utf-8") as f:
-        return f.read()
+
+

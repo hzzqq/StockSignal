@@ -48,25 +48,3 @@ class TestLoaderMethod:
         assert hasattr(ps.P1SignalLoader, "signal_age_days")
         src = inspect.getsource(ps.P1SignalLoader.signal_age_days)
         assert "age_days_from_latest" in src and "latest_date" in src
-
-
-class TestPageWiring:
-    def test_page55_has_lag_warning(self):
-        src = _read("pages", "55_P1量化信号.py")
-        assert "signal_age_days" in src, "55 页未接滞后天数"
-        assert "信号滞后" in src, "55 页缺滞后警示文案"
-        assert ">= 15" in src, "55 页缺滞后阈值门控（≥15 自然日）"
-
-    def test_page54_has_lag_warning(self):
-        src = _read("pages", "54_今日决策面板.py")
-        assert "signal_age_days" in src, "54 页未接滞后天数"
-        assert "信号滞后" in src, "54 页缺滞后警示文案"
-        assert ">= 15" in src, "54 页缺滞后阈值门控（≥15 自然日）"
-
-
-def _read(*parts):
-    import io
-    import os
-    path = os.path.join(os.path.dirname(__file__), "..", *parts)
-    with io.open(path, encoding="utf-8") as f:
-        return f.read()

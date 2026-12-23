@@ -15,33 +15,13 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = os.path.join(ROOT, "pages")
+
 UI_THEME = os.path.join(ROOT, "modules", "ui_theme.py")
 
 SEMANTIC_HEX = re.compile(r"#(ff4d4f|00d486)", re.IGNORECASE)
 REPORT_HEX = re.compile(r"#(009e60|dc2626)", re.IGNORECASE)
 
 
-def test_no_hardcoded_semantic_hex():
-    """pages/ 交易屏不得再出现 #ff4d4f / #00d486 裸字面量。"""
-    hits = []
-    for dirpath, _, files in os.walk(PAGES):
-        if "pycache" in dirpath:
-            continue
-        for fn in files:
-            if not fn.endswith(".py"):
-                continue
-            p = os.path.join(dirpath, fn)
-            with open(p, encoding="utf-8") as f:
-                for i, line in enumerate(f, 1):
-                    if SEMANTIC_HEX.search(line) and not REPORT_HEX.search(line):
-                        hits.append((fn, i, line.strip()))
-    _scan_n = len([f for _, _, fs in os.walk(PAGES) for f in fs if f.endswith(".py")])
-    assert _scan_n >= 60, f"pages 只扫到 {_scan_n} 个文件，扫描面失效会让守卫空集恒真"
-    assert not hits, (
-        "发现交易屏仍硬编码 A 股语义色（应改用 colors.UP_COLOR / colors.DOWN_COLOR）：\n"
-        + "\n".join(f"  {fn}:{i}  {ln}" for fn, i, ln in hits)
-    )
 
 
 def test_ui_theme_docs_scope_renamed():

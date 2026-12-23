@@ -127,13 +127,3 @@ def test_worker_forwards_model():
 
 
 # ── 6. 前端选择器与 payload ────────────────────────────────────
-def test_page_has_model_selector_and_payload():
-    src = (ROOT / "pages" / "53_星辰AI.py").read_text(encoding="utf-8")
-    assert "xc_model_choice" in src, "缺少模型选择器 state key"
-    assert ("provider_catalog" in src) or ("MODEL_CATALOG" in src), (
-        "选择器选项必须来自 llm_client 的模型目录（单一真理源），不得页面内自抄清单"
-    )
-    # 反向断言：页面不得硬编码模型名（否则加/换模型要改两处，易漂移）
-    for hardcoded in ('"deepseek-flash"', '"deepseek-v4-pro"', "'deepseek-flash'"):
-        assert hardcoded not in src, f"页面硬编码了模型名 {hardcoded}（应走目录映射）"
-    assert '"model":' in src, "提交 payload 未携带 model"

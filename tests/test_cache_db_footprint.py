@@ -54,8 +54,3 @@ def test_does_not_follow_config_custom_path_estimates_only():
             assert isinstance(r["size_mb"], (int, float))
 
 
-def test_page82_footprint_and_metrics_sections():
-    """82 页两个缓存区块存在（AST 守卫：展示接线不回退）。"""
-    src = (_PROJECT / "pages" / "82_数据时效性看板.py").read_text(encoding="utf-8")
-    assert "### 🧱 缓存层命中率" in src
-    assert "### 💾 缓存库体积" in src

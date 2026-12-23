@@ -7,15 +7,16 @@
 **开源 · 免费 · 多数据源自动降级 · 开箱即用**
 
 [![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python&logoColor=white)](https://www.python.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.35+-red?logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![React](https://img.shields.io/badge/React-19-blue?logo=react&logoColor=white)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-6-purple?logo=vite&logoColor=white)](https://vite.dev/)
 [![Flask](https://img.shields.io/badge/Flask-3.0+-black?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![AKShare](https://img.shields.io/badge/Data-AKShare%20%2F%20BaoStock%20%2F%20Sina%20%2F%20Eastmoney-orange)](https://akshare.akfamily.xyz/)
-[![Tests](https://img.shields.io/badge/Tests-5770%20passed-brightgreen)](https://github.com/hzzqq/StockSignal)
+[![Tests](https://img.shields.io/badge/Tests-5545%20passed-brightgreen)](https://github.com/hzzqq/StockSignal)
 [![License](https://img.shields.io/badge/License-学习研究-lightgrey)]()
 
 > **把「事件 → 主线 → 回测 → 交易」串成一个工作台的 A 股分析平台。**
 > 不依赖任何券商接口，聚合 4 大免费数据源 + 本地 SQLite 缓存，
-> 74 个功能页面开箱即用——从行情看板到事件追踪，从策略回测到模拟交易。
+> 开箱即用——从行情看板到事件追踪，从策略回测到模拟交易（v1 Streamlit pages 已退役，能力由 v2 前端承接）。
 
 ⭐ **如果你觉得有用，点个 Star，或者直接提 Issue —— 每一条反馈都是这个项目活下去的氧气。** ⭐
 
@@ -58,8 +59,8 @@
 | 你关心的 | StockSignal 给的 |
 |---|---|
 | 🧭 **数据源会不会挂** | AKShare → BaoStock → 新浪 → 东方财富 → 本地缓存，**4 级自动降级**，单点故障不崩、断网也能看历史 |
-| 📊 **功能全不全** | **74 个功能页面**：行情看板 / 个股分析 / 多股对比 / 事件追踪 / 策略回测 / 智能选股 / 资金流向 / 市场情绪 / 模拟交易 / 智能条件单…… |
-| 🧪 **靠不靠谱** | **5770 个自动化测试**（含数据正确性断言、页面冒烟、后端安全回归），每个页面都有测试兜底 |
+| 📊 **功能全不全** | **74 个功能页面**（v1 冻结清单口径，能力已由 v2 React 前端承接）：行情看板 / 个股分析 / 多股对比 / 事件追踪 / 策略回测 / 智能选股 / 资金流向 / 市场情绪 / 模拟交易 / 智能条件单…… |
+| 🧪 **靠不靠谱** | **5545 个自动化测试**（含数据正确性断言、前后端契约守卫、后端安全回归），每个功能都有测试兜底 |
 | 🎨 **好不好用** | 暗夜 / 白天双主题，A 股红涨绿跌，K 线支持日/周/月切换 + 十字光标 + 双击弹分时 |
 | 🚀 **跑起来难不难** | Windows 双击 `.bat` 一键启动；Docker Compose 一条命令；手动启动 5 行命令 |
 
@@ -86,8 +87,8 @@
 git clone https://github.com/hzzqq/StockSignal.git
 cd StockSignal
 
-# 2) 双击 启动StockSignal.bat
-#    脚本自动：检查 Python → 建虚拟环境 → 初始化数据库 → 启动后端(5050)+前端(8899) → 打开浏览器
+# 2) 双击 start_frontend_v2.bat
+#    脚本自动：检查 Python → 初始化数据库 → 启动后端(5050) → 启动 Vite 前端(5173) → 打开浏览器
 ```
 
 ### 方式 B：手动分步（macOS / Linux / Windows 通用）
@@ -107,17 +108,18 @@ python -m backend.scripts.init_db
 # 4) 终端 1：启动 Flask 后端（端口 5050）
 python -m flask --app backend.app:app run --host 127.0.0.1 --port 5050
 
-# 5) 终端 2：启动 Streamlit 前端（端口 8899）
-streamlit run app.py --server.port 8899 --server.headless true
+# 5) 终端 2：启动 v2 React 前端（端口 5173；或直接双击 start_frontend_v2.bat）
+cd frontend-v2 && npm install && npm run dev
 ```
 
-浏览器打开 **http://localhost:8899** 🎉
+浏览器打开 **http://localhost:5173** 🎉
 
 ### 方式 C：Docker
 
 ```bash
 docker compose -f docker-compose.yml up --build
-# 前端 http://localhost:8899   后端 http://localhost:5050
+# 后端 http://localhost:5050（v1 Streamlit frontend 服务已退役移除）
+# 前端：--profile v2 启用 React SPA 站点 http://localhost:8080；本地开发为 http://localhost:5173
 ```
 
 ### 👤 默认账号（仅本地开发）
@@ -166,9 +168,9 @@ docker compose -f docker-compose.yml up --build
 
 ```
 ┌──────────────────────────────┐         ┌───────────────────────────────┐
-│   Streamlit 多页前端 (8899)   │  HTTP   │   Flask 后端 API (5050)        │
-│   pages/ (74页) + modules/    │ ──────▶ │  auth / stocks / admin / config│
-│   双主题 · 数据正确性测试      │   JWT   └───────────────┬───────────────┘
+│   React SPA 前端 (5173)       │  HTTP   │   Flask 后端 API (5050)        │
+│   frontend-v2/ + modules/     │ ──────▶ │  auth / stocks / admin / config│
+│   双主题 · 契约漂移守卫        │   JWT   └───────────────┬───────────────┘
 └──────────────┬───────────────┘                         │ SQLAlchemy
                │                                         ▼
                │                    ┌────────────────────────────────────┐
@@ -183,21 +185,20 @@ docker compose -f docker-compose.yml up --build
 
 ```
 StockSignal/
-├── app.py                # Streamlit 主入口
-├── pages/                # 74 个功能页面（Streamlit 多页）
 ├── modules/              # 业务模块（fetcher/cleaner/technical/backtest/
 │                         #   market_drivers/visualizer/ui_theme…）
 ├── backend/              # Flask 后端（JWT 鉴权 / REST API / 管理界面）
+├── frontend-v2/          # v2 React SPA 前端（Vite，dev 端口 5173）
 ├── data/                 # 前端运行数据（cache.db / portfolio.csv / news.db）
-├── tests/ + backend/tests/  # 619 个测试文件 / 5770 测试
-└── 启动StockSignal.bat          # Windows 一键启动（macOS/Linux 见方式 B 手动 / 方式 C Docker）
+├── tests/ + backend/tests/  # 586 个测试文件 / 5545 测试
+└── start_frontend_v2.bat     # Windows 一键启动（后端 5050 + Vite 前端 5173；macOS/Linux 见方式 B 手动 / 方式 C Docker）
 ```
 
 ---
 
 ## 🛡 工程与质量（认真写的代码）
 
-- **测试 5770 passed**：数据正确性断言（OHLC 自洽 / 日期单调 / 股息率反推区间）、74 页离线冒烟（整批不卡死）、后端安全回归 12/12
+- **测试 5545 passed**：数据正确性断言（OHLC 自洽 / 日期单调 / 股息率反推区间）、前后端契约守卫（MSW ↔ Zod 契约漂移拦截）、后端安全回归 12/12
 - **统一 JSON 响应 + 全局 errorhandler**：绝不泄露 HTML / traceback
 - **安全基线**：JWT + 限流 + 默认 TLS 校验 + 登录持久化
 - **架构治理**：God Module 持续拆分（`_feed_io` / `_market_data_io` / `_search_utils` 叶子模块）、共享有界线程池、超时分层
@@ -272,7 +273,7 @@ Made with ❤️ by [hzzqq](https://github.com/hzzqq) · 一个 A 股事件驱�
 
 ```mermaid
 flowchart TB
-    U[用户 / 浏览器] --> FE[Streamlit 前端 :8501<br/>多页应用]
+    U[用户 / 浏览器] --> FE[React 前端 :5173<br/>SPA（frontend-v2）]
     subgraph 前端模块
       FE --> M1[行情看板 / 板块详情]
       FE --> M2[事件追踪 / 个股·多股分析]
@@ -293,6 +294,6 @@ flowchart TB
     SIG --> CACHE
 ```
 
-> 设计要点：**前后端分离**（Streamlit 8501 + Flask 5050），数据层做多源 fallback + SQLite 本地缓存，任意单源失效不拖垮全站；牧羊人指标体系统一收敛市场情绪。
+> 设计要点：**前后端分离**（React 5173 + Flask 5050），数据层做多源 fallback + SQLite 本地缓存，任意单源失效不拖垮全站；牧羊人指标体系统一收敛市场情绪。
 
 </div>

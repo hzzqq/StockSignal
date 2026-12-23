@@ -67,26 +67,8 @@ def _auth_session(at):
     at.session_state["auth_user"] = {"id": 1, "username": "demo", "role": "admin"}
 
 
-@pytest.mark.parametrize("authed", [False, True], ids=["guest", "authed"])
-def test_theme_heat_renders_with_fake_data(authed, monkeypatch):
-    import modules.theme_heat as th
-    monkeypatch.setattr(th, "load_concepts", lambda: _fake_loaded(), raising=True)
-    _offline_stub(monkeypatch)
-    at = AppTest.from_file(PAGE, default_timeout=120)
-    if authed:
-        _auth_session(at)
-    at.run()
-    assert not at.exception, f"题材热点页渲染异常: {[str(e) for e in at.exception]}"
 
 
-@pytest.mark.parametrize("authed", [False, True], ids=["guest", "authed"])
-def test_theme_heat_offline_graceful(authed, monkeypatch):
-    _offline_stub(monkeypatch)
-    at = AppTest.from_file(PAGE, default_timeout=120)
-    if authed:
-        _auth_session(at)
-    at.run()
-    assert not at.exception, f"离线应优雅降级而非崩溃: {[str(e) for e in at.exception]}"
 
 
 def test_concepts_fallback_to_ths_when_eastmoney_fails(monkeypatch):

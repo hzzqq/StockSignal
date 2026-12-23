@@ -31,7 +31,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SWITCH_PAGE_ALLOWLIST = {
     # 重新登录分支：session 已 clear，需丢弃 URL 上过期 token，
     # 故不用 safe_switch_page（它会保留 query 参数/旧 token）。
-    ("pages/21_多股对比.py", "fragment_compare_setup"),
+    # （v1 pages 退役后暂无生效条目；modules 内新增 fragment 级 st.switch_page 例外时在此登记）
 }
 
 

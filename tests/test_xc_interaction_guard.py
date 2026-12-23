@@ -86,18 +86,9 @@ def test_client_has_cancel_task():
     assert "/api/tasks/" in src and "requests.delete" in src, "cancel_task 必须用 DELETE 调任务端点"
 
 
-def test_page_has_stop_button():
-    src = _src(PAGE)
-    assert "xc_stop" in src, "缺少停止生成按钮 key"
-    assert "cancel_task" in src, "停止按钮未调客户端 cancel_task"
 
 
 # ── 2. 复制回答 ────────────────────────────────────────────────
-def test_page_copy_button_and_source():
-    src = _src(PAGE)
-    assert "xc-copy-src" in src, "缺少承载原文的 textarea（属性无法安全承载多行 markdown）"
-    assert 'class="xc-copy"' in src, "缺少复制按钮"
-    assert "xc_copy_block" in src, "复制按钮应统一由辅助函数生成（避免每条消息重复拼 HTML）"
 
 
 def test_scroll_nav_copy_js_injected():
@@ -115,18 +106,9 @@ def test_scroll_nav_copy_js_injected():
 
 
 # ── 3. 重新生成 ────────────────────────────────────────────────
-def test_page_regenerate_button():
-    src = _src(PAGE)
-    assert "xc_regen_" in src, "缺少重新生成按钮 key"
-    assert '"_xc_pending"' in src, "重新生成必须复用 _xc_pending 通道（禁止新增提交通道）"
 
 
 # ── 4. 消息时间戳 ──────────────────────────────────────────────
-def test_message_timestamp_written_and_rendered():
-    src = _src(PAGE)
-    assert '"ts": time.time()' in src, "消息写入时未记录 ts"
-    assert "_fmt_ts" in src, "缺少时间格式化函数"
-    assert "xc-ts" in src, "时间戳未渲染到消息头"
 
 
 def test_extra_js_segments_use_parent_scope():
@@ -149,5 +131,5 @@ def test_extra_js_segments_use_parent_scope():
 
 
 def test_sources_parse():
-    for p in (PAGE, WORKER, ROUTES, BGT, SNAV, WGT):
+    for p in (WORKER, ROUTES, BGT, SNAV, WGT):
         ast.parse(_src(p), filename=str(p))

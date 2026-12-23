@@ -230,14 +230,8 @@ def test_push_stale_warning_in_text(monkeypatch):
 
 
 # ══════════════ 接线文本守卫（防脱落）══════════════
-def test_page36_has_staleness_warning():
-    src = (REPO / "pages" / "36_每日荐股.py").read_text(encoding="utf-8")
-    assert "data_staleness" in src and "数据时效告警" in src
 
 
-def test_page94_has_health_alarm():
-    src = (REPO / "pages" / "94_消息中心.py").read_text(encoding="utf-8")
-    assert "assess_recommend_health" in src and "荐股告警" in src
 
 
 def test_engine_generate_wires_staleness():

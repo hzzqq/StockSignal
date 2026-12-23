@@ -88,8 +88,3 @@ def test_scheduler_wiring_persists_snapshot():
     assert "T-273D" in src
 
 
-def test_page82_trend_section_wiring():
-    """82 页趋势区接线守卫（additive 展示不回退）。"""
-    src = (_PROJECT / "pages" / "82_数据时效性看板.py").read_text(encoding="utf-8")
-    assert "metrics_trend" in src, "82 页缺少 7 日趋势接线"
-    assert "缺失日（无快照，不插值）" in src, "趋势展示必须保留缺失日诚实口径"

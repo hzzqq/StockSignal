@@ -84,30 +84,8 @@ def test_event_graph_reexports_shared_constants():
     assert eg.dir_color is el.dir_color               # 同一函数对象（非拷贝）
 
 
-def test_page23_renders_five_level_badges():
-    """23 页 additive 接线：实时事件挑列含 level、type_col 诚实回退、徽章子串判定。"""
-    src = (Path(__file__).resolve().parents[1] / "pages" / "23_事件追踪.py").read_text(
-        encoding="utf-8")
-    assert "['sentiment', 'score', 'level']" in src, "实时事件挑列未加 level"
-    assert "type_col='level' if 'level' in events_realtime.columns else 'sentiment'" in src, \
-        "实时列表未接 level（缺诚实回退）"
-    assert "'大利好' in etype or '小利好' in etype or etype == '正面'" in src, \
-        "徽章判定未兼容五档利好系"
-    assert "'大利空' in etype or '小利空' in etype or etype == '负面'" in src, \
-        "徽章判定未兼容五档利空系"
-    assert "elif etype in ('利好', '利空', '中性'):" in src, "旧值灰色分支不得改动（additive）"
 
 
-def test_page23_manual_event_form_five_levels():
-    """T-288：23 页手动事件 selectbox 五档接线（STRENGTH_ORDER 单一源 + 中性默认防误存强档）。"""
-    src = (Path(__file__).resolve().parents[1] / "pages" / "23_事件追踪.py").read_text(
-        encoding="utf-8")
-    assert "from modules.event_levels import STRENGTH_ORDER" in src, \
-        "23 页未从 event_levels 引入五档标准"
-    assert "options=list(STRENGTH_ORDER), index=2" in src, \
-        "手动事件 selectbox 未接五档单一源或未设中性默认"
-    assert "options=['利好', '利空', '中性']" not in src, \
-        "旧三档 selectbox 仍残留"
 
 
 def test_signal_event_score_substring_match():

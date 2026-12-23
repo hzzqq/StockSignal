@@ -360,29 +360,3 @@ def test_reports_calibration_mirror_is_shipped_and_in_sync():
         assert a == b, "data/ 与 reports/ 两份校准件不一致（改了要同时重新生成）"
 
 
-def test_pages_surface_notice_when_edge_unavailable():
-    """AST 守卫：50_/54_ 必须有「校准件不可用」分支。
-
-    否则 available=False 时代码什么都不渲染 —— 用户根本不知道有这层能力，
-    正是「静默失效」比「明确弃权」更坏的地方。
-    """
-    pages = {"50_市场情绪.py": os.path.join(ROOT, "pages", "50_市场情绪.py"),
-             "54_今日决策面板.py": os.path.join(ROOT, "pages", "54_今日决策面板.py")}
-    for name, path in pages.items():
-        tree = ast.parse(open(path, encoding="utf-8").read())
-        found = False
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.If):
-                continue
-            for sub in ast.walk(node.test):
-                # 形如 not _edge.get("available") 或 _edge.get("available") is False
-                if (isinstance(sub, ast.UnaryOp) and isinstance(sub.op, ast.Not)
-                        and isinstance(sub.operand, ast.Call)
-                        and isinstance(sub.operand.func, ast.Attribute)
-                        and sub.operand.func.attr == "get"):
-                    found = True
-                if (isinstance(sub, ast.Compare)
-                        and any(isinstance(c, ast.Constant) and c.value is False
-                                for c in sub.comparators)):
-                    found = True
-        assert found, f"{name} 缺少「情绪极值层不可用」的提示分支（会静默失效）"

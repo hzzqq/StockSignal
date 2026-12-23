@@ -16,7 +16,7 @@ from modules.alert_rules import (
 )
 
 _PROJECT_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
-PAGE = os.path.join(_PROJECT_ROOT, "pages", "74_告警引擎.py")
+
 
 
 def test_evaluate_condition_ops():
@@ -112,25 +112,5 @@ def _auth_session(at):
     at.session_state["auth_user"] = {"id": 1, "username": "demo", "role": "admin"}
 
 
-@pytest.mark.parametrize("authed", [False, True], ids=["guest", "authed"])
-def test_alert_page_renders_with_snapshot(authed, monkeypatch):
-    _patch_snapshot(monkeypatch)
-    _offline_stub(monkeypatch)
-    at = AppTest.from_file(PAGE, default_timeout=120)
-    if authed:
-        _auth_session(at)
-    at.run()
-    assert not at.exception, f"告警引擎页渲染异常: {[str(e) for e in at.exception]}"
 
 
-@pytest.mark.parametrize("authed", [False, True], ids=["guest", "authed"])
-def test_alert_page_offline_graceful(authed, monkeypatch, tmp_path):
-    # 隔离规则文件，避免污染真实 data/
-    import modules.alert_rules as ar
-    monkeypatch.setattr(ar, "_RULES_PATH", str(tmp_path / "rules.json"), raising=False)
-    _offline_stub(monkeypatch)
-    at = AppTest.from_file(PAGE, default_timeout=120)
-    if authed:
-        _auth_session(at)
-    at.run()
-    assert not at.exception, f"离线应优雅降级而非崩溃: {[str(e) for e in at.exception]}"

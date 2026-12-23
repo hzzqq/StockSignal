@@ -120,27 +120,5 @@ def _auth_session(at):
     at.session_state["auth_user"] = {"id": 1, "username": "demo", "role": "admin"}
 
 
-@pytest.mark.parametrize("authed", [False, True], ids=["guest", "authed"])
-def test_six_dim_page_renders_with_fake_data(authed, monkeypatch):
-    import modules.six_dim as sd
-    monkeypatch.setattr(sd, "compute_dims", lambda *a, **k: _fake_result(), raising=True)
-    _offline_stub(monkeypatch)
-    at = AppTest.from_file(PAGE, default_timeout=180)
-    if authed:
-        _auth_session(at)
-    at.run()
-    if authed:
-        at.button[0].click().run()
-    assert not at.exception, f"六维评分页渲染异常: {[str(e) for e in at.exception]}"
 
 
-@pytest.mark.parametrize("authed", [False, True], ids=["guest", "authed"])
-def test_six_dim_page_offline_graceful(authed, monkeypatch):
-    _offline_stub(monkeypatch)
-    at = AppTest.from_file(PAGE, default_timeout=180)
-    if authed:
-        _auth_session(at)
-    at.run()
-    if authed:
-        at.button[0].click().run()
-    assert not at.exception, f"离线应优雅降级而非崩溃: {[str(e) for e in at.exception]}"

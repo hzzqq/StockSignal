@@ -255,15 +255,3 @@ def test_page_no_longer_injects_own_back_to_top_button(src):
     )
 
 
-def test_page_no_duplicate_inline_scroll_button_in_other_pages():
-    """防止其它页面重新引入 st.markdown inline「回到顶部」（该写法会被 + 与悬浮按钮重叠）。"""
-    pages_dir = _PAGES_DIR  # P0-1a：与 _PAGE 解耦（仍扫 pages/，非实现体所在 modules/）
-    offenders = []
-    for p in pages_dir.glob("*.py"):
-        text = p.read_text(encoding="utf-8")
-        for line in text.splitlines():
-            if line.startswith("st.markdown(") and "回到顶部</button>" in line:
-                offenders.append(f"{p.name}: {line.strip()[:80]}")
-    _scan_n = len(list(pages_dir.glob("*.py")))
-    assert _scan_n >= 60, f"pages 只扫到 {_scan_n} 个文件，扫描面失效会让守卫空集恒真"
-    assert not offenders, "存在重复的 inline 回到顶部按钮：\n" + "\n".join(offenders)

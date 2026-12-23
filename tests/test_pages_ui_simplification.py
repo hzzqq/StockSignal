@@ -66,126 +66,26 @@ def _top_level_expanders(page: str) -> list[str]:
 
 
 # ───────────────────────── 91_我的 ─────────────────────────
-def test_91_no_duplicate_settings_panel():
-    src = _src("91_我的.py")
-    assert "当前全部设置一览" not in src, "重复的设置一览控件版不得回归（与分区版写同一状态）"
 
 
-def test_91_placeholders_removed():
-    src = _src("91_我的.py")
-    assert "账号绑定" not in src, "占位按钮（仅提示暂未启用）不得回归"
-    assert "系统通知" not in src, "纯占位空态不得回归"
-    assert "我的导读" not in src
 
 
-def test_91_secondary_in_expander():
-    labels = "\n".join(_top_level_expanders("91_我的.py"))
-    assert "更多功能（我的收藏 · 快速查看股票）" in labels
-    src = _src("91_我的.py")
-    assert src.count("查看示例自选股") == 0, "编造示例数据面板不得回归（诚实语义）"
 
 
 # ───────────────────────── 30_策略回测 ─────────────────────────
-def test_30_no_duplicate_drawdown_band():
-    src = _src("30_策略回测.py")
-    assert "回撤带" not in src, "回撤带与回撤曲线同源重复，不得回归"
-    assert "downsample" not in src
 
 
-def test_30_secondary_fragments_wrapped():
-    """五个次要回测工具的**调用**必须位于「更多回测工具」折叠区内部。"""
-    tree = _tree("30_策略回测.py")
-    wrapped: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.With):
-            for item in node.items:
-                call = item.context_expr
-                if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "expander":
-                    if call.args and "更多回测工具" in (_expander_label(call) or ""):
-                        for sub in ast.walk(node):
-                            if isinstance(sub, ast.Expr) and isinstance(sub.value, ast.Call):
-                                fn = sub.value.func
-                                if isinstance(fn, ast.Name):
-                                    wrapped.add(fn.id)
-    for fn in ("fragment_strong_bull", "fragment_param_scan",
-               "fragment_batch_backtest", "fragment_walk_forward", "fragment_run_history"):
-        assert fn in wrapped, f"{fn} 必须在「更多回测工具」折叠区内调用"
 
 
 # ───────────────────────── 35_资金流向 ─────────────────────────
-def test_35_trend_fragments_wrapped_and_semantics_kept():
-    tree = _tree("35_资金流向.py")
-    wrapped: set[str] = set()
-    label_found = False
-    for node in ast.walk(tree):
-        if isinstance(node, ast.With):
-            for item in node.items:
-                call = item.context_expr
-                if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "expander":
-                    if call.args and "走势扩展对比" in (_expander_label(call) or ""):
-                        label_found = True
-                        for sub in ast.walk(node):
-                            if isinstance(sub, ast.Expr) and isinstance(sub.value, ast.Call):
-                                fn = sub.value.func
-                                if isinstance(fn, ast.Name):
-                                    wrapped.add(fn.id)
-    assert label_found, "「走势扩展对比」折叠区不得移除"
-    for fn in ("fragment_index_trend", "fragment_industry_trend", "fragment_etf_trend"):
-        assert fn in wrapped, f"{fn} 必须在折叠区内调用"
-    src = _src("35_资金流向.py")
-    assert "红=净流入、绿=净流出" in src, "A股红涨绿跌全局语义不得丢失"
 
 
 # ───────────────────────── 16_财报日历 ─────────────────────────
-def test_16_stock_financials_wrapped():
-    tree = _tree("16_财报日历.py")
-    wrapped = False
-    for node in ast.walk(tree):
-        if isinstance(node, ast.With):
-            for item in node.items:
-                call = item.context_expr
-                if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "expander":
-                    if call.args and "个股财报查询" in (_expander_label(call) or ""):
-                        for sub in ast.walk(node):
-                            if isinstance(sub, ast.Expr) and isinstance(sub.value, ast.Call):
-                                if getattr(sub.value.func, "id", "") == "fragment_stock_financials":
-                                    wrapped = True
-    assert wrapped, "个股财报查询必须在折叠区内调用（财务三表能力保留）"
 
 
 # ═══════════════════════ T-230 P2 批次 ═══════════════════════
-def test_42_removed_decorations():
-    """模拟交易：随机推荐 / 空快捷键占位 / 重复导读卡 不得回归。"""
-    src = _src("42_模拟交易.py")
-    assert "相关标的推荐" not in src, "随机 5 只推荐（每次刷新都变）不得回归"
-    assert "⌨️ 快捷键" not in src, "自述无快捷键的空占位不得回归"
-    assert 'sf_card("🎮 模拟交易组合"' not in src
-    assert 'import random' not in src
-    # 2026-11-02 守卫纠偏：「使用说明」大块装饰已在 UI 减负中移除，旧断言要求其存在
-    # 与减负方向相反。改为反向断言（不得作为大块装饰回潮），保留「我的收藏」
-    # 折叠区存在断言（本页唯一被收纳的次要功能）。
-    assert "使用说明" not in src, "「使用说明」大块装饰不得回归（T-230 P2 已减负）"
-    assert "⭐ 我的收藏" in src, "我的收藏折叠区不得丢失"
 
 
-def test_51_removed_hardcoded_and_wrapped():
-    """每日晨报：硬编码推荐/回顶删除，事件榜在折叠区内调用。"""
-    src = _src("51_每日晨报.py")
-    assert "相关标的推荐" not in src, "硬编码 5 只示例股推荐不得回归"
-    assert "morning_back_to_top" not in src, "与全局悬浮重复的回顶按钮不得回归"
-    assert "免责与导读" not in src
-    wrapped = False
-    for node in ast.walk(_tree("51_每日晨报.py")):
-        if isinstance(node, ast.With):
-            for item in node.items:
-                call = item.context_expr
-                if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "expander":
-                    if call.args and "事件驱动看多榜" in (_expander_label(call) or ""):
-                        for sub in ast.walk(node):
-                            if isinstance(sub, ast.Expr) and isinstance(sub.value, ast.Call):
-                                if getattr(sub.value.func, "id", "") == "fragment_event_driven_pool":
-                                    wrapped = True
-    assert wrapped, "事件驱动看多榜必须在折叠区内调用"
 
 
 def test_40_removed_and_wrapped():
@@ -199,14 +99,6 @@ def test_40_removed_and_wrapped():
     assert "pnl_attribution" in src and "pm_add_watch" in src and "pm_fav_add" in src
 
 
-def test_14_removed_and_wrapped():
-    """智能盯盘：导读卡/公式教学删除，跨页导航折叠，溯源徽标与来源披露保留。"""
-    src = _src("14_智能盯盘.py")
-    assert "智能盯盘 · 实时聚合" not in src
-    assert "涨跌% = (现价-昨收)" not in src, "基础公式教学不得回归"
-    assert 'st.expander("🔗 相关页面", expanded=False)' in src
-    assert "prov_badge(build_display_provenance" in src, "展示源溯源徽标调用（T-218）不得移除"
-    assert "非交易所逐笔主力数据" in src, "估算口径诚实说明不得丢失"
 
 
 def test_11_removed_and_merged():
@@ -222,35 +114,8 @@ def test_11_removed_and_merged():
     assert "双击K线柱" not in src, "K线教学 caption 应已合并进折叠区"
 
 
-def test_25_debug_params_wrapped_and_log_collapsed():
-    """QuantAgent：日志流默认收起，调试参数在「高级选项」折叠区内。"""
-    src = _src("25_QuantAgent投研.py")
-    assert 'st.expander("🪵 实时协作日志", expanded=False)' in src, "实时日志应默认收起"
-    assert "数据底座复用 StockSignal" not in src
-    assert 'st.expander("⚙️ 高级选项' in src
-    for k in ("use_browser", "use_rag", "force_human", "engine"):
-        assert k in src, f"{k} 参数不得丢失"
 
 
-def test_94_removed_and_wrapped():
-    """消息中心：导读卡删除，低频操作/收藏折叠，已读逻辑与来源标注保留。"""
-    src = _src("94_消息中心.py")
-    assert 'sf_card("🔔 消息 / 通知中心"' not in src
-    # 2026 批2 裁定（先查后改）：T-367 已把独立「更多操作」expander 有意合并进
-    # 「通知概览」同一张卡片（94 页「T-367 之后合并」注释记录该反转），旧断言锁的
-    # expander 字符串已不存在。守卫改锁合并后的新形态——概览卡片 + 三个低频操作
-    # 按钮齐全，并禁止独立 expander 回潮；「合并不能丢功能」意图不变。
-    assert "**🔔 通知概览**" in src, "94 通知概览卡片丢失"
-    assert ('key="mark_all"' in src and 'key="clear_read_marks"' in src
-            and 'key="msg_reload"' in src), "94 合并后丢失低频操作按钮（全部标为已读/清除已读标记/重新加载）"
-    assert 'st.expander("⚙️ 更多操作' not in src, "独立「更多操作」expander 不得回潮（T-367 已合并进通知概览卡片）"
-    assert 'st.expander(f"⭐ 我的收藏（{len(_msg_starred_ids)}）"' in src
-    assert "msg_read_ids" in src and "mark_all" in src
-    # 2026-11-02 守卫纠偏：T-218 起 94 页改为更详细的「口径与来源」五段式标注，
-    # 旧的短文案「数据来源：自选股实时行情」已不存在。守卫意图（诚实披露行情来源）
-    # 不变，改锁现行措辞。
-    assert "口径与来源：" in src and "异动=自选股实时行情" in src, \
-        "94 数据来源诚实标注丢失（异动=自选股实时行情）"
 
 
 # ═══════════════════════ T-231 P3 批次 ═══════════════════════
@@ -264,44 +129,10 @@ def test_41_pnl_snapshot_wrapped():
     assert "pnl_attribution" in src
 
 
-def test_10_removed_duplicates():
-    """行情看板：导读卡/重复解释/搜索说明 caption 删除，溯源徽标与教学折叠保留。"""
-    src = _src("10_行情看板.py")
-    assert "页面导读" not in src
-    assert "💡 解释：数值越接近 1" not in src, "与「怎么看这张图」expander 同义的 caption 不得回归"
-    assert "输入代码 / 名称 / 拼音首字母，匹配结果" not in src
-    assert 'st.expander(\'📖 怎么看这张图？\'' in src, "相关性教学折叠区保留"
-    assert "prov_badge" in src, "展示源溯源徽标（T-215）不得移除"
-    assert "wb_add_wl" in src, "加入自选交互保留"
 
 
-def test_93_sysinfo_wrapped():
-    """系统配置：静态系统信息卡在折叠区内，数据源健康度保留主区（不得被包进 expander）。"""
-    src = _src("93_系统配置.py")
-    assert 'st.expander("🖥️ 系统信息（服务地址 · 存储路径）"' in src
-    assert "Flask API: `http://127.0.0.1:5050`" in src, "系统信息内容保留（仅折叠）"
-    tree = _tree("93_系统配置.py")
-    for node in ast.walk(tree):
-        if isinstance(node, ast.With):
-            for item in node.items:
-                call = item.context_expr
-                if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "expander":
-                    for sub in ast.walk(node):
-                        if isinstance(sub, ast.Call):
-                            # sf_card / xc_content_card 为 from modules.* import 的裸 Name 调用
-                            fname = getattr(sub.func, "id", "") or getattr(sub.func, "attr", "")
-                            if fname in ("sf_card", "xc_content_card") and any(
-                                a and isinstance(a, ast.Constant) and "健康度" in str(a.value)
-                                for a in sub.args
-                            ):
-                                raise AssertionError("数据源健康度 sf_card/xc_content_card 不得被包进 expander（须保留主区）")
 
 
-def test_92_intro_card_removed():
-    """用户管理：导读卡删除，三 Tab 结构保留。"""
-    src = _src("92_用户管理.py")
-    assert "管理员视图" not in src
-    assert "tab_users" in src and "tab_create" in src and "tab_logs" in src
 
 
 # ═══════════════════════ 重复页头卡守卫（本次修复） ═══════════════════════
@@ -324,9 +155,4 @@ _HEADER_DUP_CARDS = {
 }
 
 
-def test_no_duplicate_header_cards():
-    """页头（render_standard_page）之外不得再出现与其同题/同义的 sf_card 重复卡。"""
-    for page, forbidden in _HEADER_DUP_CARDS.items():
-        src = _src(page)
-        assert forbidden not in src, f"{page} 顶部重复页头卡不得回归：{forbidden}"
 

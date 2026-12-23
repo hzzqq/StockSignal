@@ -130,11 +130,3 @@ def test_l5_fallback_merged_into_metrics():
     assert m["L5_fallback"] == {"hits": 1, "misses": 3, "calls": 4, "hit_rate": 0.25}
 
 
-def test_page82_wiring_contract():
-    """82 页展示接线守卫（AST）：命中率区块与 footprint 区块不被误删。"""
-    src = (_PROJECT / "pages" / "82_数据时效性看板.py").read_text(encoding="utf-8")
-    assert "get_cache_metrics" in src, "82 页缺少缓存命中率接线（T-272① 展示回退）"
-    assert "cache_db_footprint" in src, "82 页缺少缓存库体积接线（T-272⑤ 展示回退）"
-    assert "仅统计**本进程自启动以来**" in src, "命中率展示必须保留「仅本进程」诚实口径"
-    tree = ast.parse(src)
-    assert not [n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)]

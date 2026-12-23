@@ -16,7 +16,7 @@ import pytest
 
 from modules.backtest import BacktestResult
 
-PAGE = os.path.join(os.path.dirname(__file__), "..", "pages", "30_策略回测.py")
+
 
 # 11 处被移除的膨胀模式（必须与 fix_r3 删除的完全一致）
 BUGGY_PATTERNS = [
@@ -76,15 +76,6 @@ def test_old_bug_inflates_100x_negative_verification():
     assert new_disp == "+25.00%", f"修复后应显示 {new_disp}"
 
 
-def test_page_no_double_percent():
-    """回归守卫：页面文件不得再出现「已是百分比的指标 ×100」膨胀模式。"""
-    with io.open(PAGE, "r", encoding="utf-8") as f:
-        src = f.read()
-    for pat in BUGGY_PATTERNS:
-        assert pat not in src, f"页面仍存在膨胀模式: {pat!r}"
-    # params 小数 / grid 比率标签的 ×100 必须保留（未被误删）
-    assert "take_profit_pct', 0)*100" in src or "take_profit_pct',0)*100" in src
-    assert "g*100:.0f" in src
 
 
 if __name__ == "__main__":

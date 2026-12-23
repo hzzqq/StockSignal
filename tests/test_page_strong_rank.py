@@ -69,22 +69,5 @@ def _auth_session(at):
     at.session_state["auth_user"] = {"id": 1, "username": "demo", "role": "admin"}
 
 
-@pytest.mark.parametrize("authed", [False, True], ids=["guest", "authed"])
-def test_strong_rank_renders_with_fake_data(authed, monkeypatch):
-    _patch_spot(monkeypatch)
-    _offline_stub(monkeypatch)
-    at = AppTest.from_file(PAGE, default_timeout=120)
-    if authed:
-        _auth_session(at)
-    at.run()
-    assert not at.exception, f"实时强势榜渲染异常: {[str(e) for e in at.exception]}"
 
 
-@pytest.mark.parametrize("authed", [False, True], ids=["guest", "authed"])
-def test_strong_rank_offline_graceful(authed, monkeypatch):
-    _offline_stub(monkeypatch)
-    at = AppTest.from_file(PAGE, default_timeout=120)
-    if authed:
-        _auth_session(at)
-    at.run()
-    assert not at.exception, f"离线应优雅降级而非崩溃: {[str(e) for e in at.exception]}"

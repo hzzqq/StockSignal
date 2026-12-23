@@ -165,16 +165,3 @@ def test_apply_page_config_locks_mode_before_native_theme():
         "prefs 恢复块必须就位 ui_style，否则 _sync_style_mode() 读不到风格等于空转"
 
 
-def test_home_injects_dashboard_sf_css():
-    """T-283 防回潮：首页必须注入全站组件收敛层 dashboard_sf_css。
-
-    首页不走 render_standard_page（仅 apply_page_config），T-278/279/280 的
-    原生 alert 深色卡 / caption 截断 / metric 等高 / 下载按钮 / pills 层从未在
-    首页生效（st.warning 白横条，2026-10-14 浏览器实测 sfAlert=False）。
-    注入顺序必须与 render_standard_page 一致（apply_page_config 之后）。"""
-    import pathlib
-    root = pathlib.Path(ui_theme.__file__).resolve().parent.parent
-    src = (root / "app.py").read_text(encoding="utf-8")
-    assert "dashboard_sf_css()" in src, "首页缺少 dashboard_sf_css() 注入"
-    assert src.index("apply_page_config(") < src.index("dashboard_sf_css()"), \
-        "dashboard_sf_css() 必须在 apply_page_config 之后注入（与 render_standard_page 同序）"

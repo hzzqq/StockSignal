@@ -98,18 +98,6 @@ def test_primitives_read_tokens_no_stray_hex():
     assert "var(--ss-radius-card)" in m2.group(1) and "var(--ss-shadow-card)" in m2.group(1)
 
 
-def test_pages_no_hardcoded_light_bg():
-    """AC1：暗色主题页面不得硬编码浅色底（行业卡 #fde8e6/#e8f9ef 曾违和）。"""
-    banned = ("#fde8e6", "#e8f9ef")
-    offenders = []
-    for p in sorted((ROOT / "pages").rglob("*.py")):
-        low = p.read_text(encoding="utf-8", errors="replace").lower()
-        hit = [b for b in banned if b in low]
-        if hit:
-            offenders.append(f"{p.name}: {hit}")
-    _scan_n = len(list((ROOT / "pages").rglob("*.py")))
-    assert _scan_n >= 60, f"pages 只扫到 {_scan_n} 个文件，扫描面失效会让守卫空集恒真"
-    assert not offenders, f"pages 存在硬编码浅色底，应改走 ui_kit token: {offenders}"
 
 
 def test_stmetric_skin_shares_token_vars(monkeypatch):
@@ -252,9 +240,7 @@ def test_typography_contract_cjk_and_base_font_size():
     assert "Microsoft YaHei UI" in css and "PingFang SC" in css, "中文字体栈不完整"
     assert "line-height: 1.65" in css, "阅读行高缺失"
     assert "font-family: var(--ss-font-num) !important" in css,         "等宽保护缺失（code/pre 必须显式回落数字字体）"
-    cfg = (ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8")
-    assert "baseFontSize = 17" in cfg, "config.toml 全局基础字号 17（整型）缺失"
-    assert 'baseFontSize = "17px"' not in cfg,         "baseFontSize 回潮为字符串（T-312：会绞杀全站轮询消息通道）"
+
 
 
 def test_token_aliases_bound_to_existing():

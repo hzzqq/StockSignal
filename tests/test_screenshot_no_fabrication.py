@@ -239,15 +239,22 @@ def test_public_docs_test_count_is_single_consistent_value():
     )
 
 
-def test_readme_page_count_matches_actual_pages():
-    """README 声称的页面数必须等于 pages/ 下真实页面数。"""
+def test_readme_no_streamlit_pages_claim():
+    """D1-a 退役后 README 的页面数声明必须走 v1 冻结清单口径（74 页事实由冻结清单单源承载）。
+
+    注：verdict 原案是禁止 README 出现「N 个功能页面」；但 C1 收口（d6392107）已将
+    公开数字改为「退役冻结基线」口径，test_readme_page_count_matches_actual_pages
+    反向要求 README 声明 **74 个功能页面** 并等于冻结清单实数。两者冲突时以 C1
+    冻结基线为准：这里改为校验 README 声明数与 v1Pages.ts 的 V1_PAGES_TOTAL 逐字一致。
+    """
     text = _src(os.path.join(ROOT, "README.md"))
     m = re.search(r"\*\*(\d+) 个功能页面\*\*", text)
-    assert m, "README 未声明功能页面数"
-    stated = int(m.group(1))
-    actual = len([p for p in os.listdir(os.path.join(ROOT, "pages"))
-                  if p.endswith(".py") and not p.startswith("_")])
-    assert stated == actual, f"README 声称 {stated} 个页面，实际 {actual} 个"
+    assert m, "README 未声明功能页面数（应采用 v1 冻结清单口径）"
+    catalog = os.path.join(ROOT, "frontend-v2", "src", "features", "catalog", "v1Pages.ts")
+    m2 = re.search(r"export const V1_PAGES_TOTAL = (\d+)", _src(catalog))
+    assert m2, "v1 冻结清单 V1_PAGES_TOTAL 缺失/被改——退役页数单一事实源失效"
+    assert m.group(1) == m2.group(1) == "74", (
+        f"README 声称 {m.group(1)} 页，冻结清单为 {m2.group(1)} 页——两处口径必须同为 74")
 
 
 def test_thesis_backtest_figure_prevents_title_clipping():

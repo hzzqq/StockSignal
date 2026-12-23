@@ -36,7 +36,7 @@ from modules import trading_costs as tc  # noqa: E402
 from modules.backtest import Backtester  # noqa: E402
 
 BACKTEST_PY = os.path.join(_ROOT, "modules", "backtest.py")
-PAGE = os.path.join(_ROOT, "pages", "30_策略回测.py")
+
 DOC = os.path.join(_ROOT, "docs", "algorithm_benchmark.md")
 SIM_SCRIPT = os.path.join(_ROOT, "scripts", "simulate_virtual_users.py")
 
@@ -142,16 +142,7 @@ class TestBehavior:
 class TestPageAndDocsDiscloseSingleSource:
     """AC4/AC5：页面与文档跟单源，旧文案不得残留。"""
 
-    def test_page_no_longer_claims_uniform_tenth_percent(self):
-        src = _read(PAGE)
-        assert "默认各 0.1%" not in src, "30 页仍声称「默认各 0.1%」，与单源默认值矛盾"
-        assert "佣金 0.025%" in src and "印花税 0.05%" in src, "30 页须明示现行费率口径"
-        assert "可在下方参数中调整" in src, "须保留「可调」的诚实说明（论文千一口径可复现）"
 
-    def test_page_slider_default_follows_constant(self):
-        src = _read(PAGE)
-        assert "COMMISSION_RATE" in src, "滑杆默认值须取自 trading_costs 常量"
-        assert "value=0.1," not in src, "滑杆仍写死 0.1——页面默认口径会与单源分叉"
 
     def test_doc_records_the_closure(self):
         src = _read(DOC)

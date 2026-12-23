@@ -50,11 +50,3 @@ def test_fold_useful_is_contextmanager():
     assert "summary" in sig.parameters and "expanded" in sig.parameters
 
 
-def test_mypage_login_history_uses_useful_fold():
-    """91 页登录历史必须用 A 有用型折叠（标签带最近一条摘要）+ mini 口径 chip。"""
-    page = os.path.join(_ROOT, "pages", "91_我的.py")
-    src = open(page, encoding="utf-8").read()
-    assert "ss_fold_useful(" in src, "登录历史必须用 A 有用型折叠"
-    assert "最近：{_hist[0]['时间']}" in src, "折叠标签必须带最近一条摘要"
-    assert 'ss_hover_preview("ⓘ 口径说明"' in src and "mini=True" in src, \
-        "口径说明必须用 C 细小化悬停 chip（降低存在感）"

@@ -22,32 +22,8 @@ def _src(p: Path) -> str:
     return p.read_text(encoding="utf-8")
 
 
-def test_feedback_wiring():
-    src = _src(PAGE)
-    assert 'key=f"xc_fb_up_{idx}"' in src, "缺少 👍 反馈按钮"
-    assert 'key=f"xc_fb_down_{idx}"' in src, "缺少 👎 反馈按钮"
-    assert 'm["feedback"] = "up"' in src and 'm["feedback"] = "down"' in src, \
-        "反馈未写入消息字典（落库链断裂）"
-    assert "_persist_feedback()" in src, "反馈未触发落库"
-    assert 'st.session_state.pop("xc_messages_sig", None)' in src, \
-        "落库前未清签名去重标记（重试链断裂）"
-    assert 'if not m.get("chips"):' in src, "欢迎语缺少反馈排除守卫"
-    # AI 上下文只取 role+content（反馈不泄漏进 prompt）
-    assert '"role": mm.get("role"), "content": mm.get("content", "")' in src and \
-        '"role": mm.get("role"), "content": str(mm.get("content", ""))' in src, \
-        "AI 上下文构造被改动（须只取 role+content）"
 
 
-def test_export_wiring():
-    src = _src(PAGE)
-    assert "def _export_markdown" in src, "缺少导出渲染函数"
-    assert "st.download_button" in src, "缺少导出按钮"
-    assert 'mime="text/markdown' in src, "导出类型必须为 markdown"
-    assert "disabled=not _has_real" in src, "空对话导出缺少禁用守卫"
-    assert "暂无可导出的对话内容" in src, "空对话缺少诚实提示"
-    assert "载荷超长已截断" in src, "超长载荷缺少显式截断标注（诚实语义）"
-    assert "用户反馈" in src, "导出未携带满意度反馈标注"
-    assert 'not m.get("chips")' in src, "欢迎语不得进入导出内容"
 
 
 def test_autoscroll_wiring():
@@ -64,5 +40,5 @@ def test_autoscroll_wiring():
 
 def test_sources_parse():
     """三文件 AST 可解析（防止半成品落盘）。"""
-    for p in (PAGE, SNAV, WGT):
+    for p in (SNAV, WGT):
         ast.parse(_src(p), filename=str(p))

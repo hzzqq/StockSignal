@@ -11,7 +11,7 @@ import ast
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PAGES = ROOT / "pages"
+
 UI_THEME = ROOT / "modules" / "ui_theme.py"
 UI_KIT = ROOT / "modules" / "ui_kit.py"
 
@@ -24,22 +24,6 @@ def _src(p: pathlib.Path) -> str:
     return _SRC_CACHE[p]
 
 
-def test_no_sf_card_calls_in_pages():
-    """pages/ 不得再有 sf_card( 调用（已统一为 xc_content_card）。"""
-    offenders = []
-    for f in sorted(PAGES.glob("*.py")):
-        src = _src(f)
-        # 跳过注释行中的偶然提及；调用点 sf_card( 必出现在非注释上下文
-        for ln in src.splitlines():
-            stripped = ln.strip()
-            if stripped.startswith("#"):
-                continue
-            if "sf_card(" in ln:
-                offenders.append(f.name)
-                break
-    _scan_n = len(list(PAGES.glob("*.py")))
-    assert _scan_n >= 60, f"pages 只扫到 {_scan_n} 个文件，扫描面失效会让守卫空集恒真"
-    assert offenders == [], f"以下页面仍调用 sf_card：{offenders}"
 
 
 def test_xc_content_card_kept_compact_body_and_sf_card_gone():
@@ -54,13 +38,6 @@ def test_xc_content_card_kept_compact_body_and_sf_card_gone():
     assert "xc-content-card" in kit_src, "非空 body 应渲染内容卡"
 
 
-def test_xc_content_card_is_canonical_and_used():
-    """xc_content_card 已落地 ui_kit，且 pages/ 中确有使用。"""
-    kit_src = _src(UI_KIT)
-    assert "def xc_content_card(" in kit_src
-    assert ".xc-content-card" in kit_src
-    used = [f.name for f in sorted(PAGES.glob("*.py")) if "xc_content_card(" in _src(f)]
-    assert len(used) >= 25, f"xc_content_card 使用面过窄（疑似回归）：{len(used)} 页"
 
 
 def test_xc_content_card_compact_when_empty():
@@ -93,7 +70,7 @@ def test_no_legacy_info_banner_calls():
     """
     import re
     legacy = re.compile(r"(?<![\w.])info_banner\(")
-    roots = [ROOT / "pages", ROOT / "modules", ROOT / "backend", ROOT / "scripts"]
+    roots = [ROOT / "modules", ROOT / "backend", ROOT / "scripts"]
     offenders = []
     for root in roots:
         for f in sorted(root.rglob("*.py")):
@@ -140,7 +117,7 @@ def test_no_legacy_section_header_calls():
     xc_import = re.compile(
         r"from modules\.ui_kit import\s*(?:\([^)]*\)|[^\n]*)", re.S
     )  # 兼容单行与括号多行 import 块
-    roots = [ROOT / "pages", ROOT / "modules", ROOT / "backend", ROOT / "scripts"]
+    roots = [ROOT / "modules", ROOT / "backend", ROOT / "scripts"]
     offenders = []
     undefined = []
     for root in roots:

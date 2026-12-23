@@ -45,54 +45,13 @@ def test_xc_content_card_empty_body_compact():
     assert "def sf_card(" not in theme, "legacy sf_card 死函数回潮"
 
 
-def test_page91_no_progress_indicator():
-    """契约2a：装饰性全宽 progress 主题指示器不得回潮。"""
-    src = _src(PAGE91)
-    assert "st.progress(100 if" not in src, "全宽 progress 主题指示器回潮"
-    assert 'text="当前主题"' not in src, "当前主题进度条文案回潮"
 
 
-def test_page91_no_single_tab_wrapper():
-    """契约2b：不得用单元素 tabs 包装偏好设置。"""
-    src = _src(PAGE91)
-    assert "_pref_tab" not in src, "单元素 tabs 包装回潮"
 
 
-def test_page91_prefs_in_fold_with_summary():
-    """契约2c：偏好设置收进 ss_fold_useful（点击才显现），标签带主题摘要。"""
-    src = _src(PAGE91)
-    assert 'ss_fold_useful("⚙️ 偏好设置"' in src, "偏好设置未收进 ss_fold_useful"
-    assert "render_preferences()" in src, "偏好设置渲染调用缺失"
-    # fold 必须在 render_preferences 的【调用】之前（包裹语义；定义在前不算）
-    i_fold = src.index('ss_fold_useful("⚙️ 偏好设置"')
-    i_render = src.index("render_preferences()", i_fold)
-    assert i_fold < i_render
 
 
-def test_page91_datasource_hint_hover():
-    """契约2d：数据源降级链说明收进悬停预览（鼠标放上去才显现）。"""
-    src = _src(PAGE91)
-    assert "数据源降级链说明" in src
-    assert "ss_hover_preview(" in src
-    i_hover = src.index("数据源降级链说明")
-    seg = src[max(0, i_hover - 400): i_hover + 400]
-    assert "ss_hover_preview" in seg and "mini=True" in seg, "数据源说明未用悬停预览"
-    # 原 6 行大 info 块不得回潮
-    assert "StockSignal 数据源降级链**（按顺序尝试，第一个成功即用）：\\n" not in src
 
 
-def test_page91_duplicate_captions_removed():
-    """契约2e：重复说明 caption 不得回潮（语义并入 help/页首一行）。"""
-    src = _src(PAGE91)
-    for gone in (
-        "提示：切换后整个界面会立即刷新",
-        "K线默认根数：打开行情看板时默认展示的最近 N 根日K",
-        "板块刷新间隔：交易时段内行业板块数据的自动刷新频率",
-        "所有设置已实时生效并保存在浏览器内存中",
-    ):
-        assert gone not in src, f"重复说明回潮：{gone[:20]}…"
 
 
-def test_page91_syntax_valid():
-    """改动后页面必须可被 AST 解析（防静默语法损坏）。"""
-    ast.parse(_src(PAGE91))

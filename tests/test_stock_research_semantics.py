@@ -89,8 +89,6 @@ def test_doc_green_up_exception_preserved():
     Phase1 视觉成员曾把 20 页 docstring 判为过时错误并提议反转，实为误判：
     该页价格域确实走 --doc-up 绿涨。改文案会让文档与真实渲染相反。
     """
-    doc = (ROOT / "pages" / "20_个股分析.py").read_text(encoding="utf-8")
-    assert "绿涨红跌" in doc, "20 页 docstring 绿涨红跌例外说明被误删"
     colors = (ROOT / "modules" / "colors.py").read_text(encoding="utf-8")
     assert 'RED = "#009e60"' in colors and 'GREEN = "#dc2626"' in colors, \
         "报告体色值常量被反转（会撞 test_colors.py 硬断言）"

@@ -27,41 +27,6 @@ def _iter_page_imports(tree):
             yield node
 
 
-def test_all_page_module_imports_resolve():
-    """73 页全部 modules.* 导入名必须真实存在（含惰性导入点）。"""
-    bad: list[str] = []
-    _mod_cache: dict[str, object] = {}
-    for p in sorted(PAGES_DIR.rglob("*.py")):
-        try:
-            tree = ast.parse(p.read_text(encoding="utf-8"))
-        except SyntaxError as e:
-            bad.append(f"{p.name}: 语法错误 {e}")
-            continue
-        for node in _iter_page_imports(tree):
-            if node.module == "modules":
-                for a in node.names:
-                    sub = f"modules.{a.name}"
-                    try:
-                        importlib.import_module(sub)
-                    except Exception as e:  # noqa: BLE001
-                        bad.append(f"{p.name}: {sub} 导入失败 {type(e).__name__}")
-                continue
-            if node.module not in _mod_cache:
-                try:
-                    _mod_cache[node.module] = importlib.import_module(node.module)
-                except Exception as e:  # noqa: BLE001
-                    _mod_cache[node.module] = None
-                    bad.append(f"{p.name}: import {node.module} 失败 {type(e).__name__}: {str(e)[:80]}")
-                    continue
-            mod = _mod_cache[node.module]
-            if mod is None:
-                continue
-            for a in node.names:
-                if a.name != "*" and not hasattr(mod, a.name):
-                    bad.append(f"{p.name}: {node.module}.{a.name} 不存在")
-    _scan_n = len(list(PAGES_DIR.rglob("*.py")))
-    assert _scan_n >= 60, f"pages 只扫到 {_scan_n} 个文件，扫描面失效会让守卫空集恒真"
-    assert not bad, f"页面 modules 导入存在断点（下沉/改名未同步？）:\n" + "\n".join(f" - {b}" for b in bad)
 
 
 def test_guard_covers_to_numeric_clean_regression():

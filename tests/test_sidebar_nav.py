@@ -117,29 +117,6 @@ def test_hero_is_decision_panel():
     assert w._NAV_HERO[0][1] == '今日决策面板'
 
 
-def test_no_sub_markers_and_hubs_absorb_subpages():
-    """侧边栏已无 sub 叠层；可达性改由「合并页真的内嵌了被吸收子页」这份代码事实保证。
-
-    这是比「子页也登记一份」更强的守卫：既不重复，也不丢可达性。
-    """
-    _subs = [
-        _it[0]
-        for _top, _clusters in w._NAV_GROUPS
-        for _sub, _items in _clusters
-        for _it in _items
-        if len(_it) >= 4 and _it[3] == 'sub'
-    ]
-    assert not _subs, f"已并入合并页的重叠页不应再以 sub 标记并列: {_subs}"
-
-    _pages = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'pages')
-    with open(os.path.join(_pages, '24_个股研究.py'), encoding='utf-8') as _f:
-        _hub24 = _f.read()
-    with open(os.path.join(_pages, '45_持仓中心.py'), encoding='utf-8') as _f:
-        _hub45 = _f.read()
-    for _p in ('11_股票选取.py', '20_个股分析.py'):
-        assert _p in _hub24, f"24_个股研究 必须内嵌 {_p}（否则该页从导航不可达）"
-    for _p in ('46_自选股监控.py', '40_仓位管理.py', '41_组合收益.py'):
-        assert _p in _hub45, f"45_持仓中心 必须内嵌 {_p}（否则该页从导航不可达）"
 
 
 def test_icon_global_uniqueness():

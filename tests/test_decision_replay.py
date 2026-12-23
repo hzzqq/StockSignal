@@ -183,16 +183,9 @@ def test_list_replayable_dates_sorted(monkeypatch, tmp_path):
     assert dates == sorted(dates) == ["2026-08-31", "2026-09-01", "2026-09-02"]
 
 
-# ─────────────────────── AC-R5 UI 契约（AST 守卫） ───────────────────────
-PAGE = os.path.join(PROJECT_ROOT, "pages", "97_决策回放.py")
 
 
-def test_page_exists_with_fragment_and_width_semantics():
-    assert os.path.exists(PAGE), "回放页必须存在"
-    src = Path(PAGE).read_text(encoding="utf-8")
-    assert "st.fragment" in src or "safe_fragment" in src, "必须用 fragment（禁整页 rerun）"
-    assert "use_container_width" not in src, "禁用废弃参数 use_container_width"
-    assert "rerun(" not in src, "禁整页 rerun（铁律 3）"
+
 
 
 def test_unavailable_path_carries_no_fabricated_values(tmp_path, monkeypatch):
@@ -204,16 +197,3 @@ def test_unavailable_path_carries_no_fabricated_values(tmp_path, monkeypatch):
     assert "snapshot" not in rec and "next_day" not in rec and "prediction" not in rec
 
 
-def test_nav_groups_registers_replay_page():
-    """_NAV_GROUPS 必须显式注册回放页（单一真理源，禁自动兜底）。"""
-    src = Path(os.path.join(PROJECT_ROOT, "modules", "widgets.py")).read_text(encoding="utf-8")
-    assert "pages/97_决策回放.py" in src
-    tree = ast.parse(src)
-    # 定位 _NAV_GROUPS 赋值并检查注册行在其字面量内
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(
-                getattr(t, "id", "") == "_NAV_GROUPS" for t in node.targets):
-            seg = ast.get_source_segment(src, node)
-            assert seg and "97_决策回放" in seg, "回放页必须注册在 _NAV_GROUPS 字面量内"
-            return
-    pytest.fail("未找到 _NAV_GROUPS 定义")

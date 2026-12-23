@@ -38,7 +38,6 @@ def _guarded_files():
     root = _project_root()
     files = [
         os.path.join("scripts", "daily_snapshot.py"),
-        "app.py",
     ]
     pages_dir = os.path.join(root, "pages")
     if os.path.isdir(pages_dir):

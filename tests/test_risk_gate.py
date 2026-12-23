@@ -92,13 +92,6 @@ def test_scan_and_gate_restores_code_and_reasons(monkeypatch):
     assert summary["scanned_real"] == 2
 
 
-def test_pages_hook_risk_gate():
-    for p in ("55_P1量化信号", "76_实时强势榜", "32_智能选股", "81_自然语言选股"):
-        src = (ROOT / "pages" / f"{p}.py").read_text(encoding="utf-8")
-        assert "scan_and_gate" in src, f"{p} 未挂接二道闸"
-    # 76 页自动刷新，必须缓存扫描结果（否则 60s 刷新触发上百次网络调用）
-    src76 = (ROOT / "pages" / "76_实时强势榜.py").read_text(encoding="utf-8")
-    assert "_gate_strong_summary" in src76 and "cache_data" in src76
 
 
 def test_recommend_engine_reuses_risk_gate():

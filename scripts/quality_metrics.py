@@ -51,9 +51,10 @@ EXCLUDE_DIRS = {
     "self-driving", "logs",
 }
 
-# 业务源码范围（"自研源码"口径）：前端页面 + 业务模块 + 后端 + 增量试点 + MCP
-SRC_DIRS = ("modules", "pages", "backend", "backend_fastapi", "mcp_server")
-SRC_ROOT_FILES = ("app.py",)  # 根目录入口文件（Streamlit 主入口）
+# 业务源码范围（"自研源码"口径）：业务模块 + 后端 + 增量试点 + MCP
+# D1-a：pages/ 与根目录 app.py（v1 Streamlit 前端）已退役删除，移出统计口径。
+SRC_DIRS = ("modules", "backend", "backend_fastapi", "mcp_server")
+SRC_ROOT_FILES: tuple = ()
 
 # 测试范围（三处，缺一不可：modules/tests 曾被漏数导致少报 ~35 用例）
 TEST_DIRS = ("tests", "backend/tests", "modules/tests")

@@ -33,19 +33,7 @@ def _extract_block(src: str, func_name: str) -> str:
 
 
 class TestSortKeyUsesGetNotSubscript:
-    def test_b_page_uses_get_for_score(self):
-        src = (ROOT / "pages" / "31_形态选股.py").read_text(encoding="utf-8")
-        assert 'r.get("技术评分", 0)' in src
-        assert 'r["技术评分"]' not in src
 
-    def test_i_page_sort_key_uses_get(self):
-        src = (ROOT / "pages" / "34_体检扫描.py").read_text(encoding="utf-8")
-        block = _extract_block(src, "_sort_key")
-        assert block, "_sort_key 函数应存在"
-        # 排序键函数体内必须用 .get 取 priority/code，不得裸下标
-        assert "r.get(" in block
-        assert 'r["priority"]' not in block
-        assert 'r["code"]' not in block
 
     def test_i_sort_key_behavior_no_crash_on_missing_fields(self):
         # 复刻 I_体检扫描._sort_key 的修复后逻辑，验证缺字段不抛异常

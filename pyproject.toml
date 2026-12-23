@@ -74,7 +74,7 @@ ignore = ["E501", "E402", "B008"]
 
 [tool.ruff.lint.per-file-ignores]
 "modules/quantagent/*" = ["F", "E", "I"]
-"pages/*" = ["E402"]
+# D1-a: pages/ removed, per-file-ignores entry removed
 
 [tool.mypy]
 python_version = "3.13"

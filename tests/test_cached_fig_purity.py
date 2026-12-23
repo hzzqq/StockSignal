@@ -19,18 +19,18 @@ import sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES_DIR = os.path.join(ROOT, "pages")
+MODULES_DIR = os.path.join(ROOT, "modules")
 
 
-def _cached_fig_violations(pages_dir=PAGES_DIR):
+def _cached_fig_violations(modules_dir=MODULES_DIR):
     """返回 [(文件名, 函数名, 行号)]：被 cached_fig 装饰且引用了非参数 dark 的函数。"""
     out = []
-    if not os.path.isdir(pages_dir):
+    if not os.path.isdir(modules_dir):
         return out
-    for fname in sorted(os.listdir(pages_dir)):
+    for fname in sorted(os.listdir(modules_dir)):
         if not fname.endswith(".py"):
             continue
-        path = os.path.join(pages_dir, fname)
+        path = os.path.join(modules_dir, fname)
         src = io.open(path, encoding="utf-8", errors="ignore").read()
         try:
             tree = ast.parse(src)
@@ -51,13 +51,13 @@ def _cached_fig_violations(pages_dir=PAGES_DIR):
     return out
 
 
-def _count_cached_fig_builders(pages_dir=PAGES_DIR):
+def _count_cached_fig_builders(modules_dir=MODULES_DIR):
     """统计被 cached_fig 装饰的函数总数（用于防空转断言）。"""
     n = 0
-    for fname in sorted(os.listdir(pages_dir)):
+    for fname in sorted(os.listdir(modules_dir)):
         if not fname.endswith(".py"):
             continue
-        src = io.open(os.path.join(pages_dir, fname), encoding="utf-8", errors="ignore").read()
+        src = io.open(os.path.join(modules_dir, fname), encoding="utf-8", errors="ignore").read()
         try:
             tree = ast.parse(src)
         except SyntaxError:

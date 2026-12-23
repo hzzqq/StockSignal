@@ -71,7 +71,3 @@ def test_shepherd_ladder_bad_key_logged():
     assert "[shepherd_ladder] 坏档位 key 丢弃" in src
 
 
-def test_page54_degradation_banner_mounted():
-    src = (ROOT / "pages" / "54_今日决策面板.py").read_text(encoding="utf-8")
-    assert "from modules.page_guard import safe_fragment, render_data_degradation_banner" in src
-    assert "render_data_degradation_banner()" in src

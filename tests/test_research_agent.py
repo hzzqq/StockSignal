@@ -431,12 +431,6 @@ def test_task_routes_allowlist_includes_ai_research():
 # ---------------------------------------------------------------------------
 # 53 页 additive 接线
 # ---------------------------------------------------------------------------
-def test_page53_has_research_mode_wiring():
-    src = (REPO / "pages" / "53_星辰AI.py").read_text(encoding="utf-8")
-    assert "深度研究" in src
-    assert '"ai_research"' in src or "'ai_research'" in src
-    # 既有 ai_consult 流程不得被移除（additive-only）
-    assert "ai_consult" in src
 
 
 def test_module_compiles():
@@ -987,14 +981,6 @@ def test_t138_m4_worker_history_at_eight_passes(monkeypatch):
 # ---------------------------------------------------------------------------
 # M4b：53 页深度模式提交带 history（additive；ai_consult 流程不动）
 # ---------------------------------------------------------------------------
-def test_t138_page53_deep_mode_submits_history():
-    src = (REPO / "pages" / "53_星辰AI.py").read_text(encoding="utf-8")
-    # 深度模式 payload 必须携带 history（多轮记忆上下文）
-    assert '"history": _deep_history' in src
-    # WELCOME/系统提示必须被排除在深度历史之外
-    assert '!= WELCOME.get("content")' in src
-    # ai_consult 既有 history 构建不得被移除（additive-only）
-    assert 'ctx["history"]' in src
 
 
 # ---------------------------------------------------------------------------

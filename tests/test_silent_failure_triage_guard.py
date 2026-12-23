@@ -35,58 +35,8 @@ def _fn(tree: ast.Module, name: str):
     return None
 
 
-def test_watchlist_codes_distinguishes_failure():
-    src = _src(P_STRENGTH)
-    tree = ast.parse(src)
-    fn = _fn(tree, "_watchlist_codes")
-    assert fn is not None, "未找到 _watchlist_codes"
-    seg = ast.get_source_segment(src, fn) or ""
-    assert "logger.warning" in seg, "请求失败必须留痕"
-
-    # 所有 return 必须为二元组 (codes, ok)；不得再有裸列表返回
-    for n in ast.walk(fn):
-        if isinstance(n, ast.Return) and isinstance(n.value, ast.List):
-            raise AssertionError("仍有裸列表返回：失败与「真的没有自选股」不可区分")
-    tuples = [n.value for n in ast.walk(fn)
-              if isinstance(n, ast.Return) and isinstance(n.value, ast.Tuple)
-              and len(n.value.elts) == 2]
-    assert tuples, "未找到 (codes, ok) 二元组返回"
-
-    def _is_empty_list(node) -> bool:
-        return isinstance(node, ast.List) and len(node.elts) == 0
-
-    def _is_const(node, val) -> bool:
-        return isinstance(node, ast.Constant) and node.value is val
-
-    assert any(_is_empty_list(t.elts[0]) and _is_const(t.elts[1], False) for t in tuples), \
-        "失败分支必须返回 ([], False)"
-    assert any(_is_const(t.elts[1], True) for t in tuples), "成功分支必须返回 ok=True"
 
 
-def test_watchlist_codes_caller_branches_on_ok():
-    src = _src(P_STRENGTH)
-    tree = ast.parse(src)
-    ok_names = set()
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call):
-            fn = n.value.func
-            if isinstance(fn, ast.Name) and fn.id == "_watchlist_codes":
-                tgt = n.targets[0] if n.targets else None
-                if isinstance(tgt, ast.Tuple) and len(tgt.elts) == 2:
-                    ok_names.add(getattr(tgt.elts[1], "id", ""))
-    assert ok_names, "调用方未解包 (codes, ok)"
-
-    # 必须存在 `if not <ok>:` 分支且体内给出「加载失败」提示
-    for name in ok_names:
-        for n in ast.walk(tree):
-            if (isinstance(n, ast.If) and isinstance(n.test, ast.UnaryOp)
-                    and isinstance(n.test.op, ast.Not)
-                    and isinstance(n.test.operand, ast.Name)
-                    and n.test.operand.id == name):
-                body = "".join(ast.get_source_segment(src, s) or "" for s in n.body)
-                if "加载失败" in body:
-                    return
-    raise AssertionError("未找到对 ok=False 的「加载失败」分支（仍会把失败显示成暂无自选股）")
 
 
 def test_watch_page_logs_fallback():
