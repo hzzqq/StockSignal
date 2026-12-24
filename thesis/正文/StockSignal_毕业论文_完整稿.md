@@ -1,4 +1,4 @@
-# 基于事件驱动与市场情绪的 A 股仓位决策闭环与刻度校准研究
+# 基于多源信号融合与可解释决策闭环的 A 股量化系统设计与实现
 ## ——StockSignal 平台的设计与实现
 
 > **论文类型**：本科毕业设计（论文）
@@ -13,13 +13,15 @@
 
 A 股市场情绪驱动特征显著，个人投资者在信息过载与情绪噪声中难以形成稳定决策。本文以"事件驱动 + 市场情绪"为差异化主线，设计并实现了 StockSignal——一套面向 A 股的市场广度与情绪温度计分析平台，并提出"决策闭环 + 刻度校准"的方法论框架：先以全市场广度指标重建六阶段情绪周期，再据此推导可调仓位建议，最后用真实历史数据反向校准仓位刻度常数。
 
-论文的核心贡献在于把"拍脑袋"的仓位经验转化为可验证、可校准的闭环。为验证该框架，本文重建了覆盖 2007–2026 年共 4798 个真实交易日的 A 股全市场广度与情绪历史（其中 2009-11 起方向可评分口径 4092 日）（离线可复现、防覆盖双备份）。在该数据上回测完整决策链路得到两个关键实证结论：（1）情绪周期对次日方向的预测≈随机（方向命中率 49.1%，已按“平盘=无方向信息”口径剔除 177 个平盘日），如实界定了系统能力边界——不宣称"猜对明天涨跌"；（2）仓位建议随情绪周期显著分化（进攻期平均 57.8% 对比防守期 35.0%，价差 22.8 个百分点），证明闭环是一台"市场状态驱动的风险缩放器"。进一步用回测分组统计驱动刻度校准模块，验证原有 CYCLE_ADJ 常数在统计意义上基本合理，校准机制在噪音阈值内选择"不动"，且小样本被硬性门槛拦截以防过拟合。
+论文的核心贡献在于把"拍脑袋"的仓位经验转化为可验证、可校准的闭环，并把这套闭环工程化为一套可长期维护、可回归验证的生产级系统。为验证该框架，本文重建了覆盖 2007–2026 年共 4798 个真实交易日的 A 股全市场广度与情绪历史（其中 2009-11 起方向可评分口径 4092 日）（离线可复现、防覆盖双备份）。在该数据上回测完整决策链路得到两个关键实证结论：（1）情绪周期对次日方向的预测≈随机（方向命中率 49.1%，已按“平盘=无方向信息”口径剔除 177 个平盘日），如实界定了系统能力边界——不宣称"猜对明天涨跌"；（2）仓位建议随情绪周期显著分化（进攻期平均 57.8% 对比防守期 35.0%，价差 22.8 个百分点），证明闭环是一台"市场状态驱动的风险缩放器"。进一步用回测分组统计驱动刻度校准模块，验证原有 CYCLE_ADJ 常数在统计意义上基本合理，校准机制在噪音阈值内选择"不动"，且小样本被硬性门槛拦截以防过拟合。
 
 该框架经受住了三组实证检验：仓位建议随情绪周期显著分化（22.8 个百分点）；刻度校准在 15 个验证年的滚动样本外检验中，进攻—防守价差全部为正；组合级模拟进一步显示，周期刻度的价值集中在防守侧——退潮期减仓在 2009–2026 年累计避损 8.2 个百分点，与"风险缩放器"的设计定位一致。
 
+工程实现上，系统采用 React 19 + TypeScript + Vite + Tailwind 4 生产前端、Flask REST 服务（229 个端点）与 SQLite 自托管数据层，业务模块 199 个、自动化测试 5,065 个（525 个测试文件）、AST 静态守卫文件 91 个；遗留 Streamlit 前端已完整退役。围绕系统可插拔的智能信号内核，在关联项目 P1-QuantFactor 上以 158 万样本、walk-forward 留出完成同口径对照：Transformer 时序编码器相对 GRU 边缘但一致占优，因子图神经网络与轻量强化学习仓位调制均为诚实负向结果，仅作为适用边界证据，不进入生产决策链。
+
 本文表明：在日频方向不可预测的现实下，把有限的可预测性配置在"仓位刻度"这一更稳健的维度、并以数据驱动方式持续校准，是事件驱动情绪类策略更诚实、更可持续的工程化路径。
 
-**关键词**：A 股；市场广度；情绪周期；决策闭环；刻度校准；回测；StockSignal
+**关键词**：A 股；量化系统；多源信号融合；决策闭环；刻度校准；质量保障；StockSignal
 
 **Research on A-Share Position Decision Closed-Loop and Scale Calibration Based on Event-Driven and Market Sentiment: Design and Implementation of the StockSignal Platform**
 
@@ -31,7 +33,8 @@ The A-share market is prominently driven by sentiment, and individual investors 
 
 The core contribution lies in transforming seat-of-the-pants position instincts into a verifiable, self-calibrating closed loop. To validate the framework, this thesis reconstructs the A-share whole-market breadth and sentiment history covering 4,798 real trading days from 2007 to 2026 (of which 4,092 days since 2009-11 follow the direction-scoreable criterion) (offline-reproducible, with overwrite-guarded dual backups). Backtesting the full decision chain on this dataset yields two key empirical findings: (1) the sentiment cycle's prediction of next-day direction is approximately random (direction hit rate 49.1%, after excluding 177 flat close days), honestly delineating the system's capability boundary — it does not claim to "guess tomorrow's rise or fall"; (2) position suggestions diverge significantly across sentiment cycles (offensive phase avg. 57.8% vs. defensive phase 35.0%, a 22.8-percentage-point spread), proving the closed loop is a "market-state-driven risk scaler" rather than a daily-direction oracle. Furthermore, driving the calibration module with backtest group statistics confirms that the original CYCLE_ADJ constants are statistically reasonable, that the calibration mechanism correctly "holds" within the noise threshold, and that small samples are hard-blocked by thresholds to prevent overfitting.
 
-This work shows that, given the unpredictability of daily direction, allocating the limited predictability to the more robust dimension of "position scale" and continuously calibrating it in a data-driven manner is a more honest and sustainable engineering path for event-driven sentiment strategies.
+The production system adopts a React 19 + TypeScript + Vite + Tailwind 4 frontend, a Flask REST service with 229 endpoints, and a self-hosted SQLite layer, with 199 business modules, 5,065 test functions across 525 test files, and 91 AST guard files; the legacy Streamlit frontend has been fully retired. \(
+\)This work shows that, given the unpredictability of daily direction, allocating the limited predictability to the more robust dimension of "position scale" and continuously calibrating it in a data-driven manner is a more honest and sustainable engineering path for event-driven sentiment strategies.
 
 **Keywords**: A-share; market breadth; sentiment cycle; decision closed-loop; scale calibration; backtest; StockSignal
 
@@ -43,7 +46,7 @@ This work shows that, given the unpredictability of daily direction, allocating 
 
 A 股市场个人投资者占比高、信息来源庞杂，行情、公告、板块异动、连板梯队等信号在日内高频涌现。投资者普遍面临两类困境：一是"信息过载、决策凭感"，缺乏把多源信号收敛为明确仓位的工程化方法；二是"决策不可复盘"，即便做对做错，也说不清当时的决策依据。而机器学习类工具在金融决策中的黑箱问题，又使其结论难以被个人投资者信任与采纳。
 
-本研究的意义在于：构建一个**事件驱动的 A 股投研平台**，把行情、事件、回测、持仓、决策整合为一条可操作的链路；并在其上实现**可解释、可自纠偏、可验证**的仓位推导方法，使普通投资者既能获得决策建议，又能理解、复盘、信任该建议。平台本身的工程实现遵循软件工程的分层与解耦原则，使上述能力可被持续维护与回归验证，而非依赖一次性脚本。
+本研究的意义在于：设计并实现一套**面向 A 股的多源信号量化决策系统**，把行情、事件、回测、持仓、决策整合为一条可操作的工程链路；并在其上实现**可解释、可自纠偏、可验证**的仓位推导方法，使普通投资者既能获得决策建议，又能理解、复盘、信任该建议。平台本身的工程实现遵循软件工程的分层与解耦原则，使上述能力可被持续维护与回归验证，而非依赖一次性脚本。
 
 ## 1.2 国内外研究现状
 
@@ -56,16 +59,16 @@ A 股市场个人投资者占比高、信息来源庞杂，行情、公告、板
 
 ## 1.3 研究内容与创新点
 
-- 研究内容：① 事件驱动投研平台（行情/事件/回测/持仓/决策全链路，按软件工程分层实现）；② 决策闭环（`derive_position` 四维→仓位，逐条 `reasons` 可解释）；③ 刻度校准（`calibration.py` 回测反推、有界、小样本不表态）；④ 预测 vs 实际回测（`decision_track`）。
+- 研究内容：① 多源信号量化系统（React 19 + TypeScript + Vite 生产前端 / Flask 229 REST 端点 / SQLite 自托管数据层，覆盖行情、事件、回测、持仓、决策全链路）；② 决策闭环（`derive_position` 四维→仓位，逐条 `reasons` 可解释）；③ 刻度校准（`calibration.py` 回测反推、有界、小样本不表态）；④ 预测 vs 实际回测（`decision_track`）；⑤ 可插拔智能信号内核的接入同步与同口径对照实证（第 4.11、6.9 节）。
 - 创新点（三层，均可由第 5、6 章实证复现）：
   1. **方法贡献**：实证发现"日频方向不可预测，但仓位刻度可分化"——方向命中率 49.1%（≈随机）的同时，周期维度仓位分化 22.8 个百分点，且刻度校准在样本外 15/15 个验证年保持正价差，确立了把有限可预测性配置到风险维度的可行性；
   2. **技术贡献**：四维可解释决策闭环（`derive_position` 逐条 `reasons` 留痕）与数据驱动刻度校准（回测反推、有界修正、小样本不表态）；组合级验证其价值结构——防守期减仓避损显著（17 年 +8.2 个百分点），进攻侧小步长在有界设计下代价有限；
-  3. **工程贡献**：诚实数据语义（不足即声明、不编造、可回滚）与守卫式质量保障体系（五层测试 + AST 静态守卫 + 变异验证），把设计约束转化为机器可执行的架构法律。
+  3. **工程贡献**：诚实数据语义（不足即声明、不编造、可回滚）、守卫式质量保障体系（五层测试 + 91 个 AST 静态守卫文件 + 变异验证）与遗留前端完整退役工程，把设计约束转化为机器可执行的架构法律。
 - 定位：相对"只展示型平台"提供决策，相对"黑箱决策型系统"提供可解释与可自纠偏。
 
 ## 1.4 论文组织结构
 
-第 1 章绪论；第 2 章相关技术；第 3 章需求与总体设计（含数据底座与诚实数据语义）；第 4 章平台核心模块实现（含分层架构、并发工程、AI 研究智能体与开放接口、安全基线）；第 5 章创新点（决策闭环与刻度校准）；第 6 章系统测试与质量保障（含算法改进方向的对照实验证据，6.9 节）；第 7 章总结与展望；第 8 章参考文献/致谢/附录。
+第 1 章绪论；第 2 章相关技术；第 3 章需求与总体设计（含数据底座与诚实数据语义）；第 4 章平台核心模块实现（含分层架构、并发工程、AI 研究智能体与开放接口、安全基线、智能信号内核接入与同步）；第 5 章创新点（决策闭环与刻度校准）；第 6 章系统测试与质量保障（含智能信号内核对照实验证据，6.9 节）；第 7 章总结与展望；第 8 章参考文献/致谢/附录。
 
 ---
 
@@ -74,7 +77,8 @@ A 股市场个人投资者占比高、信息来源庞杂，行情、公告、板
 ## 2.1 技术栈
 
 - Python 3.13：主语言（`pyproject.toml` 与 CI 均锁定 3.13）。
-- **Streamlit**：构建多页分析前端（`app.py` + `pages/`，共 72 个页面文件）。
+- **React 19 + TypeScript + Vite + Tailwind 4**：生产前端（`frontend-v2/`），配合 TanStack Router/Query、ECharts 6、Zustand、Zod、MSW 与 Vitest，以「轻量卡片流」设计体系组织多路由工作台；遗留 Streamlit 前端（`app.py` + `pages/`）已完整退役，依赖清单已摘除 `streamlit`。
+- **A 股双套涨跌色语义**：交易屏以 `--color-ss-up` / `--color-ss-down` 红涨绿跌，报告体价格域以 `--color-doc-up` / `--color-doc-down` 绿涨红跌；缺失数据渲染 `—`，不以 0 兜底。
 - **Flask + SQLAlchemy + PyJWT**：5050 端口统一 JSON 后端与鉴权，采用工厂模式构造应用。
 - **SQLite**：轻量本地落盘（决策快照、预测记录、梯队/情绪表），不引入独立数据库服务。
 - **AKShare / Tushare / BaoStock / 新浪 / 东方财富**：多源行情与基本面数据，带五级降级链（akshare→BaoStock→新浪→东财→本地缓存）；各库官方文档（见第 8 章 [13][14][15] 等）为本系统数据接入提供了 API 依据。
@@ -142,9 +146,9 @@ A 股市场个人投资者占比高、信息来源庞杂，行情、公告、板
 
 系统采用**前后端分离 + 轻量数据层**的结构，自上而下分为四层，层间只通过约定的数据契约通信：
 
-- **前端层**：Streamlit 多页应用（`app.py` + `pages/`，72 个页面），所有页面经 `render_standard_page` 统一渲染，首帧主题由 `apply_page_config` 注入，避免首屏无样式。
-- **后端层**：Flask 工厂应用（`create_app`，监听 5050），注册 15 个业务蓝图，以三个全局 errorhandler 把任意异常收敛为统一 JSON 信封。
-- **逻辑层**：`modules/` 下 106 个不依赖 `streamlit` 的纯逻辑模块（决策/回测/取数/校准/梯队等），不感知 UI 框架，可独立编译与单测。
+- **前端层**：React 19 + TypeScript + Vite 单页应用（`frontend-v2/`），路由级懒加载，TanStack Query 统一三态（加载/错误/空态），Zod 校验后端契约，暗/亮双主题由 CSS 令牌单一真理源驱动。
+- **后端层**：Flask 工厂应用（`create_app`，监听 5050），注册业务蓝图，提供 229 个 REST 端点，以全局 errorhandler 把任意异常收敛为统一 JSON 信封。
+- **逻辑层**：`modules/` 下 199 个不依赖 `streamlit` 的业务模块（决策/回测/取数/校准/梯队/信号同步等），不感知 UI 框架，可独立编译与单测。
 - **数据层**：SQLite 存于 `data/`，承载决策快照、预测记录、梯队与情绪表；外部行情经 akshare / Tushare / BaoStock / 新浪 / 腾讯自选股（westock-mcp）多源取数并降级。
 
 前后端之间的契约是固定结构的 JSON 信封 `{"status","code","message","data"}`：前端只消费该信封，后端只产出该信封，逻辑层完全置于契约之外。这一约束把"界面变更"与"算法变更"解耦——新增页面不必改动决策算法，替换数据源也不必改动前端，从而把维护成本限制在单一层内。
@@ -220,7 +224,7 @@ A 股市场个人投资者占比高、信息来源庞杂，行情、公告、板
 - **降级链（责任链变体）**：`fetcher.py` 的五级数据源依次尝试，失败自动下沉到下一源，调用方无感知。
 - **统一信封（外观/适配器）**：`response.ok/fail` 把异构业务结果适配为固定 JSON 结构，调用方与前端都只需理解一种响应形态。
 
-这些模式共同支撑了四项质量属性：**可维护性**（分层与单例使改动局部化、4394 个单元测试可独立运行）、**韧性**（降级链与有界池使单点故障不扩散）、**安全性**（鉴权与信封作为横切关注点被集中固化）、**可观测性**（决策与预测落盘使行为可回溯）。第 4 章给出各模式的具体落点，第 6 章以测试与门禁验证这些属性确实成立。
+这些模式共同支撑了四项质量属性：**可维护性**（分层与单例使改动局部化、5,065 个单元测试可独立运行）、**韧性**（降级链与有界池使单点故障不扩散）、**安全性**（鉴权与信封作为横切关注点被集中固化）、**可观测性**（决策与预测落盘使行为可回溯）。第 4 章给出各模式的具体落点，第 6 章以测试与门禁验证这些属性确实成立。
 
 ## 3.7 本章小结
 
@@ -237,13 +241,13 @@ A 股市场个人投资者占比高、信息来源庞杂，行情、公告、板
 
 StockSignal 采用"前端多页应用 + 后端 JSON 服务 + 轻量本地数据层"的三段式结构，三段之间只通过约定好的数据契约通信，互不感知对方框架细节。
 
-**前端层**由 Streamlit 多页应用构成（`app.py` + `pages/` 下 72 个页面文件）。所有页面经由 `modules/page_utils.py` 的 `render_standard_page` 统一渲染，避免每页重复样板；页面首帧的主题样式由 `modules/ui_theme.py::apply_page_config`（backend/app.py 调用链路中的统一入口）一次性注入，依次加载组件样式、Plotly 深色模板、字号、按钮配色与暗色文本修正，从而消除"首屏无样式白屏"这一 Streamlit 多页应用的常见缺陷。
+**前端层**由 React 19 + TypeScript + Vite 生产应用构成（`frontend-v2/`），取代已完整退役的 Streamlit 多页前端。页面按功能路由懒加载，共享 `QueryState` / `DataTable` / `Field` / `EmphasisText` 等组件统一三态与视觉语言；数据契约由 Zod 定义在 `src/api/` 层，后端字段漂移在编译与测试阶段即被拦截，而非留给运行期白屏。遗留 v1 退役分两阶段完成：D1-a 删除 `pages/`、`app.py` 等前端主体，D2-后段清除 23 个 v1 UI 模块并从 `pyproject.toml` / `requirements.txt` 摘除 `streamlit` 依赖（提交 `5d6663ed`）。
 
-**后端层**是基于工厂模式的 Flask 应用。`backend/app.py::create_app`（第 69 行）构造 `Flask` 实例后，注册了 13 个业务蓝图（Blueprint）：`auth`、`dashboard`、`admin`、`stock`、`config`、`market`、`task`、`chat`、`alert`、`stock_tag`、`forum`、`market_alert`、`order`。错误响应集中由 `_register_error_handlers`（第 209 行）以三个全局处理器覆盖 `ApiError`、`HTTPException` 与兜底 `Exception`，保证任意异常都回落到统一的 JSON 信封，而非 Flask 默认的 HTML 错误页。
+**后端层**是基于工厂模式的 Flask 应用。`backend/app.py::create_app`（第 69 行）构造 `Flask` 实例后，注册了 24 个业务蓝图（Blueprint），覆盖鉴权、总览、管理、行情与配置、市场与任务、对话与告警、社区与荐股、只读 v2 接口、选股与模拟交易、组合、财报、导出、日志与投研笔记等能力面。错误响应集中由 `_register_error_handlers`（第 209 行）以三个全局处理器覆盖 `ApiError`、`HTTPException` 与兜底 `Exception`，保证任意异常都回落到统一的 JSON 信封，而非 Flask 默认的 HTML 错误页。
 
-**逻辑层**是系统的核心。`modules/` 目录包含 131 个 Python 文件，其中 106 个不引入 `streamlit`，构成与 UI 框架无关的纯逻辑层——决策推导、回测、取数、校准、梯队递推等算法都在此层，因此可以不依赖前端独立编译与单测。UI 组件层 `modules/ui_kit.py` 提供 `page_hero`、`info_banner`、`stat_tile`、`chart_card`、`table_wrap` 等纯函数式 HTML 构建器，所有由数据派生的文本统一经 `html.escape` 转义，与系统既有的 XSS 防护契约对齐，杜绝存储型脚本注入。
+**逻辑层**是系统的核心。`modules/` 下 199 个业务模块零 `streamlit` 依赖，构成与 UI 框架无关的纯逻辑层——决策推导、回测、取数、校准、梯队递推、信号同步等算法都在此层，因此可以不依赖前端独立编译与单测。UI 组件层已迁至 `frontend-v2/src/shared/ui/`（`QueryState`、`DataTable`、`Field`、`EmphasisText` 等），React 默认文本转义配合 Zod 契约校验，与系统既有的 XSS 防护与诚实数据契约对齐。
 
-这种分层最直接的效果是关注点分离：前端只消费后端返回的 JSON 信封，逻辑层不感知展示框架，后端不持有领域算法。第 6 章的 4394 个单元测试函数能脱离界面独立运行，正是这一解耦结构的产物。
+这种分层最直接的效果是关注点分离：前端只消费后端返回的 JSON 信封，逻辑层不感知展示框架，后端不持有领域算法。第 6 章的 5,065 个单元测试函数能脱离界面独立运行，正是这一解耦结构的产物。
 
 ---
 
@@ -437,7 +441,7 @@ if df is None or df.empty:
 
 ## 4.10 MCP 服务化与开放接口
 
-系统的能力对外暴露遵循"一套业务逻辑、多种接口表面"的原则：同一 `modules/` 业务层，向上支撑 Streamlit 页面（第 4.1 节）、对内支撑 Flask REST 接口（89 个端点）、对外则以 **MCP（Model Context Protocol）服务**的形式开放给外部 AI 客户端（`mcp_server/`）。
+系统的能力对外暴露遵循"一套业务逻辑、多种接口表面"的原则：同一 `modules/` 业务层，向上支撑 v2 React 页面（第 4.1 节）、对内支撑 Flask REST 接口（229 个端点）、对外则以 **MCP（Model Context Protocol）服务**的形式开放给外部 AI 客户端（`mcp_server/`）。
 
 ### 4.10.1 薄转发原则
 
@@ -451,9 +455,17 @@ MCP 工具是业务逻辑的**薄转发层**：每个工具只做参数整理与
 
 MCP 表面与 REST 表面的差异不在能力而在语义封装粒度：REST 端点面向自家前端的页面需求（细粒度、会话态），MCP 工具面向 AI 客户端的任务需求（自包含、无状态、描述完备）。工具描述中显式写明数据边界与诚实语义（如"数据不足返回 ok=False 绝不编造"），让外部模型在规划调用时就能正确预期失败行为。第 4.9 节的研究智能体正是这套 MCP 工具的第一个内部消费者——先服务好自家的 AI，再开放给外部的 AI，接口质量由内部场景先行验证。
 
-## 4.11 本章小结
+## 4.11 智能信号内核接入与同步
 
-本章从分层架构、核心功能到并发与安全等工程约束三个层面说明了平台的实现。分层与解耦（4.1）使 106 个无 UI 依赖的逻辑模块可独立单测；回测引擎以真实成本模型与可 pickle 的策略基类支撑可信评价与并行执行（4.4）；并发取数用共享有界池、整批超时、配置自纠与多级降级四重机制保证韧性（4.7）；安全基线以统一信封、HS256 鉴权、抗枚举与防注入构成可被测试锁死的防护面（4.8）。这些工程事实既是平台"跑得通"的证据，也为第 5 章决策闭环提供了高质量、可信、安全的输入。
+系统的决策闭环（第 5 章）不绑定单一预测模型，而是把模型层抽象为**可插拔的智能信号内核**：关联项目 P1-QuantFactor 产出的截面信号经单向 JSON 同步进入本仓，再由决策闭环按统一的新鲜度与归因口径消费。这条链路的设计重点是"不让陈旧或伪造信号以完整置信外观进入仓位推导"，由三个层次的约束构成。
+
+1. **权威数据日与幂等同步**：`modules/p1_signal.discover_source_dirs()` 提供信号源目录单一真理源；`modules/p1_sync.py` 按各信号文件的权威数据日 `latest_date` 降序选新（文件 mtime 仅作并列次键，绝不当作数据新旧），结构校验复用 `p1_signal_quality.check_file`，md5 相同即幂等跳过，目标更新时绝不降级覆盖，全部候选无效则拒绝写入并带出缺字段。由此把"数据日"与"文件到达时间"严格分离，避免旧数据覆盖新快照。
+2. **新鲜度封顶与主动报警**：`modules/decision.py` 以 `FRESH_WARN_DAYS=4`（封顶 60%）与 `FRESH_STALE_DAYS=8`（封顶 40%）对滞后输入施加有界降级；`_row_to_indicators` 必须带出 `row["date"][:10]` 作为权威数据日，不得用 `now()` 兜底；`assess_decision_loop_health()` 据 `daily_snapshot.json` 的 `generated_at` 滞后给出 dead/warn/ok 三级横幅，根治"数据悄悄停更、系统照常给结论"的静默故障。
+3. **生产链与实验链的边界**：内核选型实证（第 6.9 节）在物理隔离的 P1-QuantFactor 上完成，结果仅作为"是否采纳某类模型"的方法学边界证据，不改写 `derive_position` 的规则真理源；在获得同口径正向证据前，三组对照模型均不进入生产仓位链路。
+
+## 4.12 本章小结
+
+本章从分层架构、核心功能到并发与安全等工程约束三个层面说明了平台的实现。分层与解耦（4.1）使 199 个无 UI 依赖的业务模块可独立单测；回测引擎以真实成本模型与可 pickle 的策略基类支撑可信评价与并行执行（4.4）；并发取数用共享有界池、整批超时、配置自纠与多级降级四重机制保证韧性（4.7）；安全基线以统一信封、HS256 鉴权、抗枚举与防注入构成可被测试锁死的防护面（4.8）。智能信号内核接入（4.11）以权威数据日、md5 幂等同步与新鲜度封顶保证外部信号不污染决策输入。这些工程事实既是平台"跑得通"的证据，也为第 5 章决策闭环提供了高质量、可信、安全的输入。
 
 # 第 5 章 创新点：决策闭环与刻度校准
 
@@ -678,23 +690,23 @@ sug_delta = int(max(-MAX_DELTA, min(MAX_DELTA, round(raw))))
 
 ## 6.1 测试分层体系
 
-系统的测试策略按"前端冒烟 → 逻辑单测 → 契约与集成 → 数据隔离 → 静态守卫"五层组织，共 **405 个测试文件、4394 个测试函数、约 5.7 万行测试代码**（测试代码与 8.9 万行业务源码之比约 0.64:1）。分层的依据是缺陷的"出现位置 × 发现成本"：越靠近用户的问题（页面崩溃）越便宜地在冒烟层发现，越隐蔽的问题（语义漂移、静默吞错）越需要专门的静态守卫层。
+系统的测试策略按"前端契约与组件 → 逻辑单测 → 契约与集成 → 数据隔离 → 静态守卫"五层组织，共 **525 个测试文件、5,065 个测试函数（收集口径 5,947 个用例）、86,933 行测试代码**（测试代码与 82,764 行业务源码之比约 1.05:1）。分层的依据是缺陷的"出现位置 × 发现成本"：越靠近用户的问题（页面崩溃）越便宜地在冒烟层发现，越隐蔽的问题（语义漂移、静默吞错）越需要专门的静态守卫层。
 
-**表 6-1 测试分层与规模（2026-10-27 实时统计）**
+**表 6-1 测试分层与规模（2026-12-24 快照口径 `docs/quality_metrics_snapshot.json`）**
 
 | 层级 | 载体 | 规模 / 通过情况 |
 |---|---|---|
-| 前端冒烟 | `test_pages_smoke.py` | 72 个页面逐一加载（Streamlit AppTest），无未捕获异常 |
-| 逻辑单测 | 405 个测试文件 | 4394 个 `def test_` 函数，覆盖决策、梯队、回测、校准、UI 接线等模块 |
-| 契约与集成 | `test_fetcher_method_contract.py`、`test_api_envelope_contract.py` 等 | 数据源方法签名契约、REST 接口信封契约（89 个端点）逐一核对 |
+| 前端契约与组件 | `frontend-v2/` Vitest + MSW + E2E | Zod 契约、路由懒加载、设计语言与交互回归 |
+| 逻辑单测 | 525 个测试文件 | 5,065 个 `def test_` 函数，覆盖决策、梯队、回测、校准、信号同步等模块 |
+| 契约与集成 | `test_fetcher_method_contract.py`、`test_api_envelope_contract.py`、`backend/tests/test_security.py` 等 | 数据源方法签名契约、REST 接口信封契约（229 个端点）与 12 项安全基线逐一核对 |
 | 数据隔离 | 根 `conftest.py` + `test_data_isolation.py` | `SS_DATA_DIR` 重定向临时目录，锁死"测试污染真实数据" |
-| 静态守卫 | 77 个使用 AST 解析的测试文件 | 提交前拦截"代码能跑但语义错"的回退（详见 6.5） |
+| 静态守卫 | 91 个 AST 静态守卫文件 | 提交前拦截"代码能跑但语义错"的回退（详见 6.5） |
 
-- **前端冒烟**：页面在导入或首帧阶段崩溃即用户开屏白屏，因此冒烟必须与子页面一并纳入，不能只测后端。
-- **逻辑单测**：逻辑层与 UI 解耦（第 4 章所述无 `streamlit` 依赖的模块），单测可脱离界面独立运行，任何逻辑层改动都有对应测试兜底。
+- **前端契约与组件**：页面在导入或首帧阶段崩溃即用户开屏白屏，且后端字段漂移会造成静默空态；因此以 Vitest + MSW + Zod 把组件渲染与接口契约一并纳入回归。
+- **逻辑单测**：逻辑层与 UI 解耦（第 4 章所述 199 个无 UI 框架依赖的业务模块），单测可脱离界面独立运行，任何逻辑层改动都有对应测试兜底。
 - **契约测试**：对数据源抓取方法与后端 REST 接口做签名与信封结构断言——接口即合同，返回结构未经约定的变化先让契约测试失败、而非先让前端用户失败，防止"后端改字段、前端静默白屏"。
 - **数据隔离**：`conftest.py` 在 pytest 启动时把环境变量 `SS_DATA_DIR` 重定向到临时目录；全量回归另用独立数据库（`DATABASE_URL` 指向探针库），双重隔离保证测试永不写入真实运行数据。
-- **静态守卫**：77 个测试文件（占 19%）直接以 AST 解析源码，把架构不变量固化为可执行断言。这是本章的重点设计，单独成节（6.5）；其有效性再用变异验证兜底（6.6）。
+- **静态守卫**：91 个 AST 静态守卫文件直接解析源码，把架构不变量固化为可执行断言。这是本章的重点设计，单独成节（6.5）；其有效性再用变异验证兜底（6.6）。
 
 ## 6.2 决策闭环评估（真实数据）
 
@@ -779,7 +791,7 @@ sug_delta = int(max(-MAX_DELTA, min(MAX_DELTA, round(raw))))
 
 单元测试验证"给定输入产生正确输出"，但对一类特殊缺陷无能为力：**代码能跑、测试恰好没覆盖到、语义已经错了**。典型如：某个核心常数被第二处代码悄悄重新赋值、某个"必须解包二元组"的调用点被误写成单变量接收、某行 `except: pass` 把落盘失败静默吞掉。这类问题运行时难构造、肉眼难发现，等暴露时往往已污染数据数周。本系统的对策是把架构不变量写成 **AST 静态守卫**——解析源码语法树，在测试执行前就拦截结构性的语义回退。
 
-**守卫分类**。77 个 AST 守卫文件按其锁定的不变量分为六类：
+**守卫分类**。91 个 AST 静态守卫文件按其锁定的不变量分为六类：
 
 **表 6-3 AST 静态守卫分类**
 
@@ -787,7 +799,7 @@ sug_delta = int(max(-MAX_DELTA, min(MAX_DELTA, round(raw))))
 |---|---|---|
 | 单源守卫 | 核心规则只允许一处定义、一处写入 | `test_cycle_adj_guard`（刻度常数）、`test_calibration_single_source`、`test_cache_key_single_source` |
 | 语义不变量守卫 | 领域规则的符号/边界/口径 | `test_flat_day_direction`（平盘日三态口径）、`test_metric_delta_color`（红涨绿跌语义） |
-| API 卫生守卫 | 禁用易错或已弃用的调用方式 | `test_streamlit_api_hygiene`、`test_fragment_rerun_rule`（禁整页 rerun）、`test_no_pool_timeout_antipattern` |
+| API 卫生守卫 | 禁用易错或已弃用的调用方式 | `test_cache_ttl_tiers`（缓存 TTL 具名常量）、`test_fragment_rerun_rule`（禁整页 rerun）、`test_no_pool_timeout_antipattern` |
 | 诚实数据守卫 | 不许静默吞错、不许编造数据 | `test_no_silent_write_swallow`、`test_silent_failure_triage_guard`、`test_clear_cache_truthful`、`test_screenshot_no_fabrication` |
 | 接线守卫 | 跨模块调用点必须遵守约定 | `test_daily_snapshot_wiring`（二元组强制解包）、`test_frontend_interaction_guard` |
 | 一致性守卫 | 文档/公开材料与代码同源 | `test_public_numbers_consistency`（README、发布页与统计脚本数字一致）、`test_thesis_numbers_consistency` |
@@ -805,21 +817,21 @@ sug_delta = int(max(-MAX_DELTA, min(MAX_DELTA, round(raw))))
 
 两个实际案例。其一，6.8 节回测口径修正（平盘日从"并入下跌"改为"无方向信息"三态口径）落地时，同步新增 `test_flat_day_direction` 回归守卫并做变异验证：把平盘分支临时改回"并入下跌"，守卫立即失败并指出口径回退点，还原后复绿——证明守卫确实绑定了三态口径而非偶然通过。其二，6.5 节静默失败治理中，对每处修复都先注入"删掉日志语句、恢复 `pass`"的变体验证守卫能捕获，再合入修复——防止"修了但守卫没跟上"的假闭环。
 
-需要如实说明的边界：本项目的变异验证是**人工注入的关键路径验证**，未引入 mutmut 等全自动变异测试工具做全量变异评分——后者在 4394 个测试的规模下单轮耗时与误报成本过高，性价比不成立。自动化的"全量变异覆盖"列为未来工作（第 7 章），当前选择把人工变异集中在"错了代价最高"的关键路径上。
+需要如实说明的边界：本项目的变异验证是**人工注入的关键路径验证**，未引入 mutmut 等全自动变异测试工具做全量变异评分——后者在 5,065 个测试函数的规模下单轮耗时与误报成本过高，性价比不成立。自动化的"全量变异覆盖"列为未来工作（第 7 章），当前选择把人工变异集中在"错了代价最高"的关键路径上。
 
 ## 6.7 质量门禁与持续集成
 
 平台的"可维护性"由一组可被机器校验的门禁支撑，其中多处直接对应 4.7、4.8 节的工程机制。
 
-**后端安全基线回归。** `backend/tests/test_security.py` 是一个自研 runner（`run_all()`），定义了 13 项安全断言：登录成功/失败信封结构、错误信息脱敏（响应体不含栈帧）、令牌签发与校验、分页边界、JSON 体健壮性、登录计时枚举等。该脚本以 `python -m backend.tests.test_security` 方式运行，全部通过方算安全基线成立，从机制上防止"悄悄回退到泄露内部错误"或"放宽鉴权"。
+**后端安全基线回归。** `backend/tests/test_security.py` 是一个自研 runner（`run_all()`），定义了 12 项安全断言：登录成功/失败信封结构、错误信息脱敏（响应体不含栈帧）、令牌签发与校验、分页边界、JSON 体健壮性、登录计时枚举等。该脚本以 `python -m backend.tests.test_security` 方式运行，全部通过方算安全基线成立，从机制上防止"悄悄回退到泄露内部错误"或"放宽鉴权"。
 
 **覆盖率门禁。** `pyproject.toml` 设 `fail_under = 70`，作为持续集成中的可观测阈值；真网集成测试统一打 `live` 标记，默认跳过（`OFFLINE_TEST=0` 显式开启），避免 CI 因外部接口波动而误红。
 
 **持续集成。** `.github/workflows/ci.yml` 在 Python 3.13 环境下先运行 `python -m backend.tests.test_security`（安全基线回归），再运行 `pytest` 全量单测。安全基线先于普通单测执行，保证任何合并都不会以"功能过了但安全松了"的方式溜过。
 
-**可维护性证据。** 单源配置、有界线程池、统一渲染、首帧主题注入（3.2、4.7 节所述）使页面改造与回归测试可复用：有界线程池避免每请求新建池导致线程泄漏，多源降级避免单点数据源故障拖垮前端。
+**可维护性证据。** 单源配置、有界线程池、`QueryState` 统一三态与 CSS 令牌单一真理源（3.2、4.7 节所述）使页面改造与回归测试可复用：有界线程池避免每请求新建池导致线程泄漏，多源降级避免单点数据源故障拖垮前端。
 
-**守卫体系与门禁的关系。** 6.5 节的 77 个 AST 守卫并非孤立运行，而是接入统一门禁：全部守卫随 pytest 全量回归在每次提交前执行。其中一致性守卫（如 `test_public_numbers_consistency`）把 README、发布页、论文中的统计数字与 `gen_portfolio_page.py` 的实时统计绑定，数字漂移（如页面数、测试数写错或过时）会直接导致守卫失败——因此新增页面或测试后必须重跑统计脚本并同步全部公开材料，从机制上消灭"文档说一套、代码是另一套"。
+**守卫体系与门禁的关系。** 6.5 节的 91 个 AST 守卫文件并非孤立运行，而是接入统一门禁：全部守卫随 pytest 全量回归在每次提交前执行。其中一致性守卫（如 `test_public_numbers_consistency`）把 README、发布页、论文中的统计数字与 `gen_portfolio_page.py` 的实时统计绑定，数字漂移（如页面数、测试数写错或过时）会直接导致守卫失败——因此新增页面或测试后必须重跑统计脚本并同步全部公开材料，从机制上消灭"文档说一套、代码是另一套"。
 
 ## 6.8 大规模历史广度回测实证（4092 交易日）
 
@@ -868,6 +880,8 @@ sug_delta = int(max(-MAX_DELTA, min(MAX_DELTA, round(raw))))
 2. **不进生产链**：三组对照的结果**不进** `derive_position` 生产决策链——决策闭环真理源仍是 5.2 节的显式规则推导，`test_decision_model_adj` 守卫锁死 #2/#3 不得施加于仓位。本节是方法学边界证据，不是线上策略。
 3. **49.1% 是外部参考**：文中 49.1%（1722/3507）是本平台回测锚，与本节的 10 日超额收益标签**非同口径**，仅作"模型是否具备方向判别力"的外部参照，不能直接比较优劣；真正的对照是 P1 内部各模型之间的同数据集比较。
 
+**口径隔离说明**：本节三组对照为 B 组（P1 同口径 head-to-head，n=1,583,338，方向命中率与 IC/ICIR 口径）。本仓 `thesis_experiments/` 另有一组 A 组实验（LGBM-39 IC 0.0636 / ICIR 0.603、GRU IC 0.0295 / ICIR 0.2395、ENS(w_gru=0.25) RankIC 0.0627、FUSION IC 0.0612；现实扣成本口径 baseline 年化 +41.4% / 回撤 -33.6%、ENS +22.6%、EV +78.9% 但仅 188 天/19 期）。A、B 两组数据集与标签口径不同，须分别引用、禁止交叉比较；两组共同构成第 4.11 节智能信号内核的选型证据。
+
 ### 6.9.1 实验一：纯 Transformer 与 GRU+注意力的序列编码对照
 
 为验证"以纯 Transformer 编码器替代 GRU+加性注意力"是否带来增量，在相同数据与超参下做 head-to-head：`d_model=64`、层数 2、`seq_len=20`、`epochs=15`、`stride=5`，并为 Transformer 显式加入可学习位置编码以保证时序感知的公平性。样本 n=1,583,338。
@@ -911,7 +925,7 @@ sug_delta = int(max(-MAX_DELTA, min(MAX_DELTA, round(raw))))
 
 ## 6.10 本章小结
 
-第 6 章以真实运行数据与大规模历史回测证明：决策闭环功能正确（clamp 通过、预测可追踪）、刻度校准机制按设计在小样本下如实沉默（不编造命中率）、在 4092 交易日大规模回测中方向命中≈随机（49.1%，平盘日按"无方向信息"剔除）而仓位刻度随周期显著分化（22.8 个百分点的价差）、回测成本模型真实扣除。质量保障体系方面，平台以五层测试分层（72 页冒烟、4394 个逻辑单测、89 端点契约、数据隔离、静态守卫）组织约 5.7 万行测试代码；77 个 AST 静态守卫把单源、语义不变量、API 卫生、诚实数据、接线、一致性六类架构不变量固化为可执行断言，并以变异验证流程（注入即红、还原即绿）证明关键守卫非假绿；安全基线 13/13 与覆盖率门禁（fail_under=70）由 CI 持续校验。所有数字可经 `eval_ch6.py`、`scripts/gen_portfolio_page.py`、`scripts/backtest_decision_closure.py` 与对应测试脚本复现。
+第 6 章以真实运行数据与大规模历史回测证明：决策闭环功能正确（clamp 通过、预测可追踪）、刻度校准机制按设计在小样本下如实沉默（不编造命中率）、在 4092 交易日大规模回测中方向命中≈随机（49.1%，平盘日按"无方向信息"剔除）而仓位刻度随周期显著分化（22.8 个百分点的价差）、回测成本模型真实扣除。质量保障体系方面，平台以五层测试分层（v2 前端契约与组件、5,065 个逻辑单测、229 端点契约、数据隔离、静态守卫）组织 86,933 行测试代码；91 个 AST 静态守卫文件把单源、语义不变量、API 卫生、诚实数据、接线、一致性六类架构不变量固化为可执行断言，并以变异验证流程（注入即红、还原即绿）证明关键守卫非假绿；安全基线 12/12 与覆盖率门禁（fail_under=70）由 CI 持续校验。所有数字可经 `eval_ch6.py`、`scripts/gen_portfolio_page.py`、`scripts/backtest_decision_closure.py` 与对应测试脚本复现。
 
 # 第 7 章 总结与展望
 
@@ -920,15 +934,15 @@ sug_delta = int(max(-MAX_DELTA, min(MAX_DELTA, round(raw))))
 ## 7.1 工作总结
 本文围绕"个人投资者缺乏可解释、可自纠偏的仓位决策框架"这一现实问题，构建了一个事件驱动的 A 股投研平台，并在其上完成决策闭环与刻度校准两项创新：
 
-1. **平台层（软件工程主线）**：构建了"前端多页应用 + Flask 工厂后端 + 逻辑层 + SQLite 数据层"的四层事件驱动投研平台，覆盖行情看板、事件追踪、板块详情、策略回测（含真实成本模型）、持仓管理与多源数据治理。逻辑层 106 个模块不依赖 UI 框架，配合共享有界线程池、五级降级链、统一 JSON 信封与 HS256 鉴权安全基线，验证了分层解耦、并发韧性与安全可测的工程可行性（第 3、4 章）。
+1. **平台层（软件工程主线）**：构建了"React 19 + TypeScript + Vite 前端 + Flask 工厂后端（229 端点） + 逻辑层 + SQLite 数据层"的四层事件驱动投研平台，覆盖行情看板、事件追踪、板块详情、策略回测（含真实成本模型）、持仓管理与多源数据治理；遗留 Streamlit 前端已完整退役。逻辑层 199 个业务模块不依赖 UI 框架，配合共享有界线程池、五级降级链、统一 JSON 信封与 HS256 鉴权安全基线，验证了分层解耦、并发韧性与安全可测的工程可行性（第 3、4 章）。
 2. **创新层——决策闭环**：以 `derive_position` 为单一实现入口，将温度/方向/周期/晋级率/事件催化四维输入显式推导为 5%~95% 的仓位，并逐条输出 `reasons` 实现**可解释**，辅以极端行情与数据新鲜度守卫保证**诚实**，落盘归档保证**可回溯**（5.2 节）。
 3. **创新层——刻度校准**：以模块级 `CYCLE_ADJ` 为校准变量，用历史回测反推有界建议量，并以三条铁律（只建议不写文件 / 有界 ±5 / 小样本不表态）+ 带护栏的落地机制，实现**可自纠偏而不靠小样本过拟合**（5.3 节）。
 4. **验证层——预测 vs 实际**：`decision_track` 每日记录预测并次日对账，使闭环**可验证**（第 5.5 节）。
 5. **评估**：第 6 章以真实运行数据验证了上述设计的功能正确性与机制自洽性。
 
 6. **平台层——数据底座与开放接口**：以单一真理源与诚实数据语义构建 4811 个交易日的历史数据底座与实时管道；AI 研究智能体以契约先行、有界执行、只读红线实现工程化落地；MCP 服务化以薄转发与统一信封对外开放 18 个工具接口。
-7. **保障层——质量保障体系**：五层测试（4394 个测试函数，测试代码与源码比 0.64:1）、77 个 AST 静态守卫、变异验证与提交门禁，使"不足即声明、变更可回滚"成为机器可执行的约束，而不只是纸面承诺。
-8. **探索层——算法对照实验证据**：在物理隔离的关联项目 P1-QuantFactor 上完成三算法同口径对照（6.9 节）——Transformer 序列编码为边缘优势，GNN 因子图与轻量 RL 仓位策略为负向结果；如实保留负向证据、框定适用边界，且三算法均不进 `derive_position` 生产链。
+7. **保障层——质量保障体系**：五层测试（5,065 个测试函数 / 525 个测试文件，测试代码与源码比 1.05:1）、91 个 AST 静态守卫文件、变异验证与提交门禁，使"不足即声明、变更可回滚"成为机器可执行的约束，而不只是纸面承诺。
+8. **内核层——智能信号接入与对照实证**：`modules/p1_sync.py` 以权威数据日与 md5 幂等同步承接外部信号，配合新鲜度封顶（4.11 节）；在物理隔离的关联项目 P1-QuantFactor 上完成三算法同口径对照（6.9 节）——Transformer 序列编码为边缘优势，GNN 因子图与轻量 RL 仓位策略为负向结果；如实保留负向证据、框定适用边界，且三算法均不进 `derive_position` 生产链。
 
 ## 7.2 不足（诚实陈述，呼应校准设计）
 - **纵向样本仍偏少**：评估窗口内仅积累 57 份决策快照、33 条已评分预测，长期命中率尚待积累（已建每日自动累积任务，见附录 C）。
@@ -939,10 +953,10 @@ sug_delta = int(max(-MAX_DELTA, min(MAX_DELTA, round(raw))))
 ## 7.3 未来工作
 - **长期回测窗口**：待样本积累后放开校准采纳阈值，使 `CYCLE_ADJ` 自动落地具备统计意义。
 - **可解释加权的事件因子**：在保持规则可追溯前提下，引入 SHAP 式的因子贡献度分解，但不破坏"规则可读"主线。
-- **算法对照的边界拓展**：6.9 节已验证因子图结构偏置与轻量 RL 后处理在本数据集上负向；后续可试动态/可学习图、更丰富节点特征，或在更弱/噪声更大的信号上重验 RL 调制，并以端到端策略梯度替代"冻结信号上的后处理"，但在获得同口径正向证据前不并入 `derive_position`。
+- **算法对照的边界拓展**：6.9 节已验证因子图结构偏置与轻量 RL 后处理在本数据集上负向；后续可在同口径下补 LSTM/TCN baseline、序列长度与超参扫参，试动态/可学习图与更丰富节点特征，或在更弱/噪声更大的信号上以改造 reward 的 RL / 端到端策略梯度重验，并补 SHAP 式因子贡献度分解；在获得同口径正向证据前不并入 `derive_position`。
 - **多市场适配**：将决策闭环扩展到 ETF / 商品期货（作者已在纸浆、玻璃等品种上有过实践），验证跨资产泛化。
 - **交互式复盘**：在平台内嵌入"历史决策回放"，让用户逐日查看 `reasons` 与实际走势的对照，强化可信度。
-- **工程质量持续化**：在现有 4394 个单元测试与 CI 安全基线之上提升覆盖率门禁阈值，将 AST 守卫扩展到更多"能跑但语义错"的静默 bug 模式，并引入自动化变异测试工具对关键守卫做全量变异评分（6.6 节人工流程的工程化升级），补充多环境部署与可观测监控，使平台从"能跑"走向"可长期运维"。
+- **工程质量持续化**：在现有 5,065 个单元测试与 CI 安全基线之上提升覆盖率门禁阈值，将 AST 守卫扩展到更多"能跑但语义错"的静默 bug 模式，并引入自动化变异测试工具对关键守卫做全量变异评分（6.6 节人工流程的工程化升级），补充多环境部署与可观测监控，使平台从"能跑"走向"可长期运维"。
 - **进攻侧差异化刻度**：组合级量化显示刻度价值结构非对称——防守侧减仓避损显著，进攻侧加仓在"全市场中位数暴露"口径下为负贡献；可探索分市值、分层持仓下的差异化刻度，使进攻侧调节与持仓结构匹配（见 5.4.3）；
 
 ---
@@ -980,7 +994,7 @@ sug_delta = int(max(-MAX_DELTA, min(MAX_DELTA, round(raw))))
 
 本系统从需求分析、架构设计到实现与测试，均在本人独立开发下完成，其间得到多方支持，在此一并致谢。
 
-感谢陈丽琼老师在选题方向与论文写作上的悉心指导，使本研究始终围绕"可解释、可自纠偏"这一清晰主线展开。感谢同组同学江岱霖在软件工程实训报告协作中的配合。感谢课程与开源社区提供的底层能力：AKShare、Tushare、BaoStock 等数据接口，Streamlit 与 Flask 应用框架，PyJWT、SQLAlchemy 等组件，使本系统得以在有限算力下快速验证设计。最后感谢家人对本人在毕业设计期间的包容与支持。
+感谢陈丽琼老师在选题方向与论文写作上的悉心指导，使本研究始终围绕"可解释、可自纠偏"这一清晰主线展开。感谢同组同学江岱霖在软件工程实训报告协作中的配合。感谢课程与开源社区提供的底层能力：AKShare、Tushare、BaoStock 等数据接口，React 与 Flask 应用框架，PyJWT、SQLAlchemy 等组件，使本系统得以在有限算力下快速验证设计。最后感谢家人对本人在毕业设计期间的包容与支持。
 
 ---
 
@@ -1235,10 +1249,10 @@ python thesis/gen_backtest_eval.py
 
 | 模块路径 | 职责 | 对应章节 |
 |---|---|---|
-| `backend/app.py` | Flask 工厂 `create_app`、注册 13 个蓝图、三全局 errorhandler | 3.3 / 4.1 / 4.8 |
+| `backend/app.py` | Flask 工厂 `create_app`、注册业务蓝图、全局 errorhandler | 3.3 / 4.1 / 4.8 |
 | `backend/utils/response.py` | `ok()` / `fail()` 统一 JSON 信封 `{"status","code","message","data"}` | 3.3 / 4.8 |
 | `backend/auth/service.py` | PyJWT HS256 签发与校验（默认 7 天，可环境变量缩短） | 4.8 |
-| `backend/tests/test_security.py` | 13 项安全基线断言（信封/脱敏/鉴权/计时枚举等） | 4.8 / 6.5 |
+| `backend/tests/test_security.py` | 12 项安全基线断言（信封/脱敏/鉴权/计时枚举等） | 4.8 / 6.5 |
 | `modules/decision.py` | `derive_position`、模块级 `CYCLE_ADJ`、极端与新鲜度诚实守卫 | 5.2 |
 | `modules/calibration.py` | 回测反推、三条铁律、`as_patch` / `apply_patch` 护栏 | 5.3 |
 | `modules/decision_track.py` | 预测 vs 实际对账（`record_prediction` / `score_predictions`） | 5.4 |
@@ -1249,10 +1263,9 @@ python thesis/gen_backtest_eval.py
 | `modules/fetch_parallel.py` | `fetch_many`：`Semaphore` 并发闸门 + `as_completed` 整批超时 | 4.7 |
 | `modules/site_config.py` | `REQUEST_TIMEOUT < CALL_TIMEOUT_CAP` 不变量自纠 | 4.7 |
 | `modules/fetcher.py` | 五级数据源降级链（akshare→BaoStock→新浪→东财→缓存） | 4.6 / 4.7 |
-| `modules/ui_kit.py` | 组件层（`page_hero` 等），统一 `html.escape` 防 XSS | 4.1 |
-| `modules/ui_theme.py` | `apply_page_config` 首帧主题注入统一点 | 4.1 |
-| `modules/page_utils.py` | `render_standard_page` 统一渲染 | 4.1 |
-| `tests/test_pages_smoke.py` | 72 个页面逐一 AppTest 加载，断言无未捕获异常 | 6.1 |
+| `modules/api_client.py` | v1 退役后纯网络层与自选股缓存真理源 | 4.1 / 6.1 |
+| `modules/p1_signal.py` / `modules/p1_sync.py` | 信号源目录发现与按数据日 md5 幂等同步 | 3.5.1 / 4.11 |
+| `frontend-v2/src/api/` / `frontend-v2/src/shared/ui/` | v2 前端 Zod 契约层与共享组件（QueryState/DataTable/Field 等） | 3.3 / 4.1 / 6.1 |
 | `tests/test_data_isolation.py` | 锁死 `SS_DATA_DIR` 测试/真实数据隔离 | 6.1 |
 | `tests/test_daily_snapshot_wiring.py` | AST 静态守卫 `get_shepherd_indicators` 二元组解包 | 6.1 |
 | `conftest.py` | pytest 启动重定向 `SS_DATA_DIR` 至临时目录 | 6.5 |
@@ -1264,7 +1277,7 @@ python thesis/gen_backtest_eval.py
 
 ## 8.7 附录 E 模块—论文章节映射
 
-- **第 2、3 章（技术基础 / 总体设计）**：`backend/app.py`、`modules/site_config.py`、`modules/timeout_exec.py`、`modules/page_utils.py`、`modules/ui_theme.py`、SQLite 表结构。
-- **第 4 章（平台实现）**：行情页与 `colors.py`、事件/板块页、`modules/backtest.py` 与 `strategies/`、`2_个股分析.py` 与 `modules/compare.py`、`fetcher.py` 与 `shepherd_ladder`、`fetch_parallel.py`、`backend/utils/response.py` 与 `backend/auth/`。
+- **第 2、3 章（技术基础 / 总体设计）**：`frontend-v2/src/styles/tokens.css`、`backend/app.py`、`modules/site_config.py`、`modules/timeout_exec.py`、`modules/api_client.py`、SQLite 表结构。
+- **第 4 章（平台实现）**：`frontend-v2/src/features/`、`modules/backtest.py` 与 `strategies/`、`modules/compare.py`、`modules/fetcher.py` 与 `shepherd_ladder`、`modules/fetch_parallel.py`、`modules/p1_sync.py`、`backend/utils/response.py` 与 `backend/auth/`、`mcp_server/tools.py`。
 - **第 5 章（创新点）**：`modules/decision.py`、`modules/calibration.py`、`modules/decision_track.py`、`data/daily_snapshot.json`。
-- **第 6 章（测试评估）**：`tests/test_pages_smoke.py`、`tests/test_data_isolation.py`、`tests/test_daily_snapshot_wiring.py`、`backend/tests/test_security.py`、`thesis/eval_ch6.py`、`thesis/gen_backtest_eval.py`、`.github/workflows/ci.yml`；6.9 节对照实验数据由 `modules/experiment_improvements.py::KNOWN_FINDINGS` 登记，原始产物在关联项目 P1-QuantFactor 的 `data/P1/processed/report_*_compare.json`，正文守卫 `tests/test_thesis_three_algorithms.py`。
+- **第 6 章（测试评估）**：`frontend-v2/tests/`、`tests/test_data_isolation.py`、`tests/test_daily_snapshot_wiring.py`、`backend/tests/test_security.py`、`thesis/eval_ch6.py`、`thesis/gen_backtest_eval.py`、`docs/quality_metrics_snapshot.json`、`.github/workflows/ci.yml`；6.9 节对照实验数据由 `modules/experiment_improvements.py::KNOWN_FINDINGS` 登记，原始产物在关联项目 P1-QuantFactor 的 `data/P1/processed/report_*_compare.json`，正文守卫 `tests/test_thesis_three_algorithms.py`。
