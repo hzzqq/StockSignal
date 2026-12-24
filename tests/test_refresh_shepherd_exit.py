@@ -7,7 +7,7 @@ CPU 归零仍驻留；缓存命中/offline 路径不可复现，最小复现排�
 成功路径产出原子落盘校验后 os._exit(0) 绕过解释器退出阶段。
 
 守卫：
-- 行为：subprocess 实跑 --offline --dry-run 必须在时限内自行退出且 exit 0
+- 行为：subprocess 实跑 --offline --dry-run 必须在时限内自行退出且 exit 0（300s 阈值按 2026-12-24 实测 172.8s/5548 标的校准，仍远低于生产侧 900s faulthandler 兜底）
   （挂起即 timeout 击杀 exit!=0 → 红）；
 - 结构（AST）：faulthandler 兜底必须存在（exit=True、上限≥600s）；
   os._exit(0) 必须存在于 main 内、且位于最后一次 atomic_to_csv 之后
@@ -36,7 +36,7 @@ def test_refresh_offline_exits_promptly():
     r = subprocess.run(
         [sys.executable, "-m", "scripts.refresh_shepherd_history_recent",
          "--offline", "--dry-run"],
-        cwd=_ROOT, timeout=150, capture_output=True, text=True,
+        cwd=_ROOT, timeout=300, capture_output=True, text=True,
         encoding="utf-8", errors="replace")
     assert r.returncode == 0, (
         f"刷新进程未正常退出（exit={r.returncode}，timeout 前被击杀=挂起回退）：\n"
