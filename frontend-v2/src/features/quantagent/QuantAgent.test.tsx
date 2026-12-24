@@ -179,3 +179,49 @@ describe('QuantAgent · 纯函数', () => {
     expect(verdictColor('持有')).toBe('var(--color-sf-warn)')
   })
 })
+
+describe('QuantAgent · 深链（T-1352）', () => {
+  const TASK = '3f2b8c1e-9d4a-4b6f-8c2d-7e5a1b0f9c33'
+
+  it('?task= 入边：打开即轮询该任务并直接看到报告（不再是一张空表单）', () => {
+    mockedFlow.mockReturnValue(asState({ data: flow }))
+    mockedTask.mockReturnValue(asState({ data: successTask, isError: false, error: null }))
+    installMutations()
+    render(<QuantAgent search={{ task: TASK }} />)
+    expect(mockedTask).toHaveBeenCalledWith(TASK)
+    expect(screen.getByText('看多')).toBeTruthy()
+    expect(screen.getByText('¥1800')).toBeTruthy()
+  })
+
+  it('发起参数入边：代码与三个开关回填，且高级区自动展开（否则看不见被恢复的设置）', () => {
+    mockedFlow.mockReturnValue(asState({ data: flow }))
+    installMutations()
+    render(
+      <QuantAgent
+        search={{ ticker: '000002', engine: 'crewai', browser: false, rag: false, human: true }}
+      />,
+    )
+    expect((screen.getByPlaceholderText('如 600519') as HTMLInputElement).value).toBe('000002')
+    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('crewai')
+    expect((screen.getByLabelText(/FinBrowser 采集/) as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByLabelText(/FinRAG 记忆/) as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByLabelText(/强制人工复核/) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('发起成功后回写任务 id + 本次参数（刷新/换设备回到同一份视图）', () => {
+    mockedFlow.mockReturnValue(asState({ data: flow }))
+    mockedTask.mockReturnValue(asState({ data: undefined, isError: false, error: null }))
+    const onSearchChange = vi.fn()
+    const submitMutate = vi.fn((_body: unknown, opts?: { onSuccess?: (id: string) => void }) =>
+      opts?.onSuccess?.(TASK),
+    )
+    mockedSubmit.mockReturnValue(asState({ mutate: submitMutate, isPending: false, error: null }))
+    mockedCancel.mockReturnValue(asState({ mutate: vi.fn(), isPending: false, error: null }))
+    render(<QuantAgent onSearchChange={onSearchChange} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '发起多智能体投研' }))
+    expect(onSearchChange).toHaveBeenCalledWith({ task: TASK })
+    // 任务卡片里能直接看到 id（与 URL 一致）
+    expect(screen.getByText(`任务 ${TASK}`)).toBeTruthy()
+  })
+})

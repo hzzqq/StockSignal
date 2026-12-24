@@ -43,6 +43,8 @@ import {
   HUNTER_SIGNALS,
   HUNTER_SIGNALS_ALL,
   HUNTER_MIN_PCT_MAX,
+  resolveQuantAgentSearch,
+  serializeQuantAgentSearch,
 } from './deeplink'
 import { EARNINGS_SIGNAL_ORDER } from '@/api/schemas/earningsHunter'
 import { MARKET_CUBE_TABS } from '@/api/schemas/read'
@@ -643,5 +645,66 @@ describe('30 财报猎手深链（T-1350）', () => {
       scanned: true,
     })
     expect(resolveFinancialHunterSearch(s)).toEqual(s)
+  })
+})
+
+describe('31 QuantAgent 深链（T-1352）', () => {
+  const TASK = '3f2b8c1e-9d4a-4b6f-8c2d-7e5a1b0f9c33'
+
+  it('默认状态不写任何键（600519 / auto / 浏览器与 RAG 开 / 不强制复核）', () => {
+    expect(resolveQuantAgentSearch({})).toEqual({})
+    expect(
+      serializeQuantAgentSearch({
+        ticker: '600519',
+        engine: 'auto',
+        browser: true,
+        rag: true,
+        human: false,
+        task: null,
+      }),
+    ).toEqual({})
+  })
+
+  it('task 只认后端 uuid4 形状（不制造 404 链接）', () => {
+    expect(resolveQuantAgentSearch({ task: TASK })).toEqual({ task: TASK })
+    expect(resolveQuantAgentSearch({ task: 't1' })).toEqual({})
+    expect(resolveQuantAgentSearch({ task: 123 })).toEqual({})
+  })
+
+  it('代码须 6 位；编排引擎只认四个，auto 默认不写', () => {
+    expect(resolveQuantAgentSearch({ ticker: '000002' })).toEqual({ ticker: '000002' })
+    expect(resolveQuantAgentSearch({ ticker: '60051' })).toEqual({})
+    expect(resolveQuantAgentSearch({ engine: 'crewai' })).toEqual({ engine: 'crewai' })
+    expect(resolveQuantAgentSearch({ engine: 'auto' })).toEqual({})
+    expect(resolveQuantAgentSearch({ engine: 'magic' })).toEqual({})
+  })
+
+  it('三个开关只在偏离默认时写（浏览器/RAG 关才有键，人工复核开才有键）', () => {
+    expect(resolveQuantAgentSearch({ browser: '0' })).toEqual({ browser: false })
+    expect(resolveQuantAgentSearch({ browser: false })).toEqual({ browser: false })
+    expect(resolveQuantAgentSearch({ browser: '1' })).toEqual({})
+    expect(resolveQuantAgentSearch({ rag: 'false' })).toEqual({ rag: false })
+    expect(resolveQuantAgentSearch({ human: '1' })).toEqual({ human: true })
+    expect(resolveQuantAgentSearch({ human: '0' })).toEqual({})
+  })
+
+  it('序列化与解析对偶（发起成功写进去的链接，重开是同一视图）', () => {
+    const s = serializeQuantAgentSearch({
+      task: TASK,
+      ticker: '000002',
+      engine: 'langgraph',
+      browser: false,
+      rag: false,
+      human: true,
+    })
+    expect(s).toEqual({
+      task: TASK,
+      ticker: '000002',
+      engine: 'langgraph',
+      browser: false,
+      rag: false,
+      human: true,
+    })
+    expect(resolveQuantAgentSearch(s)).toEqual(s)
   })
 })

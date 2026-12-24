@@ -839,3 +839,72 @@ export function serializeFinancialHunterSearch(
 ): FinancialHunterRouteSearch {
   return resolveFinancialHunterSearch(cfg as Record<string, unknown>)
 }
+
+// ═══════════════════ T-1352 · 31 QuantAgent（?task= 回看报告 + 发起参数）═══════════════════
+// 本页两块状态都只活在本机：① 后台任务 id（决定画面是「进度卡片」还是「完整报告」）
+// ② 发起参数（代码 / 编排引擎 / FinBrowser / FinRAG / 强制人工复核）。
+// 缺口实证：刷新一下页面，taskId 回到 null，已经跑完的报告直接消失，只能重新发起一次。
+// 改法：`?task=<uuid>` 打开即轮询该任务（进行中显示进度、完成显示报告）；
+// 发起成功后把「任务 id + 本次参数」一次写全，这样刷新/换设备都能回到同一份视图。
+// 诚实红线：task id 由后端 uuid4 生成，只认 UUID 形状（后端不认的 id 不写键，避免制造 404 链接）；
+// 任务按进程内存储，服务重启后旧链接会如实显示「任务不存在」，不伪造报告。
+// 参数默认值（600519 / auto / 浏览器开 / RAG 开 / 不强制复核）不写键，地址栏只留偏离项。
+
+export const QUANT_ENGINES = ['auto', 'crewai', 'langgraph', 'simple'] as const
+export type QuantEngine = (typeof QUANT_ENGINES)[number]
+export const QUANT_DEFAULT_TICKER = '600519'
+
+const TASK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export type QuantAgentRouteSearch = {
+  task?: string
+  ticker?: string
+  engine?: Exclude<QuantEngine, 'auto'>
+  /** 只在**关闭**时写（默认开启）。 */
+  browser?: boolean
+  /** 只在**关闭**时写（默认开启）。 */
+  rag?: boolean
+  /** 只在**开启**时写（默认关闭）。 */
+  human?: boolean
+}
+
+function isOff(raw: unknown): boolean {
+  return raw === false || raw === '0' || raw === 'false'
+}
+
+export function resolveQuantAgentSearch(raw: Record<string, unknown>): QuantAgentRouteSearch {
+  const out: QuantAgentRouteSearch = {}
+  if (typeof raw.task === 'string' && TASK_ID_RE.test(raw.task)) out.task = raw.task
+  const ticker = pickCode(raw.ticker)
+  if (ticker !== undefined && ticker !== QUANT_DEFAULT_TICKER) out.ticker = ticker
+  if (
+    typeof raw.engine === 'string' &&
+    (QUANT_ENGINES as readonly string[]).includes(raw.engine) &&
+    raw.engine !== 'auto'
+  ) {
+    out.engine = raw.engine as Exclude<QuantEngine, 'auto'>
+  }
+  if (isOff(raw.browser)) out.browser = false
+  if (isOff(raw.rag)) out.rag = false
+  if (raw.human === true || raw.human === '1' || raw.human === 'true') out.human = true
+  return out
+}
+
+/** 页面状态 → search：默认值/非法值一律不写键（回写与入边同一套规则）。 */
+export function serializeQuantAgentSearch(cfg: {
+  task?: string | null
+  ticker?: string
+  engine?: string
+  browser?: boolean
+  rag?: boolean
+  human?: boolean
+}): QuantAgentRouteSearch {
+  return resolveQuantAgentSearch({
+    task: cfg.task ?? undefined,
+    ticker: cfg.ticker,
+    engine: cfg.engine,
+    browser: cfg.browser === false ? '0' : undefined,
+    rag: cfg.rag === false ? '0' : undefined,
+    human: cfg.human === true ? '1' : undefined,
+  })
+}

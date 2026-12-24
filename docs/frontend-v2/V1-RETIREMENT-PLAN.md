@@ -7,7 +7,7 @@
 > **2026-12-06 口径复核**：下文正文里的测试数（672 passed / 98 文件）与四档
 > （65 native + 9 v1-pinned）是 2026-11-13 生成时的历史快照，不再作为当前值。
 > 当前实测以 `docs/frontend-v2/METRICS.md` 为准：四档 **74 native + 0 data + 0 v1-only + 0 v1-pinned = 74**；
-> vitest **1825 passed / 2 skipped（217 文件）**；主包 131.92 kB / gzip 43.80 kB。
+> vitest **1833 passed / 2 skipped（217 文件）**；主包 132.84 kB / gzip 44.06 kB。
 > **2026-12-23 五遍复核口径更新**：v1 退役已决策，D1 删除 Gate 待老板显式确认后执行；C1 守卫收口已完成（模拟移走 `pages/` 守卫专项全绿），但五遍复核（详见执行方案 §10）实证 D1-a 当前存在**前置阻断**（`backend/tests/test_health_score.py` 等 121 个测试文件依赖 v1 页路径 + 6 类联动漏网），须先清阻断再删。当前 v1 仍冻结于磁盘作过渡，D1 后由 v2 唯一承担全部功能。正文早期「v1 保留只读兜底」结论已按新决策更新。
 
 ---
@@ -18,8 +18,8 @@
 |---|---|---|
 | v1 能否整体下线 | ✅ **已决策下线**（D1-a 前置阻断清零 + 老板显式确认后执行；C1 守卫收口已完成，D1 后 v2 为唯一前端） | `V1-RETIREMENT-EXECUTION-PLAN.md` §7 Gate / §10 五遍复核实证 |
 | v2 覆盖 | ✅ **74 native + 0 data + 0 v1-only + 0 v1-pinned = 74** | `statusCounts()` 实时统计，非写死 |
-| v2 生产构建 | ✅ `vite build` EXIT 0；主包 131.92 kB / gzip 43.80 kB；ECharts 681.05 kB 已路由级懒加载（不进首屏） | 2026-12-20 构建实测 |
-| v2 测试 | ✅ `tsc --noEmit` 0 错；`vitest run` **1825 passed / 2 skipped（217 文件）** | 2026-12-23 实测 |
+| v2 生产构建 | ✅ `vite build` EXIT 0；主包 132.84 kB / gzip 44.06 kB；ECharts 681.05 kB 已路由级懒加载（不进首屏） | 2026-12-20 构建实测 |
+| v2 测试 | ✅ `tsc --noEmit` 0 错；`vitest run` **1833 passed / 2 skipped（217 文件）** | 2026-12-24 实测 |
 | 真实交易安全边界 | ✅ v2 已接入真实下单，但默认模拟；实盘需显式开启 + 前端二次确认，后端 `execute_order` 强制风控并写流水 | `RealTrading.tsx` / `CondOrders.tsx`；`backend/api/order_routes.py` |
 | 技术栈红线 | ✅ 禁新增 Streamlit 页；新 UI 一律 v2/React | `MEMORY.md` 技术栈红线 |
 
@@ -128,6 +128,6 @@
 
 ## 8. 对外叙事建议（简历 / 答辩，诚实版）
 
-> 主导 A 股事件驱动投资分析平台的前端重构：将单体 Streamlit 应用迁移到 React 19 + Vite 8 + Tailwind 4 + TanStack Router/Query 生产级 SPA；完成 74 个功能页的等价落地（含经授权迁入的真实交易页，默认模拟、实盘显式开启 + 二次确认 + 后端风控），组件级测试 1825 例零缺陷、生产构建 <1s（主包 gzip 43.80 kB）；完成 v1 退役前置守卫收口（模拟删 `pages/` 守卫全绿），以安全边界隔离真实资金能力。
+> 主导 A 股事件驱动投资分析平台的前端重构：将单体 Streamlit 应用迁移到 React 19 + Vite 8 + Tailwind 4 + TanStack Router/Query 生产级 SPA；完成 74 个功能页的等价落地（含经授权迁入的真实交易页，默认模拟、实盘显式开启 + 二次确认 + 后端风控），组件级测试 1833 例零缺陷、生产构建 <1s（主包 gzip 44.06 kB）；完成 v1 退役前置守卫收口（模拟删 `pages/` 守卫全绿），以安全边界隔离真实资金能力。
 
 （叙事严格对应本仓可验证事实，无夸大。）

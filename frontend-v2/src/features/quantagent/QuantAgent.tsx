@@ -6,6 +6,12 @@ import {
   useQuantTask,
   useSubmitQuantResearch,
 } from '@/lib/queries/quantagent'
+import {
+  QUANT_DEFAULT_TICKER,
+  serializeQuantAgentSearch,
+  type QuantAgentRouteSearch,
+  type QuantEngine,
+} from '@/lib/deeplink'
 import { Card } from '@/shared/ui/Card'
 import { Stat } from '@/shared/ui/Stat'
 import { QueryState } from '@/shared/ui/States'
@@ -65,7 +71,15 @@ export function agentState(
   return 'waiting'
 }
 
-export function QuantAgent() {
+export function QuantAgent({
+  search,
+  onSearchChange,
+}: {
+  /** 来自 validateSearch 的 {task?, ticker?, engine?, browser?, rag?, human?}（T-1352）。 */
+  search?: QuantAgentRouteSearch
+  /** 发起成功后回写任务 id + 本次参数（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: QuantAgentRouteSearch) => void
+} = {}) {
   const flowQ = useQuantAgentFlow()
   return (
     <div className="flow">
@@ -86,20 +100,38 @@ export function QuantAgent() {
         onRetry={() => flowQ.refetch()}
         retrying={flowQ.isRefetching}
       >
-        {flowQ.data ? <QuantAgentBody flow={flowQ.data} /> : null}
+        {flowQ.data ? (
+          <QuantAgentBody flow={flowQ.data} search={search} onSearchChange={onSearchChange} />
+        ) : null}
       </QueryState>
     </div>
   )
 }
 
-function QuantAgentBody({ flow }: { flow: QuantAgentFlow }) {
-  const [ticker, setTicker] = useState('600519')
-  const [engine, setEngine] = useState<'auto' | 'crewai' | 'langgraph' | 'simple'>('auto')
-  const [useBrowser, setUseBrowser] = useState(true)
-  const [useRag, setUseRag] = useState(true)
-  const [forceHuman, setForceHuman] = useState(false)
-  const [taskId, setTaskId] = useState<string | null>(null)
-  const [showAdvanced, setShowAdvanced] = useState(false)
+function QuantAgentBody({
+  flow,
+  search,
+  onSearchChange,
+}: {
+  flow: QuantAgentFlow
+  search?: QuantAgentRouteSearch
+  onSearchChange?: (s: QuantAgentRouteSearch) => void
+}) {
+  // 深链回填：代码与发起参数决定「重新发起」的默认配置；task 决定画面显示进度还是报告
+  // （此前刷新页面 taskId 归零，跑完的报告直接消失）。
+  const [ticker, setTicker] = useState(search?.ticker ?? QUANT_DEFAULT_TICKER)
+  const [engine, setEngine] = useState<QuantEngine>(search?.engine ?? 'auto')
+  const [useBrowser, setUseBrowser] = useState(search?.browser ?? true)
+  const [useRag, setUseRag] = useState(search?.rag ?? true)
+  const [forceHuman, setForceHuman] = useState(search?.human ?? false)
+  const [taskId, setTaskId] = useState<string | null>(search?.task ?? null)
+  // 深链带的是非默认高级参数时自动展开，否则用户看不到被恢复的设置。
+  const [showAdvanced, setShowAdvanced] = useState(
+    search?.engine !== undefined ||
+      search?.browser === false ||
+      search?.rag === false ||
+      search?.human === true,
+  )
 
   const submit = useSubmitQuantResearch()
   const cancel = useCancelQuantTask()
@@ -119,7 +151,22 @@ function QuantAgentBody({ flow }: { flow: QuantAgentFlow }) {
         force_human_review: forceHuman,
         human_approval_enabled: forceHuman,
       },
-      { onSuccess: (id) => setTaskId(id) },
+      {
+        onSuccess: (id) => {
+          setTaskId(id)
+          // 发起成功才写 URL：任务 id + 本次实际生效的参数（刷新/换设备回到同一份视图）。
+          onSearchChange?.(
+            serializeQuantAgentSearch({
+              task: id,
+              ticker: ticker.trim(),
+              engine,
+              browser: useBrowser,
+              rag: useRag,
+              human: forceHuman,
+            }),
+          )
+        },
+      },
     )
   }
 

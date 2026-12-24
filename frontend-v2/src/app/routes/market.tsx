@@ -11,6 +11,7 @@ import {
   resolveStrengthSearch,
   resolveWatchSearch,
   resolveSmartScreenerSearch,
+  resolveQuantAgentSearch,
 } from '@/lib/deeplink'
 import type {
   AnnouncementsRouteSearch,
@@ -18,6 +19,7 @@ import type {
   CodeRouteSearch,
   LimitUpRouteSearch,
   MarketCubeRouteSearch,
+  QuantAgentRouteSearch,
   SentimentRouteSearch,
   SmartScreenerRouteSearch,
   StrengthRouteSearch,
@@ -507,11 +509,29 @@ const voiceEventsRoute = createRoute({
 })
 
 // 25 QuantAgent 多智能体投研（v1 → v2 迁移，2026-12-06）：后台任务 + 轮询。
+// T-1352：?task= 打开即回看该任务（进度/报告），发起成功后回写任务 id + 本次参数。
 const quantAgentRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/quantagent',
-  component: LazyQuantAgent,
+  validateSearch: (raw: Record<string, unknown>): QuantAgentRouteSearch =>
+    resolveQuantAgentSearch(raw),
+  component: QuantAgentRouteView,
 })
+
+function QuantAgentRouteView() {
+  const search = quantAgentRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyQuantAgent
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/quantagent', search: next, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 // 33 ETF 筛选器（v1 → v2 迁移，2026-12-06）：实时行情 + 前端筛选/排序。
 const etfScreenerRoute = createRoute({
