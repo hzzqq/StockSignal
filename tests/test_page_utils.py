@@ -1,6 +1,5 @@
 """page_utils 轻量离线测试（不依赖 Streamlit 运行时）。"""
 from modules.page_utils import (
-    render_standard_page,
     get_fetcher,
 )
 from modules.fetcher import StockFetcher
@@ -10,8 +9,3 @@ def test_get_fetcher_returns_stockfetcher():
     """get_fetcher 单例返回 StockFetcher 实例。"""
     f = get_fetcher()
     assert isinstance(f, StockFetcher)
-
-
-def test_render_standard_page_is_callable():
-    """render_standard_page 可被页面调用（真实调用需 Streamlit 运行时，此处只校验接口）。"""
-    assert callable(render_standard_page)

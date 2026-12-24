@@ -371,7 +371,7 @@ grep -n "streamlit" requirements.txt   # D2 后应无
 
 ### 14.5 公开物料重生成（同提交同步）
 - `quality_metrics.py --write` + `--snapshot docs/quality_metrics_snapshot.json` 同批重写；`gen_portfolio_page.py --fast` 重生成 docs/index.html。
-- 数字漂移同步：README/promo×2/publish-kit×4 `5545→5071`（静态口径 A）、`586→526`（测试文件）。收集口径 B=5,953（README badge 口径历史值即 A 口径，保持一致）。
+- 数字漂移同步：README/promo×2/publish-kit×4 `5545→5070`（静态口径 A）、`586→526`（测试文件）。收集口径 B=5,952（README badge 口径历史值即 A 口径，保持一致）。
 - README 目录注释删 ui_theme 提及。
 
 ### 14.6 偏差报备

@@ -41,47 +41,6 @@ _TOKEN_INVALID = "___token_invalid_sentinel___"
 _TOKEN_EXPIRED = "___token_expired_sentinel___"
 _REFRESH_REJECTED = "___refresh_rejected_sentinel___"
 
-def trading_autorefresh(interval_ms: int = 60000, key: str = "auto_refresh",
-                        limit: int = 400, only_trading: bool = True):
-    """自动刷新当前页面数据，避免数据陈旧（默认仅交易时段）。
-
-    默认非交易时段（午休 / 收盘 / 周末）不刷新，避免无意义请求与界面闪烁。
-    `only_trading=False` 时不限交易时段——供「产物文件变化即重载」类页面复用
-    （如 P1 信号页：文件 mtime 变化就该重载，与开收盘无关）。
-
-    P0-2 迁移（T-350）：由第三方 st_autorefresh 改为 Streamlit 原生 fragment 驱动。
-    - 整页刷新语义：fragment(run_every=间隔秒) 触发后调用 st.rerun(scope="app")；
-    - 防首帧循环：session_state 标记「首帧只置位不 rerun」，仅 run_every 触发的
-      后续重跑才整页刷新（裸用 st.rerun(scope="app") 会在首帧即无限循环）；
-    - limit 限次与「非交易时段不刷新」语义保留（limit 无原生对应物，
-      用 session_state 计数器复刻）。
-    """
-    if only_trading:
-        from modules.page_widgets import is_trading_now
-        if not is_trading_now():
-            return
-    _interval_s = max(1, int(interval_ms) // 1000)
-    _tick_key = f"_ta_tick_{key}"
-    _cnt_key = f"_ta_cnt_{key}"
-    _limit = max(1, int(limit))
-
-    @st.fragment(run_every=_interval_s)
-    def _auto_tick():
-        # 首帧只置位不 rerun（防无限循环）；run_every 触发后的后续重跑才整页刷新。
-        if not st.session_state.get(_tick_key):
-            st.session_state[_tick_key] = True
-            return
-        _cnt = int(st.session_state.get(_cnt_key, 0))
-        if _cnt >= _limit:
-            return
-        st.session_state[_cnt_key] = _cnt + 1
-        st.session_state[_tick_key] = False
-        st.rerun(scope="app")
-
-    _auto_tick()
-
-
-
 def init_session_state() -> None:
     """
     在每个页面入口先调一次，从 session_state / query_params 恢复登录态。
@@ -107,7 +66,7 @@ def init_session_state() -> None:
     #      <script>，被 Streamlit 剥离（从未生效）；且其「补回 URL 并跳转父页」依赖
     #      component iframe 导航父窗口，被 sandbox（无 allow-top-navigation）拦截——
     #      架构上不可行，勿再引入。登录态持久化现由 URL query_params 承载：登录写、
-    #      导航 href 带 token（session.nav_query_string）、每帧 _sync_query_params 回写。
+    #      每帧 _sync_query_params 把 token 回写 URL。
 
     # 3) 把已恢复的 token「回写」到 URL query_params（刷新保持登录的根本保障）。
     # 原实现漏了这一步，导致仅凭 localStorage 兜底恢复的 token 始终未同步回 URL，
@@ -212,32 +171,6 @@ def _sync_query_params() -> None:
                 qp[QP_USER] = u_str
     except Exception as e:
         logger.warning(f"[session] _sync_query_params error: {e}")
-
-
-
-def safe_switch_page(page: str, **kwargs) -> None:
-    """
-    带登录态的页面跳转：在 query_params 里带上 token/user，
-    避免 st.switch_page 默认清空 query 参数导致「导航后再刷新掉登录」。
-    未登录时与普通 st.switch_page 行为一致（清空查询参数）。
-    """
-    token = st.session_state.get(KEY_TOKEN)
-    user = st.session_state.get(KEY_USER)
-    qp = {}
-    # 保留当前所有 query 参数（主题/字体偏好等），避免导航后丢失
-    try:
-        for k, v in st.query_params.items():
-            qp[k] = v
-    except Exception as e:
-        logger.warning(f"[session] 读取 query_params 失败: {e}")
-    if token:
-        qp[QP_TOKEN] = token
-        if user is not None:
-            qp[QP_USER] = json.dumps(user, ensure_ascii=False)
-    if qp:
-        st.switch_page(page, query_params=qp, **kwargs)
-    else:
-        st.switch_page(page, **kwargs)
 
 
 
@@ -381,35 +314,6 @@ def _clear_query_params() -> None:
 
 
 
-def nav_query_string() -> str:
-    """T-201：构造顶栏/命令面板导航 href 的查询串（token + u + prefs）。
-
-    背景：<a href> 整页跳转会新建 Streamlit 会话，登录态/偏好只能靠 URL 恢复；
-    localStorage 兜底已废弃（T-206 删除：st.markdown 注入的 <script> 被 Streamlit
-    剥离从未生效，组件 iframe 又无法导航父页），故 token 必须随每个导航 href 走，
-    落页由 _restore_from_query_params 快速路径（带 u 免 /me 往返）原位恢复登录态与界面状态。
-
-    未登录返回空串（调用方据此省略查询串）。
-    """
-    token = st.session_state.get(KEY_TOKEN)
-    if not token:
-        return ""
-    try:
-        user = st.session_state.get(KEY_USER) or {}
-        u_safe = {k: v for k, v in user.items() if k != "avatar"}
-        params = {
-            QP_TOKEN: token,
-            QP_USER: json.dumps(u_safe, ensure_ascii=False),
-            QP_PREFS: json.dumps(_current_prefs(), ensure_ascii=False),
-        }
-        from urllib.parse import urlencode
-        return urlencode(params)
-    except Exception as e:
-        logger.warning(f"[session] nav_query_string error: {e}")
-        return ""
-
-
-
 def _current_prefs() -> dict:
     """从 session_state 收集当前偏好。"""
     return {
@@ -454,42 +358,7 @@ def _apply_user_settings(user: dict | None) -> None:
         st.session_state["theme_mode"] = settings["theme_mode"]
     if settings.get("font_size"):
         st.session_state["font_size"] = settings["font_size"]
-    _us = settings.get("ui_style")
-    if _us:
-        try:
-            from .ui_theme import STYLE_PRESETS
-            if _us in STYLE_PRESETS:
-                st.session_state["ui_style"] = _us
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"[session] ui_style 应用失败: {e}")
-
-
-
-def push_settings_to_backend() -> None:
-    """把当前偏好（主题/字号）按账号推到后端。失败静默忽略（用裸 requests，不触发自动登出）。"""
-    token = get_token()
-    if not token:
-        return
-    try:
-        prefs = _current_prefs()
-        http_post(
-            f"{API_BASE}/api/auth/settings",
-            json={"settings": prefs},
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=3,
-        )
-    except Exception as e:
-        logger.warning(f"[session] set_user_setting 同步后端失败: {e}")
-
-
-
-def get_user_setting(key, default=None):
-    """读取当前登录用户的自定义设置项（后端 settings JSON 中的任意 key）。"""
-    user = get_user()
-    settings = (user or {}).get("settings")
-    if isinstance(settings, dict) and key in settings:
-        return settings[key]
-    return default
+    # D2-收尾段：ui_style / ui_theme 随 v1 退役，仅保留账号级主题与字号偏好。
 
 
 
@@ -512,23 +381,6 @@ def save_user_setting(key, value) -> None:
         )
     except Exception as e:
         logger.warning(f"[session] push_settings_to_backend 失败: {e}")
-
-
-
-def persist_prefs() -> None:
-    """偏好变更后调用：写入浏览器 localStorage（关闭浏览器兜底）+ 回写 URL query_params + 同步后端。"""
-    try:
-        from .prefs_persist import save_prefs
-        save_prefs(_current_prefs())
-    except Exception as e:
-        logger.warning(f"[session] persist_prefs localStorage error: {e}")
-    _sync_prefs_query_params()
-    # 按账号持久化到后端（换设备/清缓存也不丢）；失败静默忽略
-    if is_authenticated():
-        try:
-            push_settings_to_backend()
-        except Exception as e:
-            logger.warning(f"[session] persist_prefs 同步后端失败: {e}")
 
 
 
@@ -597,197 +449,9 @@ def auth_headers() -> dict:
 
 
 
-def _logo_base64() -> str:
-    """加载项目 logo 并转为 base64 data URL，失败返回空字符串。"""
-    try:
-        import base64
-        logo_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets", "icon-256.png")
-        with open(logo_path, "rb") as f:
-            return f"data:image/png;base64,{base64.b64encode(f.read()).decode()}"
-    except Exception as e:
-        logger.warning(f"[session] 处理异常: {e}")
-        return ""
-
-
-
-def _render_login_gate() -> None:
-    """未登录门禁页：项目品牌 + 金融风登录引导。整卡片纯 HTML，避免 SVG 内联泄露。"""
-    logo_b64 = _logo_base64()
-    logo_html = f'<img src="{logo_b64}" class="ss-login-logo" alt="StockSignal">' if logo_b64 else ""
-
-    st.markdown(f"""
-    <style>
-    .stApp {{
-        background: linear-gradient(135deg, #0b0f1f 0%, #131a35 50%, #0b1120 100%) !important;
-    }}
-    .block-container {{
-        padding: 0 !important;
-        max-width: 100% !important;
-    }}
-    .ss-login-card {{
-        max-width: 420px;
-        margin: 5rem auto 0 auto;
-        background: linear-gradient(145deg, color-mix(in srgb, var(--brand-1) 10%, var(--card)) 0%, var(--card) 100%);
-        border: 1px solid color-mix(in srgb, var(--brand-1) 35%, var(--border));
-        border-radius: var(--ss-login-radius, 28px);
-        padding: 2.5rem 2rem 2.25rem 2rem;
-        text-align: center;
-        box-shadow: 0 32px 80px rgba(0, 0, 0, 0.45),
-                    0 0 0 1px rgba(255, 255, 255, 0.05),
-                    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-        position: relative;
-        overflow: hidden;
-        backdrop-filter: blur(12px);
-    }}
-    .ss-login-hero {{text-align:center;margin:4px 0 26px}}
-    .ss-login-hero h1 {{font-size:2.2rem;font-weight:900;color:var(--txt);margin:0 0 6px}}
-    .ss-login-hero h1 .ss-grad {{background:linear-gradient(90deg,var(--brand-1),var(--brand-2));
-      -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}}
-    .ss-login-hero p {{font-size:1rem;color:var(--txt2);margin:0}}
-    .ss-login-hero p b {{color:var(--brand-1);font-weight:800}}
-    .ss-login-card::before {{
-        content: "";
-        position: absolute;
-        top: 0; left: 0; right: 0;
-        height: 4px;
-        background: linear-gradient(90deg, var(--brand-1) 0%, var(--brand-2) 50%, var(--brand-1) 100%);
-    }}
-    .ss-login-card::after {{
-        content: "";
-        position: absolute;
-        top: -60px; right: -60px;
-        width: 140px; height: 140px;
-        background: radial-gradient(circle, color-mix(in srgb, var(--brand-2) 20%, transparent) 0%, transparent 70%);
-        pointer-events: none;
-    }}
-    .ss-login-logo {{
-        width: 96px;
-        height: 96px;
-        border-radius: var(--ss-radius-card);
-        box-shadow: 0 10px 32px color-mix(in srgb, var(--brand-2) 30%, transparent);
-        margin-bottom: 1.5rem;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-    }}
-    .ss-login-title {{
-        font-size: 2.1rem;
-        font-weight: 800;
-        background: linear-gradient(90deg, var(--brand-1) 0%, var(--brand-2) 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        margin-bottom: 0.35rem;
-        letter-spacing: -0.5px;
-    }}
-    .ss-login-subtitle {{
-        color: var(--txt);
-        font-size: 1.05rem;
-        font-weight: 500;
-        margin-bottom: 0.5rem;
-    }}
-    .ss-login-desc {{
-        color: var(--txt2);
-        font-size: 0.9rem;
-        margin-bottom: 1.25rem;
-        line-height: 1.5;
-    }}
-    .ss-login-badge {{
-        display: inline-block;
-        background: color-mix(in srgb, var(--brand-1) 12%, transparent);
-        color: var(--brand-1);
-        border: 1px solid color-mix(in srgb, var(--brand-1) 35%, transparent);
-        border-radius: var(--ss-radius-pill);
-        padding: 0.45rem 1rem;
-        font-size: 0.82rem;
-        font-weight: 600;
-        margin-bottom: 1.5rem;
-    }}
-    .ss-login-btn {{
-        display: block;
-        width: 100%;
-        padding: 0.75rem 1rem;
-        background: linear-gradient(90deg, var(--brand-1), var(--brand-2));
-        color: var(--ss-login-btn-text, #fff) !important;
-        font-size: 1rem;
-        font-weight: 700;
-        text-align: center;
-        text-decoration: none;
-        border-radius: var(--ss-radius);
-        border: none;
-        box-shadow: 0 8px 24px color-mix(in srgb, var(--brand-1) 35%, transparent);
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
-        cursor: pointer;
-    }}
-    .ss-login-btn:hover {{
-        transform: translateY(-2px);
-        box-shadow: 0 12px 32px color-mix(in srgb, var(--brand-1) 45%, transparent);
-    }}
-    .ss-login-footer {{
-        text-align: center;
-        color: var(--txt2);
-        font-size: 0.75rem;
-        margin-top: 2rem;
-    }}
-    </style>
-    <div class="ss-login-hero"><h1><span class="ss-grad">📊 决策</span> 放心交给 StockSignal</h1><p>超过 <b>3,300+</b> 条自动化测试护航 · <b>4,091</b> 日真实回测实证</p></div>
-    <div class="ss-login-card">
-        {logo_html}
-        <div class="ss-login-title">StockSignal</div>
-        <div class="ss-login-subtitle">A股事件驱动投资分析平台</div>
-        <div class="ss-login-desc">登录后解锁行情看板、个股分析、形态选股等全部功能</div>
-        <div class="ss-login-badge">🔑 默认演示账号：demo / Demo@123</div>
-        <a class="ss-login-btn" href="/登录">🔑 去登录</a>
-    </div>
-    <div class="ss-login-footer">StockSignal · 仅供学习与研究所用，不构成投资建议</div>
-    """, unsafe_allow_html=True)  # ui_audit_exempt: unsafe-allow_html 内部组件渲染层
-    # T-197：未登录 gate 页也注入回顶悬浮（无命令面板索引）
-    try:
-        from modules.scroll_nav import inject_scroll_nav
-        inject_scroll_nav()
-    except Exception as e:
-        logger.warning(f'[session] gate scroll_nav 注入失败: {e}')
-
-
-
-def require_auth() -> None:
-    """
-    业务页面门禁：未登录 → 显示品牌登录引导 + 跳转按钮 + st.stop()
-    """
-    init_session_state()
-
-    # 记录真实页面访问（仅页面切换计数，session 内去重），驱动侧边栏『⭐ 常用』动态 Top5。
-    # 放在门禁最前、不依赖认证分支，确保跳转即统计；任何异常在内部 fail-safe 吞掉。
-    from modules.widgets import record_nav_visit, _current_page_basename  # noqa: I001
-    try:
-        record_nav_visit(_current_page_basename())
-    except Exception:  # ui_audit_exempt: except-pass 页面访问计数为侧边栏『常用』埋点，fail-safe 吞掉不得阻断登录门禁
-        pass
-
-    if is_authenticated():
-        # 注入所有页面通用组件：顶栏 Mega 导航 + 右下角回顶悬浮（T-195）。
-        # T-195 侧栏退役：render_sidebar_nav 保留函数但不再调用（顶栏为唯一主导航，
-        # 参考阿里云官网 mega 面板交互）；函数与 _NAV_GROUPS 数据保留供回滚。
-        from modules.widgets import inject_global_widgets
-        inject_global_widgets()
-        return
-
-    _render_login_gate()
-    st.stop()
-
-
-
 def is_admin() -> bool:
     user = get_user() or {}
     return user.get("role") == "admin"
-
-
-
-def require_admin() -> None:
-    require_auth()
-    if not is_admin():
-        st.error("⛔ 该页面仅管理员可访问")
-        st.caption("请联系管理员提升权限")
-        st.stop()
-
-
 
 
 
@@ -801,36 +465,25 @@ __all__ = [
     "_TOKEN_INVALID",
     "_TOKEN_EXPIRED",
     "_REFRESH_REJECTED",
-    "trading_autorefresh",
     "init_session_state",
     "_restore_from_query_params",
     "_sync_query_params",
-    "safe_switch_page",
     "_me_response_valid",
     "_verify_token",
     "_try_refresh",
     "set_auth",
     "clear_auth",
     "_clear_query_params",
-    "nav_query_string",
     "_current_prefs",
     "_restore_prefs_from_query_params",
     "_sync_prefs_query_params",
     "_apply_user_settings",
-    "push_settings_to_backend",
-    "get_user_setting",
     "save_user_setting",
-    "persist_prefs",
     "get_token",
     "mask_token",
     "get_user",
     "is_authenticated",
     "auth_headers",
-    "_logo_base64",
-    "_render_login_gate",
-    "require_auth",
     "is_admin",
-    "require_admin",
-    "set_avatar_data_url",
     "API_BASE",
 ]
