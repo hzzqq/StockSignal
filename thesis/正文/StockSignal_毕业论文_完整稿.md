@@ -23,7 +23,7 @@ A 股市场情绪驱动特征显著，个人投资者在信息过载与情绪噪
 
 **关键词**：A 股；量化系统；多源信号融合；决策闭环；刻度校准；质量保障；StockSignal
 
-**Research on A-Share Position Decision Closed-Loop and Scale Calibration Based on Event-Driven and Market Sentiment: Design and Implementation of the StockSignal Platform**
+**Design and Implementation of an A-Share Quantitative System Based on Multi-Source Signal Fusion and Explainable Decision Closed-Loop**
 
 ---
 
@@ -33,10 +33,11 @@ The A-share market is prominently driven by sentiment, and individual investors 
 
 The core contribution lies in transforming seat-of-the-pants position instincts into a verifiable, self-calibrating closed loop. To validate the framework, this thesis reconstructs the A-share whole-market breadth and sentiment history covering 4,798 real trading days from 2007 to 2026 (of which 4,092 days since 2009-11 follow the direction-scoreable criterion) (offline-reproducible, with overwrite-guarded dual backups). Backtesting the full decision chain on this dataset yields two key empirical findings: (1) the sentiment cycle's prediction of next-day direction is approximately random (direction hit rate 49.1%, after excluding 177 flat close days), honestly delineating the system's capability boundary — it does not claim to "guess tomorrow's rise or fall"; (2) position suggestions diverge significantly across sentiment cycles (offensive phase avg. 57.8% vs. defensive phase 35.0%, a 22.8-percentage-point spread), proving the closed loop is a "market-state-driven risk scaler" rather than a daily-direction oracle. Furthermore, driving the calibration module with backtest group statistics confirms that the original CYCLE_ADJ constants are statistically reasonable, that the calibration mechanism correctly "holds" within the noise threshold, and that small samples are hard-blocked by thresholds to prevent overfitting.
 
-The production system adopts a React 19 + TypeScript + Vite + Tailwind 4 frontend, a Flask REST service with 229 endpoints, and a self-hosted SQLite layer, with 199 business modules, 5,065 test functions across 525 test files, and 91 AST guard files; the legacy Streamlit frontend has been fully retired. \(
-\)This work shows that, given the unpredictability of daily direction, allocating the limited predictability to the more robust dimension of "position scale" and continuously calibrating it in a data-driven manner is a more honest and sustainable engineering path for event-driven sentiment strategies.
+The production system adopts a React 19 + TypeScript + Vite + Tailwind 4 frontend, a Flask REST service with 229 endpoints, and a self-hosted SQLite layer, with 199 business modules, 5,065 test functions across 525 test files, and 91 AST guard files; the legacy Streamlit frontend has been fully retired. Around the system's pluggable intelligent signal kernel, a same-protocol head-to-head comparison on 1.58 million samples with walk-forward holdout in the associated project P1-QuantFactor shows that a Transformer sequence encoder achieves a modest but consistent advantage over GRU, while factor-graph neural networks and lightweight reinforcement-learning position modulation both yield honestly negative results, retained only as applicability-boundary evidence and excluded from the production decision chain.
 
-**Keywords**: A-share; market breadth; sentiment cycle; decision closed-loop; scale calibration; backtest; StockSignal
+This work shows that, given the unpredictability of daily direction, allocating the limited predictability to the more robust dimension of "position scale" and continuously calibrating it in a data-driven manner is a more honest and sustainable engineering path for event-driven sentiment strategies.
+
+**Keywords**: A-share; quantitative system; multi-source signal fusion; decision closed-loop; scale calibration; quality assurance; StockSignal
 
 ---
 
