@@ -51,4 +51,31 @@ async function bootstrap() {
   )
 }
 
-void bootstrap()
+/**
+ * 启动失败绝不能静默卡屏（真机教训 2026-12-25：老板浏览器残留旧 Service Worker，
+ * bootstrap 卡死却只显示启动屏，无任何错误出口）。任何一环失败就把真实错误
+ * 写到启动屏位置，给可操作建议；index.html 的 15s 看门狗兜住「卡住不报错」的情形。
+ */
+bootstrap().catch((err: unknown) => {
+  const msg = err instanceof Error ? (err.stack || err.message) : String(err)
+  // eslint-disable-next-line no-console
+  console.error('[boot] 启动失败:', err)
+  if (!rootEl) return
+  rootEl.innerHTML = ''
+  const card = document.createElement('div')
+  card.setAttribute('role', 'alert')
+  card.style.cssText =
+    'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;' +
+    'background:light-dark(#f8fafc,#0b0d12);color:light-dark(#64748b,#94a3b8);' +
+    'font:14px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif'
+  card.innerHTML =
+    '<div style="max-width:520px;border:1px solid light-dark(#e2e8f0,#2a3140);border-radius:12px;' +
+    'padding:24px;background:light-dark(#ffffff,#12161f);color:inherit">' +
+    '<h2 style="margin:0 0 10px;font-size:16px;color:inherit">启动失败：应用未能完成初始化</h2>' +
+    '<p style="margin:0 0 10px">建议：点击浏览器地址栏的刷新按钮强制重载（Ctrl+F5）；' +
+    '若反复出现，清除本站缓存或检查 5050 后端是否在运行，并可按 F12 查看控制台详情。</p>' +
+    '<pre style="margin:0;white-space:pre-wrap;font-size:12px;user-select:auto;' +
+    'color:light-dark(#b91c1c,#f87171)"></pre></div>'
+  ;(card.querySelector('pre') as HTMLElement).textContent = msg
+  rootEl.appendChild(card)
+})

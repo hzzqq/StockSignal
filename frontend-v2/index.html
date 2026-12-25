@@ -49,6 +49,19 @@
         width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent;
         border-radius: 50%; animation: boot-spin .8s linear infinite;
       }
+      /* 启动看门狗错误卡（15s 仍未挂载时替换启动屏内容） */
+      #boot-splash .boot-error-card {
+        display: flex; flex-direction: column; gap: 12px; max-width: 460px; padding: 24px;
+        border: 1px solid light-dark(#e2e8f0, #2a3140); border-radius: 12px;
+        background: light-dark(#ffffff, #12161f);
+      }
+      #boot-splash .boot-error-card h2 { margin: 0; font-size: 16px; color: inherit; }
+      #boot-splash .boot-error-card p { margin: 0; font-size: 13px; line-height: 1.6; }
+      #boot-splash .boot-error-card button {
+        padding: 8px 14px; border-radius: 8px; border: 1px solid light-dark(#cbd5e1, #3a4356);
+        background: transparent; color: inherit; font-size: 13px; cursor: pointer;
+      }
+      #boot-splash .boot-error-card button:hover { background: light-dark(#f1f5f9, #1d2636); }
     </style>
   </head>
   <body>
@@ -61,6 +74,43 @@
       </div>
     </div>
     <noscript>StockSignal 需要启用 JavaScript 才能运行。</noscript>
+    <script>
+      /* 启动看门狗：React 挂载后 createRoot 会清空 #root（boot-splash 随之消失）。
+         15s 后 boot-splash 仍在 = 引导链路卡死（模块加载失败 / Service Worker 残留 /
+         Mock worker 挂起 / dev server 与后端异常）。绝不静默黑屏：如实报错 + 一键自愈。 */
+      window.setTimeout(function () {
+        var sp = document.getElementById('boot-splash');
+        if (!sp || !sp.isConnected) return; // 已正常挂载，看门狗退位
+        var btns = '<button type="button" id="boot-fix">一键清除本站缓存并重试</button>'
+          + '<button type="button" id="boot-reload">仅刷新页面</button>';
+        sp.innerHTML = '<div class="boot-error-card">'
+          + '<h2>启动超时：页面未能完成初始化</h2>'
+          + '<p>常见原因：浏览器残留了旧版缓存或 Service Worker（强制刷新可治）；'
+          + '或 dev server（5173）/ 后端（5050）未在运行。'
+          + '详情可按 F12 查看控制台报错。</p>'
+          + '<div style="display:flex;gap:10px;flex-wrap:wrap">' + btns + '</div>'
+          + '</div>';
+        document.getElementById('boot-fix').addEventListener('click', function () {
+          /* 清 Service Worker + Cache Storage 后硬重载：治疗残留 SW 导致的假死 */
+          Promise.resolve().then(function () {
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+              return navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (r) { return r.unregister(); }));
+              });
+            }
+          }).then(function () {
+            if (window.caches && caches.keys) {
+              return caches.keys().then(function (keys) {
+                return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+              });
+            }
+          }).catch(function () {}).then(function () { location.reload(); });
+        });
+        document.getElementById('boot-reload').addEventListener('click', function () {
+          location.reload();
+        });
+      }, 15000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
