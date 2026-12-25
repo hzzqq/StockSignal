@@ -45,6 +45,9 @@ import {
   HUNTER_MIN_PCT_MAX,
   resolveQuantAgentSearch,
   serializeQuantAgentSearch,
+  resolveDecisionQaSearch,
+  serializeDecisionQaSearch,
+  DECISION_QA_QUERY_MAX,
 } from './deeplink'
 import { EARNINGS_SIGNAL_ORDER } from '@/api/schemas/earningsHunter'
 import { MARKET_CUBE_TABS } from '@/api/schemas/read'
@@ -706,5 +709,27 @@ describe('31 QuantAgent 深链（T-1352）', () => {
       human: true,
     })
     expect(resolveQuantAgentSearch(s)).toEqual(s)
+  })
+})
+
+describe('32 决策问答深链（T-1353）', () => {
+  it('空串 / 纯空白 / 非字符串 / 超长问题都不写键（地址栏不留空壳）', () => {
+    expect(resolveDecisionQaSearch({ q: '今天仓位多少？' })).toEqual({ q: '今天仓位多少？' })
+    expect(resolveDecisionQaSearch({ q: '   ' })).toEqual({})
+    expect(resolveDecisionQaSearch({ q: '' })).toEqual({})
+    expect(resolveDecisionQaSearch({ q: 123 })).toEqual({})
+    expect(resolveDecisionQaSearch({})).toEqual({})
+    const tooLong = '问'.repeat(DECISION_QA_QUERY_MAX + 1)
+    expect(resolveDecisionQaSearch({ q: tooLong })).toEqual({})
+    const atLimit = '问'.repeat(DECISION_QA_QUERY_MAX)
+    expect(resolveDecisionQaSearch({ q: atLimit })).toEqual({ q: atLimit })
+  })
+
+  it('序列化与解析对偶；前后空白归一后再写键', () => {
+    const s = serializeDecisionQaSearch('  今天仓位多少？ ')
+    expect(s).toEqual({ q: '今天仓位多少？' })
+    expect(resolveDecisionQaSearch(s)).toEqual(s)
+    expect(serializeDecisionQaSearch('  ')).toEqual({})
+    expect(serializeDecisionQaSearch(undefined)).toEqual({})
   })
 })

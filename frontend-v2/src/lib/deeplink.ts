@@ -908,3 +908,27 @@ export function serializeQuantAgentSearch(cfg: {
     human: cfg.human === true ? '1' : undefined,
   })
 }
+
+// ═══════════════════ T-1353 · 32 决策问答（?q= 已提问的问题）═══════════════════
+// 本页只有一处可分享状态：**已经问过**的那句话（question 驱动 useDecisionQa；
+// history 只是本机最近 5 条，属浏览痕迹不进 URL）。
+// 与 27 选股框架同范式：URL 只表达点过「提问」/点过快问按钮的那句，输入草稿不写。
+// 诚实红线：回答由本地引擎按「当日快照 + 归档数据」实时生成，换一天打开同一链接是
+// **同一个问题、不同答案**；URL 不承载任何答案内容，不制造「分享即冻结结论」的错觉。
+// 上限 200 字符：贴大段文本不写进 URL，避免地址栏失控与分享链路截断。
+
+export const DECISION_QA_QUERY_MAX = 200
+
+export type DecisionQaRouteSearch = { q?: string }
+
+/** ?q= → 归一：trim 后为空 / 超长 / 非字符串一律不写键。 */
+export function resolveDecisionQaSearch(raw: Record<string, unknown>): DecisionQaRouteSearch {
+  if (typeof raw.q !== 'string') return {}
+  const q = raw.q.trim()
+  if (q === '' || q.length > DECISION_QA_QUERY_MAX) return {}
+  return { q }
+}
+
+export function serializeDecisionQaSearch(q?: string): DecisionQaRouteSearch {
+  return resolveDecisionQaSearch({ q })
+}

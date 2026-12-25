@@ -12,11 +12,13 @@ import {
   resolveWatchSearch,
   resolveSmartScreenerSearch,
   resolveQuantAgentSearch,
+  resolveDecisionQaSearch,
 } from '@/lib/deeplink'
 import type {
   AnnouncementsRouteSearch,
   BreadthLabRouteSearch,
   CodeRouteSearch,
+  DecisionQaRouteSearch,
   LimitUpRouteSearch,
   MarketCubeRouteSearch,
   QuantAgentRouteSearch,
@@ -83,11 +85,29 @@ const decisionRoute = createRoute({
 })
 
 // 99 决策问答（v1 → v2 迁移，2026-12-06）：本地引擎 + 归档数据溯源。
+// T-1353：?q= 只表达已提问的那句（点「提问」才回写），打开链接即出同一条带溯源的回答。
 const decisionQaRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/decision-qa',
-  component: LazyDecisionQa,
+  validateSearch: (raw: Record<string, unknown>): DecisionQaRouteSearch =>
+    resolveDecisionQaSearch(raw),
+  component: DecisionQaRouteView,
 })
+
+function DecisionQaRouteView() {
+  const search = decisionQaRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyDecisionQa
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/decision-qa', search: next, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 // 32 智能选股（v1 → v2 迁移，2026-12-06）：12 策略组合 + 二道闸。
 // T-1348：运行配置可分享（来源池/策略集合/组合方式/前 N/阈值），URL 只表达已运行的那次。

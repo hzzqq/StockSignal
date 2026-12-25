@@ -3,6 +3,10 @@ import { useDecisionQa } from '@/lib/queries/smartScreener'
 import { Markdown } from '@/features/xingchen/Markdown'
 import { Card } from '@/shared/ui/Card'
 import { Loading } from '@/shared/ui/States'
+import {
+  serializeDecisionQaSearch,
+  type DecisionQaRouteSearch,
+} from '@/lib/deeplink'
 
 /**
  * 99 决策问答（v1 → v2 迁移，2026-12-06）。
@@ -21,11 +25,22 @@ const QUICK = [
   '有什么要注意的风险？',
 ]
 
-export function DecisionQa() {
-  const [input, setInput] = useState('')
-  const [question, setQuestion] = useState('')
-  const [history, setHistory] = useState<string[]>([])
+export interface DecisionQaProps {
+  /** 来自 validateSearch 的 {q?}；全 optional，纯组件测试可直接传字面量。 */
+  search?: DecisionQaRouteSearch
+  /** 提问后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: DecisionQaRouteSearch) => void
+}
+
+export function DecisionQa({ search, onSearchChange }: DecisionQaProps = {}) {
+  // 深链 ?q= 同时作为输入框与「已提问」初值：打开链接即按该问题出答案（本地引擎、无外部成本）。
+  // 草稿不写 URL，故两者初值同源但后续各自演进。
+  const initial = search?.q ?? ''
+  const [input, setInput] = useState(initial)
+  const [question, setQuestion] = useState(initial)
+  const [history, setHistory] = useState<string[]>(() => (initial ? [initial] : []))
   const q = useDecisionQa(question)
+  const fromLink = search?.q !== undefined
 
   const ask = (text: string) => {
     const v = text.trim()
@@ -33,6 +48,7 @@ export function DecisionQa() {
     setInput(v)
     setQuestion(v)
     setHistory((h) => (h[h.length - 1] === v ? h : [...h, v].slice(-5)))
+    onSearchChange?.(serializeDecisionQaSearch(v))
   }
 
   return (
@@ -47,6 +63,13 @@ export function DecisionQa() {
         本页不调用外部大模型：回答由本地决策问答引擎从当日快照、荐股与归档数据直接生成，
         每条回答附数据溯源。想问开放式研究问题请用「星辰 AI」。
       </p>
+
+      {fromLink && (
+        <div className="rounded-tile bg-sf-surface-2 px-3 py-2 text-label text-sf-ink-3">
+          已从分享链接恢复该问题。回答按当日快照与归档数据实时生成——换一天再打开，
+          是同一个问题、可能不同的答案（链接不冻结结论）。
+        </div>
+      )}
 
       <Card title="提问">
         <div className="flex flex-wrap items-center gap-2">
