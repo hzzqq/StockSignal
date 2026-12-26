@@ -12,6 +12,10 @@ import { StockSearchInput } from '@/shared/ui/StockSearchInput'
 import { EChart } from '@/shared/charts/EChart'
 import { CHART } from '@/shared/charts/palette'
 import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
+import {
+  serializePortfolioSearch,
+  type PortfolioRouteSearch,
+} from '@/lib/deeplink'
 
 /**
  * 45 页「持仓中心」V2 化落地（对应 IA-MIGRATION.md Tier1）。
@@ -39,11 +43,29 @@ function pnlColor(v: unknown): string | undefined {
   return typeof v === 'number' && Number.isFinite(v) ? (v >= 0 ? CHART.up : CHART.down) : undefined
 }
 
-export function Portfolio() {
-  const [view, setView] = useState<View>('positions')
-  const [source, setSource] = useState<AllocSource>('recommend')
+export interface PortfolioProps {
+  /** 来自 validateSearch 的 {view?, source?}（T-1354）；全 optional，纯组件测试可直接传字面量。 */
+  search?: PortfolioRouteSearch
+  /** 切分段 / 换落地来源后回写 URL（由路由 wrapper 提供）；纯组件测试可不传。 */
+  onSearchChange?: (s: PortfolioRouteSearch) => void
+}
+
+export function Portfolio({ search, onSearchChange }: PortfolioProps = {}) {
+  const [view, setView] = useState<View>(search?.view ?? 'positions')
+  const [source, setSource] = useState<AllocSource>(search?.source ?? 'recommend')
   const q = usePortfolio()
   const data = q.data
+
+  /** 切分段并回写（source 只在 landing 下有语义，序列化时会自动丢弃）。 */
+  const pickView = (next: View) => {
+    setView(next)
+    onSearchChange?.(serializePortfolioSearch(next, source))
+  }
+  /** 换落地权重来源：本身就在 landing 视图内，故按 landing 序列化。 */
+  const pickSource = (next: AllocSource) => {
+    setSource(next)
+    onSearchChange?.(serializePortfolioSearch('landing', next))
+  }
 
   return (
     <div className="flow">
@@ -54,7 +76,7 @@ export function Portfolio() {
             type="button"
             variant={view === 'positions' ? 'primary' : 'ghost'}
             size="sm"
-            onClick={() => setView('positions')}
+            onClick={() => pickView('positions')}
           >
             持仓
           </Button>
@@ -62,7 +84,7 @@ export function Portfolio() {
             type="button"
             variant={view === 'attribution' ? 'primary' : 'ghost'}
             size="sm"
-            onClick={() => setView('attribution')}
+            onClick={() => pickView('attribution')}
           >
             收益归因
           </Button>
@@ -70,7 +92,7 @@ export function Portfolio() {
             type="button"
             variant={view === 'landing' ? 'primary' : 'ghost'}
             size="sm"
-            onClick={() => setView('landing')}
+            onClick={() => pickView('landing')}
           >
             决策落地
           </Button>
@@ -91,7 +113,7 @@ export function Portfolio() {
           ) : view === 'attribution' ? (
             <AttributionView data={data} />
           ) : (
-            <LandingView source={source} setSource={setSource} />
+            <LandingView source={source} setSource={pickSource} />
           )
         ) : null}
       </QueryState>

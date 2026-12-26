@@ -932,3 +932,50 @@ export function resolveDecisionQaSearch(raw: Record<string, unknown>): DecisionQ
 export function serializeDecisionQaSearch(q?: string): DecisionQaRouteSearch {
   return resolveDecisionQaSearch({ q })
 }
+
+// ═══════════════════ T-1354 · 33 持仓中心（?view=&source=）═══════════════════
+// 三个分段视图（持仓 / 收益归因 / 决策落地）与落地页的权重来源原本只活在本机 useState：
+// 把「收益归因」发给别人，对方落地永远是持仓表；把「等权（明示降级）」的落地页发出去，
+// 对方看到的是默认的荐股引擎口径——同一批数字、不同结论口径。
+// 规则：默认 view=positions 与 source=recommend 不写键；
+// source **只在 landing 下有语义**（其它视图不读它），故非 landing 时连读取都丢弃，
+// 既不让 ?view=positions&source=user 变废键，也保证「写进去的 = 读得回的」。
+// 加仓/卖出那 12 个表单草稿是笔下动作，不进 URL。
+
+export const PORTFOLIO_VIEWS = ['positions', 'attribution', 'landing'] as const
+export type PortfolioViewKey = (typeof PORTFOLIO_VIEWS)[number]
+export const PORTFOLIO_SOURCES = ['recommend', 'user', 'equal'] as const
+export type PortfolioSourceKey = (typeof PORTFOLIO_SOURCES)[number]
+
+export type PortfolioRouteSearch = {
+  view?: Exclude<PortfolioViewKey, 'positions'>
+  source?: Exclude<PortfolioSourceKey, 'recommend'>
+}
+
+export function resolvePortfolioSearch(raw: Record<string, unknown>): PortfolioRouteSearch {
+  const out: PortfolioRouteSearch = {}
+  if (
+    typeof raw.view === 'string' &&
+    (PORTFOLIO_VIEWS as readonly string[]).includes(raw.view) &&
+    raw.view !== 'positions'
+  ) {
+    out.view = raw.view as Exclude<PortfolioViewKey, 'positions'>
+  }
+  if (
+    out.view === 'landing' &&
+    typeof raw.source === 'string' &&
+    (PORTFOLIO_SOURCES as readonly string[]).includes(raw.source) &&
+    raw.source !== 'recommend'
+  ) {
+    out.source = raw.source as Exclude<PortfolioSourceKey, 'recommend'>
+  }
+  return out
+}
+
+/** 页面状态 → search：与 resolve 同一套规则（非 landing 时 source 自然被丢弃）。 */
+export function serializePortfolioSearch(
+  view?: string,
+  source?: string,
+): PortfolioRouteSearch {
+  return resolvePortfolioSearch({ view, source })
+}

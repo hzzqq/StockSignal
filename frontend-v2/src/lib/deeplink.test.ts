@@ -48,6 +48,8 @@ import {
   resolveDecisionQaSearch,
   serializeDecisionQaSearch,
   DECISION_QA_QUERY_MAX,
+  resolvePortfolioSearch,
+  serializePortfolioSearch,
 } from './deeplink'
 import { EARNINGS_SIGNAL_ORDER } from '@/api/schemas/earningsHunter'
 import { MARKET_CUBE_TABS } from '@/api/schemas/read'
@@ -731,5 +733,41 @@ describe('32 决策问答深链（T-1353）', () => {
     expect(resolveDecisionQaSearch(s)).toEqual(s)
     expect(serializeDecisionQaSearch('  ')).toEqual({})
     expect(serializeDecisionQaSearch(undefined)).toEqual({})
+  })
+})
+
+describe('33 持仓中心深链（T-1354）', () => {
+  it('默认不写键；view 只认三段（positions 默认不写）', () => {
+    expect(resolvePortfolioSearch({})).toEqual({})
+    expect(resolvePortfolioSearch({ view: 'positions' })).toEqual({})
+    expect(resolvePortfolioSearch({ view: 'attribution' })).toEqual({ view: 'attribution' })
+    expect(resolvePortfolioSearch({ view: 'landing' })).toEqual({ view: 'landing' })
+    expect(resolvePortfolioSearch({ view: 'magic' })).toEqual({})
+    expect(resolvePortfolioSearch({ view: 123 })).toEqual({})
+  })
+
+  it('source 只在 landing 下有语义：其它视图里是废键，读取即丢弃', () => {
+    expect(resolvePortfolioSearch({ view: 'landing', source: 'equal' })).toEqual({
+      view: 'landing',
+      source: 'equal',
+    })
+    expect(resolvePortfolioSearch({ view: 'landing', source: 'recommend' })).toEqual({
+      view: 'landing',
+    })
+    expect(resolvePortfolioSearch({ view: 'landing', source: 'magic' })).toEqual({
+      view: 'landing',
+    })
+    expect(resolvePortfolioSearch({ view: 'attribution', source: 'user' })).toEqual({
+      view: 'attribution',
+    })
+    expect(resolvePortfolioSearch({ source: 'user' })).toEqual({})
+  })
+
+  it('序列化与解析对偶（切到归因时 source 自动丢弃，地址栏不留废键）', () => {
+    const s = serializePortfolioSearch('landing', 'user')
+    expect(s).toEqual({ view: 'landing', source: 'user' })
+    expect(resolvePortfolioSearch(s)).toEqual(s)
+    expect(serializePortfolioSearch('attribution', 'user')).toEqual({ view: 'attribution' })
+    expect(serializePortfolioSearch('positions', 'recommend')).toEqual({})
   })
 })

@@ -13,6 +13,7 @@ import {
   resolveSmartScreenerSearch,
   resolveQuantAgentSearch,
   resolveDecisionQaSearch,
+  resolvePortfolioSearch,
 } from '@/lib/deeplink'
 import type {
   AnnouncementsRouteSearch,
@@ -21,6 +22,7 @@ import type {
   DecisionQaRouteSearch,
   LimitUpRouteSearch,
   MarketCubeRouteSearch,
+  PortfolioRouteSearch,
   QuantAgentRouteSearch,
   SentimentRouteSearch,
   SmartScreenerRouteSearch,
@@ -289,11 +291,29 @@ const regimeRoute = createRoute({
   },
 })
 
+// 45 持仓中心：T-1354 分段视图（持仓/收益归因/决策落地）与落地权重来源可分享。
 const portfolioRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/portfolio',
-  component: LazyPortfolio,
+  validateSearch: (raw: Record<string, unknown>): PortfolioRouteSearch =>
+    resolvePortfolioSearch(raw),
+  component: PortfolioRouteView,
 })
+
+function PortfolioRouteView() {
+  const search = portfolioRoute.useSearch()
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LazyPortfolio
+        search={search}
+        onSearchChange={(next) =>
+          void navigate({ to: '/portfolio', search: next, replace: true })
+        }
+      />
+    </Suspense>
+  )
+}
 
 const fundFlowRoute = createRoute({
   getParentRoute: () => appRoute,

@@ -199,3 +199,61 @@ describe('Portfolio · 本地模拟账本写操作', () => {
     await waitFor(() => expect(mockedDelete.mock.calls[0]?.[0]).toBe(0))
   })
 })
+
+describe('Portfolio · 深链（T-1354）', () => {
+  const alloc = {
+    status: 'ok' as const,
+    source: 'equal' as const,
+    meta: {
+      mode: 'equal',
+      degraded: true,
+      cap_pct: 20,
+      target_pct: 60,
+      sum_pct: 60,
+      n_alloc: 1,
+      n_excluded: 0,
+      capped: [],
+      overflow_pct: 0,
+      market: { snapshot_date: '2026-11-09', temperature: 12.5, band: '中性偏暖' },
+      source: { key: 'equal', label: '等权（明示降级）', generated_at: null, data_as_of: '2026-11-08' },
+    },
+    allocations: [{ code: '600519', name: '贵州茅台', score: null, weight: 0.6, pct: 60 }],
+    excluded: [],
+    note: '等权为明示降级口径',
+    unavailable: [],
+  }
+
+  it('?view=attribution 入边：打开即收益归因（不是默认持仓表）', async () => {
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<Portfolio search={{ view: 'attribution' }} />)
+    expect(await screen.findByText('盈亏贡献（按个股，红涨绿跌）')).toBeTruthy()
+    expect(screen.getByText('持仓市值占比')).toBeTruthy()
+  })
+
+  it('?view=landing&source=equal 入边：落地视图按等权口径取数', async () => {
+    mocked.mockResolvedValue(okData)
+    mockedAlloc.mockResolvedValue(alloc)
+    renderWithClient(<Portfolio search={{ view: 'landing', source: 'equal' }} />)
+    expect(await screen.findByText('目标权重分配（1 只）')).toBeTruthy()
+    expect(mockedAlloc.mock.calls.at(-1)?.[0]).toBe('equal')
+  })
+
+  it('切分段回写；换落地来源回写（切到持仓时 source 不进 URL）', async () => {
+    mocked.mockResolvedValue(okData)
+    mockedAlloc.mockResolvedValue(alloc)
+    const onSearchChange = vi.fn()
+    renderWithClient(<Portfolio onSearchChange={onSearchChange} />)
+
+    fireEvent.click(await screen.findByText('收益归因'))
+    expect(onSearchChange).toHaveBeenLastCalledWith({ view: 'attribution' })
+
+    fireEvent.click(screen.getByText('决策落地'))
+    expect(onSearchChange).toHaveBeenLastCalledWith({ view: 'landing' })
+
+    fireEvent.click(await screen.findByText('用户 StockScore'))
+    expect(onSearchChange).toHaveBeenLastCalledWith({ view: 'landing', source: 'user' })
+
+    fireEvent.click(screen.getByText('持仓'))
+    expect(onSearchChange).toHaveBeenLastCalledWith({})
+  })
+})
