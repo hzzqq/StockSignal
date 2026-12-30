@@ -8,6 +8,7 @@ import {
   type EarningsSignal,
 } from '@/api/schemas/earningsHunter'
 import { useEarningsHunter } from '@/lib/queries/earnings'
+import { pinOption } from '@/lib/pinnedOption'
 import {
   HUNTER_DEFAULT_SIGNALS,
   HUNTER_SIGNALS_ALL,
@@ -71,9 +72,7 @@ export function EarningsHunterPanel({ search, onSearchChange }: EarningsHunterPa
     enabled,
   )
   // 深链期可能已不在「最近 5 期」里（旧链接）：并进下拉，避免下拉空白让人以为参数丢了。
-  const periodOptions = EARNINGS_PERIODS.includes(period)
-    ? EARNINGS_PERIODS
-    : [period, ...EARNINGS_PERIODS]
+  const periodOptions = pinOption(EARNINGS_PERIODS, period)
 
   /** 记录「这次扫描」：报告期必写（默认期随日期漂移，不写就复现不了原结果），
    *  幅度/信号只在偏离默认时写；扫描区不覆盖 code/report（从当前 URL 沿用）。 */

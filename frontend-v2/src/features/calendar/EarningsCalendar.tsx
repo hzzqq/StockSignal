@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useEarningsCalendar } from '@/lib/queries'
 import { recentAnnualReportLabels } from '@/lib/reportPeriods'
+import { pinOption } from '@/lib/pinnedOption'
 import { Card } from '@/shared/ui/Card'
 import { Loading, ErrorState } from '@/shared/ui/States'
 import { EmptyStateModern } from '@/shared/ui/EmptyStateModern'
@@ -83,10 +84,9 @@ export function EarningsCalendar({
   const [market, setMarket] = useState<string>(search?.market ?? '沪深京')
   // T-1328：默认期跟随「当前年报披露窗口」，不再写死 2025年报（跨年后默认就是旧一年度）
   const [period, setPeriod] = useState<string>(search?.period ?? PERIODS[0] ?? '')
-  // 深链带来的报告期可能不在「最近 4 期」里（如 ?period=2022年报）→ 临时并进选项，
-  // 否则下拉会显示空白、用户以为参数丢了。
-  const periodOptions =
-    period !== '' && !PERIODS.includes(period) ? [period, ...PERIODS] : PERIODS
+  // 深链带来的报告期可能不在「最近 4 期」里（如 ?period=2022年报）→ 并进选项，
+  // 否则下拉显示空白、用户以为参数丢了（共享实现见 lib/pinnedOption，T-1355 收口）。
+  const periodOptions = pinOption(PERIODS, period)
   const [selectedCode, setSelectedCode] = useState<string | null>(search?.code ?? null)
   const [selectedName, setSelectedName] = useState<string | undefined>(undefined)
   // T-1340：弹窗三表 tab 也进 URL（分享「我在看这只票的资产负债表」）。
