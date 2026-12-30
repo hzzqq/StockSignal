@@ -42,6 +42,15 @@ def bt(monkeypatch):
     monkeypatch.setattr(StockFetcher, "_write_cache", lambda self, *a, **k: None)
     monkeypatch.setattr(StockFetcher, "_write_daily_full", lambda self, *a, **k: None)
     monkeypatch.delenv(sm.FORCE_PROBE_ENV, raising=False)
+    # 时间炸弹纠偏（2026-12-30）：本文件断言的是「结论新鲜时跳过竞速」这条逻辑，
+    # 而 shipped 的 verified_at 是写死的实测日期——一旦超过 MATRIX_STALE_DAYS，
+    # 跳过自动失效、三个「应跳过」用例集体变红，与代码是否被改无关。
+    # 这里把结论新鲜度钉到「今天」，让本文件只测逻辑、不测日历；
+    # 「过期必须回到完整竞速」由 test_matrix_expired_races_again 用显式旧日期覆盖。
+    monkeypatch.setitem(
+        sm.SOURCE_MATRIX, ("bj", "daily"),
+        {**_FRESH, "verified_at": date.today().isoformat()},
+    )
     return StockFetcher(), calls
 
 
@@ -106,7 +115,9 @@ def test_stale_cache_still_returned_when_skipped(bt, monkeypatch):
 
 def test_blocked_reason_is_actionable():
     """短路理由必须告诉运维怎么强制重试，否则等于把源悄悄封死。"""
-    why = sm.blocked_reason("830799", "daily")
+    # 显式传 today（verified_at 次日）→ 与真实日历无关，避免结论过期后本用例假红
+    fresh_day = date.fromisoformat(str(_FRESH["verified_at"])) + timedelta(days=1)
+    why = sm.blocked_reason("830799", "daily", today=fresh_day)
     assert why and "跳过四源竞速" in why
     assert sm.FORCE_PROBE_ENV in why, "必须写明逃生阀的环境变量名"
 
