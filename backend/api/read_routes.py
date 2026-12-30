@@ -1315,8 +1315,16 @@ def limit_up_review():
     from modules.shepherd_temperature import _zt_pool_detail_cached, get_zt_ladder
 
     date = (request.args.get("date") or "").strip()
-    if date and not re.fullmatch(r"\d{8}", date):  # 形状校验，畸形回落默认（不 400）
-        date = ""
+    # T-1359：畸形日期不再静默回落「最近交易日」——用户传了日期却拿到另一天的数据，
+    # 页面还会照常展示，属于把参数错误伪装成正常结果。缺省（空）仍自动选最近有数据交易日。
+    if date:
+        if not re.fullmatch(r"\d{8}", date):
+            return fail(message="date 非法（须为 YYYYMMDD 的 8 位日期）",
+                        code="invalid_param", http_status=400)
+        try:
+            datetime.strptime(date, "%Y%m%d")
+        except ValueError:
+            return fail(message="date 不是有效日期", code="invalid_param", http_status=400)
 
     effective_date = date or ""
     try:
@@ -4757,7 +4765,8 @@ def backtest():
     - trades：逐笔 {entry_date, exit_date, entry_price, exit_price, profit_pct, exit_reason, bars_held}
     - date：回测末根权威数据日（取不到 null，绝不 now()）。
 
-    ticker 非法 → fail(400, invalid_param)；start/end 非法 → 回落演示窗口；
+    ticker/start/end/strategy 非法 → fail(400, invalid_param)（T-1359 起不再静默回落演示窗口）；
+    缺省（不传）仍用 2024 全年演示窗口 + multi_factor；
     取数为空 → 诚实 status=error（insufficient_data）。
 
     副作用（T-1323）：成功且数据非空时，会把本次回测写入 run 注册表
@@ -4770,14 +4779,21 @@ def backtest():
 
     start = (request.args.get("start") or "").strip()
     end = (request.args.get("end") or "").strip()
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", start):
-        start = "2024-01-01"
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", end):
-        end = "2024-12-31"
+    # T-1359：显式传了非法区间/策略就 400，不再悄悄换成演示窗口（2024 全年）或默认策略——
+    # 否则用户以为看的是自己那段的回测，实际是别人的区间。缺省（空）仍用演示窗口。
+    if start and not _valid_date(start):
+        return fail(message="start 非法（须为 YYYY-MM-DD 的真实日期）",
+                    code="invalid_param", http_status=400)
+    if end and not _valid_date(end):
+        return fail(message="end 非法（须为 YYYY-MM-DD 的真实日期）",
+                    code="invalid_param", http_status=400)
+    start = start or "2024-01-01"
+    end = end or "2024-12-31"
 
     strategy = (request.args.get("strategy") or "multi_factor").strip()
     if strategy not in _BT_STRATEGIES:
-        strategy = "multi_factor"
+        return fail(message=f"strategy 非法（仅支持 {'/'.join(_BT_STRATEGIES)}）",
+                    code="invalid_param", http_status=400)
 
     # 成本费率取单源（modules/trading_costs）：显式传入并落进 run 记录，
     # 保证「记录的成本 = 本次实际生效的成本」（T-1323）。

@@ -140,3 +140,12 @@ def test_invalid_param_rejected_not_500(client):
     r6 = client.get("/api/v2/read/market-drivers?days=9999", headers=hdr)
     assert r6.status_code == 400, f"days 超上限应 400，实得 {r6.status_code} {r6.text[:200]}"
     assert "365" in r6.get_json().get("message", ""), r6.text[:200]
+    # T-1359：自由文本日期/策略参数显式非法时 400，不再静默回落「最近交易日」或演示窗口
+    r7 = client.get("/api/v2/read/limit-up-review?date=2026-13-01", headers=hdr)
+    assert r7.status_code == 400, f"limit-up date 形状非法应 400，实得 {r7.status_code} {r7.text[:200]}"
+    r8 = client.get("/api/v2/read/limit-up-review?date=20261332", headers=hdr)
+    assert r8.status_code == 400, f"limit-up date 非真实日期应 400，实得 {r8.status_code} {r8.text[:200]}"
+    r9 = client.get("/api/v2/read/backtest?ticker=600519&start=abc", headers=hdr)
+    assert r9.status_code == 400, f"backtest start 非法应 400，实得 {r9.status_code} {r9.text[:200]}"
+    r10 = client.get("/api/v2/read/backtest?ticker=600519&strategy=magic", headers=hdr)
+    assert r10.status_code == 400, f"backtest strategy 非法应 400，实得 {r10.status_code} {r10.text[:200]}"

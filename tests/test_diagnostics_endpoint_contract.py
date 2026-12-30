@@ -130,6 +130,9 @@ _VALIDATION_ONLY_400 = {
     # 400 只在**显式传非法值**时触发（market 白名单外 / period 不是「YYYY年报」）；
     # 缺参请求照样 200，属 validation-only（2026-12-30 T-1357 静默回落收口）。
     "/api/v2/read/earnings-calendar",
+    # limit-up-review 的 date 缺省=自动选最近有数据交易日（200），
+    # 400 只在显式传畸形/不存在的 8 位日期时触发；属 validation-only（T-1359 静默回落收口）。
+    "/api/v2/read/limit-up-review",
 }
 
 
