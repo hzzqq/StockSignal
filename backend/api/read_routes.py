@@ -3493,6 +3493,15 @@ def _normalize_disclosure_rows(rows: list[dict], period: str) -> str | None:
     return max(dates) if dates else None
 
 
+# 财报披露日历的市场与期次白名单（2026-12-30 · T-1357）。
+# market：akshare stock_report_disclosure 只覆盖沪深京三市（北交所无披露日历）；
+# period：年报为主，季报/中报由 fundflow 内部 best-effort 映射到同一年年报，故一并放行。
+# 非法值一律 400 —— 此前 market 静默改成沪深京、period 原样透传后被当成「这期没数据」，
+# 把参数错误谎报成数据缺失，用户对不上数字还不自知。
+_EARNINGS_MARKETS = ("沪市", "深市", "沪深京")
+_EARNINGS_PERIOD_RE = re.compile(r"^\d{4}(年报|[一二三四1234]季报|中报)$")
+
+
 @bp.get("/earnings-calendar")
 @jwt_required
 def earnings_calendar():
@@ -3500,6 +3509,8 @@ def earnings_calendar():
 
     GET /api/v2/read/earnings-calendar?market=沪深京&period=2025年报
     market ∈ {沪市, 深市, 沪深京}（缺省 沪深京）；period 形如 "2025年报"（缺省当年年报）。
+    非法 market / period 一律 400 invalid_param（T-1357）——不静默改市场、也不把参数错误
+    谎报成「这期没数据」。
     复用 modules.fundflow.get_disclosure_calendar（best-effort：akshare 限流/停用/季报映射失败
     时返回空 DataFrame）。返回 {market, period, rows, date, unavailable, note}。
     rows 经 _normalize_disclosure_rows 规整成 v2 表格契约列（报告期/披露时间/披露状态，
@@ -3507,10 +3518,19 @@ def earnings_calendar():
     取数失败或空 -> ok(空结构, unavailable=True) 诚实降级，绝不 500 / 不编造。
     说明：akshare 仅支持年报披露日历，季报/中报由函数 best-effort 映射同一年年报。
     """
-    market = (request.args.get("market") or "沪深京").strip()
-    if market not in ("沪市", "深市", "沪深京"):
-        market = "沪深京"
-    period = (request.args.get("period") or latest_annual_report_label()).strip()
+    market = (request.args.get("market") or "").strip() or "沪深京"
+    if market not in _EARNINGS_MARKETS:
+        return fail(
+            message=(f"market 非法：仅支持 {'/'.join(_EARNINGS_MARKETS)}"
+                     "（akshare 披露日历不覆盖北交所），不做静默替换"),
+            code="invalid_param", http_status=400,
+        )
+    period = (request.args.get("period") or "").strip() or latest_annual_report_label()
+    if not _EARNINGS_PERIOD_RE.fullmatch(period):
+        return fail(
+            message="period 非法：须形如 2025年报（季报/中报会自动映射到同一年年报）",
+            code="invalid_param", http_status=400,
+        )
     try:
         from modules.fundflow import get_disclosure_calendar
         df = get_disclosure_calendar(market=market, period=period)

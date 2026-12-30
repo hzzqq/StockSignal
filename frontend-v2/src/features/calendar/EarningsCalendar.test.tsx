@@ -4,6 +4,7 @@ import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { EarningsCalendar as EarningsCalendarData } from '@/api/schemas/read'
 import { latestAnnualReportLabel } from '@/lib/reportPeriods'
+import { EARNINGS_MARKETS } from '@/lib/deeplink'
 import { EarningsCalendar, buildCalendarCsv } from './EarningsCalendar'
 
 vi.mock('@/api/read', () => ({
@@ -191,6 +192,17 @@ describe('16 财报日历 · 深链（T-1333）', () => {
     const select = screen.getByLabelText('报告期') as HTMLSelectElement
     expect(select.value).toBe('2022年报')
     expect(Array.from(select.options).some((o) => o.value === '2022年报')).toBe(true)
+  })
+
+  it('市场下拉与 URL 白名单同源（不出现「链接放行但下拉没这个选项」）', async () => {
+    // T-1357：此前 deeplink 白名单 4 个市场、本组件另写 3 个，?market=北交所 能进链接、
+    // 后端又静默回落沪深京 —— 下拉空白且看的其实是另一个市场。现在选项直接派生自白名单。
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<EarningsCalendar />)
+    await screen.findByText(/沪深京 · 2025年报/)
+    const select = screen.getByLabelText('市场') as HTMLSelectElement
+    expect(Array.from(select.options).map((o) => o.value)).toEqual([...EARNINGS_MARKETS])
+    expect(select.options.length).toBe(EARNINGS_MARKETS.length)
   })
 
   it('切市场 → 回写 {market, period} 保留当前报告期', async () => {

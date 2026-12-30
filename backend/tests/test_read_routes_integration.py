@@ -125,3 +125,11 @@ def test_invalid_param_rejected_not_500(client):
     # code 非法格式 → 400（非 500）
     r2 = client.get("/api/v2/read/six-dim?code=BAD", headers=hdr)
     assert r2.status_code == 400, f"code 非法应 400，实得 {r2.status_code} {r2.text[:200]}"
+    # T-1357：财报日历的非法参数此前「静默回落」——market 擅自改成沪深京、
+    # period 原样透传后被当成「这期没数据」，用户对不上数字还不自知。
+    r3 = client.get("/api/v2/read/earnings-calendar?market=北交所", headers=hdr)
+    assert r3.status_code == 400, f"market 非法应 400，实得 {r3.status_code} {r3.text[:200]}"
+    assert r3.get_json().get("code") == "invalid_param", r3.text[:200]
+    r4 = client.get("/api/v2/read/earnings-calendar?period=2026-03-31", headers=hdr)
+    assert r4.status_code == 400, f"period 非法应 400，实得 {r4.status_code} {r4.text[:200]}"
+    assert r4.get_json().get("code") == "invalid_param", r4.text[:200]

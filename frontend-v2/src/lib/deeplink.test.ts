@@ -125,6 +125,9 @@ describe('财报日历深链（resolveEarningsSearch / serializeEarningsSearch�
     })
     expect(resolveEarningsSearch({ market: '火星', period: '2022中报' })).toEqual({})
     expect(resolveEarningsSearch({ market: '', period: '26年报' })).toEqual({})
+    // T-1357：北交所不在后端白名单（akshare 无北交所披露日历）→ 不写键，
+    // 否则链接放行、后端静默回落沪深京、页面上又没有这个选项（下拉空白且看的是别的市场）。
+    expect(resolveEarningsSearch({ market: '北交所' })).toEqual({})
   })
 
   it('序列化与解析对偶（页面改选 → URL → 再打开还原同一视图）', () => {

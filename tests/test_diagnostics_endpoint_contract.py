@@ -126,6 +126,10 @@ _VALIDATION_ONLY_400 = {
     # announcements 的 date/type/limit 全部有默认值，400 只在显式传非法值时触发；
     # 缺参请求照样 200（取服务器当天 + 重大事项），属 validation-only。
     "/api/v2/read/announcements",
+    # earnings-calendar 的 market/period 都有默认值（沪深京 + 当前年报窗口），
+    # 400 只在**显式传非法值**时触发（market 白名单外 / period 不是「YYYY年报」）；
+    # 缺参请求照样 200，属 validation-only（2026-12-30 T-1357 静默回落收口）。
+    "/api/v2/read/earnings-calendar",
 }
 
 

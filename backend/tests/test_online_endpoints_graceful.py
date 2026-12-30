@@ -46,7 +46,8 @@ ONLINE_ENDPOINTS = [
     ("limit-up-review", ""),
     ("public-index-intraday", ""),
     ("public-picks", ""),
-    ("earnings-calendar", "?period=2026-03-31"),
+    # T-1357：期次须形如「2025年报」（原写 2026-03-31 属非法值，现会被 400 拦下）
+    ("earnings-calendar", "?period=2025年报"),
     ("six-dim", "?code=600519"),
     ("fundamentals", "?code=600519"),
     ("financials", "?code=600519"),

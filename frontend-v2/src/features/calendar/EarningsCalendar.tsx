@@ -12,12 +12,15 @@ import { SectionTitle, LeadText } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
 import { Button } from '@/shared/ui/Button'
 import {
+  EARNINGS_MARKETS,
   serializeEarningsSearch,
   type EarningsReport,
   type EarningsRouteSearch,
 } from '@/lib/deeplink'
 
-const MARKETS = ['沪深京', '沪市', '深市'] as const
+// 市场选项直接取白名单单一真理源（T-1357）：本文件此前另写一份三值数组，
+// 与 deeplink 白名单各改各的，正是「URL 放行却没选项」的成因。
+const MARKETS = EARNINGS_MARKETS
 // T-1328：年报窗口按当前日期推导（此前写死 ['2026年报','2025年报',...]，跨年后默认就是旧一年度）
 const PERIODS = recentAnnualReportLabels(4)
 

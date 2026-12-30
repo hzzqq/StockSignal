@@ -110,7 +110,10 @@ export function serializeCompareSearch(
 // v1 16 页用 session_state 记市场/报告期，会话结束即丢；v2 改成 URL 可分享，
 // 且报告期是「年报 + 年份」，格式非法一律不写键，交给页面回落当前披露窗口。
 
-export const EARNINGS_MARKETS = ['沪深京', '沪市', '深市', '北交所'] as const
+// 市场白名单必须与后端 earnings_calendar 逐值对齐（akshare 披露日历只覆盖沪深京三市）。
+// T-1357：此前多放了一个「北交所」——URL 放行、后端静默回落沪深京、页面上又没有这个选项，
+// 下拉空白且看的其实是别的市场。非法值现在直接不写键（后端也会 400）。
+export const EARNINGS_MARKETS = ['沪深京', '沪市', '深市'] as const
 export type EarningsMarket = (typeof EARNINGS_MARKETS)[number]
 
 // T-1340：页面级 ?market=&period= 在 T-1333 已接；这里补弹窗层——
