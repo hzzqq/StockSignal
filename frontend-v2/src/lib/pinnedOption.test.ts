@@ -24,6 +24,13 @@ describe('pinOption · 旧选项并入下拉（T-1355）', () => {
     pinOption(src, '2015年报')
     expect(src).toEqual([...OPTIONS])
   })
+
+  it('数字档位同样适用（回溯天数 365 并进 6 档下拉，T-1358）', () => {
+    const DAYS = [90, 180, 250] as const
+    expect(pinOption(DAYS, 365)).toEqual([365, ...DAYS])
+    expect(pinOption(DAYS, 180)).toBe(DAYS)
+    expect(pinOption(DAYS)).toBe(DAYS)
+  })
 })
 
 /**
@@ -32,18 +39,29 @@ describe('pinOption · 旧选项并入下拉（T-1355）', () => {
  * （一边并进下拉、一边静默回落默认期），而这正是本轮要消灭的问题。
  */
 describe('接线：报告期下拉统一走 pinOption', () => {
-  const files = {
-    财报日历: resolve(process.cwd(), 'src/features/calendar/EarningsCalendar.tsx'),
-    财报猎手: resolve(process.cwd(), 'src/features/stock/EarningsHunterPanel.tsx'),
+  const files: Record<string, { path: string; inline: RegExp }> = {
+    财报日历: {
+      path: resolve(process.cwd(), 'src/features/calendar/EarningsCalendar.tsx'),
+      // 内联写法特征：`[period, ...OPTIONS]` 这类把 pinned 拼进选项的手写数组
+      // （注意别误伤 `const [period, setPeriod] = useState(...)` 这类解构赋值）
+      inline: /\[\s*period\s*,\s*\.\.\./,
+    },
+    财报猎手: {
+      path: resolve(process.cwd(), 'src/features/stock/EarningsHunterPanel.tsx'),
+      inline: /\[\s*period\s*,\s*\.\.\./,
+    },
+    市场情绪: {
+      path: resolve(process.cwd(), 'src/features/market/MarketSentiment.tsx'),
+      // 这里的内联特征是「把 6 个档位直接写在 JSX 里」，绕开 SENTIMENT_DAYS 常量
+      inline: /\[90,\s*180,\s*250,\s*500,\s*750,\s*1200\]/,
+    },
   }
 
-  for (const [name, path] of Object.entries(files)) {
+  for (const [name, { path, inline }] of Object.entries(files)) {
     it(`${name} 用 pinOption，且没有内联并选项实现`, () => {
       const src = readFileSync(path, 'utf-8')
       expect(src, `${name} 未使用 pinOption`).toContain('pinOption(')
-      // 内联写法特征：`[period, ...OPTIONS]` 这类把 pinned 拼进选项的手写数组
-      // （注意别误伤 `const [period, setPeriod] = useState(...)` 这类解构赋值）
-      expect(src, `${name} 又写回了内联并选项实现`).not.toMatch(/\[\s*period\s*,\s*\.\.\./)
+      expect(src, `${name} 又写回了内联并选项实现`).not.toMatch(inline)
     })
   }
 })

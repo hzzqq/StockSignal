@@ -1421,9 +1421,11 @@ def market_sentiment():
     if days_raw:
         try:
             d = int(days_raw)
-            if d <= 0:
-                return fail(message="days 必须为正整数", code="validation_error", http_status=400)
-            days = min(d, 1200)
+            # T-1358：上限不再静默截断（此前 days=5000 会悄悄按 1200 算，用户以为看的是 5000 日）。
+            if d <= 0 or d > 1200:
+                return fail(message="days 须为 1~1200 的整数（超出上限不会自动截断）",
+                            code="validation_error", http_status=400)
+            days = d
         except ValueError:
             return fail(message="days 非法（须为正整数）", code="validation_error", http_status=400)
 
@@ -1500,7 +1502,7 @@ def market_drivers_history():
     归一化到起点=100 叠加；/market-sentiment 只返回每指标近 40 点 spark。
 
     契约：
-      - days 缺省 180，显式非正整数 → 400；上限 365（避免响应无限膨胀）。
+      - days 缺省 180，显式非正整数或 >365 → 400（不静默截断，T-1358）。
       - 响应 available=false + reason：网络与缓存均不可用，不编造序列。
       - 序列缺失值为 null（前端显「—」/断线），绝不补 0。
       - meta 的 SWR 旧值/缓存降级标记原样带出（swr_stale/swr_note/cache_fallback），
@@ -1514,9 +1516,11 @@ def market_drivers_history():
     if days_raw:
         try:
             d = int(days_raw)
-            if d <= 0:
-                return fail(message="days 必须为正整数", code="validation_error", http_status=400)
-            days = min(d, 365)
+            # T-1358：上限不再静默截断（此前 days=999 会悄悄按 365 算）。
+            if d <= 0 or d > 365:
+                return fail(message="days 须为 1~365 的整数（超出上限不会自动截断）",
+                            code="validation_error", http_status=400)
+            days = d
         except ValueError:
             return fail(message="days 非法（须为正整数）", code="validation_error", http_status=400)
 
@@ -1632,7 +1636,7 @@ def market_strength():
     归一化叠加；信号灯 / 历史分位由前端按 v1 同口径派生（阈值 ±2）。
 
     契约：
-      - days 缺省 180，显式非正整数 → 400；上限 365。
+      - days 缺省 180，显式非正整数或 >365 → 400（不静默截断，T-1358）。
       - 单路取数失败 → 该序列缺失；全部缺失 → available=false + reason。
       - NaN → null，绝不补 0；data_as_of 取真实最后日期。
     """
@@ -1643,9 +1647,11 @@ def market_strength():
     if days_raw:
         try:
             d = int(days_raw)
-            if d <= 0:
-                return fail(message="days 必须为正整数", code="validation_error", http_status=400)
-            days = min(d, 365)
+            # T-1358：上限不再静默截断（此前 days=999 会悄悄按 365 算）。
+            if d <= 0 or d > 365:
+                return fail(message="days 须为 1~365 的整数（超出上限不会自动截断）",
+                            code="validation_error", http_status=400)
+            days = d
         except ValueError:
             return fail(message="days 非法（须为正整数）", code="validation_error", http_status=400)
 

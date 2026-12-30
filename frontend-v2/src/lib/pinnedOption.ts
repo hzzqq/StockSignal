@@ -13,7 +13,10 @@
  *
  * 两处调用点（EarningsCalendar / EarningsHunterPanel）共用本函数，避免各写一份将来漂移。
  */
-export function pinOption(options: readonly string[], pinned?: string): readonly string[] {
-  if (!pinned) return options
+export function pinOption<T extends string | number>(
+  options: readonly T[],
+  pinned?: T,
+): readonly T[] {
+  if (pinned === undefined || (typeof pinned === 'string' && pinned === '')) return options
   return options.includes(pinned) ? options : [pinned, ...options]
 }

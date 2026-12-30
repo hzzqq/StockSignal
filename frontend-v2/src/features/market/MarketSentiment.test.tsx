@@ -96,6 +96,18 @@ describe('50 市场情绪 · 深链（T-1334）', () => {
     expect((screen.getByLabelText('回溯天数') as HTMLSelectElement).value).toBe('250')
   })
 
+  it('?days=365（不在下拉档位但后端合法）→ 按 365 取数，下拉并进该档', async () => {
+    // T-1358：此前 365 被 deeplink 白名单丢掉、页面静默按 180 取数，
+    // 分享链接的人和打开链接的人看的不是同一个回溯窗口。
+    mocked.mockResolvedValue(okData)
+    renderWithClient(<MarketSentiment search={{ days: 365 }} />)
+    await screen.findByText(/市场情绪 · 温度计/)
+    expect(mocked).toHaveBeenCalledWith(365)
+    const select = screen.getByLabelText('回溯天数') as HTMLSelectElement
+    expect(select.value).toBe('365')
+    expect(Array.from(select.options).some((o) => o.value === '365')).toBe(true)
+  })
+
   it('改档 → 回写 {days}', async () => {
     const onSearchChange = vi.fn()
     mocked.mockResolvedValue(okData)

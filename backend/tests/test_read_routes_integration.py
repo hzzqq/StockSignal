@@ -133,3 +133,10 @@ def test_invalid_param_rejected_not_500(client):
     r4 = client.get("/api/v2/read/earnings-calendar?period=2026-03-31", headers=hdr)
     assert r4.status_code == 400, f"period 非法应 400，实得 {r4.status_code} {r4.text[:200]}"
     assert r4.get_json().get("code") == "invalid_param", r4.text[:200]
+    # T-1358：days 超上限此前被静默截断（5000 悄悄按 1200 算），现在须 400
+    r5 = client.get("/api/v2/read/market-sentiment?days=9999", headers=hdr)
+    assert r5.status_code == 400, f"days 超上限应 400，实得 {r5.status_code} {r5.text[:200]}"
+    assert "1200" in r5.get_json().get("message", ""), r5.text[:200]
+    r6 = client.get("/api/v2/read/market-drivers?days=9999", headers=hdr)
+    assert r6.status_code == 400, f"days 超上限应 400，实得 {r6.status_code} {r6.text[:200]}"
+    assert "365" in r6.get_json().get("message", ""), r6.text[:200]

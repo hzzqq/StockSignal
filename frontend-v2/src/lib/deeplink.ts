@@ -165,12 +165,15 @@ export function serializeEarningsSearch(
 
 // ═══════════════════ T-1334 · 50 市场情绪（?days=...）═══════════════════
 // v1 50 页用 session_state 记回溯天数；v2 只有组件内 useState，刷新即回默认。
-// 只接受页面下拉里真实存在的档位，其它值不写键（避免地址栏出现后端不认的天数）。
+// 合法域以后端为准（days 须为 1~1200 的整数，超界 400）：SENTIMENT_DAYS 只是下拉快捷档位，
+// 不是合法域。T-1358 前只认这 6 档，?days=365 这类后端能算的合法天数会被静默丢成 180。
 //
 // T-1338 · 15 市场驱动力并入本页 tab 后，tab 选择存在 sessionStorage（换人打开链接、
 // 换个浏览器都看不到同一视图）→ 加 ?tab=drivers。默认 tab 是情绪温度计，不写键。
 
 export const SENTIMENT_DAYS = [90, 180, 250, 500, 750, 1200] as const
+export const SENTIMENT_DAYS_MIN = 1
+export const SENTIMENT_DAYS_MAX = 1200
 
 export const SENTIMENT_TABS = ['sentiment', 'drivers'] as const
 export type SentimentTab = (typeof SENTIMENT_TABS)[number]
@@ -184,7 +187,14 @@ export type SentimentRouteSearch = {
 export function resolveSentimentSearch(raw: Record<string, unknown>): SentimentRouteSearch {
   const out: SentimentRouteSearch = {}
   const v = typeof raw.days === 'string' ? Number(raw.days) : raw.days
-  if (typeof v === 'number' && (SENTIMENT_DAYS as readonly number[]).includes(v)) out.days = v
+  if (
+    typeof v === 'number' &&
+    Number.isInteger(v) &&
+    v >= SENTIMENT_DAYS_MIN &&
+    v <= SENTIMENT_DAYS_MAX
+  ) {
+    out.days = v
+  }
   if (
     typeof raw.tab === 'string' &&
     (SENTIMENT_TABS as readonly string[]).includes(raw.tab) &&

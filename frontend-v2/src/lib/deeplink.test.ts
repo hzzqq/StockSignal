@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
   resolveResearchSearch,
   resolveCompareSearch,
@@ -8,6 +10,8 @@ import {
   serializeEarningsSearch,
   resolveSentimentSearch,
   serializeSentimentSearch,
+  SENTIMENT_CLOCK_WINDOWS,
+  SENTIMENT_DAYS_MAX,
   resolveCodeSearch,
   serializeCodeSearch,
   resolveStrengthSearch,
@@ -164,11 +168,15 @@ describe('财报日历深链（resolveEarningsSearch / serializeEarningsSearch�
 })
 
 describe('50 市场情绪回溯天数（T-1334）', () => {
-  it('只接受下拉里真实存在的档位，其它值不写键', () => {
+  it('合法域是 1~1200（与后端同界），档位外的合法天数也要写键', () => {
     expect(resolveSentimentSearch({ days: '250' })).toEqual({ days: 250 })
     expect(resolveSentimentSearch({ days: 90 })).toEqual({ days: 90 })
-    expect(resolveSentimentSearch({ days: '365' })).toEqual({})
+    // T-1358：365 是后端算得出来的合法天数，此前被当成非法值丢弃 → 静默回落 180
+    expect(resolveSentimentSearch({ days: '365' })).toEqual({ days: 365 })
     expect(resolveSentimentSearch({ days: 'abc' })).toEqual({})
+    expect(resolveSentimentSearch({ days: '0' })).toEqual({})
+    expect(resolveSentimentSearch({ days: '1201' })).toEqual({})
+    expect(resolveSentimentSearch({ days: '365.5' })).toEqual({})
     expect(resolveSentimentSearch({})).toEqual({})
   })
 
@@ -176,6 +184,26 @@ describe('50 市场情绪回溯天数（T-1334）', () => {
     const s = serializeSentimentSearch(750)
     expect(s).toEqual({ days: 750 })
     expect(resolveSentimentSearch(s)).toEqual(s)
+  })
+})
+
+/**
+ * T-1358 · 数值白名单必须与后端同界。
+ * 真实缺陷：前端把「下拉档位」当成「合法域」，后端能算的天数被前端丢掉 → 静默回落默认值。
+ * 这里直接读后端源码比对，任何一边单独改都会红。
+ */
+describe('数值参数与后端同界（T-1358）', () => {
+  const backend = readFileSync(resolve(process.cwd(), '../backend/api/read_routes.py'), 'utf-8')
+
+  it('情绪时钟窗口档位与后端 _ANALYTICS_WINDOWS 逐值一致', () => {
+    const m = backend.match(/_ANALYTICS_WINDOWS\s*=\s*\(([^)]*)\)/)
+    expect(m, '后端缺 _ANALYTICS_WINDOWS').toBeTruthy()
+    const nums = (m![1].match(/\d+/g) ?? []).map(Number)
+    expect(nums).toEqual([...SENTIMENT_CLOCK_WINDOWS])
+  })
+
+  it('市场情绪 days 上限与后端 400 判断同界（不静默截断）', () => {
+    expect(backend).toContain(`d > ${SENTIMENT_DAYS_MAX}`)
   })
 })
 

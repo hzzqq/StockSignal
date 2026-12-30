@@ -6,9 +6,11 @@ import { EmptyStateModern } from '@/shared/ui/EmptyStateModern'
 import { SectionTitle } from '@/shared/ui/EmphasisText'
 import { Select } from '@/shared/ui/Field'
 import {
+  SENTIMENT_DAYS,
   serializeSentimentSearch,
   type SentimentRouteSearch,
 } from '@/lib/deeplink'
+import { pinOption } from '@/lib/pinnedOption'
 
 /** 迷你走势：把近 40 日序列画成折线；含 null 时按有效点缩放，全 null 显「—」。 */
 function Spark({ values }: { values: Array<number | null> }) {
@@ -45,6 +47,9 @@ export function MarketSentiment({
   onSearchChange?: (s: SentimentRouteSearch) => void
 } = {}) {
   const [days, setDays] = useState(search?.days ?? 180)
+  // T-1358：深链天数只要落在后端合法域（1~1200）就按原值取数；不在下拉档位就并进选项，
+  // 否则 ?days=365 会静默回落 180，分享出去的人看到的是另一个窗口。
+  const daysOptions = pinOption(SENTIMENT_DAYS, days)
   const q = useMarketSentiment(days)
   const data = q.data
 
@@ -70,7 +75,7 @@ export function MarketSentiment({
             onSearchChange?.(serializeSentimentSearch(next))
           }}
         >
-          {[90, 180, 250, 500, 750, 1200].map((d) => (
+          {daysOptions.map((d) => (
             <option key={d} value={d}>
               {d} 日
             </option>
