@@ -133,6 +133,9 @@ _VALIDATION_ONLY_400 = {
     # limit-up-review 的 date 缺省=自动选最近有数据交易日（200），
     # 400 只在显式传畸形/不存在的 8 位日期时触发；属 validation-only（T-1359 静默回落收口）。
     "/api/v2/read/limit-up-review",
+    # dragon-tiger 的 date 缺省=自动回退最近交易日（200），400 只在显式传畸形/不存在的
+    # YYYYMMDD 时触发；属 validation-only（T-1361：此前 ?date=abc 被当「那天没明细」返 200 空表）。
+    "/api/v2/read/dragon-tiger",
 }
 
 

@@ -1749,7 +1749,9 @@ def watchlist_avg():
             return fail(message="days 非法（须为正整数）", code="validation_error", http_status=400)
         if days <= 0:
             return fail(message="days 必须为正整数", code="validation_error", http_status=400)
-        days = min(days, 365)
+        # T-1361：不再静默截断 min(days,365)——超上限显式 400，避免「传 500 却按 365 算」。
+        if days > 365:
+            return fail(message="days 超出范围（1~365）", code="validation_error", http_status=400)
     if bool(start) != bool(end):
         return fail(message="start 与 end 须同时提供或同时缺省", code="validation_error", http_status=422)
     if start:
@@ -4527,13 +4529,22 @@ _FA_NOTE = (
 _FA_FACTORS = ("momentum", "reversal", "volatility", "turnover")
 
 
-def _fa_int(raw, default, lo, hi):
-    """整参钳制：非法 / 越界回落默认，绝不抛 400（与 _w4b_limit 不同，这里要宽容降级）。"""
+def _fa_int(raw, name, default, lo, hi):
+    """整参校验（T-1361）：缺省 -> default；非法 / 越界 -> (None, 400 error)。
+
+    factor-analysis 的 days/n_layers/forward 专用：此前 days=5 按 20 算、days=abc 静默
+    回落 250——用户以为看的是自己那段，实际口径被悄悄改过。现与 _picker_int 同口径：
+    显式给错就 400，缺省才用默认。market_panorama 的 k 不在这里（独立钳制，见该端点）。
+    """
+    if raw is None or str(raw).strip() == "":
+        return default, None
     try:
         v = int(str(raw).strip())
     except (TypeError, ValueError):
-        return default
-    return max(lo, min(hi, v))
+        return None, fail(message=f"{name} 非法（须为整数）", code="invalid_param", http_status=400)
+    if v < lo or v > hi:
+        return None, fail(message=f"{name} 超出范围（{lo}~{hi}）", code="invalid_param", http_status=400)
+    return v, None
 
 
 def _fa_fetch_hist_factory(res):
@@ -4558,18 +4569,28 @@ def factor_analysis():
     """
     raw_codes = (request.args.get("codes") or "").strip()
     codes = [c.strip() for c in raw_codes.split(",") if re.fullmatch(r"\d{6}", c.strip())] if raw_codes else []
-    # 用户未指定时给一组演示标的（首页可见、便于联调）；真后端仍逐只实时取数。
+    # T-1361：完全不传 codes 才给演示标的（首页联调）；显式传了但一只都不匹配
+    # （如 ?codes=abc）→ 400，不再静默换成茅台/平安/宁德——否则「没指定」与「全非法」不可区分。
+    if raw_codes and not codes:
+        return fail(message="codes 非法（须为逗号分隔的 6 位数字代码，如 600519,000001）",
+                    code="invalid_param", http_status=400)
     if not codes:
         codes = ["600519", "000001", "300750"]
     if len(codes) > 50:
         return fail(message="codes 过多（≤50）", code="invalid_param", http_status=400)
 
-    days = _fa_int(request.args.get("days"), 250, 20, 1000)
+    days, err = _fa_int(request.args.get("days"), "days", 250, 20, 1000)
+    if err:
+        return err
     factor = (request.args.get("factor") or "momentum").strip()
     if factor not in _FA_FACTORS:
         factor = "momentum"
-    n_layers = _fa_int(request.args.get("n_layers"), 5, 2, 10)
-    forward = _fa_int(request.args.get("forward"), 1, 1, 20)
+    n_layers, err = _fa_int(request.args.get("n_layers"), "n_layers", 5, 2, 10)
+    if err:
+        return err
+    forward, err = _fa_int(request.args.get("forward"), "forward", 1, 1, 20)
+    if err:
+        return err
 
     # 逐只日线：fetch_many 共享有界池 + 整批超时（避免单标的 akshare 阻塞拖垮整体）。
     try:
@@ -4787,6 +4808,10 @@ def backtest():
     if end and not _valid_date(end):
         return fail(message="end 非法（须为 YYYY-MM-DD 的真实日期）",
                     code="invalid_param", http_status=400)
+    # T-1361：两个都合法但反序 → 400 明说顺序；此前反着传会被 Backtester 当成
+    # 「区间取数为空」，用户看不出是区间传反了。
+    if start and end and start > end:
+        return fail(message="start 不能晚于 end", code="invalid_param", http_status=400)
     start = start or "2024-01-01"
     end = end or "2024-12-31"
 
@@ -4930,9 +4955,19 @@ def backtest_daily_picker():
     """
     start = (request.args.get("start") or "").strip()
     end = (request.args.get("end") or "").strip()
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", start):
+    # T-1361：显式传了就严格校验（形状 + 真实日历），不再静默换成「近 30 天~今天」；
+    # 都缺省才回退默认窗口。2026-02-30 这类假日期不再放行。
+    if start and not _valid_date(start):
+        return fail(message="start 非法（须为 YYYY-MM-DD 的真实日期）",
+                    code="invalid_param", http_status=400)
+    if end and not _valid_date(end):
+        return fail(message="end 非法（须为 YYYY-MM-DD 的真实日期）",
+                    code="invalid_param", http_status=400)
+    if start and end and start > end:
+        return fail(message="start 不能晚于 end", code="invalid_param", http_status=400)
+    if not start:
         start = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", end):
+    if not end:
         end = datetime.now().strftime("%Y-%m-%d")
 
     pool_size, err = _picker_int("stock_pool_size", 100, 50, 1000)
@@ -5009,7 +5044,12 @@ def market_panorama():
 
     k 非法回落 8；regime 不可用 → 诚实 status=error（insufficient_data）。
     """
-    k = _fa_int(request.args.get("k"), 8, 3, 15)
+    k_raw = request.args.get("k")
+    try:
+        k = int(str(k_raw).strip()) if k_raw else 8
+    except (TypeError, ValueError):
+        k = 8
+    k = max(3, min(15, k))
 
     try:
         from modules import market_regime as mr
@@ -6101,6 +6141,14 @@ def dragon_tiger():
     缺省维持原单源取数语义。source=None 表示来源未知，绝不冒充主源。
     """
     date = (request.args.get("date") or "").strip() or None
+    # T-1361：显式传 date 必须是 8 位形状且为真实日历日期（YYYYMMDD），非法 400——
+    # 此前 ?date=abc 被当成「那天没有明细」返回 200 空表，把参数错误伪装成无数据。
+    if date is not None:
+        try:
+            datetime.strptime(date, "%Y%m%d")
+        except ValueError:
+            return fail(message="date 非法（须为 YYYYMMDD 的真实日期，如 20261231）",
+                        code="invalid_param", http_status=400)
     # A3-E6：?fallback=1 显式开启东财→新浪双源兜底（7 日回看）；缺省维持原单源路径，
     # 避免改变既有调用方的取数语义。两条路径都给明细加 heat（v1 热股榜公式）。
     fallback = (request.args.get("fallback") or "").strip().lower() in ("1", "true", "yes")

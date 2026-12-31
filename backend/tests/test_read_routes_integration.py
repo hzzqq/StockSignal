@@ -149,3 +149,34 @@ def test_invalid_param_rejected_not_500(client):
     assert r9.status_code == 400, f"backtest start 非法应 400，实得 {r9.status_code} {r9.text[:200]}"
     r10 = client.get("/api/v2/read/backtest?ticker=600519&strategy=magic", headers=hdr)
     assert r10.status_code == 400, f"backtest strategy 非法应 400，实得 {r10.status_code} {r10.text[:200]}"
+    # T-1361：多参数端点静默回落收口第二波——显式给错一律 400（非法值在取数前拦截，无网亦安全）。
+    # A① backtest-daily-picker：start/end 畸形（abc）→ 400，不再静默换成「近 30 天~今天」
+    r11 = client.get("/api/v2/read/backtest-daily-picker?start=abc&end=2026-12-01", headers=hdr)
+    assert r11.status_code == 400, f"picker start 畸形应 400，实得 {r11.status_code} {r11.text[:200]}"
+    # A① backtest-daily-picker：假日历（2026-02-30 形状合法但不存在）→ 400
+    r12 = client.get("/api/v2/read/backtest-daily-picker?start=2026-02-30&end=2026-12-01", headers=hdr)
+    assert r12.status_code == 400, f"picker start 假日期应 400，实得 {r12.status_code} {r12.text[:200]}"
+    # A① backtest-daily-picker：两个都合法但反序 → 400 明说顺序
+    r13 = client.get("/api/v2/read/backtest-daily-picker?start=2026-12-01&end=2026-11-01", headers=hdr)
+    assert r13.status_code == 400, f"picker start>end 应 400，实得 {r13.status_code} {r13.text[:200]}"
+    # B⑤ backtest：两个都合法但反序 → 400（此前被 Backtester 当「区间取数为空」）
+    r14 = client.get("/api/v2/read/backtest?ticker=600519&start=2026-12-01&end=2026-11-01", headers=hdr)
+    assert r14.status_code == 400, f"backtest start>end 应 400，实得 {r14.status_code} {r14.text[:200]}"
+    # A② watchlist-avg：days 超上限（>365）→ 400，不再静默截断 min(days,365)
+    r15 = client.get("/api/v2/read/watchlist-avg?days=500", headers=hdr)
+    assert r15.status_code == 400, f"watchlist-avg days>365 应 400，实得 {r15.status_code} {r15.text[:200]}"
+    # A③ dragon-tiger：date 畸形（abc）→ 400，不再当「那天没明细」返回 200 空表
+    r16 = client.get("/api/v2/read/dragon-tiger?date=abc", headers=hdr)
+    assert r16.status_code == 400, f"dragon-tiger date 畸形应 400，实得 {r16.status_code} {r16.text[:200]}"
+    # A③ dragon-tiger：date 假日历（20260231）→ 400
+    r17 = client.get("/api/v2/read/dragon-tiger?date=20260231", headers=hdr)
+    assert r17.status_code == 400, f"dragon-tiger date 假日期应 400，实得 {r17.status_code} {r17.text[:200]}"
+    # A④ factor-analysis：显式传了 codes 但一只都不匹配 → 400，不再静默换演示标的
+    r18 = client.get("/api/v2/read/factor-analysis?codes=abc", headers=hdr)
+    assert r18.status_code == 400, f"factor-analysis codes 全非法应 400，实得 {r18.status_code} {r18.text[:200]}"
+    # A④ factor-analysis：days 越界（<20）→ 400，不再静默钳制回落 250
+    r19 = client.get("/api/v2/read/factor-analysis?days=5", headers=hdr)
+    assert r19.status_code == 400, f"factor-analysis days<20 应 400，实得 {r19.status_code} {r19.text[:200]}"
+    # A④ factor-analysis：n_layers 越界（>10）→ 400
+    r20 = client.get("/api/v2/read/factor-analysis?n_layers=99", headers=hdr)
+    assert r20.status_code == 400, f"factor-analysis n_layers>10 应 400，实得 {r20.status_code} {r20.text[:200]}"
