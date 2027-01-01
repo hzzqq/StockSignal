@@ -34,6 +34,14 @@ RUN mkdir -p backend/data logs
 
 EXPOSE 5050
 
+# ── 健康检查 ──
+# 目标 /api/health（backend/app.py:224）：进程活性 + DB 探针，永不 500
+# （DB 失败降级为 degraded 仍返 200），HTTP 200 即容器健康。
+# slim 镜像无 curl/wget，用内置 urllib；start-period 覆盖 init_db +
+# import_stocks（需外网，可能耗时数分钟）启动期，此窗口内失败不计入 retries。
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 CMD \
+    python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5050/api/health', timeout=4)" || exit 1
+
 # ── 入口逻辑 ──
 # 1) 库不存在则建表 + 写入 admin/demo 种子账号 (init_db)
 # 2) 尝试导入 A 股股票列表 (import_stocks，需外网；失败不阻断启动)
