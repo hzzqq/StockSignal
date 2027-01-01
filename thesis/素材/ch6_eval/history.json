@@ -1706,5 +1706,42 @@
         "accuracy": 41.7
       }
     ]
+  },
+  {
+    "run_at": "2027-01-01T17:30:53",
+    "snapshot_count": 66,
+    "prediction_count": 66,
+    "scored": 37,
+    "hit_rate": 0.4594594594594595,
+    "cycle_distribution": {
+      "修复试探": 26,
+      "主升高潮": 8,
+      "退潮": 15,
+      "修复确认": 10,
+      "高潮分化": 4,
+      "冰点": 3
+    },
+    "by_group": [
+      {
+        "group": "进攻期",
+        "n_call": 17,
+        "accuracy": 52.9
+      },
+      {
+        "group": "分化期",
+        "n_call": 2,
+        "accuracy": 50.0
+      },
+      {
+        "group": "修复期",
+        "n_call": 3,
+        "accuracy": 0.0
+      },
+      {
+        "group": "防守期",
+        "n_call": 15,
+        "accuracy": 46.7
+      }
+    ]
   }
 ]
