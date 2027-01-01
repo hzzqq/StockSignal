@@ -107,12 +107,11 @@ jobs:
 
       - name: Coverage gate (decision-chain five modules, fail-under=72)
         # 决策闭环单一真理源链路（7.3 工程质量持续化第二道闸，2027-01-01 落地）。
-        # 2027-01-01 实测基线 TOTAL 75.94%（26 文件组合，pytest exit 0），
-        # 门禁 75.94-3.9pp=72，后续小步步进（72→74→76）。跌破 72% 即失败。
-        # ⚠️ 必须保留 --ignore=test_decision_iter_optimize.py：该文件 5 处
-        # importlib.reload(decision_track/calibration) 会打破
-        # test_calibration_single_source 的 `is` 同一性断言（既有顺序依赖缺陷，
-        # 单跑全绿、组合才红；收口该缺陷前 gate 集显式排除）。
+        # 2027-01-02 实测基线 TOTAL 77.54%（27 文件组合、无 --ignore，pytest exit 0），
+        # 门禁 74（沿 72→74→76 小步步进）。跌破 74% 即失败。
+        # （2027-01-02 收口 test_decision_iter_optimize 的 reload 顺序依赖：
+        #   5 处 importlib.reload 改属性级打桩，test_calibration_single_source
+        #   的 `is` 同一性断言不再被打破，gate 集不再需要 --ignore。）
         run: >-
           python -m pytest
           tests/test_decision*.py
@@ -125,13 +124,12 @@ jobs:
           tests/test_backtest_decision_closure.py
           tests/test_shepherd.py
           tests/test_daily_backfill.py
-          --ignore=tests/test_decision_iter_optimize.py
           --cov=modules.decision
           --cov=modules.calibration
           --cov=modules.shepherd_temperature
           --cov=modules.p1_sync
           --cov=modules.p1_signal_quality
-          --cov-fail-under=72
+          --cov-fail-under=74
           -q
 
 

@@ -19,6 +19,23 @@ from modules import calibration as _cal
 from modules import event_factor as _ev
 from modules import p1_signal as _p1
 
+# ───────── 测试隔离：属性级打桩，不用 importlib.reload ─────────
+def _isolate_track(tmp_path, monkeypatch):
+    """把 decision_track 的落盘路径常量指向 tmp_path（数据目录隔离）。
+
+    为什么不用 importlib.reload：DATA_DIR/PRED_PATH 是 import 时缓存的模块级
+    常量，reload 虽能重读 SS_DATA_DIR，但会重建模块属性对象 —— 组合跑时打破
+    test_calibration_single_source 的 ``bt.CYCLE_GROUPS is track.CYCLE_GROUPS``
+    同一性断言（单跑绿、组合红的顺序依赖根因，tier-2 gate 曾因此被迫 --ignore）。
+    属性打桩只换两个路径常量，模块对象与其余属性（含 CYCLE_GROUPS）身份不变；
+    calibration 无 import 时路径缓存（apply_patch 调用时读 _track.DATA_DIR），
+    跟随 _track 打桩自动隔离，无需 reload。
+    """
+    monkeypatch.setenv("SS_DATA_DIR", str(tmp_path))  # 兜底：调用时读环境变量的路径
+    monkeypatch.setattr(_track, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(_track, "PRED_PATH", str(tmp_path / "prediction_log.json"))
+
+
 
 # ───────── I4 输入校验 ─────────
 def test_temp_clamp_upper():
@@ -71,9 +88,7 @@ def test_snapshot_has_age_fields():
 
 # ───────── I8 事件归因字段落库 + 幂等 ─────────
 def test_record_prediction_event_fields(tmp_path, monkeypatch):
-    monkeypatch.setenv("SS_DATA_DIR", str(tmp_path))
-    import importlib
-    importlib.reload(_track)
+    _isolate_track(tmp_path, monkeypatch)
 
     ok = _track.record_prediction("2026-09-03", 60, "主升高潮", "偏多", 70,
                                   event_adj=3, event_available=True)
@@ -85,9 +100,7 @@ def test_record_prediction_event_fields(tmp_path, monkeypatch):
 
 
 def test_record_prediction_idempotent_preserves_scored(tmp_path, monkeypatch):
-    monkeypatch.setenv("SS_DATA_DIR", str(tmp_path))
-    import importlib
-    importlib.reload(_track)
+    _isolate_track(tmp_path, monkeypatch)
 
     _track.record_prediction("2026-09-03", 60, "主升高潮", "偏多", 70,
                               event_adj=3, event_available=True)
@@ -109,9 +122,7 @@ def test_record_prediction_idempotent_preserves_scored(tmp_path, monkeypatch):
 
 # ───────── I9 by_event 拆分 ─────────
 def test_by_event_split(tmp_path, monkeypatch):
-    monkeypatch.setenv("SS_DATA_DIR", str(tmp_path))
-    import importlib
-    importlib.reload(_track)
+    _isolate_track(tmp_path, monkeypatch)
 
     recs = [
         {"date": "2026-09-01", "temp": 60, "cycle": "主升高潮", "bias": "偏多",
@@ -131,9 +142,7 @@ def test_by_event_split(tmp_path, monkeypatch):
 
 
 def test_last_scored_date(tmp_path, monkeypatch):
-    monkeypatch.setenv("SS_DATA_DIR", str(tmp_path))
-    import importlib
-    importlib.reload(_track)
+    _isolate_track(tmp_path, monkeypatch)
 
     recs = [
         {"date": "2026-09-01", "temp": 60, "cycle": "主升高潮", "bias": "偏多",
@@ -147,10 +156,7 @@ def test_last_scored_date(tmp_path, monkeypatch):
 
 # ───────── I6 verdict 新鲜度字段 ─────────
 def test_verdict_freshness_keys(tmp_path, monkeypatch):
-    monkeypatch.setenv("SS_DATA_DIR", str(tmp_path))
-    import importlib
-    importlib.reload(_track)
-    importlib.reload(_cal)
+    _isolate_track(tmp_path, monkeypatch)
 
     _track._save([])
     v = _cal.verdict()
