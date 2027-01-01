@@ -135,6 +135,31 @@ def test_delete_position_by_index(client, auth, app):
     assert r2.status_code == 404
 
 
+def test_delete_response_is_strict_json_no_nan(client, auth, app):
+    """守卫：删除响应 raw text 必须是标准 JSON，绝不含 NaN（非法 JSON 字面量）。
+
+    背景：removed 行从 CSV 读回，空 note 列被 pandas 变成 NaN，
+    若原样 jsonify，标准客户端 JSON.parse 直接炸（allow_nan=True 默认产出）。
+    钉死 raw text 可被 stdlib json.loads 解析，且 note 不得是 NaN。
+    """
+    # 空 note 走 add 默认 ""；保存→重载后该列经 pandas 读回会变 NaN
+    r_add = client.post(f"{URL}/positions", headers=auth, json={
+        "ticker": CODE, "buy_date": "2026-01-05", "buy_price": 20.0,
+        "shares": 1000, "name": "贵州茅台",  # 不传 note
+    })
+    assert r_add.status_code == 200
+    r = client.delete(f"{URL}/positions/0", headers=auth)
+    assert r.status_code == 200, r.text[:300]
+    # 标准 JSON 解析：raw text 若含裸 NaN 字面量，stdlib json.loads 直接抛
+    # （Flask test client 的 get_json 容忍 NaN 所以漏过去；这里用 stdlib 钉死）
+    import json as _json
+    parsed = _json.loads(r.text)
+    removed = parsed["data"]["removed"]
+    # 归一后 note 必须是空串或 None，绝不留 NaN
+    assert removed.get("note") in (None, ""), f"note 未归一: {removed.get('note')!r}"
+    assert removed.get("ticker") == CODE
+
+
 @pytest.mark.parametrize("body", [
     {"ticker": "60051", "buy_date": "2026-01-05", "buy_price": 20, "shares": 100},
     {"ticker": CODE, "buy_date": "2026-13-40", "buy_price": 20, "shares": 100},

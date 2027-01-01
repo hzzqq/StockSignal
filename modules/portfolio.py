@@ -263,7 +263,10 @@ class PortfolioManager:
         """删除指定索引的持仓。"""
         df = self._load()
         if 0 <= index < len(df):
-            removed = df.iloc[index].to_dict()
+            # 空文本列（如 note）经 pandas 读回是 NaN；原样 jsonify 会产出
+            # 非法 JSON 字面量 NaN，标准客户端 JSON.parse 直接炸。归一为 None。
+            removed = {k: (None if pd.isna(v) else v)
+                       for k, v in df.iloc[index].to_dict().items()}
             df = df.drop(index).reset_index(drop=True)
             self._save(df)
             return removed
