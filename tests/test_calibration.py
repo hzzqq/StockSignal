@@ -16,8 +16,16 @@ tests/test_calibration.py — 仓位刻度反向校准的规则守卫（离线�
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import modules.calibration as _cal
 import modules.decision_track as _track
+
+
+def _read_decision_src() -> str:
+    """读 decision.py 源码（apply_patch 的写回目标，经 __file__ 解析）。"""
+    from modules import decision as _dec
+    return Path(_dec.__file__).read_text(encoding="utf-8")
 
 
 # ───────────────────────── 构造离線样本 ─────────────────────────
@@ -178,3 +186,124 @@ def test_empty_history_is_safe(tmp_path, monkeypatch):
     assert v["n_call"] == 0 and v["ready"] is False
     assert _cal.suggestions() == []
     assert _cal.as_patch() == {}
+
+
+# ───────────────────────── _cur_adj / as_patch 降级分支 ─────────────────────────
+def test_cur_adj_import_failure_returns_none(monkeypatch):
+    """decision 不可导入时 cur_adj=None（优雅降级，不炸）。
+
+    ⚠️ 只把 sys.modules 置 None 不够：`from modules import decision` 会走父包
+    属性回退（modules.decision 已绑定为 modules 的属性）照样成功——必须把
+    父包属性一并摘掉才真正逼出 ImportError。
+    """
+    import sys
+    monkeypatch.setitem(sys.modules, "modules.decision", None)
+    monkeypatch.delattr(sys.modules["modules"], "decision", raising=False)
+    assert _cal._cur_adj(["主升高潮"]) is None
+
+
+def test_cur_adj_no_valid_values(monkeypatch):
+    """CYCLE_ADJ 覆盖阶段全是非数值 → 均值取不到 → None。"""
+    from modules import decision as _dec
+    monkeypatch.setattr(_dec, "CYCLE_ADJ", {"主升高潮": None, "修复确认": "x"})
+    assert _cal._cur_adj(["主升高潮", "修复确认"]) is None
+
+
+def test_as_patch_skips_noise_groups(tmp_path, monkeypatch):
+    """样本够但调节量属噪音（|delta|<2）→ as_patch 里被 continue 跳过，补丁为空。"""
+    # 25 条、平均跌 0.4% → delta=-1 → actionable=False → 不进补丁
+    _seed(monkeypatch, _n(25, "退潮", "偏空", 45, -0.4))
+    assert _cal.as_patch() == {}
+
+
+def test_as_patch_import_failure_returns_empty(monkeypatch):
+    """decision 不可导入 → 各阶段 cur=None → 无可写键 → 补丁空（不炸）。"""
+    import sys
+    _seed(monkeypatch, _n(25, "退潮", "偏空", 30, -2.0))
+    monkeypatch.setitem(sys.modules, "modules.decision", None)
+    monkeypatch.delattr(sys.modules["modules"], "decision", raising=False)
+    assert _cal.as_patch() == {}
+
+
+# ───────────────────────── apply_patch 落地护栏（S11 闭环） ─────────────────────────
+def _actionable_recs(n: int = 25, days_ago: int = 0):
+    """造「单组可采纳」样本：进攻期 25 条偏多、平均次日涨 2% → delta=+4。
+
+    days_ago>0 时日期回拨（制造 stale 证据）；=0 用昨天（新鲜）。
+    """
+    from datetime import date, timedelta
+    d = (date.today() - timedelta(days=max(days_ago, 1))).isoformat()
+    return [_rec(d, "主升高潮", "偏多", 70, 2.0) for _ in range(n)]
+
+
+def test_apply_patch_rejects_when_not_ready(tmp_path, monkeypatch):
+    """verdict 不 ready（无样本）→ 拒绝落地。"""
+    _seed(monkeypatch, [])
+    r = _cal.apply_patch(dry_run=True)
+    assert r["applied"] is False and r["patch"] == {} and r["changed"] is None
+    assert "样本" in r["reason"]
+
+
+def test_apply_patch_rejects_stale_evidence(tmp_path, monkeypatch):
+    """样本够但打分证据陈旧（≥8 天前）→ 必须拒绝，防止陈旧回测污染 CYCLE_ADJ。"""
+    _seed(monkeypatch, _actionable_recs(days_ago=30))
+    v = _cal.verdict()
+    assert v["ready"] is True and v["stale"] is True
+    r = _cal.apply_patch(dry_run=False)  # 即便显式要求落地也必须拒绝
+    assert r["applied"] is False and r.get("stale") is True
+
+
+def test_apply_patch_dry_run_never_writes(tmp_path, monkeypatch):
+    """dry_run=True（默认）只回显将要改什么，绝不写文件。"""
+    from modules import decision as _dec
+    _seed(monkeypatch, _actionable_recs())
+    src_before = _read_decision_src()
+    r = _cal.apply_patch(dry_run=True)
+    assert r["applied"] is False and r["dry_run"] is True
+    assert r["patch"], "可采纳样本应算出非空补丁"
+    assert _read_decision_src() == src_before, "dry_run 不得动 decision.py"
+
+
+def test_apply_patch_writes_tmp_copy(tmp_path, monkeypatch):
+    """真落地：改的是 decision.py 的 __file__ 指向（测试里指到 tmp 副本，绝不写真文件），
+    写前备份 .bak、写后追加 calibration_apply.log 到 DATA_DIR（tmp）。"""
+    from modules import decision as _dec
+
+    _seed(monkeypatch, _actionable_recs())
+    monkeypatch.setattr(_track, "DATA_DIR", str(tmp_path))  # apply_patch 调用时读该常量
+    fake = tmp_path / "decision.py"
+    real_src = Path(_dec.__file__).read_text(encoding="utf-8")
+    fake.write_text(real_src, encoding="utf-8")
+    monkeypatch.setattr(_dec, "__file__", str(fake))
+
+    r = _cal.apply_patch(dry_run=False, max_abs=15)
+    assert r["applied"] is True, r
+    assert r["changed"], "应至少落地一个阶段键"
+
+    new_src = fake.read_text(encoding="utf-8")
+    for key, nv in r["changed"].items():
+        assert f'"{key}": {nv}' in new_src, f"{key} 应按 {nv} 落盘"
+        assert nv == max(-15, min(15, nv)), "落地值必须经 max_abs clamp"
+    bak = fake.with_suffix(".py.bak")
+    assert bak.exists(), "写前必须备份 .bak"
+    assert bak.read_text(encoding="utf-8") == real_src
+    log = tmp_path / "calibration_apply.log"
+    assert log.exists() and "apply CYCLE_ADJ" in log.read_text(encoding="utf-8")
+
+
+def test_apply_patch_write_failure_is_caught(tmp_path, monkeypatch):
+    """写回失败（如目标文件没有 CYCLE_ADJ 块）→ 捕获并如实返回，不炸、不半写。"""
+    from modules import decision as _dec
+
+    _seed(monkeypatch, _actionable_recs())
+    monkeypatch.setattr(_track, "DATA_DIR", str(tmp_path))
+    fake = tmp_path / "decision_broken.py"
+    real_src = Path(_dec.__file__).read_text(encoding="utf-8")
+    assert "CYCLE_ADJ = {" in real_src
+    fake.write_text(real_src.replace("CYCLE_ADJ = {", "CYCLE_ADJ_RENAMED = {"),
+                    encoding="utf-8")
+    monkeypatch.setattr(_dec, "__file__", str(fake))
+
+    r = _cal.apply_patch(dry_run=False)
+    assert r["applied"] is False
+    assert "写回失败" in r["reason"]

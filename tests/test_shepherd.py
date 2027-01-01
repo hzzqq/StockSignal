@@ -465,3 +465,210 @@ def test_get_shepherd_indicators_empty(monkeypatch):
     assert df.empty
     unavailable_keys = {k for k, _ in meta["unavailable"]}
     assert unavailable_keys == EXPECTED_KEYS
+
+
+# ═════════════════════════════════════════════════════════════
+#  shepherd_temperature 直测（2027-01-02 补测：异常降级 / dir=0 / 涨停池三函数）
+#  为什么要直测 modules.shepherd_temperature：gate 覆盖率显示该模块 49%，
+#  空洞集中在 _resolve 兜底、hist 异常分支、get_zt_*（行业分布/最高板/梯队）。
+# ═════════════════════════════════════════════════════════════
+import sys
+
+from modules import shepherd_temperature as _st
+
+
+def _force_globals(monkeypatch):
+    """强制 _resolve 走 globals 路径：屏蔽 modules.shepherd 缓存，
+    使打桩打在 shepherd_temperature 模块本体上（否则 test_shepherd.py 顶部
+    import 的 shepherd 会把 _resolve 引去 shepherd 的属性，打桩穿透失败）。"""
+    monkeypatch.setitem(sys.modules, "modules.shepherd", None)
+
+
+def test_resolve_falls_back_to_globals(monkeypatch):
+    """modules.shepherd 不在 sys.modules 时，_resolve 落到本模块 globals。"""
+    _force_globals(monkeypatch)
+    assert _st._resolve("pd") is _st.pd
+    assert _st._resolve("__no_such_name__") is None  # globals().get 兜底返回 None
+
+
+def test_temperature_hist_exception_degrades(monkeypatch):
+    """get_shepherd_history 抛异常 → hist=None → 退化为阈值线性打分，不炸。"""
+    _force_globals(monkeypatch)
+
+    def _boom(days=60):
+        raise RuntimeError("历史读取失败")
+
+    monkeypatch.setattr(_st, "get_shepherd_history", _boom)
+    # up_count=3500 ≥ hot(3000) → 线性打分 100
+    assert _st.shepherd_temperature({"up_count": 3500}) == 100.0
+
+
+def test_detail_hist_exception_degrades(monkeypatch):
+    """detail 版同样降级：贡献条照常产出（heat=100），绝不抛。"""
+    _force_globals(monkeypatch)
+
+    def _boom(days=60):
+        raise RuntimeError("历史读取失败")
+
+    monkeypatch.setattr(_st, "get_shepherd_history", _boom)
+    d = _st.shepherd_temperature_detail({"up_count": 3500})
+    assert d["available"] is True and d["temp"] == 100.0
+    assert len(d["contributions"]) == 1 and d["contributions"][0]["heat"] == 100.0
+
+
+def test_detail_skips_dir_zero(monkeypatch):
+    """观察项（dir=0）不打分不进贡献条（detail 版分支，与标量版同口径）。"""
+    _force_globals(monkeypatch)
+    monkeypatch.setattr(_st, "THRESHOLDS", {
+        "obs": dict(name="观察项", unit="", dir=0, hot=1, warm=0),
+        "up": dict(name="上涨", unit="家", dir=1, hot=100, warm=50),
+    })
+    d = _st.shepherd_temperature_detail({"obs": 5, "up": 120})
+    keys = [c["key"] for c in d["contributions"]]
+    assert keys == ["up"], "dir=0 观察项不得进贡献条"
+    assert d["contributions"][0]["heat"] == 100.0
+
+
+# ───────────────── 涨停池三函数（_zt_pool_detail_cached 消费层） ─────────────────
+def _zt_df():
+    """迷你涨停池：4 板独苗 + 2 板两家（按封板资金排序）+ 首板 + NaN 连板数。"""
+    return pd.DataFrame({
+        "名称": ["龙头A", "接力B", "跟风C", "首板D", "坏数据E"],
+        "代码": ["000001", "000002", "000003", "000004", "000005"],
+        "所属行业": ["机器人", "机器人", "半导体", "半导体", "半导体"],
+        "连板数": [4, 2, 2, 1, float("nan")],
+        "封板资金": [500.0, 900.0, 100.0, 50.0, 30.0],
+        "成交额": [1e8, 2e8, 3e7, 5e6, 1e6],
+    })
+
+
+def test_zt_pool_cached_wiring(monkeypatch):
+    """缓存接线：date=None 用当日（now_cst_str），显式 date 原样进 key；ttl=600。"""
+    _force_globals(monkeypatch)
+    calls = []
+
+    def fake_cached(ttl, key, fn):
+        calls.append((ttl, key))
+        return "SENTINEL"
+
+    monkeypatch.setattr(_st, "_cached", fake_cached)
+    monkeypatch.setattr(_st, "now_cst_str", lambda fmt=None: "20260101")
+    assert _st._zt_pool_detail_cached(None) == "SENTINEL"
+    assert _st._zt_pool_detail_cached(date="20251231") == "SENTINEL"
+    assert calls == [(600, "zt_detail_20260101"), (600, "zt_detail_20251231")]
+
+
+def test_zt_industry_distribution(monkeypatch):
+    """行业分布：按涨停家数降序，top 截断。"""
+    _force_globals(monkeypatch)
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached", lambda date=None: _zt_df())
+    dist = _st.get_zt_industry_distribution(top=10)
+    rows = list(zip(dist["行业"], dist["涨停家数"]))
+    assert rows == [("机器人", 2), ("半导体", 3)] or rows == [("半导体", 3), ("机器人", 2)]
+    # 同数并列时顺序由 groupby 决定，只锁家数与降序
+    counts = [c for _, c in rows]
+    assert counts == sorted(counts, reverse=True)
+
+    top1 = _st.get_zt_industry_distribution(top=1)
+    assert len(top1) == 1
+
+
+def test_zt_industry_distribution_degrades(monkeypatch):
+    """池为 None / 缺列 / 取数异常 → 一律 None，不炸。"""
+    _force_globals(monkeypatch)
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached", lambda date=None: None)
+    assert _st.get_zt_industry_distribution() is None
+
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached",
+                        lambda date=None: pd.DataFrame({"名称": ["X"]}))
+    assert _st.get_zt_industry_distribution() is None  # 无「所属行业」列
+
+    def _boom(date=None):
+        raise RuntimeError("取数失败")
+
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached", _boom)
+    assert _st.get_zt_industry_distribution() is None
+
+
+def test_zt_top_board(monkeypatch):
+    """最高连板标的：取连板数最大行。"""
+    _force_globals(monkeypatch)
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached", lambda date=None: _zt_df())
+    top = _st.get_zt_top_board()
+    assert top["name"] == "龙头A" and top["boards"] == 4
+    assert top["code"] == "000001" and top["industry"] == "机器人"
+
+
+def test_zt_top_board_degrades(monkeypatch):
+    """None / 缺列 / 全 NaN / 异常 → None。"""
+    _force_globals(monkeypatch)
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached", lambda date=None: None)
+    assert _st.get_zt_top_board() is None
+
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached",
+                        lambda date=None: pd.DataFrame({"名称": ["X"]}))
+    assert _st.get_zt_top_board() is None  # 无「连板数」列
+
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached",
+                        lambda date=None: pd.DataFrame(
+                            {"名称": ["X"], "连板数": [float("nan")]}))
+    assert _st.get_zt_top_board() is None  # 连板数全 NaN
+
+    def _boom(date=None):
+        raise RuntimeError("取数失败")
+
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached", _boom)
+    assert _st.get_zt_top_board() is None
+
+
+def test_zt_ladder_full(monkeypatch):
+    """梯队全景：levels 只含 ≥2 板（同级按封板资金降序），distribution 含首板，
+    NaN 连板数 fillna(1) 归为首板，top 与最高板一致。"""
+    _force_globals(monkeypatch)
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached", lambda date=None: _zt_df())
+    out = _st.get_zt_ladder(top_per_level=3)
+
+    assert out["max_boards"] == 4
+    assert out["total_connect"] == 3  # 4板1 + 2板2（NaN 归首板不计）
+    assert dict(out["distribution"]) == {4: 1, 2: 2, 1: 2}  # NaN→1板 与首板D并列
+
+    assert [lv["boards"] for lv in out["levels"]] == [4, 2]
+    lv2 = out["levels"][1]
+    assert lv2["count"] == 2
+    assert [s["name"] for s in lv2["stocks"]] == ["接力B", "跟风C"]  # 封板资金降序
+    assert lv2["stocks"][0]["seal"] == 900.0
+
+    assert out["top"]["name"] == "龙头A" and out["top"]["boards"] == 4
+
+
+def test_zt_ladder_missing_optional_cols(monkeypatch):
+    """缺封板资金/成交额/行业列 → 对应字段填 0/空串，不炸（190 行 ternary 分支）。"""
+    _force_globals(monkeypatch)
+    minimal = pd.DataFrame({
+        "名称": ["A", "B"], "代码": ["000001", "000002"], "连板数": [3, 2],
+    })
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached", lambda date=None: minimal)
+    out = _st.get_zt_ladder()
+    assert out["max_boards"] == 3 and out["total_connect"] == 2
+    stocks = out["levels"][0]["stocks"] + out["levels"][1]["stocks"]
+    assert all(s["seal"] == 0.0 and s["amount"] == 0.0 and s["industry"] == ""
+               for s in stocks)
+
+
+def test_zt_ladder_degrades(monkeypatch):
+    """None / 缺连板数列 / 异常 → 空骨架返回（levels 空、max=0）。"""
+    _force_globals(monkeypatch)
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached", lambda date=None: None)
+    out = _st.get_zt_ladder()
+    assert out == dict(levels=[], total_connect=0, max_boards=0,
+                       distribution=[], top=None)
+
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached",
+                        lambda date=None: pd.DataFrame({"名称": ["X"]}))
+    assert _st.get_zt_ladder()["levels"] == []
+
+    def _boom(date=None):
+        raise RuntimeError("取数失败")
+
+    monkeypatch.setattr(_st, "_zt_pool_detail_cached", _boom)
+    assert _st.get_zt_ladder()["max_boards"] == 0
