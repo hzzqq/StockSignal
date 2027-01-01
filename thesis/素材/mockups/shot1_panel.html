@@ -51,61 +51,70 @@ padding:8px 12px;font-size:13px;width:100%}
 .seg span.on{background:var(--acc1);color:#fff;font-weight:600}
 </style></head><body><div class="topbar"><span class="pill">🔔 消息</span><span class="pill">⚙️ 设置</span><span class="pill gold">🚀 启动服务</span></div><div class="pagehead"><div class="icon">🎯</div><div><h1>今日决策面板 · 情绪信号→仓位→复盘</h1><div class="sub">市场温度 / 情绪周期 → 仓位建议 → 预测对账 的每日决策闭环</div></div><span class="badge">功能布局示意 · 非实机截图</span></div><div class="wrap">
 <div class="grid4">
- <div class="metric"><div class="k">市场温度</div><div class="v num gold">30.2</div><div class="s">冷蓝→热红风险刻度 · 2026-10-19</div>
-   <div class="bar"><i style="width:30%;background:linear-gradient(90deg,#3b82f6,#22d3ee)"></i></div></div>
- <div class="metric"><div class="k">情绪周期</div><div class="v down">退潮</div><div class="s">六段周期 · 六维广度重建</div></div>
- <div class="metric"><div class="k">情绪评分 / 偏差</div><div class="v num">42.7 <span style="font-size:14px" class="muted">偏空</span></div><div class="s">置信度 82%</div></div>
- <div class="metric"><div class="k">次日方向前瞻</div><div class="v num down">看空次日</div><div class="s">涨停/跌停比&lt;3 且跌停&gt;15 家</div></div>
+ <div class="metric"><div class="k">市场温度</div><div class="v num gold">50.7</div><div class="s">冷蓝→热红风险刻度 · 2026-12-31</div>
+   <div class="bar"><i style="width:51%;background:linear-gradient(90deg,#3b82f6,#22d3ee)"></i></div></div>
+ <div class="metric"><div class="k">情绪周期</div><div class="v up">修复确认</div><div class="s">六段周期 · 六维广度重建</div></div>
+ <div class="metric"><div class="k">情绪评分 / 偏差</div><div class="v num">46.6 <span style="font-size:14px" class="muted">偏多</span></div><div class="s">置信度 79%</div></div>
+ <div class="metric"><div class="k">次日方向前瞻</div><div class="v num up">看多次日</div><div class="s">涨停/跌停比≥10 且 炸板率&lt;30%</div></div>
 </div>
 <div class="card" style="border-color:#4f46e5">
- <h3>⚖️ 今日仓位建议 <span class="tag green">防御</span></h3>
+ <h3>⚖️ 今日仓位建议 <span class="tag amber">中性</span></h3>
  <div style="display:flex;gap:22px;align-items:center">
-  <div><div style="font-size:44px;font-weight:800" class="num">8<span style="font-size:22px">%</span></div>
+  <div><div style="font-size:44px;font-weight:800" class="num">58<span style="font-size:22px">%</span></div>
        <div class="muted" style="font-size:12px">clamp 5~95 · 温度±5 → 仓位∓2pt</div></div>
-  <div style="flex:1;font-size:13px;line-height:2.0">
-   <div>· 市场温度 30 作为基准仓位</div>
-   <div>· 次日方向「偏空」减仓 8%　<span class="muted">· 情绪周期「退潮」减仓 10%</span></div>
-   <div>· 梯队断档（晋级率&lt;20%）：减仓 6%　<span class="muted">· 事件驱动催化：加仓 2%</span></div>
+  <div style="flex:1;font-size:13px;line-height:1.95">
+   <div>· 市场温度 51 作为基准仓位</div>
+   <div>· 次日方向「偏多」加仓 8%</div>
+   <div>· 情绪周期「修复确认」加仓 3%</div>
+   <div>· 梯队断档（晋级率&lt;20%）：减仓 6%</div>
+   <div>· 事件驱动催化：加仓 2%</div>
    <div>· 羊群拥挤(绿挤 36)：与超卖试探语义一致，不反向调节</div>
-   <div class="warn">⚠️ 数据陈旧：事件因子滞后 32 天、温度缓存滞后 4 天——仓位已据陈旧程度主动降仓</div>
+   <div>· 毕设#1 Transformer 方向命中 0.5130 vs 基线 0.5097（modest +0.33pp）：有界加仓 0.33%</div>
+   <div>· 毕设#2 GNN 方向命中 0.4948（负向）：仅记录不施加</div>
+   <div>· 毕设#3 RL Sharpe -0.741 vs tanh +1.145（负向）：仅记录不施加</div>
+   <div class="warn">⚠️ 数据陈旧：事件因子截至 2026-12-25（滞后 6 天），仓位已据陈旧程度主动降仓（详见推导明细）</div>
   </div>
  </div>
 </div>
 <div class="grid3">
  <div class="card"><h3>🎲 情景推演（次日）</h3>
   <div style="font-size:13px;line-height:1.9">
-   <div><span class="tag green">50%</span>退潮 / 二次探底 —— 高度断崖、跌停回升、晋级率低迷</div>
-   <div><span class="tag amber">32%</span>震荡分化 / 高位分歧 —— 指数与情绪背离、题材轮动</div>
-   <div><span class="tag red">18%</span>修复升级 / 情绪转强 —— 最高板晋级打开空间</div>
+   <div><span class="tag red">50%</span>修复升级 / 情绪转强 —— 赚钱效应延续，最高板晋级打开空间，指数与情绪共振向上。</div>
+   <div><span class="tag amber">32%</span>震荡分化 / 高位分歧 —— 指数与情绪背离，题材轮动加速，赚钱效应收缩到少数高辨识度标的。</div>
+   <div><span class="tag green">18%</span>退潮 / 二次探底 —— 高度断崖、跌停回升、晋级率低迷，修复半途而废。</div>
   </div></div>
  <div class="card"><h3>🩺 决策数据健康面板</h3>
   <table><tr><th>数据源</th><th>as_of</th><th>状态</th></tr>
-   <tr><td>牧羊人情绪</td><td class="num">2026-10-19</td><td><span class="tag green">ok</span></td></tr>
-   <tr><td>连板晋级率</td><td class="num">2026-10-19</td><td><span class="tag green">ok</span></td></tr>
-   <tr><td>市场温度缓存</td><td class="num">2026-10-15</td><td><span class="tag amber">warn · 滞后 4 天</span></td></tr>
-   <tr><td>事件因子</td><td class="num">2026-09-17</td><td><span class="tag amber">stale · 滞后 32 天</span></td></tr>
+   <tr><td>牧羊人情绪</td><td class="num">2026-12-31</td><td><span class="tag green">ok</span></td></tr>
+   <tr><td>连板晋级率</td><td class="num">2026-12-31</td><td><span class="tag green">ok</span></td></tr>
+   <tr><td>市场温度缓存</td><td class="num">2026-12-31</td><td><span class="tag green">ok</span></td></tr>
+   <tr><td>事件因子</td><td class="num">2026-12-25</td><td><span class="tag amber">warn · 滞后 6 天</span></td></tr>
   </table></div>
  <div class="card"><h3>📈 事件驱动 · EV 看多榜</h3>
-  <table><tr><th>标的</th><th>事件</th><th>EV 调节</th></tr>
-   <tr><td class="num">6000XX</td><td>订单中标</td><td class="up">+2%</td></tr>
-   <tr><td class="num">0000XX</td><td>业绩预增</td><td class="up">+1%</td></tr>
-   <tr><td class="num">300XXX</td><td>回购公告</td><td class="muted">—</td></tr>
+  <table><tr><th>标的</th><th>事件因子分</th><th>信号</th></tr>
+   <tr><td class="num">sh688146</td><td class="num">100.0</td><td class="up">看多</td></tr>
+   <tr><td class="num">sh600162</td><td class="num">99.9</td><td class="up">看多</td></tr>
+   <tr><td class="num">sh688549</td><td class="num">99.9</td><td class="up">看多</td></tr>
   </table>
-  <div class="muted" style="font-size:11px;margin-top:8px">as_of 2026-09-17 · 陈旧因子仅作参考降权</div></div>
+  <div class="muted" style="font-size:11px;margin-top:8px">as_of 2026-12-25 · 多头池 20 只 · 调节 +2（滞后 6 天，仅作参考降权）</div></div>
 </div>
-<div class="card"><h3>🔮 预测 vs 实际（17 个交易日 · 5/95 参考线）</h3>
+<div class="card"><h3>🔮 预测 vs 实际（66 个交易日 · 5/95 参考线）</h3>
  <svg class="kline" viewBox="0 0 1200 210" preserveAspectRatio="none">
   <line x1="0" y1="18" x2="1200" y2="18" stroke="#2d2d44" stroke-dasharray="6 4"/>
+  <line x1="0" y1="105" x2="1200" y2="105" stroke="#2d2d44" stroke-dasharray="2 6" opacity=".7"/>
   <line x1="0" y1="192" x2="1200" y2="192" stroke="#2d2d44" stroke-dasharray="6 4"/>
   <text x="8" y="14" fill="#94a3b8" font-size="11">95</text><text x="8" y="206" fill="#94a3b8" font-size="11">5</text>
-  <polyline fill="none" stroke="#4f9cf9" stroke-width="2.5"
-   points="20,150 70,132 120,140 170,118 220,96 270,110 320,88 370,104 420,80 470,92 520,76 570,98 620,84 670,112 720,96 770,120 820,104 870,88 920,116 970,100 1020,124 1070,110 1120,128 1180,118"/>
-  <polyline fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 4" opacity=".9"
-   points="20,156 70,140 120,148 170,126 220,104 270,118 320,96 370,112 420,88 470,100 520,84 570,106 620,92 670,120 720,104 770,128 820,112 870,96 920,124 970,108 1020,132 1070,118 1120,136 1180,126"/>
+  <text x="1192" y="28" fill="#94a3b8" font-size="10" text-anchor="end">实际涨跌 +4%</text>
+  <text x="1192" y="101" fill="#94a3b8" font-size="10" text-anchor="end">0</text>
+  <text x="1192" y="204" fill="#94a3b8" font-size="10" text-anchor="end">−4%</text>
+  <polyline fill="none" stroke="#4f9cf9" stroke-width="2"
+   points="20.0,182.3 37.8,106.9 55.7,43.1 73.5,163.0 91.4,176.5 109.2,124.3 127.1,149.5 144.9,134.0 162.8,157.2 180.6,145.6 198.5,124.3 216.3,192.0 234.2,124.3 252.0,124.3 269.8,124.3 287.7,124.3 305.5,124.3 323.4,159.1 341.2,141.7 359.1,186.2 376.9,124.3 394.8,124.3 412.6,192.0 430.5,124.3 448.3,161.1 466.2,116.6 484.0,192.0 501.8,192.0 519.7,85.7 537.5,168.8 555.4,124.3 573.2,145.6 591.1,124.3 608.9,147.5 626.8,155.3 644.6,186.2 662.5,137.9 680.3,176.5 698.2,157.2 716.0,180.4 733.8,85.7 751.7,116.6 769.5,124.3 787.4,124.3 805.2,124.3 823.1,124.3 840.9,72.1 858.8,56.7 876.6,192.0 894.5,85.7 912.3,114.7 930.2,85.7 948.0,62.5 965.8,103.1 983.7,182.3 1001.5,178.5 1019.4,114.7 1037.2,116.6 1055.1,85.7 1072.9,151.4 1090.8,176.5 1108.6,137.9 1126.5,159.1 1144.3,85.7 1162.2,137.9 1180.0,89.5"/>
+  <polyline fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 4" opacity=".85"
+   points="20.0,104.6 37.8,108.5 55.7,126.1 73.5,111.5 91.4,103.5 109.2,100.7 127.1,98.9 144.9,114.4 162.8,130.7 180.6,106.5 198.5,116.7 216.3,89.6 234.2,113.9 252.0,83.9 269.8,103.7 287.7,141.3 305.5,122.2 323.4,96.5 341.2,96.5 359.1,102.4 376.9,118.0 394.8,137.2 412.6,85.6 430.5,100.9 448.3,85.2 466.2,122.8 484.0,136.3 501.8,81.5 519.7,122.8 537.5,58.0 555.4,128.9 573.2,98.0 591.1,95.0 608.9,117.8 626.8,123.9 644.6,115.9 662.5,103.0 680.3,111.1 698.2,148.9 716.0,101.7 733.8,99.1 751.7,149.2 769.5,23.9 787.4,63.9 805.2,117.6 823.1,96.3 840.9,107.2 858.8,132.0 876.6,115.9 894.5,107.6 912.3,94.3 930.2,119.1 948.0,102.8 965.8,108.0 983.7,108.3 1001.5,108.7 1019.4,102.8 1037.2,102.4 1055.1,117.8 1072.9,119.8 1090.8,102.0 1108.6,120.9 1126.5,107.4 1144.3,92.2 1162.2,88.5"/>
  </svg>
  <div style="display:flex;gap:22px;font-size:12px" class="muted">
-  <span><span style="color:#4f9cf9">━</span> 预测仓位(%)</span>
-  <span><span style="color:#f59e0b">┅</span> 实际执行参考</span>
-  <span>命中率 30.0%（n=10 已评分，样本小不做显著性推断）</span></div>
+  <span><span style="color:#4f9cf9">━</span> 预测仓位(%)（左轴 5~95）</span>
+  <span><span style="color:#f59e0b">┅</span> 次日实际涨跌(%)（右轴，65 日已兑现）</span>
+  <span>命中率 45.9%（17/37 已评分，样本小不做显著性推断）</span></div>
 </div>
 </div><div class="foot">功能布局示意：模块结构与交互形态还原自 StockSignal 真实页面实现；标注数据取自系统真实落盘快照/回测产物，其余以「—」或打码形式示意，非实机运行截图。</div></body></html>
