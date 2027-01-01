@@ -1,0 +1,55 @@
+name: Mutation testing (key decision-chain modules)
+
+# P0-3 后续：mutmut 关键路径变异测试（论文 6.6 证据链 / 7.3 工程质量持续化）。
+# 范围见 pyproject.toml [tool.mutmut]：modules/calibration.py + modules/sentiment_edge.py，
+# 测试选择为覆盖这两模块的 4 个测试文件（stats 预跑自动映射 测试→行）。
+# 不挂 push/PR：变异测试分钟级耗时（fork 并行下约 10-20 分钟），nightly/手动即可。
+# 幸存 mutant 默认只是信息展示（continue-on-error），分数跌破论文 6.6 记录值时
+# 在 logs 里人工复核幸存清单再决定是否收口，不作为硬门禁。
+on:
+  workflow_dispatch:
+  schedule:
+    # UTC 21:30 = 北京时间 05:30，避开 CI 高峰
+    - cron: '30 21 * * *'
+
+jobs:
+  mutation:
+    name: mutmut (calibration + sentiment_edge)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r backend/requirements.txt
+          # 与 ci.yml test job 同款 fastapi/otel 锁定（避免 opentelemetry 新版签名漂移）
+          pip install "fastapi==0.165.1" "uvicorn>=0.30.0" "httpx>=0.27.0" "opentelemetry-api==1.45.3"
+          pip install pytest mutmut
+
+      - name: Seed runtime data (tracked mirrors)
+        # 与 ci.yml 同款最小集还原：data/ 全 gitignored，mutants 环境里
+        # test_sentiment_edge 的「data/ 与 reports/ 校准件一致性」守卫需要这份数据。
+        run: |
+          mkdir -p data
+          python -c "import gzip, shutil; shutil.copyfileobj(gzip.open('backups/shepherd_history.json.gz','rb'), open('data/shepherd_history.json','wb'))"
+          cp reports/sentiment_edge_calibration.json data/sentiment_edge_calibration.json
+
+      - name: Init database (create schema + seed)
+        run: python -m backend.scripts.init_db
+
+      - name: Run mutation testing
+        # mutmut 对幸存 mutant 以非零码退出；本 job 为信息型门禁，不挡主干。
+        continue-on-error: true
+        run: python -m mutmut run --max-children 4
+
+      - name: Report survivors
+        if: always()
+        run: python -m mutmut results

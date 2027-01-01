@@ -162,3 +162,29 @@ parallel = true
 # CLI flag 覆盖此处：核心六 80 / 决策链路五模块 72，见上方红线注释块。
 fail_under = 70
 show_missing = true
+
+# ── 变异测试（mutmut 3.10，关键路径）──
+# 范围：决策链路核心两文件 calibration + sentiment_edge（decision.py 536 stmts
+# 全量太慢，后续按时间盒扩入）。模式用 `modules*<名>*.py`：fnmatch 按 os.sep
+# 匹配（Windows 下路径是 modules\calibration.py），`*` 兼跨分隔符；
+# modules/tests/ 子目录测试文件会误命中 calibration 模式，故显式排除。
+# 测试选择：只跑覆盖这两个模块的 4 个测试文件（stats 预跑映射测试→行，
+# 每个 mutant 只跑相关测试）。
+# 注意：`mutants/` 目录由 mutmut 生成（含源码+测试副本），已加入 .gitignore。
+[tool.mutmut]
+source_paths = ["modules"]
+only_mutate = ["modules*calibration*.py", "modules*sentiment_edge*.py"]
+do_not_mutate = ["modules*tests*"]
+pytest_add_cli_args_test_selection = [
+  "tests/test_calibration.py",
+  "tests/test_calibration_freshness.py",
+  "tests/test_calibration_single_source.py",
+  "tests/test_sentiment_edge.py",
+]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "--no-header", "-x"]
+also_copy = [
+  "scripts/",
+  "reports/",
+  "data/sentiment_edge_calibration.json",
+  "data/daily_snapshot.json",
+]

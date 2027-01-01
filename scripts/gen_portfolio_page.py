@@ -84,6 +84,9 @@ _SKIP_DIRS = frozenset({
     "__pycache__", ".venv", "venv", "node_modules", ".git", ".workbuddy",
     ".trae", "artifacts", "backups", "logs", "dist", "build",
     ".pytest_cache", ".mypy_cache", ".ruff_cache", "site-packages",
+    # mutmut 变异测试产物（源码/测试副本 + trampoline 文件，gitignored 但会
+    # 落在工作区）：2027-01-01 实测把 py_files 从 944 虚增到 1630。
+    "mutants",
 })
 
 
