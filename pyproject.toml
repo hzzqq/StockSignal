@@ -124,24 +124,41 @@ source = ["modules"]
 # 触发 Windows 沙箱 safe-delete 回收站不可用导致的 OSError（_safe_remove 失败）。
 parallel = true
 
-# ───────────────────────── 覆盖率红线（评测集诊断 #2 落地） ─────────────────────────
-# 评测集「全绿」不能掩盖黑盒 skip 虚高。核心模块设硬门槛，其余观测。
-# 门禁已在 CI 落地（.github/workflows/ci.yml 的 Coverage gate 步骤），
-# 由 pytest-cov --cov-fail-under=70 持续校验，跌破即失败。
+# ───────────────────────── 覆盖率红线（评测集诊断 #2 落地；2027-01-01 两级 gate） ─────────────────────────
+# 评测集「全绿」不能掩盖黑盒 skip 虚高。两条决策性链路设硬门槛，其余观测。
+# 门禁已在 CI 落地（.github/workflows/ci.yml 两个 Coverage gate 步骤），
+# 由 pytest-cov --cov-fail-under 持续校验（CLI flag 覆盖本文件 fail_under）：
 #
-# 核心模块（必须 >=70%）：
+# 第一级 核心六模块（TOTAL 必须 >=80%；2026-11-04 基线 91.48%@70 → 2027-01-01 实测 90.26%，步进 70→80）：
 #   modules/technical.py, modules/shepherd.py, modules/cleaner.py,
 #   modules/fetcher.py, modules/timeout_exec.py, modules/fetch_parallel.py
-# 其余 modules/* 为观测项（不强制），但全量 skip 率 >30% 时 conftest 会打印 ⚠️。
-#
-# 开启命令（与 CI 一致；2026-11-04 实测基线 91.48%）：
+#   开启命令（与 CI 一致）：
 #   python -m pytest tests/test_whitebox_technical.py tests/test_shepherd*.py \
 #     tests/test_page_data_contract.py tests/test_perf_guard.py \
 #     tests/test_quality_gate_core.py \
 #     --cov=modules.technical --cov=modules.shepherd --cov=modules.cleaner \
 #     --cov=modules.fetcher --cov=modules.timeout_exec --cov=modules.fetch_parallel \
-#     --cov-fail-under=70
+#     --cov-fail-under=80
+#
+# 第二级 决策链路五模块（TOTAL 必须 >=72%；2027-01-01 实测基线 75.94%，后续步进 72→74→76）：
+#   modules/decision.py, modules/calibration.py, modules/shepherd_temperature.py,
+#   modules/p1_sync.py, modules/p1_signal_quality.py
+#   ⚠️ 组合必须 --ignore=tests/test_decision_iter_optimize.py（该文件 5 处
+#   importlib.reload 打破 test_calibration_single_source 的 `is` 同一性断言，
+#   既有顺序依赖缺陷，收口前 gate 集显式排除）。
+#   开启命令（与 CI 一致）：
+#   python -m pytest tests/test_decision*.py tests/test_calibration*.py tests/test_p1_*.py \
+#     tests/test_sentiment_edge.py tests/test_policy_decision_isolation.py \
+#     tests/test_voice_decision_boundary.py tests/test_dual_factor_decision.py \
+#     tests/test_backtest_decision_closure.py tests/test_shepherd.py tests/test_daily_backfill.py \
+#     --ignore=tests/test_decision_iter_optimize.py \
+#     --cov=modules.decision --cov=modules.calibration --cov=modules.shepherd_temperature \
+#     --cov=modules.p1_sync --cov=modules.p1_signal_quality \
+#     --cov-fail-under=72
+#
+# 其余 modules/* 为观测项（不强制），但全量 skip 率 >30% 时 conftest 会打印 ⚠️。
 [tool.coverage.report]
-# 红线条目：核心模块若低于此比例，CI 应报警（人工复核是否真 skip 过多）
+# 全局 floor（独立 coverage report 兜底）。CI 两级 gate 用 --cov-fail-under
+# CLI flag 覆盖此处：核心六 80 / 决策链路五模块 72，见上方红线注释块。
 fail_under = 70
 show_missing = true

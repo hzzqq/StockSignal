@@ -84,9 +84,11 @@ jobs:
         continue-on-error: true
         run: python -m pip_audit --format json
 
-      - name: Coverage gate (core six modules, fail-under=70)
-        # P0-3：覆盖率门禁由 CI 持续校验。核心六模块为技术分析/数据治理主链路，
-        # 2026-11-04 实测基线 91.48%（fail-under=70）。覆盖率跌破 70% 即失败。
+      - name: Coverage gate (core six modules, fail-under=80)
+        # P0-3：覆盖率门禁由 CI 持续校验。核心六模块为技术分析/数据治理主链路。
+        # 基线：2026-11-04 实测 91.48%（fail-under=70）→ 2027-01-01 实测 90.26%，
+        # 门禁步进 70→80（TOTAL 口径，与 91.48%→90.26% 的自然衰减留 10pp 余量）。
+        # 跌破 80% 即失败。单模块口径（最低 timeout_exec 74%）不在此闸，保持 TOTAL 判定。
         run: >-
           python -m pytest
           tests/test_whitebox_technical.py
@@ -100,7 +102,36 @@ jobs:
           --cov=modules.fetcher
           --cov=modules.timeout_exec
           --cov=modules.fetch_parallel
-          --cov-fail-under=70
+          --cov-fail-under=80
+          -q
+
+      - name: Coverage gate (decision-chain five modules, fail-under=72)
+        # 决策闭环单一真理源链路（7.3 工程质量持续化第二道闸，2027-01-01 落地）。
+        # 2027-01-01 实测基线 TOTAL 75.94%（26 文件组合，pytest exit 0），
+        # 门禁 75.94-3.9pp=72，后续小步步进（72→74→76）。跌破 72% 即失败。
+        # ⚠️ 必须保留 --ignore=test_decision_iter_optimize.py：该文件 5 处
+        # importlib.reload(decision_track/calibration) 会打破
+        # test_calibration_single_source 的 `is` 同一性断言（既有顺序依赖缺陷，
+        # 单跑全绿、组合才红；收口该缺陷前 gate 集显式排除）。
+        run: >-
+          python -m pytest
+          tests/test_decision*.py
+          tests/test_calibration*.py
+          tests/test_p1_*.py
+          tests/test_sentiment_edge.py
+          tests/test_policy_decision_isolation.py
+          tests/test_voice_decision_boundary.py
+          tests/test_dual_factor_decision.py
+          tests/test_backtest_decision_closure.py
+          tests/test_shepherd.py
+          tests/test_daily_backfill.py
+          --ignore=tests/test_decision_iter_optimize.py
+          --cov=modules.decision
+          --cov=modules.calibration
+          --cov=modules.shepherd_temperature
+          --cov=modules.p1_sync
+          --cov=modules.p1_signal_quality
+          --cov-fail-under=72
           -q
 
 
