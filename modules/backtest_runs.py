@@ -117,7 +117,7 @@ def format_cost_cell(params: dict | None) -> str:
         return "未记录（旧版本）"
     return " · ".join(
         f"{_COST_LABELS[k]} {'—' if v is None else _fmt_pct(v)}"
-        for k, v in zip(COST_PARAM_KEYS, vals)
+        for k, v in zip(COST_PARAM_KEYS, vals, strict=False)
     )
 
 

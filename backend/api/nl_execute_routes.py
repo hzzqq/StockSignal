@@ -416,8 +416,9 @@ def nl_screen_execute():
 # 诚实红线：方案存档为**全局共享 JSON 文件，非账号隔离**（见 _GLOBAL_NOTE）；
 # 三个端点均显式回传 global/note，绝不谎称按用户隔离；账号级改造单独立项。
 # 不重构 modules/nl_screen.py，不污染真实 data/nl_presets.json；仅在文件末尾追加。
-from ..utils.params import json_body, parse_limit_param  # noqa: E402 - 末尾追加，既有端点不动
 from modules import nl_screen  # noqa: E402 - 供测试 patch nl_execute_routes.nl_screen.*
+
+from ..utils.params import json_body, parse_limit_param  # noqa: E402 - 末尾追加，既有端点不动
 
 _GLOBAL_NOTE = "全局共享，非账号隔离"
 _PRESETS_LIMIT_MIN = 1

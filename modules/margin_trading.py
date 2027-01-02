@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 # 复用 fundflow 的代理/SSL 补丁，确保 akshare 经本地代理访问
 # 注意：代理/SSL 探测改为「首次真实网络请求前惰性执行」（见 _retry 包裹器），
 # 绝不在模块导入期同步跑 socket 探测（否则会阻塞所有 import 本模块的页面）。
-from modules.fundflow import _ensure_proxy_and_ssl, _run_with_timeout  # noqa: I001
+from modules.fundflow import _ensure_proxy_and_ssl  # noqa: I001
 from modules.fetch_parallel import fetch_many  # R78：共享有界线程池并行取数
 from modules.linear_trends import _fetch_with_timeout_df, get_northbound_history_series
 from modules.cache_utils import _CACHE, _CACHE_LOCK, cached_ttl  # R-07：委托共享 TTL 缓存（含 skip_empty 语义）

@@ -20,7 +20,6 @@ def latest_quote_time(quote_times):
 """
 from modules.fetcher import StockFetcher
 
-
 _FETCHER = None
 
 

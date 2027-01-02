@@ -18,7 +18,6 @@ A股配色：净流入 / 涨 = 红，净流出 / 跌 = 绿。
 """
 from datetime import datetime, timedelta, timezone  # noqa: I001
 import logging
-import numpy as np
 
 import pandas as pd
 import plotly.graph_objects as go

@@ -805,7 +805,7 @@ def build_shepherd_history(start_date: str = "2007-01-01", end_date: str = None,
 _BREADTH_OVERWRITE_GUARD_RATIO = 0.5  # 新表行数 < 现有表 * 0.5 视为异常退化
 
 
-def _existing_row_count(path: str) -> Optional[int]:
+def _existing_row_count(path: str) -> int | None:
     """返回已有 CSV 的数据行数（不含表头）。
 
     返回值刻意区分三态（T-1283）：

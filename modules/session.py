@@ -4,7 +4,6 @@ from __future__ import annotations  # noqa: I001
 
 import json
 import logging
-import os
 import time
 
 import jwt

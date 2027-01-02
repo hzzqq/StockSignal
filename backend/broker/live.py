@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from .base import BrokerAdapter, BrokerOrderState, BrokerUnavailable, OrderResult
 
-
 # ------------------------------------------------------------------ 回报解析
 # QMT order_status 数值（xtconstant）：
 #   48 未报 / 49 待报 / 50 已报 / 51 已报待撤 / 52 部成待撤 / 53 部撤 / 54 已撤

@@ -148,8 +148,9 @@ def evaluate_alerts():
     未配置参数）**不回写** DB、响应中如实以 null 透出，不谎报 False。
     超时/异常项 detail='评估超时或失败'（有界池整批 timeout=15s）。
     """
-    from ..api.market_routes import get_fetcher
     from modules.alert_evaluation import evaluate_alerts_parallel
+
+    from ..api.market_routes import get_fetcher
 
     data = json_body()
     ids = data.get("alert_ids")
@@ -168,7 +169,7 @@ def evaluate_alerts():
     alerts = [r.to_dict() for r in rows]
     results = evaluate_alerts_parallel(alerts, fetcher=get_fetcher())
     out = []
-    for a, (triggered, detail) in zip(alerts, results):
+    for a, (triggered, detail) in zip(alerts, results, strict=False):
         if triggered is not None:
             row = next(r for r in rows if r.id == a["id"])
             row.triggered = bool(triggered)

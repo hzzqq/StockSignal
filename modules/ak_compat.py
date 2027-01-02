@@ -29,11 +29,10 @@ https://akshare.akfamily.xyz/changelog.html#changelog-rename），项目内 20+ 
 """
 from __future__ import annotations
 
+import inspect
 import logging
 import sys
 from importlib.abc import Loader, MetaPathFinder
-
-import inspect
 
 logger = logging.getLogger(__name__)
 

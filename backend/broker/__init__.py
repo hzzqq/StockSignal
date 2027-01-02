@@ -13,7 +13,7 @@ backend/broker
 from __future__ import annotations  # noqa: I001
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from ..utils.timeutil import now_bj
 
 from .base import BrokerAdapter, BrokerUnavailable, OrderResult
@@ -87,7 +87,7 @@ def risk_check(account, db_session, code: str, side: str, quantity: int,
         # created_at 以 naive UTC 存储；「当日」按北京 0 点切日（= UTC 前一日 16:00），
         # 否则北京时间 0-8 点的成交会被漏计，停手线形同虚设。
         day_start = (now_bj.replace(hour=0, minute=0, second=0, microsecond=0)
-                     .astimezone(timezone.utc).replace(tzinfo=None))
+                     .astimezone(UTC).replace(tzinfo=None))
         # 简化估算：当日 filled 卖单金额 - 当日 filled 买单金额，若净流出超过停手线则暂停
         orders = (db_session.query(RealOrder)
                   .filter(RealOrder.user_id == account.user_id,

@@ -16,6 +16,7 @@ from flask import Blueprint, request
 
 from modules.financial_hunter import SIGNAL_ORDER, annotate, scan
 from modules.fundflow import get_earnings_forecast
+
 # T-1321：报告期改为按披露截止日推导，不再写死枚举（枚举每年要人改，漏改即功能失效）
 from modules.report_periods import is_valid_report_period, recent_report_periods
 
