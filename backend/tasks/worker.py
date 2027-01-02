@@ -317,7 +317,9 @@ def _serialize_for_json(obj: Any) -> Any:
             return None
         return obj
     if isinstance(obj, np.generic):
-        if np.isnan(obj) or np.isinf(obj):
+        # numpy 2.x ufunc stub 不接受宽泛 np.generic；val 运行时即 obj，行为不变。
+        val: Any = obj
+        if np.isnan(val) or np.isinf(val):
             return None
         return obj.item()
     return obj

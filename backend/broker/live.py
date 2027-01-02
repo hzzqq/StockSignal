@@ -11,6 +11,8 @@ backend/broker/live.py
 """
 from __future__ import annotations
 
+from typing import Any
+
 from .base import BrokerAdapter, BrokerOrderState, BrokerUnavailable, OrderResult
 
 # ------------------------------------------------------------------ 回报解析
@@ -23,7 +25,8 @@ _QMT_CANCELLED = {51, 52, 53, 54}
 _QMT_REJECTED = {57}
 
 
-def _qmt_status(raw: object, traded: int, total: int) -> str:
+# 券商 SDK 回报字段是动态对象：宽松解析 + try/except 兜底，故入参标 Any。
+def _qmt_status(raw: Any, traded: int, total: int) -> str:
     """把 QMT 状态码映射为统一状态；未知码按成交量兜底推断。"""
     try:
         code = int(raw)
@@ -66,7 +69,7 @@ def _et_status(raw: str, traded: int, total: int) -> str:
     return "submitted"
 
 
-def _num(v: object, cast=float) -> float:
+def _num(v: Any, cast=float) -> float:
     """宽松数值解析：None/空串/带逗号/非数字一律 0，绝不抛错中断整批回报。"""
     if v is None:
         return cast(0)

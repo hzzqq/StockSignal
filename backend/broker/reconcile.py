@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import threading
 from datetime import timedelta
+from typing import Any
 
 from ..utils.timeutil import utc_now
 from . import get_broker
@@ -115,7 +116,7 @@ def sync_order_status(account, db_session) -> dict:
     """
     from ..models import RealOrder
 
-    stats = {"ok": True, "available": True, "busy": False, "synced": 0,
+    stats: dict[str, Any] = {"ok": True, "available": True, "busy": False, "synced": 0,
              "matched": 0, "unmatched": 0, "booked_qty": 0, "message": ""}
 
     if not account.live_mode or account.broker_type in (None, "", "sim"):
