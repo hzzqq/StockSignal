@@ -140,7 +140,7 @@ parallel = true
 #     --cov=modules.fetcher --cov=modules.timeout_exec --cov=modules.fetch_parallel \
 #     --cov-fail-under=80
 #
-# 第二级 决策链路五模块（TOTAL 必须 >=76%；2027-01-02 补测后基线 88.10%）：
+# 第二级 决策链路五模块（TOTAL 必须 >=90%；2027-01-02 补测 decision.py 后基线 95.56%）：
 #   modules/decision.py, modules/calibration.py, modules/shepherd_temperature.py,
 #   modules/p1_sync.py, modules/p1_signal_quality.py
 #   开启命令（与 CI 一致）：
@@ -150,12 +150,12 @@ parallel = true
 #     tests/test_backtest_decision_closure.py tests/test_shepherd.py tests/test_daily_backfill.py \
 #     --cov=modules.decision --cov=modules.calibration --cov=modules.shepherd_temperature \
 #     --cov=modules.p1_sync --cov=modules.p1_signal_quality \
-#     --cov-fail-under=76
+#     --cov-fail-under=90
 #
 # 其余 modules/* 为观测项（不强制），但全量 skip 率 >30% 时 conftest 会打印 ⚠️。
 [tool.coverage.report]
 # 全局 floor（独立 coverage report 兜底）。CI 两级 gate 用 --cov-fail-under
-# CLI flag 覆盖此处：核心六 80 / 决策链路五模块 72，见上方红线注释块。
+# CLI flag 覆盖此处：核心六 80 / 决策链路五模块 90，见上方红线注释块。
 fail_under = 70
 show_missing = true
 
