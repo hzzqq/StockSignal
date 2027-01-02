@@ -82,12 +82,12 @@ jobs:
         run: python -m mypy backend/ --no-incremental
 
       - name: pip-audit dependency vulnerability scan
-        # P2-7：依赖漏洞扫描。当前基线（2026-11-04）：
-        #   pillow 12.3.0 → 40 漏洞（修 13.0.0）；certifi 2026.7.22 → 1 漏洞
-        #   （修 2026.10.18）；pip 已升至 26.3 消除工具链漏洞。
-        # 修复命令：pip install --upgrade "pillow>=13.0.0" "certifi>=2026.10.18"
-        # 依赖修复后请移除 continue-on-error 转为硬门禁。
-        continue-on-error: true
+        # P2-7：依赖漏洞扫描，硬门禁（发现漏洞即失败）。
+        # 2027-01-02 按 ci.yml 依赖口径实测 0 漏洞（128 包，No known vulnerabilities found）：
+        # 旧基线 pillow 12.3.0 → 40 漏洞、certifi 2026.7.22 → 1 漏洞 已随最新依赖
+        # （pillow 13.1.0、certifi 2026.11.20）自然清零，故移除 continue-on-error。
+        # 若未来上游披露新漏洞导致红：先确认漏洞真实性与影响面，再升级修复版本。
+        # 修复命令：python -m pip install --upgrade "<包>>=<修复版本>"
         run: python -m pip_audit --format json
 
       - name: Coverage gate (core six modules, fail-under=80)
