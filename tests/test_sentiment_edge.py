@@ -613,4 +613,30 @@ def test_panic_reversal_explicit_sample_override(cal_file):
     assert r["hits"][0]["value"] == 10.0
 
 
+# ── 10. load_calibration 上游路径与非 dict 载荷边界（2027-01-02）────────────
+
+def test_calibration_path_defaults_to_first_candidate_for_error_hint(
+        tmp_path, monkeypatch):
+    """两个候选都不存在时报错路径须指向 CANDIDATE_PATHS[0]，而非第二个。"""
+    monkeypatch.setattr(se, "CANDIDATE_PATHS",
+                        [str(tmp_path / "a.json"), str(tmp_path / "b.json")])
+    monkeypatch.delenv(se.ENV_PATH, raising=False)
+    assert se.calibration_path() == str(tmp_path / "a.json")
+    r = se.load_calibration()
+    assert set(r) == {"available", "reason"}
+    assert r["reason"] == (
+        f"校准件不存在：{tmp_path / 'a.json'}；请先运行 scripts/calibrate_sentiment_edge.py"
+    )
+
+
+def test_load_calibration_rejects_non_dict_json_payload(cal_file):
+    """合法 JSON 但不是 dict（如数组）→ 结构异常、不写缓存、不抛。"""
+    cal_file([])
+    r = se.load_calibration()
+    assert set(r) == {"available", "reason"}
+    assert r["available"] is False
+    assert r["reason"] == "校准件结构异常（缺 features 字段）"
+    assert se._cache["data"] is None
+
+
 
