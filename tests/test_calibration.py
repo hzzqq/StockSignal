@@ -307,3 +307,335 @@ def test_apply_patch_write_failure_is_caught(tmp_path, monkeypatch):
     r = _cal.apply_patch(dry_run=False)
     assert r["applied"] is False
     assert "写回失败" in r["reason"]
+
+
+# ───────────────────────── 全字段契约守卫（mutation 幸存收口） ─────────────────────────
+def test_cur_adj_exact_rounding_and_mean(monkeypatch):
+    """阶段 CYCLE_ADJ 均值保留 1 位小数：钉死 round(..., 1) 与除法口径。"""
+    from modules import decision as _dec
+    monkeypatch.setattr(_dec, "CYCLE_ADJ", {"a": 10, "b": 11, "c": 10})
+    assert _cal._cur_adj(["a", "b", "c"]) == 10.3  # 31/3=10.333 → round 1 位
+    monkeypatch.setattr(_dec, "CYCLE_ADJ", {"a": 10, "b": 11})
+    assert _cal._cur_adj(["a", "b"]) == 10.5
+
+
+def test_suggest_delta_none_non_numeric_non_finite_full_contract(caplog):
+    """None / 非数值 / NaN / ±inf 一律 0 且 logger.warning 文案与参数精确。"""
+    import logging
+    assert _cal._suggest_delta(None) == 0
+    with caplog.at_level(logging.WARNING, logger="modules.calibration"):
+        caplog.clear()
+        assert _cal._suggest_delta("abc") == 0
+        assert [r.getMessage() for r in caplog.records] == [
+            "[calibration] avg_realized 非数值 'abc'，按 0 处理",
+        ]
+        caplog.clear()
+        assert _cal._suggest_delta(float("nan")) == 0
+        assert _cal._suggest_delta(float("inf")) == 0
+        assert _cal._suggest_delta(float("-inf")) == 0
+        assert [r.getMessage() for r in caplog.records] == [
+            "[calibration] avg_realized 非有限值 nan，按 0 处理",
+            "[calibration] avg_realized 非有限值 inf，按 0 处理",
+            "[calibration] avg_realized 非有限值 -inf，按 0 处理",
+        ]
+
+
+def test_suggestions_available_exact_13_key_contract(tmp_path, monkeypatch):
+    """可采纳行：精确 13 键 + 精确值 + 精确 verdict 文案，type 锁 confidence 为 float。"""
+    from modules import decision as _dec
+    _seed(monkeypatch, _n(20, "主升高潮", "偏多", 80, 1.0))
+    rows = _cal.suggestions()
+    assert len(rows) == 1
+    r = rows[0]
+    cycles = sorted(c for c, g in _track.CYCLE_GROUPS.items() if g == "进攻期")
+    cur = round(sum(_dec.CYCLE_ADJ.get(c) for c in cycles) / len(cycles), 1)
+    assert set(r) == {
+        "group", "cycles", "n_call", "n", "avg_pct", "avg_realized", "edge",
+        "cur_adj", "sug_delta", "sug_adj", "confidence", "actionable", "verdict",
+    }
+    assert r == {
+        "group": "进攻期",
+        "cycles": cycles,
+        "n_call": 20, "n": 20,
+        "avg_pct": 80.0, "avg_realized": 1.0, "edge": 0.8,
+        "cur_adj": cur, "sug_delta": 2, "sug_adj": round(cur + 2, 1),
+        "confidence": 1.0, "actionable": True,
+        "verdict": "该周期次日平均涨 1.0%，建议仓位刻度上调 2 点",
+    }
+    assert type(r["confidence"]) is float
+
+
+def test_suggestions_noise_short_sample_and_verdict_exact_contract(tmp_path, monkeypatch):
+    """噪音 / 样本不足 / 下调 verdict 文案与 actionable/confidence 精确值。"""
+    # 25 条、avg_realized=-0.4 → delta=-1 → 噪音不调整；confidence 封顶 1.0
+    _seed(monkeypatch, _n(25, "退潮", "偏空", 45, -0.4))
+    r = _cal.suggestions()[0]
+    assert set(r) == {
+        "group", "cycles", "n_call", "n", "avg_pct", "avg_realized", "edge",
+        "cur_adj", "sug_delta", "sug_adj", "confidence", "actionable", "verdict",
+    }
+    assert r["sug_delta"] == -1 and r["actionable"] is False
+    assert r["confidence"] == 1.0 and type(r["confidence"]) is float
+    assert r["verdict"] == "刻度基本合适，无需调整"
+
+    # 12 条、avg_realized=-3.0 → delta=-5（clamp）→ 样本不足文案
+    _seed(monkeypatch, _n(12, "退潮", "偏空", 20, -3.0))
+    r2 = _cal.suggestions()[0]
+    assert r2["confidence"] == 0.6 and type(r2["confidence"]) is float
+    assert r2["verdict"] == "样本仅 12 条（需 ≥20），暂不构成调参依据"
+
+    # 25 条、avg_realized=-2.0 → delta=-4 → 下调文案
+    _seed(monkeypatch, _n(25, "退潮", "偏空", 30, -2.0))
+    r3 = _cal.suggestions()[0]
+    assert r3["actionable"] is True
+    assert r3["verdict"] == "该周期次日平均跌 2.0%，建议仓位刻度下调 4 点"
+
+
+def test_suggestions_confidence_two_decimals_and_edge_none_contract(tmp_path, monkeypatch):
+    """confidence 保留 2 位小数；avg_pct / avg_realized 缺失时 edge 为 None（非 ''）。"""
+    _seed(monkeypatch, _n(10, "主升高潮", "偏多", 80, 2.0))
+    r = _cal.suggestions(strong_samples=30)[0]
+    assert r["n_call"] == 10 and r["confidence"] == 0.33
+
+    grouped = [{
+        "group": "进攻期", "n": 10, "n_call": 10, "avg_pct": None,
+        "avg_realized": 1.0,
+    }, {
+        "group": "防守期", "n": 10, "n_call": 10, "avg_pct": 50.0,
+        "avg_realized": None,
+    }]
+    monkeypatch.setattr(_track, "by_group", lambda min_samples=0: grouped)
+    rows = _cal.suggestions()
+    assert len(rows) == 2
+    assert rows[0]["edge"] is None and rows[1]["edge"] is None
+    assert rows[0]["sug_delta"] == 2 and rows[1]["sug_delta"] == 0
+
+
+def test_as_patch_multiple_actionable_groups_and_strong_samples_contract(tmp_path, monkeypatch):
+    """多组可采纳时全部摊回（continue 非 break）；strong_samples 必须透传。"""
+    from modules import decision as _dec
+    recs = (_n(25, "主升高潮", "偏多", 80, 2.0)
+            + _n(25, "退潮", "偏空", 30, -2.0, start=100))
+    _seed(monkeypatch, recs)
+    p = _cal.as_patch()
+    assert "主升高潮" in p and "退潮" in p
+    assert p["主升高潮"] == int(_dec.CYCLE_ADJ["主升高潮"]) + 4
+    assert p["退潮"] == int(_dec.CYCLE_ADJ["退潮"]) - 4
+
+    _seed(monkeypatch, _n(12, "主升高潮", "偏多", 80, 2.0))
+    assert _cal.as_patch(strong_samples=10) == {
+        "主升高潮": int(_dec.CYCLE_ADJ["主升高潮"]) + 4,
+        "修复确认": int(_dec.CYCLE_ADJ["修复确认"]) + 4,
+    }
+    assert _cal.as_patch(strong_samples=20) == {}
+
+
+def test_verdict_exact_10_key_contract_and_stale_boundary(tmp_path, monkeypatch):
+    """verdict 精确 10 键 + 精确 msg + stale 阈值恰好等于 CALIB_STALE_DAYS 时为真。"""
+    from datetime import date, timedelta
+    _seed(monkeypatch, _n(20, "主升高潮", "偏多", 80, 1.0))
+    fresh = (date.today() - timedelta(days=1)).isoformat()
+    monkeypatch.setattr(_track, "last_scored_date", lambda: fresh)
+    v = _cal.verdict(strong_samples=20)
+    assert set(v) == {
+        "ready", "any_actionable", "stale", "n_call", "n", "strong_samples",
+        "gap", "last_scored_date", "stale_days", "msg",
+    }
+    assert v == {
+        "ready": True, "any_actionable": True, "stale": False,
+        "n_call": 20, "n": 20, "strong_samples": 20, "gap": 0,
+        "last_scored_date": fresh, "stale_days": 1,
+        "msg": "样本已足够，可据下方建议人工校准刻度",
+    }
+    boundary = (date.today() - timedelta(days=_cal.CALIB_STALE_DAYS)).isoformat()
+    monkeypatch.setattr(_track, "last_scored_date", lambda: boundary)
+    v2 = _cal.verdict(strong_samples=20)
+    assert v2["stale"] is True and v2["stale_days"] == _cal.CALIB_STALE_DAYS
+    assert v2["msg"] == (
+        f"样本数已够（20 条），但最近一次打分停在 {boundary}"
+        f"（{_cal.CALIB_STALE_DAYS} 天前），校准补丁基于陈旧回测；建议先刷新 prediction_log 再校准。"
+    )
+
+    recs = (_n(5, "退潮", "偏空", 20, -3.0)
+            + _n(5, "冰点", "偏多", 30, 2.0, start=50)
+            + _n(5, "主升高潮", "偏多", 80, 2.0, start=100)
+            + _n(5, "修复确认", "偏多", 60, 1.0, start=150))
+    _seed(monkeypatch, recs)
+    monkeypatch.setattr(_track, "last_scored_date", lambda: fresh)
+    v3 = _cal.verdict(strong_samples=20)
+    assert v3["ready"] is False and v3["gap"] == 0
+
+
+def test_verdict_last_scored_date_with_time_suffix(tmp_path, monkeypatch):
+    """last_scored_date 带时间后缀时只取前 10 位日期算 stale_days。"""
+    from datetime import date, timedelta
+    _seed(monkeypatch, _actionable_recs())
+    suffix = (date.today() - timedelta(days=2)).isoformat() + "T10:00:00"
+    monkeypatch.setattr(_track, "last_scored_date", lambda: suffix)
+    v = _cal.verdict()
+    assert v["last_scored_date"] == suffix
+    assert v["stale_days"] == 2 and v["stale"] is False
+
+
+def _fake_decision_copy(monkeypatch, tmp_path):
+    """把 decision.__file__ 指到 tmp 副本，杜绝任何落地测试写真文件。"""
+    from modules import decision as _dec
+    fake = tmp_path / "decision.py"
+    fake.write_text(Path(_dec.__file__).read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(_dec, "__file__", str(fake))
+    return fake
+
+
+def test_apply_patch_default_dry_run_and_max_abs_clamp(tmp_path, monkeypatch, caplog):
+    """默认 dry_run=True 不写；max_abs=15 clamp；返回键集与 info 日志精确。"""
+    import logging
+    from modules import decision as _dec
+    _seed(monkeypatch, _actionable_recs())
+    monkeypatch.setattr(_track, "DATA_DIR", str(tmp_path))
+    fake = _fake_decision_copy(monkeypatch, tmp_path)
+    before = fake.read_text(encoding="utf-8")
+    monkeypatch.setattr(_cal, "as_patch", lambda strong_samples=20: {"主升高潮": 30})
+
+    r = _cal.apply_patch()
+    assert set(r) == {"applied", "dry_run", "patch", "reason", "changed"}
+    assert r == {
+        "applied": False, "dry_run": True, "patch": {"主升高潮": 30},
+        "changed": None, "reason": "dry-run，未写入；加 --apply 才真正落地",
+    }
+    assert fake.read_text(encoding="utf-8") == before
+
+    with caplog.at_level(logging.INFO, logger="modules.calibration"):
+        caplog.clear()
+        r2 = _cal.apply_patch(dry_run=False, max_abs=15)
+    assert set(r2) == {"applied", "changed", "patch", "reason"}
+    assert r2 == {
+        "applied": True, "changed": {"主升高潮": 15},
+        "patch": {"主升高潮": 30}, "reason": "已写入",
+    }
+    assert [rec.getMessage() for rec in caplog.records] == [
+        "[calibration] 已落地 CYCLE_ADJ 补丁: {'主升高潮': 15}",
+    ]
+    assert f'"主升高潮": {int(_dec.CYCLE_ADJ["主升高潮"])}' in before
+    assert '"主升高潮": 15' in fake.read_text(encoding="utf-8")
+    assert (tmp_path / "calibration_apply.log").read_text(encoding="utf-8").strip().endswith(
+        "apply CYCLE_ADJ {'主升高潮': 15}"
+    )
+
+
+def test_apply_patch_stale_exact_five_key_contract(tmp_path, monkeypatch):
+    """陈旧证据拒绝落地：精确 5 键 + reason 与 verdict.msg 一致 + stale=True。"""
+    _seed(monkeypatch, _actionable_recs(days_ago=30))
+    v = _cal.verdict()
+    r = _cal.apply_patch(dry_run=False)
+    assert set(r) == {"applied", "reason", "patch", "changed", "stale"}
+    assert r == {
+        "applied": False, "reason": v["msg"], "patch": {}, "changed": None, "stale": True,
+    }
+    assert "校准补丁基于陈旧回测" in r["reason"]
+
+
+def test_apply_patch_empty_patch_exact_four_key_contract(tmp_path, monkeypatch):
+    """verdict.ready 但 as_patch 为空 → 精确 4 键 + '无值得采纳的建议'。"""
+    _seed(monkeypatch, _actionable_recs())
+    monkeypatch.setattr(_cal, "as_patch", lambda strong_samples=20: {})
+    r = _cal.apply_patch(dry_run=False)
+    assert set(r) == {"applied", "reason", "patch", "changed"}
+    assert r == {
+        "applied": False, "reason": "无值得采纳的建议", "patch": {}, "changed": None,
+    }
+
+
+def test_apply_patch_no_matching_key_exact_four_key_contract(tmp_path, monkeypatch):
+    """补丁键在 decision.py 中找不到 → 精确 4 键 + '无匹配键可改'，不改文件。"""
+    from modules import decision as _dec
+    _seed(monkeypatch, _actionable_recs())
+    monkeypatch.setattr(_track, "DATA_DIR", str(tmp_path))
+    fake = tmp_path / "decision.py"
+    real_src = Path(_dec.__file__).read_text(encoding="utf-8")
+    fake.write_text(real_src.replace('"主升高潮":', '"主升高潮XX":'), encoding="utf-8")
+    monkeypatch.setattr(_dec, "__file__", str(fake))
+    monkeypatch.setattr(_cal, "as_patch", lambda strong_samples=20: {"主升高潮": 30})
+    before = fake.read_text(encoding="utf-8")
+    r = _cal.apply_patch(dry_run=False)
+    assert set(r) == {"applied", "reason", "patch", "changed"}
+    assert r == {
+        "applied": False, "reason": "无匹配键可改",
+        "patch": {"主升高潮": 30}, "changed": None,
+    }
+    assert fake.read_text(encoding="utf-8") == before
+
+
+def test_apply_patch_write_failure_exact_contract_and_log(tmp_path, monkeypatch, caplog):
+    """写回失败：精确 4 键 + 精确 reason 与 warning 文案参数。"""
+    import logging
+    from modules import decision as _dec
+    _seed(monkeypatch, _actionable_recs())
+    monkeypatch.setattr(_track, "DATA_DIR", str(tmp_path))
+    fake = tmp_path / "decision_broken.py"
+    real_src = Path(_dec.__file__).read_text(encoding="utf-8")
+    fake.write_text(real_src.replace("CYCLE_ADJ = {", "CYCLE_ADJ_RENAMED = {"),
+                    encoding="utf-8")
+    monkeypatch.setattr(_dec, "__file__", str(fake))
+    monkeypatch.setattr(_cal, "as_patch", lambda strong_samples=20: {"主升高潮": 30})
+    with caplog.at_level(logging.WARNING, logger="modules.calibration"):
+        caplog.clear()
+        r = _cal.apply_patch(dry_run=False)
+    assert set(r) == {"applied", "reason", "patch", "changed"}
+    assert r["applied"] is False and r["patch"] == {"主升高潮": 30} and r["changed"] is None
+    assert r["reason"] == "写回失败: substring not found"
+    assert [rec.getMessage() for rec in caplog.records] == [
+        f"[calibration] apply_patch 写回失败: {r['reason'][len('写回失败: '):]}",
+    ]
+
+
+def test_verdict_gap_message_exact_when_below_strong_samples(tmp_path, monkeypatch):
+    """样本不足分支：gap 与 msg 中的「还需 N 条」必须精确一致。"""
+    from datetime import date, timedelta
+    _seed(monkeypatch, _n(7, "退潮", "偏空", 30, -1.0))
+    fresh = (date.today() - timedelta(days=1)).isoformat()
+    monkeypatch.setattr(_track, "last_scored_date", lambda: fresh)
+    v = _cal.verdict(strong_samples=20)
+    assert v["gap"] == 13
+    assert v["msg"] == ("样本积累中：已表态 7 条，还需 13 条才能开始校准"
+                        "（单组需 ≥20 条）")
+
+
+def test_as_patch_non_actionable_group_between_two_actionable_groups(tmp_path, monkeypatch):
+    """两组可采纳之间夹一个样本不足组：continue 不能退化成 break。"""
+    from modules import decision as _dec
+    recs = (_n(25, "主升高潮", "偏多", 80, 2.0)
+            + _n(3, "高潮分化", "偏空", 40, -1.0, start=100)
+            + _n(25, "退潮", "偏空", 30, -2.0, start=200))
+    _seed(monkeypatch, recs)
+    p = _cal.as_patch()
+    assert "主升高潮" in p and "退潮" in p
+    assert "高潮分化" not in p
+    assert p["主升高潮"] == int(_dec.CYCLE_ADJ["主升高潮"]) + 4
+    assert p["退潮"] == int(_dec.CYCLE_ADJ["退潮"]) - 4
+
+
+def test_suggestions_edge_precision_three_decimals(tmp_path, monkeypatch):
+    """暴露收益保留 3 位小数（非 4 位）：精确钉死 round(..., 3)。"""
+    grouped = [{"group": "进攻期", "n": 10, "n_call": 10,
+                "avg_pct": 33.3, "avg_realized": 0.333}]
+    monkeypatch.setattr(_track, "by_group", lambda min_samples=0: grouped)
+    r = _cal.suggestions()[0]
+    assert r["edge"] == round(33.3 / 100.0 * 0.333, 3) == 0.111
+
+
+def test_apply_patch_default_max_abs_and_negative_clamp(tmp_path, monkeypatch):
+    """默认 max_abs=15（非 16）；下界 clamp 用 -max_abs（非 +max_abs）。"""
+    from modules import decision as _dec
+    _seed(monkeypatch, _actionable_recs())
+    monkeypatch.setattr(_track, "DATA_DIR", str(tmp_path))
+    fake = _fake_decision_copy(monkeypatch, tmp_path)
+    monkeypatch.setattr(_cal, "as_patch", lambda strong_samples=20: {"主升高潮": 30})
+    r = _cal.apply_patch(dry_run=False)
+    assert r["applied"] is True and r["changed"] == {"主升高潮": 15}
+    assert '"主升高潮": 15' in fake.read_text(encoding="utf-8")
+
+    fake.write_text(Path(_dec.__file__).read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(_cal, "as_patch", lambda strong_samples=20: {"主升高潮": -30})
+    r2 = _cal.apply_patch(dry_run=False)
+    assert r2["applied"] is True and r2["changed"] == {"主升高潮": -15}
+    assert '"主升高潮": -15' in fake.read_text(encoding="utf-8")

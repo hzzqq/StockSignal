@@ -670,3 +670,79 @@ def test_day_sample_accepts_single_count():
 
 
 
+
+
+# ── 10. calibration_summary 全字段契约（消 108 个 no tests 变异体） ─────────
+
+def test_calibration_summary_available_exact_contract(monkeypatch):
+    """可用校准件：精确输出键集 + 每个字段精确值，钉死键名/映射与文案。"""
+    payload = {
+        "available": True,
+        "generated_at": "2026-09-10 00:00:00",
+        "method": "walk-forward",
+        "base_next_day_up_rate": 0.4651,
+        "date_range": ["2020-04-20", "2026-09-02"],
+        "universe_note": "全A非ST",
+        "strength_ic": {"touch_down_ratio": 0.1556},
+        "strength_note": "仅统计概率",
+        "features": {
+            "f1": {"name": "跌停占比", "production_threshold": 0.08,
+                   "walk_forward": {"up_rate": 0.667}, "by_year": {"2024": 0.61},
+                   "why": "恐慌极值", "publishable": True},
+            "f2": {"name": "触跌占比", "production_threshold": 0.12,
+                   "walk_forward": {"up_rate": 0.71}, "by_year": {"2025": 0.63},
+                   "why": "次级极值", "publishable": False},
+        },
+    }
+    monkeypatch.setattr(se, "load_calibration", lambda: payload)
+    out = se.calibration_summary()
+    assert set(out) == {
+        "available", "generated_at", "method", "base_next_day_up_rate",
+        "date_range", "universe_note", "strength_ic", "strength_note", "features",
+    }
+    assert out == {
+        "available": True,
+        "generated_at": "2026-09-10 00:00:00",
+        "method": "walk-forward",
+        "base_next_day_up_rate": 0.4651,
+        "date_range": ["2020-04-20", "2026-09-02"],
+        "universe_note": "全A非ST",
+        "strength_ic": {"touch_down_ratio": 0.1556},
+        "strength_note": "仅统计概率",
+        "features": {
+            "f1": {"name": "跌停占比", "threshold": 0.08,
+                   "walk_forward": {"up_rate": 0.667}, "by_year": {"2024": 0.61},
+                   "why": "恐慌极值", "publishable": True},
+            "f2": {"name": "触跌占比", "threshold": 0.12,
+                   "walk_forward": {"up_rate": 0.71}, "by_year": {"2025": 0.63},
+                   "why": "次级极值", "publishable": False},
+        },
+    }
+
+
+def test_calibration_summary_unavailable_exact_contract(monkeypatch):
+    """不可用路径：精确两键 + reason 原样透传；缺 reason 时为空串。"""
+    monkeypatch.setattr(
+        se, "load_calibration",
+        lambda: {"available": False, "reason": "校准件不存在：/tmp/x.json"},
+    )
+    assert se.calibration_summary() == {
+        "available": False, "reason": "校准件不存在：/tmp/x.json",
+    }
+    monkeypatch.setattr(se, "load_calibration", lambda: {"available": False})
+    assert se.calibration_summary() == {"available": False, "reason": ""}
+
+
+def test_calibration_summary_features_empty_or_missing(monkeypatch):
+    """features 为 None / 缺失 / 空 dict 时，输出 features 一律为 {}（不抛、不 None）。"""
+    base = {
+        "available": True, "generated_at": "2026-09-10", "method": "walk-forward",
+        "base_next_day_up_rate": 0.4651, "date_range": ["2020-04-20", "2026-09-02"],
+        "universe_note": "全A非ST", "strength_ic": {"touch_down_ratio": 0.1556},
+        "strength_note": "仅统计概率",
+    }
+    for extra in ({"features": None}, {}, {"features": {}}):
+        monkeypatch.setattr(se, "load_calibration", lambda d=dict(base, **extra): d)
+        out = se.calibration_summary()
+        assert out["available"] is True
+        assert out["features"] == {}
