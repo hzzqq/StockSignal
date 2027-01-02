@@ -33,6 +33,9 @@ jobs:
           # 与 ci.yml test job 同款 fastapi/otel 锁定（避免 opentelemetry 新版签名漂移）
           pip install "fastapi==0.165.1" "uvicorn>=0.30.0" "httpx>=0.27.0" "opentelemetry-api==1.45.3"
           pip install pytest mutmut
+          # test_calibration_freshness.py 仍 import streamlit.testing.v1.AppTest；
+          # requirements.txt 不含 streamlit（v1 UI 退役），变异测试 stats 收集需要它。
+          pip install streamlit
 
       - name: Seed runtime data (tracked mirrors)
         # 与 ci.yml 同款最小集还原：data/ 全 gitignored，mutants 环境里
