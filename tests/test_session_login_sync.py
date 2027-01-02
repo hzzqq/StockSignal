@@ -20,8 +20,10 @@ def test_init_session_state_resyncs_token_to_url():
     # 模拟 token 已存在于 session_state（如 localStorage 兜底已恢复），但 URL 无 token
     at.session_state["auth_token"] = "tok-abc-123"
     at.run()
-    # Streamlit AppTest.query_params 将值以列表形式存储（venv streamlit 1.58.0 实测 list）
-    assert at.query_params.get("token") == ["tok-abc-123"]
+    # AppTest.query_params 在 streamlit 1.58.0 返回 list、1.59+ 返回 str；
+    # 归一化后仍精确比对 token 值，不因版本差异放宽契约。
+    got = at.query_params.get("token")
+    assert (got[0] if isinstance(got, list) else got) == "tok-abc-123"
 
 
 def test_init_session_state_no_token_no_url_write():

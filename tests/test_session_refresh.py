@@ -80,9 +80,11 @@ def test_expired_token_refreshes_silently(monkeypatch):
     at.session_state[sess.KEY_TOKEN] = _expired_token()
     at.run()
     # 真断言：token 已被换新（三层中的两层：session_state 与 URL）
-    # AppTest.query_params 的值是列表形态（venv streamlit 1.58.0 实测 list）
+    # AppTest.query_params 在 streamlit 1.58.0 返回 list、1.59+ 返回 str；
+    # 归一化后仍精确比对 token 值，不因版本差异放宽契约。
     assert at.session_state[sess.KEY_TOKEN] == NEW_TOKEN
-    assert at.query_params.get("token") == [NEW_TOKEN]
+    got = at.query_params.get("token")
+    assert (got[0] if isinstance(got, list) else got) == NEW_TOKEN
 
 
 def test_expired_token_rejected_then_cleared(monkeypatch):

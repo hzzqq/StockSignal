@@ -39,6 +39,8 @@ jobs:
           # 无真实 streamlit 时 9 个 AppTest 测试收集即 TypeError: 'function' object is not iterable。
           # 装真实 streamlit 让 AppTest 真跑（与 mutation.yml 同款），不用假桩虚跑。
           pip install streamlit
+          # test_pytest_parallel_config 要求 xdist 真实可导入（pyproject 已声明 pytest-xdist）
+          pip install pytest-xdist
 
       - name: Seed runtime data (tracked mirrors)
         # data/ 整个目录被 .gitignore，CI 洁净检出没有运行数据，依赖真实数据的守卫会误报。
