@@ -46,9 +46,19 @@ jobs:
         run: python -m backend.scripts.init_db
 
       - name: Run mutation testing
-        # mutmut 对幸存 mutant 以非零码退出；本 job 为信息型门禁，不挡主干。
-        continue-on-error: true
-        run: python -m mutmut run --max-children 4
+        # mutmut 3.10 的 copy_also_copy_files 不创建 also_copy 文件的目标父目录；
+        # 干净检出缺 mutants/data/ 会直接 FileNotFoundError（本地残留目录掩盖过此坑）。
+        # mutmut 对幸存 mutant 以非零码退出，本 job 为信息型不挡主干；但只容忍
+        # 「已跑到 Running mutation testing 阶段」的幸存，启动/环境崩溃必须显式失败。
+        run: |
+          mkdir -p mutants/data
+          set +e
+          python -m mutmut run --max-children 4 2>&1 | tee /tmp/mutmut-ci.log
+          set -e
+          if ! grep -q "Running mutation testing" /tmp/mutmut-ci.log; then
+            echo "::error::mutmut 未完成变异测试阶段，见 /tmp/mutmut-ci.log"
+            exit 1
+          fi
 
       - name: Report survivors
         if: always()
