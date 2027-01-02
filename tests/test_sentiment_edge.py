@@ -639,4 +639,34 @@ def test_load_calibration_rejects_non_dict_json_payload(cal_file):
     assert se._cache["data"] is None
 
 
+# ── 11. ratios / day_sample / panic_reversal 剩余变异体收口（2027-01-02）────
+
+def test_ratios_exact_four_key_contract_and_column_mapping():
+    """四列各自独立映射：精确输出键集 + 精确值，钉死 key/col 字符串不被改写。"""
+    today = {"up_count": 100, "down_count": 300, "flat_count": 100,
+             "limit_down": 10, "touch_down": 20, "limit_up": 30, "hb_wave10": 40}
+    r = se.ratios(today)                     # 分母 = 500
+    assert set(r) == {"limit_down_ratio", "touch_down_ratio",
+                      "limit_up_ratio", "hb_wave_ratio"}
+    assert r == {"limit_down_ratio": 2.0, "touch_down_ratio": 4.0,
+                 "limit_up_ratio": 6.0, "hb_wave_ratio": 8.0}
+    # 显式 sample 覆盖：分母只由 sample 决定，不重算 day_sample
+    assert se.ratios(today, sample=200) == {
+        "limit_down_ratio": 5.0, "touch_down_ratio": 10.0,
+        "limit_up_ratio": 15.0, "hb_wave_ratio": 20.0,
+    }
+
+
+def test_day_sample_accepts_single_count():
+    """有效样本数为 1 时仍是合法正分母（s>0 而非 s>1）。"""
+    assert se.day_sample({"up_count": 1}) == 1
+    assert se.day_sample({"down_count": 1, "flat_count": 0}) == 1
+    assert se.day_sample({"up_count": "1", "down_count": 0}) == 1
+
+
+# panic_reversal 250/259 为不可观测等价：触发分支 hits 非空 → prob 恒为有限 float；
+# base 非 None 时三条条件全 True；base 为 None 时原版与两变异版均在 statement 的
+# f"基准 {base:.1%}" 处抛同一 TypeError，故无任何输入可区分三者，不构造无效用例。
+
+
 
